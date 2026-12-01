@@ -15,8 +15,8 @@ function frontendTranslationKeys(): array
     $patterns = [
         "/\\bt\\(\\s*'((?:[^'\\\\]|\\\\.)*)'/",
         '/\\bt\\(\\s*"((?:[^"\\\\]|\\\\.)*)"/',
-        "/\\b(?:title|description|label|toggleText|buttonText):\\s*'((?:[^'\\\\]|\\\\.)*)'/",
-        "/\\b(?:title|description|label|toggleText|buttonText):\\s*\\n\\s*'((?:[^'\\\\]|\\\\.)*)'/",
+        "/\\b(?:title|description|label|text|toggleText|buttonText):\\s*'((?:[^'\\\\]|\\\\.)*)'/",
+        "/\\b(?:title|description|label|text|toggleText|buttonText):\\s*\\n\\s*'((?:[^'\\\\]|\\\\.)*)'/",
         '/<Heading[^>]*?\\btitle="([^"]+)"/s',
         '/<Heading[^>]*?\\bdescription="([^"]+)"/s',
     ];
@@ -42,6 +42,11 @@ function frontendTranslationKeys(): array
 
     foreach (File::allFiles(app_path()) as $file) {
         preg_match_all("/'(?:title|description)' => '((?:[^'\\\\]|\\\\.)*)'/", $file->getContents(), $m);
+        preg_match_all("/'features' => \\[(.*?)\\]/s", $file->getContents(), $lists);
+        foreach ($lists[1] as $list) {
+            preg_match_all("/'((?:[^'\\\\]|\\\\.)*)'/", $list, $items);
+            array_push($m[1], ...$items[1]);
+        }
         foreach ($m[1] as $key) {
             $keys[] = str_replace("\\'", "'", $key);
         }
