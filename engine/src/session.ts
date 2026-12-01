@@ -323,6 +323,14 @@ export class Session {
         this.notify(this.numberId, 'logged_out', { reason: 'user_logout' });
     }
 
+    /** Admin force-disconnect: stop the socket and retries, report it, keep the session. */
+    forceDisconnect(): void {
+        this.stop();
+        this.status = 'disconnected';
+        this.lastError = 'admin_disconnect';
+        this.notify(this.numberId, 'disconnected', { will_retry: false, gave_up: true, reason: 'admin_disconnect' });
+    }
+
     /** Graceful stop (shutdown): close the socket, keep the session for restore. */
     stop(): void {
         this.stopping = true;

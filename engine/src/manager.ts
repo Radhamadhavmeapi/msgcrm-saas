@@ -3,6 +3,15 @@ import type { Notify } from './callbacks.js';
 import { Session } from './session.js';
 import type { ConnectMethod, SessionOptions, SocketFactory } from './session.js';
 
+/** Per-connection limits sent by Laravel (Admin -> Settings -> WhatsApp). */
+export type SessionOverrides = { qrMaxRefreshes?: number; maxAttempts?: number };
+
+export function parseOverrides(json: Record<string, unknown>): SessionOverrides {
+    const n = (v: unknown, max: number) => (Number.isInteger(v) && (v as number) >= 1 && (v as number) <= max ? (v as number) : undefined);
+
+    return { qrMaxRefreshes: n(json.qr_max_refreshes, 60), maxAttempts: n(json.max_attempts, 100) };
+}
+
 /** All sessions in this process, keyed by wa_numbers.id. */
 export class SessionManager {
     private sessions = new Map<number, Session>();
@@ -22,17 +31,22 @@ export class SessionManager {
         return [...this.sessions.values()];
     }
 
-    async connect(numberId: number, method: ConnectMethod, phone: string | null): Promise<Session> {
+    async connect(numberId: number, method: ConnectMethod, phone: string | null, overrides: SessionOverrides = {}): Promise<Session> {
         this.sessions.get(numberId)?.stop();
-        const session = new Session(numberId, method, phone, this.factory, this.notify, this.log, this.opts);
+        const opts: SessionOptions = {
+            ...this.opts,
+            qrMaxRefreshes: overrides.qrMaxRefreshes ?? this.opts.qrMaxRefreshes,
+            reconnect: { ...this.opts.reconnect, maxAttempts: overrides.maxAttempts ?? this.opts.reconnect.maxAttempts },
+        };
+        const session = new Session(numberId, method, phone, this.factory, this.notify, this.log, opts);
         this.sessions.set(numberId, session);
         await session.start();
 
         return session;
     }
 
-    async reconnect(numberId: number): Promise<Session> {
-        return this.connect(numberId, 'qr', null);
+    async reconnect(numberId: number, overrides: SessionOverrides = {}): Promise<Session> {
+        return this.connect(numberId, 'qr', null, overrides);
     }
 
     async logout(numberId: number): Promise<void> {
@@ -47,6 +61,22 @@ export class SessionManager {
 
         await session.logout();
         this.sessions.delete(numberId);
+    }
+
+    /**
+     * Admin "force disconnect": close the socket and stop retrying, but keep the session (not a
+     * logout; it is restored on the next engine start or a reconnect).
+     */
+    disconnect(numberId: number): boolean {
+        const s = this.sessions.get(numberId);
+
+        if (!s) {
+            return false;
+        }
+
+        s.forceDisconnect();
+
+        return true;
     }
 
     /** Bring back linked sessions after a restart, a few at a time. */

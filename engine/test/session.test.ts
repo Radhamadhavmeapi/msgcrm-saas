@@ -186,3 +186,31 @@ describe('Session lifecycle (Baileys mocked)', () => {
         expect(phoneFromJid(undefined)).toBeNull();
     });
 });
+
+describe('per-connection overrides', () => {
+    it('uses qr_max_refreshes / max_attempts from Laravel, bounded', async () => {
+        const { parseOverrides } = await import('../src/manager.js');
+        expect(parseOverrides({ qr_max_refreshes: 3, max_attempts: 5 })).toEqual({ qrMaxRefreshes: 3, maxAttempts: 5 });
+        expect(parseOverrides({ qr_max_refreshes: 0, max_attempts: 'x' })).toEqual({ qrMaxRefreshes: undefined, maxAttempts: undefined });
+
+        const { manager, sockets, events } = setup();
+        await manager.connect(30, 'qr', null, { qrMaxRefreshes: 1 });
+        sockets[0]!.emit('connection.update', { qr: 'A' });
+        sockets[0]!.emit('connection.update', { qr: 'B' });
+        await tick();
+        expect(events.map((e) => e.event)).toEqual(['qr', 'disconnected']);
+    });
+});
+
+describe('force disconnect', () => {
+    it('stops the session without logging out or archiving', async () => {
+        const { manager, sockets, archived, events } = setup(true);
+        await manager.connect(40, 'qr', null);
+        expect(manager.disconnect(40)).toBe(true);
+        expect(sockets[0]!.ended).toBe(1);
+        expect(sockets[0]!.loggedOut).toBe(0);
+        expect(archived).toEqual([]);
+        expect(events.at(-1)).toMatchObject({ event: 'disconnected', data: { gave_up: true, reason: 'admin_disconnect' } });
+        expect(manager.disconnect(999)).toBe(false);
+    });
+});

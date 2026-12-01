@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import type { Logger } from 'pino';
 import { verify } from './hmac.js';
+import { parseOverrides } from './manager.js';
 import type { SessionManager } from './manager.js';
 
 const MAX_BODY = 64 * 1024;
@@ -74,7 +75,7 @@ export function createApi(manager: SessionManager, secret: string, log: Logger, 
             }
 
             const json = body ? JSON.parse(body) : {};
-            const m = url.pathname.match(/^\/numbers(?:\/(\d+))?(?:\/(logout|reconnect|status|messages))?$/);
+            const m = url.pathname.match(/^\/numbers(?:\/(\d+))?(?:\/(logout|reconnect|status|messages|disconnect))?$/);
 
             if (!m) {
                 throw new HttpError(404, 'not_found');
@@ -96,7 +97,7 @@ export function createApi(manager: SessionManager, secret: string, log: Logger, 
                     throw new HttpError(422, 'phone_required_for_pairing');
                 }
 
-                const s = await manager.connect(numberId, connect, phone);
+                const s = await manager.connect(numberId, connect, phone, parseOverrides(json));
 
                 return send(res, 202, s.snapshot());
             }
@@ -111,8 +112,12 @@ export function createApi(manager: SessionManager, secret: string, log: Logger, 
                 return send(res, 200, { number_id: id, status: 'logged_out' });
             }
 
+            if (method === 'POST' && action === 'disconnect') {
+                return send(res, manager.disconnect(id) ? 200 : 404, { number_id: id, status: 'disconnected' });
+            }
+
             if (method === 'POST' && action === 'reconnect') {
-                const s = await manager.reconnect(id);
+                const s = await manager.reconnect(id, parseOverrides(json));
 
                 return send(res, 202, s.snapshot());
             }
