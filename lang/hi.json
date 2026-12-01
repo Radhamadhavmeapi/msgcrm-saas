@@ -879,5 +879,12 @@
     "unknown": "अज्ञात",
     "month": "माह",
     "year": "वर्ष",
-    "lifetime": "आजीवन"
+    "lifetime": "आजीवन",
+    "New: pairing-code linking": "नया: पेयरिंग-कोड से लिंकिंग",
+    "ai": "AI",
+    "api": "API",
+    "chatbot": "चैटबॉट",
+    "flow_builder": "फ़्लो बिल्डर",
+    "group_tools": "ग्रुप टूल",
+    "webhooks": "वेबहुक"
 }
