@@ -1,0 +1,18 @@
+[Unit]
+Description=PHP 8.3 FPM - msgsaas pool (login.msgcrm.in)
+After=network.target
+
+[Service]
+Type=simple
+User=msgsaas
+Group=msgsaas
+UMask=0007
+ExecStart=/www/server/php/83/sbin/php-fpm --nodaemonize -c /home/msgsaas/etc/php.ini --fpm-config /home/msgsaas/etc/php-fpm.conf
+ExecReload=/bin/kill -USR2 $MAINPID
+Restart=always
+RestartSec=3
+PrivateTmp=true
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target
