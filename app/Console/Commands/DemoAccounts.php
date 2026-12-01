@@ -19,7 +19,8 @@ class DemoAccounts extends Command
 {
     protected $signature = 'msgsaas:demo-accounts
         {--secrets= : File the logins are written to (default: $HOME/.secrets)}
-        {--reset : Give the existing demo accounts new passwords}';
+        {--reset : Give the existing demo accounts new passwords}
+        {--only= : Comma list limiting --reset to: super_admin, reseller, demo_workspace}';
 
     protected $description = 'Create the super admin and demo reseller/workspace logins';
 
@@ -32,16 +33,27 @@ class DemoAccounts extends Command
     public function handle(): int
     {
         $file = $this->option('secrets') ?: rtrim((string) getenv('HOME'), '/').'/.secrets';
+        $roles = ['super_admin', 'reseller', 'demo_workspace'];
+        $only = $this->option('only') ? array_map('trim', explode(',', (string) $this->option('only'))) : $roles;
+
+        if (array_diff($only, $roles) !== []) {
+            $this->error('--only accepts: '.implode(', ', $roles));
+
+            return self::FAILURE;
+        }
+
+        // Which accounts get new passwords (only meaningful with --reset).
+        $resetFor = fn (string $role) => $this->option('reset') && in_array($role, $only, true);
         $reset = (bool) $this->option('reset');
         $logins = [];
 
-        DB::transaction(function () use (&$logins, $reset) {
+        DB::transaction(function () use (&$logins, $reset, $resetFor) {
             // Super admin (no workspace: lands on /admin).
-            [$admin, $logins['super_admin']] = $this->account(self::ADMIN_EMAIL, 'Super Admin', $reset);
+            [$admin, $logins['super_admin']] = $this->account(self::ADMIN_EMAIL, 'Super Admin', $resetFor('super_admin'));
             $admin->forceFill(['is_super_admin' => true])->save();
 
             // Demo reseller with its own brand.
-            [$resellerOwner, $logins['reseller']] = $this->account(self::RESELLER_EMAIL, 'Demo Reseller Owner', $reset);
+            [$resellerOwner, $logins['reseller']] = $this->account(self::RESELLER_EMAIL, 'Demo Reseller Owner', $resetFor('reseller'));
             $reseller = Reseller::firstOrCreate(['slug' => 'demo'], [
                 'owner_user_id' => $resellerOwner->id,
                 'name' => 'Demo Reseller',
@@ -58,7 +70,7 @@ class DemoAccounts extends Command
             $resellerOwner->forceFill(['reseller_id' => $reseller->id])->save();
 
             // Demo customer workspace under the demo reseller.
-            [$customer, $logins['demo_workspace']] = $this->account(self::CUSTOMER_EMAIL, 'Demo Customer', $reset);
+            [$customer, $logins['demo_workspace']] = $this->account(self::CUSTOMER_EMAIL, 'Demo Customer', $resetFor('demo_workspace'));
             $customer->forceFill(['reseller_id' => $reseller->id])->save();
             $workspace = $customer->ownedWorkspaces()->first()
                 ?? Workspace::createFor($customer, 'Demo Workspace', $reseller->id);

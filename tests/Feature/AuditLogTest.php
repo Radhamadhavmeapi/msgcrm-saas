@@ -128,3 +128,21 @@ test('demo accounts are created once and logins only go to the secrets file', fu
 
     unlink($file);
 });
+
+test('--reset --only renews just the chosen demo accounts', function () {
+    $file = tempnam(sys_get_temp_dir(), 'secrets');
+    unlink($file);
+    $this->artisan('msgsaas:demo-accounts', ['--secrets' => $file])->assertSuccessful();
+    $adminHash = User::where('email', DemoAccounts::ADMIN_EMAIL)->value('password');
+    $resellerHash = User::where('email', DemoAccounts::RESELLER_EMAIL)->value('password');
+
+    $this->artisan('msgsaas:demo-accounts', ['--secrets' => $file, '--reset' => true, '--only' => 'reseller,demo_workspace'])->assertSuccessful();
+
+    expect(User::where('email', DemoAccounts::ADMIN_EMAIL)->value('password'))->toBe($adminHash)
+        ->and(User::where('email', DemoAccounts::RESELLER_EMAIL)->value('password'))->not->toBe($resellerHash);
+    $tail = substr(file_get_contents($file), strrpos(file_get_contents($file), '# msgsaas demo logins'));
+    expect($tail)->not->toContain('super_admin_')->toContain('reseller_password=')->toContain('demo_workspace_password=');
+
+    $this->artisan('msgsaas:demo-accounts', ['--secrets' => $file, '--reset' => true, '--only' => 'nobody'])->assertFailed();
+    unlink($file);
+});
