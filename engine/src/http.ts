@@ -1,4 +1,6 @@
 import { makeMediaFetch, parseContent, parseQuote, toBaileys } from './content.js';
+import { GROUP_JID, groupDetails, listGroups, toJid } from './groups.js';
+import type { GroupSocket } from './groups.js';
 import type { MediaFetch } from './content.js';
 import { createServer } from 'node:http';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
@@ -48,6 +50,8 @@ function send(res: ServerResponse, status: number, payload: unknown): void {
  * Internal API (127.0.0.1 only). Every request except GET /health must carry a valid HMAC
  * signature (see hmac.ts).
  */
+const phoneFromJidSafe = (jid: string) => (jid ?? '').split(/[@:]/)[0] ?? '';
+
 export type ApiOptions = { mediaOrigin?: string; fetchMedia?: MediaFetch };
 
 export function createApi(manager: SessionManager, secret: string, log: Logger, startedAt = new Date(), opts: ApiOptions = {}): Server {
@@ -81,6 +85,90 @@ export function createApi(manager: SessionManager, secret: string, log: Logger, 
             }
 
             const json = body ? JSON.parse(body) : {};
+            const gm = url.pathname.match(/^\/numbers\/(\d+)\/groups(?:\/([\d-]{5,40}@g\.us))?(?:\/(update|participants|invite|invite-reset|messages))?$/);
+
+            if (gm) {
+                const s = manager.get(Number(gm[1]));
+                const sock = s?.groupSocket();
+                const jid = gm[2] ?? null;
+                const op = gm[3] ?? null;
+
+                if (!s || !sock) {
+                    throw new HttpError(409, 'not_connected');
+                }
+
+                const run = async <T>(fn: () => Promise<T>): Promise<T> => {
+                    try {
+                        return await fn();
+                    } catch (err) {
+                        const msg = err instanceof Error ? err.message : 'group_error';
+                        throw new HttpError(/forbidden|not-authorized|401|403/i.test(msg) ? 403 : 502, msg.slice(0, 120));
+                    }
+                };
+
+                if (method === 'GET' && !jid) {
+                    return send(res, 200, { groups: await run(() => listGroups(sock)) });
+                }
+                if (method === 'POST' && !jid && !op) {
+                    const subject = String(json.subject ?? '').slice(0, 100);
+                    const phones: string[] = (Array.isArray(json.participants) ? json.participants : []).map(String).filter((p: string) => /^\d{8,15}$/.test(p)).slice(0, 50);
+                    if (!subject || phones.length === 0) {
+                        throw new HttpError(422, 'subject_and_participants_required');
+                    }
+                    const g = await run(() => sock.groupCreate!(subject, phones.map(toJid)));
+
+                    return send(res, 201, { id: String(g?.id ?? ''), subject });
+                }
+                if (!jid || !GROUP_JID.test(jid)) {
+                    throw new HttpError(404, 'not_found');
+                }
+                if (method === 'GET' && !op) {
+                    return send(res, 200, await run(() => groupDetails(sock, jid)));
+                }
+                if (method === 'POST' && op === 'update') {
+                    if (typeof json.subject === 'string' && json.subject.trim()) {
+                        await run(() => sock.groupUpdateSubject!(jid, json.subject.slice(0, 100)));
+                    }
+                    if (typeof json.description === 'string') {
+                        await run(() => sock.groupUpdateDescription!(jid, json.description.slice(0, 2048)));
+                    }
+                    if (json.photo && typeof json.photo === 'object') {
+                        const parsed = parseContent({ type: 'image', media: json.photo }, opts.mediaOrigin ?? '');
+                        if (parsed.type === 'image') {
+                            const buf = await fetchMedia(parsed.media.url);
+                            await run(() => sock.updateProfilePicture!(jid, buf));
+                        }
+                    }
+
+                    return send(res, 200, { ok: true });
+                }
+                if (method === 'POST' && op === 'participants') {
+                    const phones: string[] = (Array.isArray(json.phones) ? json.phones : []).map(String).filter((p: string) => /^\d{8,15}$/.test(p)).slice(0, 20);
+                    const result = await run(() => sock.groupParticipantsUpdate!(jid, phones.map(toJid), 'add'));
+
+                    return send(res, 200, { results: (result ?? []).map((r) => ({ phone: phoneFromJidSafe(r.jid), status: String(r.status) })) });
+                }
+                if (method === 'GET' && op === 'invite') {
+                    return send(res, 200, { code: await run(() => sock.groupInviteCode!(jid)) });
+                }
+                if (method === 'POST' && op === 'invite-reset') {
+                    return send(res, 200, { code: await run(() => sock.groupRevokeInvite!(jid)) });
+                }
+                if (method === 'POST' && op === 'messages') {
+                    let content: Record<string, unknown>;
+                    try {
+                        content = await toBaileys(parseContent(json, opts.mediaOrigin ?? ''), fetchMedia);
+                    } catch (err) {
+                        throw new HttpError(422, err instanceof Error ? err.message : 'invalid_message');
+                    }
+                    const id = await run(() => s.sendToJid(jid, content));
+
+                    return send(res, 202, { wa_message_id: id });
+                }
+
+                throw new HttpError(405, 'method_not_allowed');
+            }
+
             const m = url.pathname.match(/^\/numbers(?:\/(\d+))?(?:\/(logout|reconnect|status|messages|disconnect|check|presence|read|reject-call))?$/);
 
             if (!m) {

@@ -9,6 +9,7 @@ use App\Http\Controllers\App\Contacts\ContactImportController;
 use App\Http\Controllers\App\Contacts\ContactSettingsController;
 use App\Http\Controllers\App\Contacts\SegmentController;
 use App\Http\Controllers\App\DashboardController;
+use App\Http\Controllers\App\Groups\GroupController;
 use App\Http\Controllers\App\Library\MediaController;
 use App\Http\Controllers\App\Library\TemplateController;
 use App\Http\Controllers\App\Messaging\CampaignController;
@@ -195,6 +196,19 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('ai/test', [AiController::class, 'test'])->middleware('throttle:20,1')->name('ai.test');
         Route::post('ai/assist', [AiController::class, 'assist'])->middleware('throttle:30,1')->name('ai.assist');
         Route::post('contacts/{contact}/ai-summary', [AiController::class, 'summary'])->whereNumber('contact')->middleware('throttle:20,1')->name('ai.summary');
+
+        // Group tools (work order §11)
+        Route::get('groups', [GroupController::class, 'index'])->name('groups.index');
+        Route::post('groups/sync/{number}', [GroupController::class, 'sync'])->whereNumber('number')->middleware('throttle:10,1')->name('groups.sync');
+        Route::get('groups/{group}', [GroupController::class, 'show'])->whereNumber('group')->middleware('throttle:30,1')->name('groups.show');
+        Route::post('groups/{group}/import', [GroupController::class, 'importMembers'])->whereNumber('group')->name('groups.import');
+        Route::get('groups/{group}/export', [GroupController::class, 'exportMembers'])->whereNumber('group')->name('groups.export');
+        Route::post('groups', [GroupController::class, 'create'])->middleware('throttle:5,1')->name('groups.create');
+        Route::patch('groups/{group}', [GroupController::class, 'update'])->whereNumber('group')->name('groups.update');
+        Route::post('groups/{group}/participants', [GroupController::class, 'addParticipants'])->whereNumber('group')->middleware('throttle:10,1')->name('groups.participants');
+        Route::post('groups/{group}/invite-reset', [GroupController::class, 'resetInvite'])->whereNumber('group')->name('groups.invite-reset');
+        Route::post('group-posts', [GroupController::class, 'storePost'])->name('group-posts.store');
+        Route::post('group-posts/{post}/cancel', [GroupController::class, 'cancelPost'])->whereNumber('post')->name('group-posts.cancel');
 
         Route::get('{module}', [ModuleController::class, 'show'])
             ->whereIn('module', array_keys(ModuleController::MODULES))

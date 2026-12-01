@@ -2,8 +2,10 @@
 
 namespace App\Console\Commands;
 
+use App\Jobs\SendGroupPost;
 use App\Models\Contact;
 use App\Models\DateGreeting;
+use App\Models\GroupPost;
 use App\Models\ScheduledMessage;
 use App\Models\Workspace;
 use App\Support\Automation\AutomationCampaign;
@@ -32,6 +34,11 @@ class RunScheduledMessages extends Command
             } catch (Throwable $e) {
                 report($e);
             }
+        }
+
+        foreach (GroupPost::withoutGlobalScopes()->where('status', 'scheduled')->where('scheduled_at', '<=', now())->limit(200)->get() as $post) {
+            $post->forceFill(['status' => 'sending'])->save();
+            SendGroupPost::dispatch($post->id);
         }
 
         foreach (DateGreeting::withoutGlobalScopes()->where('is_active', true)->get() as $g) {

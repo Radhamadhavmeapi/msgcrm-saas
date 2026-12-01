@@ -11,6 +11,7 @@ import {
     Smartphone,
     Sparkles,
     Users,
+    UsersRound,
     Workflow,
     Zap,
 } from 'lucide-react';
@@ -32,6 +33,7 @@ export const navGroups: NavGroup[] = [
             { title: 'Quick Send', href: '/quick-send', icon: Zap },
             { title: 'Campaigns', href: '/campaigns', icon: Megaphone },
             { title: 'Live Chat', href: '/live-chat', icon: MessagesSquare },
+            { title: 'Groups', href: '/groups', icon: UsersRound },
         ],
     },
     {

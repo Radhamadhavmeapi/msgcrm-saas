@@ -98,6 +98,49 @@ class WhatsAppEngine
         $this->call('POST', "/numbers/{$number->id}/reject-call", ['call_id' => $callId, 'from_jid' => $fromJid]);
     }
 
+    /** @return list<array<string, mixed>> */
+    public function groups(WaNumber $number): array
+    {
+        return $this->call('GET', "/numbers/{$number->id}/groups")['groups'] ?? [];
+    }
+
+    /** @return array<string, mixed> */
+    public function group(WaNumber $number, string $jid): array
+    {
+        return $this->call('GET', "/numbers/{$number->id}/groups/{$jid}");
+    }
+
+    /** @param list<string> $phones */
+    public function createGroup(WaNumber $number, string $subject, array $phones): array
+    {
+        return $this->call('POST', "/numbers/{$number->id}/groups", ['subject' => $subject, 'participants' => array_values($phones)]);
+    }
+
+    /** @param array<string, mixed> $changes subject, description, photo{url,mime} */
+    public function updateGroup(WaNumber $number, string $jid, array $changes): void
+    {
+        $this->call('POST', "/numbers/{$number->id}/groups/{$jid}/update", $changes);
+    }
+
+    /** @param list<string> $phones @return list<array{phone: string, status: string}> */
+    public function addToGroup(WaNumber $number, string $jid, array $phones): array
+    {
+        return $this->call('POST', "/numbers/{$number->id}/groups/{$jid}/participants", ['phones' => array_values($phones)])['results'] ?? [];
+    }
+
+    public function groupInvite(WaNumber $number, string $jid, bool $reset = false): ?string
+    {
+        return $reset
+            ? ($this->call('POST', "/numbers/{$number->id}/groups/{$jid}/invite-reset")['code'] ?? null)
+            : ($this->call('GET', "/numbers/{$number->id}/groups/{$jid}/invite")['code'] ?? null);
+    }
+
+    /** @param array<string, mixed> $payload */
+    public function sendToGroup(WaNumber $number, string $jid, array $payload): ?string
+    {
+        return $this->call('POST', "/numbers/{$number->id}/groups/{$jid}/messages", $payload)['wa_message_id'] ?? null;
+    }
+
     public function health(): array
     {
         return $this->call('GET', '/health');

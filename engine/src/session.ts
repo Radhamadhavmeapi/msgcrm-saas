@@ -356,6 +356,22 @@ export class Session {
         return res?.key?.id ?? null;
     }
 
+    /** Raw socket for group operations (only while connected). */
+    groupSocket(): import('./groups.js').GroupSocket | null {
+        return this.status === 'connected' && this.socket ? (this.socket as import('./groups.js').GroupSocket) : null;
+    }
+
+    /** Send to any JID (groups). */
+    async sendToJid(jid: string, content: Record<string, unknown>): Promise<string | null> {
+        if (this.status !== 'connected' || !this.socket) {
+            throw new Error('not_connected');
+        }
+
+        const res = await this.socket.sendMessage(jid, content);
+
+        return res?.key?.id ?? null;
+    }
+
     /** "typing…" / stop typing in a chat (best effort). */
     async presence(to: string, state: 'composing' | 'paused'): Promise<void> {
         if (this.status === 'connected' && this.socket?.sendPresenceUpdate) {
