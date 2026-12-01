@@ -11,4 +11,12 @@ export type NavItem = {
     href: NonNullable<InertiaLinkProps['href']>;
     icon?: LucideIcon | null;
     isActive?: boolean;
+    tone?: 'brand' | 'ai';
+    /** Only active on an exact URL match (panel overview pages). */
+    exact?: boolean;
+};
+
+export type NavGroup = {
+    label: string;
+    items: NavItem[];
 };

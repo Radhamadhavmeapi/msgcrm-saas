@@ -1,14 +1,19 @@
 import { router, usePage } from '@inertiajs/react';
 import {
     Building2,
+    FolderPlus,
     Languages,
     LogOut,
+    Megaphone,
     Moon,
+    QrCode,
     Search,
     ShieldCheck,
     Store,
     Sun,
+    Upload,
     UserCog,
+    UserPlus,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -59,7 +64,7 @@ export function CommandMenu() {
             <Button
                 variant="outline"
                 onClick={() => setOpen(true)}
-                className="h-9 w-9 justify-start gap-2 px-0 text-muted-foreground sm:w-56 sm:px-3 md:w-72"
+                className="h-9 w-9 justify-start gap-2 rounded-full px-0 text-muted-foreground sm:w-56 sm:px-3 md:w-72"
                 aria-label={t('Search')}
                 data-test="command-menu-trigger"
             >
@@ -81,6 +86,24 @@ export function CommandMenu() {
                 <CommandInput placeholder={t('Type a command or search...')} />
                 <CommandList>
                     <CommandEmpty>{t('No results found.')}</CommandEmpty>
+                    {workspace && (
+                        <CommandGroup heading={t('Actions')}>
+                            {[
+                                { label: 'Connect number', href: '/numbers?connect=1', icon: QrCode, keywords: 'whatsapp qr pairing' },
+                                { label: 'New campaign', href: '/campaigns', icon: Megaphone, keywords: 'broadcast send' },
+                                { label: 'Import contacts', href: '/contacts', icon: Upload, keywords: 'csv excel upload' },
+                                ...(workspace.can.manage_members
+                                    ? [{ label: 'Invite member', href: '/settings/members?invite=1', icon: UserPlus, keywords: 'team agent' }]
+                                    : []),
+                                { label: 'Create workspace', href: '/workspaces/create', icon: FolderPlus, keywords: 'new' },
+                            ].map((a) => (
+                                <CommandItem key={a.label} value={`${a.label} ${t(a.label)} ${a.keywords}`} onSelect={() => run(() => router.visit(a.href))}>
+                                    <a.icon />
+                                    {t(a.label)}
+                                </CommandItem>
+                            ))}
+                        </CommandGroup>
+                    )}
                     <CommandGroup heading={t('Go to')}>
                         {mainNavItems.map((item) => (
                             <CommandItem

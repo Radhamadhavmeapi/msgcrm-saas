@@ -65,7 +65,7 @@ type Props = {
 
 function InviteDialog({ roles }: { roles: WorkspaceRole[] }) {
     const { t } = useTrans();
-    const [open, setOpen] = useState(false);
+    const [open, setOpen] = useState(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('invite'));
     const [role, setRole] = useState<WorkspaceRole>(roles.includes('agent') ? 'agent' : roles[0]);
 
     return (

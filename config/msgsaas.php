@@ -37,6 +37,13 @@ return [
 
     'invitation_ttl_days' => 7,
 
+    // Limits for workspaces without a plan (real plans arrive in M7).
+    'default_plan' => [
+        'name' => 'Free',
+        'max_numbers' => (int) env('DEFAULT_PLAN_MAX_NUMBERS', 2),
+        'max_messages_month' => (int) env('DEFAULT_PLAN_MAX_MESSAGES', 1000),
+    ],
+
     // Filesystem disk for reseller logos/favicons ("public" now; switch to s3/r2 by config).
     'branding_disk' => env('BRANDING_DISK', 'public'),
 ];

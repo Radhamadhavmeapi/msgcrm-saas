@@ -63,6 +63,16 @@ class Workspace extends Model
         return $role ? WorkspaceRole::from($role) : null;
     }
 
+    /**
+     * Effective plan limits. Until plans exist (M7) every workspace gets the default plan.
+     *
+     * @return array{name: string, max_numbers: int|null, max_messages_month: int|null}
+     */
+    public function planLimits(): array
+    {
+        return config('msgsaas.default_plan');
+    }
+
     public function isSuspended(): bool
     {
         return $this->status === self::STATUS_SUSPENDED;

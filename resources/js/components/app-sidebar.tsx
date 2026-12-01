@@ -1,42 +1,57 @@
-import { usePage } from '@inertiajs/react';
-import { LifeBuoy } from 'lucide-react';
+import { Link, usePage } from '@inertiajs/react';
+import { Sparkles } from 'lucide-react';
 import { NavMain } from '@/components/nav-main';
-import {
-    Sidebar,
-    SidebarContent,
-    SidebarFooter,
-    SidebarHeader,
-} from '@/components/ui/sidebar';
+import { Button } from '@/components/ui/button';
+import { Meter } from '@/components/ui/meter';
+import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader } from '@/components/ui/sidebar';
 import { WorkspaceSwitcher } from '@/components/workspace-switcher';
 import { useTrans } from '@/hooks/use-trans';
-import { mainNavItems } from '@/lib/navigation';
+import { navGroups } from '@/lib/navigation';
 
-export function AppSidebar() {
-    const { brand } = usePage().props;
+function UsageCard() {
+    const { workspace } = usePage().props;
     const { t } = useTrans();
 
+    if (!workspace) {
+        return null;
+    }
+
+    return (
+        <div className="grid gap-3 rounded-2xl border bg-surface/60 p-3 group-data-[collapsible=icon]:hidden">
+            <Meter label={t('Messages this month')} used={workspace.usage.messages} limit={workspace.plan.max_messages_month} unlimitedLabel={t('Unlimited')} />
+            <Meter label={t('Numbers')} used={workspace.usage.numbers} limit={workspace.plan.max_numbers} unlimitedLabel={t('Unlimited')} />
+            {workspace.can.billing && (
+                <div className="relative overflow-hidden rounded-xl border-gradient p-3">
+                    <div className="pointer-events-none absolute -top-8 -right-8 size-24 rounded-full bg-brand-gradient opacity-20 blur-2xl" />
+                    <p className="flex items-center gap-1.5 text-sm font-semibold">
+                        <Sparkles className="size-4 text-brand" />
+                        {t('Upgrade your plan')}
+                    </p>
+                    <p className="mt-1 text-xs text-muted-foreground">{t('More numbers, more messages and AI automation.')}</p>
+                    <Button asChild size="sm" variant="gradient" className="mt-3 w-full">
+                        <Link href="/billing">{t('See plans')}</Link>
+                    </Button>
+                </div>
+            )}
+        </div>
+    );
+}
+
+export function AppSidebar() {
     return (
         <Sidebar collapsible="icon" variant="inset">
             <SidebarHeader>
                 <WorkspaceSwitcher />
             </SidebarHeader>
 
-            <SidebarContent className="pt-2">
-                <NavMain items={mainNavItems} />
+            <SidebarContent className="gap-1 pt-1">
+                {navGroups.map((group) => (
+                    <NavMain key={group.label} label={group.label} items={group.items} />
+                ))}
             </SidebarContent>
 
             <SidebarFooter>
-                {brand?.support_email && (
-                    <a
-                        href={`mailto:${brand.support_email}`}
-                        className="flex items-center gap-2 rounded-md px-2 py-1.5 text-xs text-muted-foreground hover:text-foreground group-data-[collapsible=icon]:hidden"
-                    >
-                        <LifeBuoy className="size-4" />
-                        <span className="truncate">
-                            {t('Support')}: {brand.support_email}
-                        </span>
-                    </a>
-                )}
+                <UsageCard />
             </SidebarFooter>
         </Sidebar>
     );

@@ -7,6 +7,7 @@ use App\Support\Audit;
 use App\Support\Branding\Brand;
 use App\Support\Tenancy\CurrentWorkspace;
 use App\Support\Translations;
+use App\Support\Usage;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -76,6 +77,8 @@ class HandleInertiaRequests extends Middleware
             'name' => $workspace->name,
             'role' => $workspace->pivot?->role ?? $user->roleIn($workspace)?->value,
             'status' => $workspace->status,
+            'plan' => $workspace->planLimits(),
+            'usage' => Usage::for($workspace),
             'can' => [
                 'manage' => $user->can('update', $workspace),
                 'manage_members' => $user->can('manageMembers', $workspace),

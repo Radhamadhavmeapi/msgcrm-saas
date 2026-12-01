@@ -4,7 +4,7 @@ import { PanelLayout } from '@/layouts/panel-layout';
 import type { BreadcrumbItem, NavItem } from '@/types';
 
 const items: NavItem[] = [
-    { title: 'Overview', href: '/admin', icon: LayoutDashboard },
+    { title: 'Overview', href: '/admin', icon: LayoutDashboard, exact: true },
     { title: 'Resellers', href: '/admin/resellers', icon: Store },
     { title: 'Workspaces', href: '/admin/workspaces', icon: Building2 },
     { title: 'Users', href: '/admin/users', icon: Users },
@@ -13,7 +13,7 @@ const items: NavItem[] = [
 
 export default function AdminLayout({ children, breadcrumbs = [] }: { children: ReactNode; breadcrumbs?: BreadcrumbItem[] }) {
     return (
-        <PanelLayout title="Admin panel" items={items} breadcrumbs={breadcrumbs}>
+        <PanelLayout title="Admin panel" items={items} breadcrumbs={breadcrumbs} badge={{ label: 'Admin', tone: 'ai' }}>
             {children}
         </PanelLayout>
     );
