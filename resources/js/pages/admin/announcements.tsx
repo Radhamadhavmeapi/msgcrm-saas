@@ -133,7 +133,7 @@ export default function Announcements({ announcements, plans }: { announcements:
         <>
             <Head title={t('Announcements')} />
             <PageBody>
-                <PageHeader
+                <PageHeader icon={Megaphone} tone="rose"
                     title={t('Announcements')}
                     description={t('Banners and notifications for all customers or selected plans.')}
                     actions={

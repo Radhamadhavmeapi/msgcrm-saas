@@ -44,7 +44,7 @@ export default function Domains({ domains, cnameTarget, fallbackHost }: { domain
         <>
             <Head title={t('Domains')} />
             <PageBody>
-                <PageHeader title={t('Domains')} description={t('Serve the app on your own domain, e.g. app.yourcompany.com.')} />
+                <PageHeader icon={Globe} tone="amber" title={t('Domains')} description={t('Serve the app on your own domain, e.g. app.yourcompany.com.')} />
 
                 <Alert>
                     <AlertDescription>

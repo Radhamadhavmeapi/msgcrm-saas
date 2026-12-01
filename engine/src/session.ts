@@ -13,6 +13,7 @@ export interface SocketLike {
     logout(msg?: string): Promise<void>;
     requestPairingCode(phone: string): Promise<string>;
     sendMessage(jid: string, content: { text: string }): Promise<{ key?: { id?: string | null } } | undefined>;
+    profilePictureUrl?(jid: string, type?: 'image' | 'preview', timeoutMs?: number): Promise<string | undefined>;
 }
 
 export type SocketFactory = (numberId: number) => Promise<{ socket: SocketLike; sessionId: number; registered: boolean; archive: (reason: string) => Promise<void> }>;
@@ -133,7 +134,8 @@ export class Session {
             this.lastError = null;
             this.phone = phoneFromJid(this.socket?.user?.id);
             this.log.info({ numberId: this.numberId, phone: this.phone }, 'connected');
-            this.notify(this.numberId, 'connected', { phone: this.phone, name: this.socket?.user?.name ?? null });
+            const avatar = await this.profilePhoto();
+            this.notify(this.numberId, 'connected', { phone: this.phone, name: this.socket?.user?.name ?? null, avatar_url: avatar });
 
             return;
         }
@@ -213,6 +215,21 @@ export class Session {
         this.lastError = reason;
         this.log.warn({ numberId: this.numberId, reason }, 'giving up');
         this.notify(this.numberId, 'disconnected', { will_retry: false, gave_up: true, reason });
+    }
+
+    /** The number's own WhatsApp profile photo (best effort, never blocks for long). */
+    private async profilePhoto(): Promise<string | null> {
+        const jid = this.socket?.user?.id?.replace(/:\d+@/, '@');
+
+        if (!jid || !this.socket?.profilePictureUrl) {
+            return null;
+        }
+
+        try {
+            return (await Promise.race([this.socket.profilePictureUrl(jid, 'image', 4000), new Promise<undefined>((r) => setTimeout(() => r(undefined), 4000))])) ?? null;
+        } catch {
+            return null; // no photo, or privacy settings hide it
+        }
     }
 
     private async requestPairingCode(): Promise<void> {

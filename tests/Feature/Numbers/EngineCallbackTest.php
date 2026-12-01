@@ -11,7 +11,9 @@ use App\Support\Engine\Signature;
 use App\Support\Tenancy\CurrentWorkspace;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
 
 beforeEach(function () {
     $this->owner = User::factory()->withWorkspace()->create();
@@ -135,4 +137,20 @@ test('the signature format matches the engine (shared test vector)', function ()
     // Same inputs as engine/test/hmac.test.ts
     expect(Signature::sign('test-secret', 1800000000, 'post', '/numbers', '{}'))
         ->toBe(hash_hmac('sha256', '1800000000.POST./numbers.{}', 'test-secret'));
+});
+
+test('the WhatsApp profile photo is stored locally, only from WhatsApp\'s CDN', function () {
+    Storage::fake('public');
+    Http::fake(['pps.whatsapp.net/*' => Http::response('JPEGDATA', 200, ['Content-Type' => 'image/jpeg'])]);
+
+    engineEvent($this, 'connected', ['phone' => '919876543210', 'avatar_url' => 'https://pps.whatsapp.net/v/t61/photo.jpg']);
+    $path = $this->number->fresh()->avatar_path;
+    expect($path)->toStartWith('avatars/numbers/');
+    Storage::disk('public')->assertExists($path);
+
+    // Anything else is ignored (no server-side fetch of arbitrary URLs).
+    engineEvent($this, 'connected', ['phone' => '919876543210', 'avatar_url' => 'http://169.254.169.254/latest/meta-data'], ts: time() - 1);
+    engineEvent($this, 'connected', ['phone' => '919876543210', 'avatar_url' => 'https://evil.example.com/x.jpg'], ts: time() - 2);
+    expect($this->number->fresh()->avatar_path)->toBe($path);
+    Http::assertSentCount(1);
 });

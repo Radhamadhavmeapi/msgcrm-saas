@@ -1,5 +1,5 @@
 import { Head, router } from '@inertiajs/react';
-import { Plus } from 'lucide-react';
+import { HeartPulse, Plus, ShieldCheck, Smartphone, Timer } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { EmptyState } from '@/components/empty-state';
 import { ConnectDialog } from '@/components/numbers/connect-dialog';
@@ -42,12 +42,26 @@ export default function Numbers({ numbers: initial, linking: initialLinking, lim
     };
 
     const connected = numbers.filter((n) => n.status === 'connected').length;
+    const sum = (k: 'sent_today' | 'received_today') => numbers.reduce((a, n) => a + (n[k] ?? 0), 0);
+    const avgHealth = numbers.length ? Math.round(numbers.reduce((a, n) => a + (n.health ?? n.health_score), 0) / numbers.length) : null;
 
     return (
         <>
             <Head title={t('Numbers')} />
             <PageBody>
                 <PageHeader
+                    icon={Smartphone}
+                    tone="emerald"
+                    stats={
+                        numbers.length > 0
+                            ? [
+                                  { label: t('Connected'), value: `${connected}/${numbers.length}`, hint: limit === null ? undefined : t('plan allows :limit', { limit }) },
+                                  { label: t('Sent today'), value: sum('sent_today') },
+                                  { label: t('Received today'), value: sum('received_today') },
+                                  { label: t('Average health'), value: avgHealth ?? '—' },
+                              ]
+                            : undefined
+                    }
                     title={t('Numbers')}
                     description={
                         limit === null
@@ -88,9 +102,43 @@ export default function Numbers({ numbers: initial, linking: initialLinking, lim
                     <Stagger className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                         {numbers.map((n) => (
                             <StaggerItem key={n.id}>
-                                <NumberCard number={n} />
+                                <NumberCard number={n} canManage={canManage} />
                             </StaggerItem>
                         ))}
+                        {canManage && canAdd && (
+                            <StaggerItem>
+                                <button
+                                    type="button"
+                                    onClick={() => setOpen(true)}
+                                    className="flex h-full min-h-48 w-full flex-col items-center justify-center gap-2 rounded-2xl border border-dashed bg-surface/40 p-5 text-sm text-muted-foreground transition-colors hover:border-[color-mix(in_oklab,var(--primary)_50%,transparent)] hover:bg-accent hover:text-foreground"
+                                >
+                                    <span className="flex size-10 items-center justify-center rounded-full bg-brand-gradient text-primary-foreground">
+                                        <Plus className="size-5" />
+                                    </span>
+                                    <span className="font-medium">{t('Add a number')}</span>
+                                    <span className="text-xs">{t('QR code or pairing code')}</span>
+                                </button>
+                            </StaggerItem>
+                        )}
+                        <StaggerItem>
+                            <section className="flex h-full flex-col gap-3 rounded-2xl border-gradient-ai p-5 shadow-soft">
+                                <h2 className="text-sm font-semibold">{t('Keep numbers healthy')}</h2>
+                                <ul className="grid gap-2.5 text-sm text-muted-foreground">
+                                    <li className="flex gap-2">
+                                        <Timer className="mt-0.5 size-4 shrink-0 text-ai" />
+                                        {t('Use random delays and daily caps for bulk sends.')}
+                                    </li>
+                                    <li className="flex gap-2">
+                                        <ShieldCheck className="mt-0.5 size-4 shrink-0 text-ai" />
+                                        {t('Send only to people who opted in; honour STOP replies.')}
+                                    </li>
+                                    <li className="flex gap-2">
+                                        <HeartPulse className="mt-0.5 size-4 shrink-0 text-ai" />
+                                        {t('Health drops with disconnects and failed sends; replies raise it.')}
+                                    </li>
+                                </ul>
+                            </section>
+                        </StaggerItem>
                     </Stagger>
                 )}
             </PageBody>

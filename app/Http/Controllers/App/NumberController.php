@@ -9,6 +9,7 @@ use App\Models\WaNumber;
 use App\Services\EngineException;
 use App\Services\WhatsAppEngine;
 use App\Support\Audit;
+use App\Support\NumberHealth;
 use App\Support\Settings\Settings;
 use App\Support\Tenancy\CurrentWorkspace;
 use Illuminate\Http\RedirectResponse;
@@ -30,12 +31,13 @@ class NumberController extends Controller
         $workspace = $current->get();
         $numbers = WaNumber::query()->latest()->get();
         $limit = $workspace->planLimits()['max_numbers'];
+        $health = NumberHealth::for($numbers);
 
         $linkingId = (int) ($request->query('linking') ?: session('linking'));
         $linking = $linkingId ? $numbers->firstWhere('id', $linkingId) : null;
 
         return Inertia::render('numbers/index', [
-            'numbers' => $numbers->map->toCard(),
+            'numbers' => $numbers->map(fn (WaNumber $n) => [...$n->toCard(), ...($health[$n->id] ?? [])]),
             'linking' => $linking ? ['number' => $linking->toCard(), ...(Cache::get(EngineEventController::linkingKey($linking->id)) ?? [])] : null,
             'limit' => $limit,
             'canAdd' => $limit === null || $numbers->count() < $limit,

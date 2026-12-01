@@ -48,7 +48,7 @@ export default function AdminSystem({ horizon, queues, failedJobs, failedList, e
         <>
             <Head title={t('System')} />
             <PageBody>
-                <PageHeader
+                <PageHeader icon={Activity} tone="sky"
                     title={t('System')}
                     description={t('Queues, WhatsApp engine and server resources.')}
                     actions={

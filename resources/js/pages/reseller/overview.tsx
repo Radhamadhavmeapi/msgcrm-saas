@@ -1,5 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
-import { Ban, Building2, CheckCircle2, Globe } from 'lucide-react';
+import { Ban, Building2, CheckCircle2, Globe, Store } from 'lucide-react';
 import { PageBody, PageHeader } from '@/components/page-header';
 import { StatCard } from '@/components/stat-card';
 import { Button } from '@/components/ui/button';
@@ -27,7 +27,7 @@ export default function ResellerOverview({ reseller, stats }: Props) {
         <>
             <Head title={t('Reseller panel')} />
             <PageBody>
-                <PageHeader
+                <PageHeader icon={Store} tone="amber"
                     title={reseller.name}
                     description={t('Manage your customers, brand and domains.')}
                     actions={

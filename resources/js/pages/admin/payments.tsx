@@ -21,7 +21,7 @@ export default function AdminPayments({ methods }: { methods: { key: keyof typeo
         <>
             <Head title={t('Payments')} />
             <PageBody>
-                <PageHeader title={t('Payments')} description={t('Payment review queue, invoices and wallet arrive in milestone M7.')} actions={<Button asChild variant="gradient"><Link href="/admin/settings/payments">{t('Payment settings')}</Link></Button>} />
+                <PageHeader icon={CreditCard} tone="teal" title={t('Payments')} description={t('Payment review queue, invoices and wallet arrive in milestone M7.')} actions={<Button asChild variant="gradient"><Link href="/admin/settings/payments">{t('Payment settings')}</Link></Button>} />
                 <Stagger className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                     {methods.map((m) => {
                         const M = meta[m.key];

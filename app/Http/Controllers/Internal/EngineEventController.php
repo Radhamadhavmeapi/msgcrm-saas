@@ -14,7 +14,11 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Throwable;
 
 /**
  * Signed callbacks from the engine (VerifyEngineSignature). Each event is applied inside the
@@ -88,6 +92,45 @@ class EngineEventController extends Controller
         ]);
 
         Audit::log('number.connected', $number, ['phone' => $number->phone], actor: null, workspaceId: $number->workspace_id);
+
+        if (! empty($p['avatar_url'])) {
+            $this->storeAvatar($number, (string) $p['avatar_url']);
+        }
+    }
+
+    /**
+     * Keep a local copy of the number's WhatsApp photo (WhatsApp CDN URLs expire). Only https URLs
+     * on WhatsApp's own CDN are fetched (no SSRF), images only, max 2 MB.
+     */
+    private function storeAvatar(WaNumber $number, string $url): void
+    {
+        $host = (string) parse_url($url, PHP_URL_HOST);
+
+        if (parse_url($url, PHP_URL_SCHEME) !== 'https' || ! (str_ends_with($host, '.whatsapp.net') || $host === 'whatsapp.net')) {
+            return;
+        }
+
+        try {
+            $res = Http::timeout(5)->withOptions(['allow_redirects' => false])->get($url);
+            $type = (string) $res->header('Content-Type');
+
+            if (! $res->ok() || ! in_array($type, ['image/jpeg', 'image/png', 'image/webp'], true) || strlen($res->body()) > 2 * 1024 * 1024) {
+                return;
+            }
+
+            $path = 'avatars/numbers/'.$number->id.'-'.Str::lower(Str::random(8)).'.'.match ($type) {
+                'image/png' => 'png', 'image/webp' => 'webp', default => 'jpg'
+            };
+            Storage::disk('public')->put($path, $res->body());
+
+            if ($number->avatar_path) {
+                Storage::disk('public')->delete($number->avatar_path);
+            }
+
+            $number->forceFill(['avatar_path' => $path])->save();
+        } catch (Throwable) {
+            // A missing photo is not an error.
+        }
     }
 
     private function disconnected(WaNumber $number, array $p): void

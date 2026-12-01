@@ -214,3 +214,26 @@ describe('force disconnect', () => {
         expect(manager.disconnect(999)).toBe(false);
     });
 });
+
+describe('profile photo', () => {
+    it('sends the avatar URL with connected, and tolerates failures', async () => {
+        const { manager, sockets, events } = setup();
+        await manager.connect(50, 'qr', null);
+        sockets[0]!.user = { id: '919876543210:2@s.whatsapp.net' };
+        (sockets[0] as any).profilePictureUrl = async (jid: string) => (jid === '919876543210@s.whatsapp.net' ? 'https://pps.whatsapp.net/x.jpg' : undefined);
+        sockets[0]!.emit('connection.update', { connection: 'open' });
+        await tick();
+        await tick();
+        expect(events.at(-1)).toMatchObject({ event: 'connected', data: { avatar_url: 'https://pps.whatsapp.net/x.jpg' } });
+
+        await manager.connect(51, 'qr', null);
+        sockets[1]!.user = { id: '919876543211@s.whatsapp.net' };
+        (sockets[1] as any).profilePictureUrl = async () => {
+            throw new Error('item-not-found');
+        };
+        sockets[1]!.emit('connection.update', { connection: 'open' });
+        await tick();
+        await tick();
+        expect(events.at(-1)).toMatchObject({ event: 'connected', data: { avatar_url: null } });
+    });
+});

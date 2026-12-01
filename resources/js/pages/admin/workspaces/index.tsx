@@ -1,5 +1,5 @@
 import { Head, router } from '@inertiajs/react';
-import { Ban, Play } from 'lucide-react';
+import { Ban, Building2, Play } from 'lucide-react';
 import { EmptyState } from '@/components/empty-state';
 import { ListToolbar } from '@/components/list-toolbar';
 import { PageBody, PageHeader } from '@/components/page-header';
@@ -8,6 +8,7 @@ import { StatusBadge } from '@/components/status-badge';
 import { UserCell } from '@/components/user-cell';
 import { Button } from '@/components/ui/button';
 import { DataTable } from '@/components/ui/data-table';
+import { useTableLabels } from '@/hooks/use-table-labels';
 import { useTrans } from '@/hooks/use-trans';
 import type { Paginated } from '@/types';
 
@@ -24,6 +25,7 @@ type Row = {
 type Props = { workspaces: Paginated<Row>; filters: { search: string; status: string | null }; counts: Record<string, number> };
 
 export default function AdminWorkspaces({ workspaces, filters, counts }: Props) {
+    const tableLabels = useTableLabels();
     const { t, locale } = useTrans();
     const date = (iso: string) => new Intl.DateTimeFormat(locale === 'hi' ? 'hi-IN' : 'en-IN', { dateStyle: 'medium' }).format(new Date(iso));
     const bulk = (ids: number[], action: string, clear: () => void) => router.post('/admin/workspaces/bulk', { ids, action }, { preserveScroll: true, onSuccess: clear });
@@ -32,7 +34,7 @@ export default function AdminWorkspaces({ workspaces, filters, counts }: Props) 
         <>
             <Head title={t('Workspaces')} />
             <PageBody>
-                <PageHeader title={t('Workspaces')} description={t('Every customer workspace on the platform.')} />
+                <PageHeader icon={Building2} tone="indigo" title={t('Workspaces')} description={t('Every customer workspace on the platform.')} />
                 <ListToolbar
                     path="/admin/workspaces"
                     filters={filters}
@@ -45,6 +47,9 @@ export default function AdminWorkspaces({ workspaces, filters, counts }: Props) 
                     ]}
                 />
                 <DataTable
+                    id="admin-workspaces"
+                    exportName="workspaces"
+                    labels={tableLabels.labels}
                     label={t('Workspaces')}
                     rows={workspaces.data}
                     selectable
@@ -66,7 +71,7 @@ export default function AdminWorkspaces({ workspaces, filters, counts }: Props) 
                     )}
                     columns={[
                         {
-                            key: 'name',
+                            key: 'name', value: (w) => w.name, label: t('Workspace'), sortable: true,
                             header: t('Workspace'),
                             cell: (w) => (
                                 <span className="font-medium">
@@ -74,11 +79,11 @@ export default function AdminWorkspaces({ workspaces, filters, counts }: Props) 
                                 </span>
                             ),
                         },
-                        { key: 'owner', header: t('Owner'), cell: (w) => <UserCell name={w.owner?.name} email={w.owner?.email} /> },
-                        { key: 'reseller', header: t('Reseller'), className: 'hidden md:table-cell', cell: (w) => w.reseller ?? <span className="text-muted-foreground">{t('Direct')}</span> },
-                        { key: 'members', header: t('Members'), className: 'hidden md:table-cell tabular', cell: (w) => w.members },
-                        { key: 'status', header: t('Status'), cell: (w) => <StatusBadge status={w.status} /> },
-                        { key: 'created', header: t('Created'), className: 'hidden lg:table-cell text-muted-foreground', cell: (w) => date(w.created_at) },
+                        { key: 'owner', value: (w) => w.owner?.email ?? '', label: t('Owner'), header: t('Owner'), cell: (w) => <UserCell name={w.owner?.name} email={w.owner?.email} /> },
+                        { key: 'reseller', value: (w) => w.reseller ?? '', label: t('Reseller'), header: t('Reseller'), className: 'hidden md:table-cell', cell: (w) => w.reseller ?? <span className="text-muted-foreground">{t('Direct')}</span> },
+                        { key: 'members', value: (w) => w.members, label: t('Members'), sortable: true, header: t('Members'), className: 'hidden md:table-cell tabular', cell: (w) => w.members },
+                        { key: 'status', value: (w) => w.status, label: t('Status'), sortable: true, header: t('Status'), cell: (w) => <StatusBadge status={w.status} /> },
+                        { key: 'created', value: (w) => w.created_at, label: t('Created'), sortable: true, header: t('Created'), className: 'hidden lg:table-cell text-muted-foreground', cell: (w) => date(w.created_at) },
                         {
                             key: 'actions',
                             header: <span className="sr-only">{t('Actions')}</span>,

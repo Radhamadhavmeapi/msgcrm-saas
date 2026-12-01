@@ -32,7 +32,7 @@ class WaNumber extends Model
 
     public const STATUSES = ['pending', 'qr', 'pairing', 'connecting', 'connected', 'disconnected', 'logged_out'];
 
-    protected $fillable = ['workspace_id', 'connect_method', 'phone', 'name', 'status', 'last_error', 'connected_at', 'last_seen_at', 'hourly_cap', 'daily_cap', 'health_score'];
+    protected $fillable = ['workspace_id', 'connect_method', 'phone', 'name', 'avatar_path', 'status', 'last_error', 'connected_at', 'last_seen_at', 'hourly_cap', 'daily_cap', 'health_score'];
 
     protected function casts(): array
     {
@@ -64,6 +64,7 @@ class WaNumber extends Model
             'id' => $this->id,
             'name' => $this->name,
             'phone' => $this->phone,
+            'avatar_url' => $this->avatar_path ? '/storage/'.$this->avatar_path : null,
             'status' => $this->status,
             'connect_method' => $this->connect_method,
             'last_error' => $this->last_error,

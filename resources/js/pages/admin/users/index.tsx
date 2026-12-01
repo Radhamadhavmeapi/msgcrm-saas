@@ -1,5 +1,5 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { Ban, BadgeCheck, MoreHorizontal, ShieldCheck, UserCheck, UserPlus } from 'lucide-react';
+import { BadgeCheck, Ban, MoreHorizontal, ShieldCheck, UserCheck, UserPlus, Users } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { useState } from 'react';
 import { EmptyState } from '@/components/empty-state';
@@ -19,6 +19,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
+import { useTableLabels } from '@/hooks/use-table-labels';
 import { useTrans } from '@/hooks/use-trans';
 import type { Paginated } from '@/types';
 
@@ -139,6 +140,7 @@ function CreateUserDialog({ open, onOpenChange, plans }: { open: boolean; onOpen
 }
 
 export default function AdminUsers({ users, filters, counts, resellers, plans }: Props) {
+    const tableLabels = useTableLabels();
     const { t, locale } = useTrans();
     const [creating, setCreating] = useState(false);
     const date = (iso: string) => new Intl.DateTimeFormat(locale === 'hi' ? 'hi-IN' : 'en-IN', { dateStyle: 'medium' }).format(new Date(iso));
@@ -148,7 +150,7 @@ export default function AdminUsers({ users, filters, counts, resellers, plans }:
         <>
             <Head title={t('Users')} />
             <PageBody>
-                <PageHeader
+                <PageHeader icon={Users} tone="violet"
                     title={t('Users')}
                     description={t('Every account on the platform. Every action here is recorded in the audit log.')}
                     actions={
@@ -220,6 +222,9 @@ export default function AdminUsers({ users, filters, counts, resellers, plans }:
                     </div>
                 </div>
                 <DataTable
+                    id="admin-users"
+                    exportName="users"
+                    labels={tableLabels.labels}
                     label={t('Users')}
                     rows={users.data}
                     selectable
@@ -245,7 +250,7 @@ export default function AdminUsers({ users, filters, counts, resellers, plans }:
                     )}
                     columns={[
                         {
-                            key: 'user',
+                            key: 'user', value: (u) => u.email, label: t('User'), sortable: true,
                             header: t('User'),
                             cell: (u) => (
                                 <Link href={`/admin/users/${u.id}`} className="block hover:opacity-80">
@@ -265,14 +270,14 @@ export default function AdminUsers({ users, filters, counts, resellers, plans }:
                             ),
                         },
                         {
-                            key: 'email_status',
+                            key: 'email_status', value: (u) => (u.verified ? 'verified' : 'unverified'), label: t('Email'),
                             header: t('Email'),
                             cell: (u) => (u.verified ? <Badge variant="success">{t('Verified')}</Badge> : <Badge variant="warning">{t('Unverified')}</Badge>),
                         },
-                        { key: 'plan', header: t('Plan'), className: 'hidden md:table-cell', cell: (u) => u.plan ?? <span className="text-muted-foreground">{t('Free')}</span> },
-                        { key: 'reseller', header: t('Reseller'), className: 'hidden lg:table-cell', cell: (u) => u.reseller ?? <span className="text-muted-foreground">{t('Direct')}</span> },
-                        { key: 'status', header: t('Status'), cell: (u) => <StatusBadge status={u.suspended ? 'suspended' : 'active'} /> },
-                        { key: 'joined', header: t('Joined'), className: 'hidden lg:table-cell text-muted-foreground', cell: (u) => date(u.created_at) },
+                        { key: 'plan', value: (u) => u.plan ?? '', label: t('Plan'), sortable: true, header: t('Plan'), className: 'hidden md:table-cell', cell: (u) => u.plan ?? <span className="text-muted-foreground">{t('Free')}</span> },
+                        { key: 'reseller', value: (u) => u.reseller ?? '', label: t('Reseller'), header: t('Reseller'), className: 'hidden lg:table-cell', cell: (u) => u.reseller ?? <span className="text-muted-foreground">{t('Direct')}</span> },
+                        { key: 'status', value: (u) => (u.suspended ? 'suspended' : 'active'), label: t('Status'), sortable: true, header: t('Status'), cell: (u) => <StatusBadge status={u.suspended ? 'suspended' : 'active'} /> },
+                        { key: 'joined', value: (u) => u.created_at, label: t('Joined'), sortable: true, header: t('Joined'), className: 'hidden lg:table-cell text-muted-foreground', cell: (u) => date(u.created_at) },
                         {
                             key: 'actions',
                             header: <span className="sr-only">{t('Actions')}</span>,

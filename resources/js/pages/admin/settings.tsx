@@ -1,27 +1,5 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
-import {
-    AlertTriangle,
-    CheckCircle2,
-    CreditCard,
-    Eye,
-    Globe,
-    HardDrive,
-    ImageUp,
-    KeyRound,
-    Landmark,
-    Lock,
-    Mail,
-    MessageSquare,
-    RotateCcw,
-    Send,
-    ShieldCheck,
-    Smartphone,
-    Sparkles,
-    UserPlus,
-    Wrench,
-    X,
-    XCircle,
-} from 'lucide-react';
+import { AlertTriangle, CheckCircle2, CreditCard, Eye, Globe, HardDrive, ImageUp, KeyRound, Landmark, Lock, Mail, MessageSquare, RotateCcw, Send, Settings, ShieldCheck, Smartphone, Sparkles, UserPlus, Wrench, X, XCircle } from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
 import { useRef, useState } from 'react';
 import InputError from '@/components/input-error';
@@ -119,7 +97,7 @@ export default function AdminSettings(props: Props) {
         <>
             <Head title={t('Settings')} />
             <PageBody>
-                <PageHeader title={t('Platform settings')} description={t('Stored in the database; secrets are encrypted. .env values are only used as a fallback.')} />
+                <PageHeader icon={Settings} tone="indigo" title={t('Platform settings')} description={t('Stored in the database; secrets are encrypted. .env values are only used as a fallback.')} />
                 <div className="flex flex-col gap-6 lg:flex-row">
                     <nav aria-label={t('Settings sections')} className="flex gap-1 overflow-x-auto pb-1 lg:w-56 lg:shrink-0 lg:flex-col lg:overflow-visible">
                         {TABS.map((item) => (

@@ -12,6 +12,10 @@ export type WaNumberCard = {
     hourly_cap: number | null;
     daily_cap: number | null;
     health_score: number;
+    avatar_url?: string | null;
+    health?: number;
+    sent_today?: number;
+    received_today?: number;
 };
 
 export type Linking = {

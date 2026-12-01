@@ -1,5 +1,5 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { MoreHorizontal, Plus } from 'lucide-react';
+import { MoreHorizontal, Plus, Store } from 'lucide-react';
 import { EmptyState } from '@/components/empty-state';
 import { ListToolbar } from '@/components/list-toolbar';
 import { PageBody, PageHeader } from '@/components/page-header';
@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { DataTable } from '@/components/ui/data-table';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Meter } from '@/components/ui/meter';
+import { useTableLabels } from '@/hooks/use-table-labels';
 import { useTrans } from '@/hooks/use-trans';
 import type { Paginated } from '@/types';
 
@@ -30,13 +31,14 @@ export type AdminReseller = {
 type Props = { resellers: Paginated<AdminReseller>; filters: { search: string; status: string | null }; counts: Record<string, number> };
 
 export default function AdminResellers({ resellers, filters, counts }: Props) {
+    const tableLabels = useTableLabels();
     const { t } = useTrans();
 
     return (
         <>
             <Head title={t('Resellers')} />
             <PageBody>
-                <PageHeader
+                <PageHeader icon={Store} tone="amber"
                     title={t('Resellers')}
                     description={t('White-label partners and their limits.')}
                     actions={
@@ -60,12 +62,15 @@ export default function AdminResellers({ resellers, filters, counts }: Props) {
                     ]}
                 />
                 <DataTable
+                    id="admin-resellers"
+                    exportName="resellers"
+                    labels={tableLabels.labels}
                     label={t('Resellers')}
                     rows={resellers.data}
                     empty={<EmptyState illustration="empty" title={t('No resellers yet')} />}
                     columns={[
                         {
-                            key: 'name',
+                            key: 'name', value: (r) => r.name, label: t('Reseller'), sortable: true,
                             header: t('Reseller'),
                             cell: (r) => (
                                 <div className="grid">
@@ -74,15 +79,15 @@ export default function AdminResellers({ resellers, filters, counts }: Props) {
                                 </div>
                             ),
                         },
-                        { key: 'owner', header: t('Owner'), className: 'hidden md:table-cell', cell: (r) => <UserCell name={r.owner?.name} email={r.owner?.email} /> },
+                        { key: 'owner', value: (r) => r.owner?.email ?? '', label: t('Owner'), header: t('Owner'), className: 'hidden md:table-cell', cell: (r) => <UserCell name={r.owner?.name} email={r.owner?.email} /> },
                         {
-                            key: 'customers',
+                            key: 'customers', value: (r) => r.customers, label: t('Customers'), sortable: true,
                             header: t('Customers'),
                             className: 'min-w-40',
                             cell: (r) => <Meter label={t('Customer workspaces')} used={r.customers} limit={r.max_workspaces} unlimitedLabel={t('Unlimited')} />,
                         },
-                        { key: 'numbers', header: t('Numbers limit'), className: 'hidden lg:table-cell tabular', cell: (r) => r.max_numbers ?? '∞' },
-                        { key: 'status', header: t('Status'), cell: (r) => <StatusBadge status={r.status} /> },
+                        { key: 'numbers', value: (r) => r.max_numbers ?? '', label: t('Numbers limit'), header: t('Numbers limit'), className: 'hidden lg:table-cell tabular', cell: (r) => r.max_numbers ?? '∞' },
+                        { key: 'status', value: (r) => r.status, label: t('Status'), sortable: true, header: t('Status'), cell: (r) => <StatusBadge status={r.status} /> },
                         {
                             key: 'actions',
                             header: <span className="sr-only">{t('Actions')}</span>,

@@ -1,5 +1,5 @@
 import { Head, useForm } from '@inertiajs/react';
-import { ImageUp, X } from 'lucide-react';
+import { ImageUp, Palette, X } from 'lucide-react';
 import type { FormEvent } from 'react';
 import AppLogoIcon from '@/components/app-logo-icon';
 import InputError from '@/components/input-error';
@@ -92,7 +92,7 @@ export default function ResellerBranding({ branding }: { branding: Branding }) {
         <>
             <Head title={t('Branding')} />
             <PageBody>
-                <PageHeader title={t('Branding')} description={t('How your customers see the app on your domain. Your customers never see our name.')} />
+                <PageHeader icon={Palette} tone="amber" title={t('Branding')} description={t('How your customers see the app on your domain. Your customers never see our name.')} />
                 <div className="grid gap-6 lg:grid-cols-5">
                     <Card className="lg:col-span-3">
                         <CardContent>

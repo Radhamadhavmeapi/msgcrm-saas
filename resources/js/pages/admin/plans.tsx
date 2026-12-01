@@ -148,7 +148,7 @@ export default function AdminPlans({ plans, fallback, featureList }: { plans: Pl
         <>
             <Head title={t('Plans')} />
             <PageBody>
-                <PageHeader
+                <PageHeader icon={Layers} tone="sky"
                     title={t('Plans')}
                     description={t('Workspaces without a plan get :n numbers and :m messages a month (Settings -> WhatsApp). Checkout arrives in M7.', { n: lim(fallback.max_numbers), m: lim(fallback.max_messages_month) })}
                     actions={

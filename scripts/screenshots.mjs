@@ -30,7 +30,7 @@ function logins() {
         for (const line of readFileSync(join(homedir(), '.secrets-dev'), 'utf8').split('\n')) {
             const m = line.match(/^([^#=\s]+@[^=\s]+)=(.+)$/);
             if (!m) continue;
-            const role = m[1].startsWith('admin@') ? 'super_admin' : m[1].startsWith('reseller@') ? 'reseller' : m[1].startsWith('aarav.sharma@') ? 'demo_workspace' : null;
+            const role = m[1].startsWith('admin@') ? 'super_admin' : m[1].startsWith('reseller@') ? 'reseller' : m[1].startsWith('diya.patel@') ? 'demo_workspace' : null;
             if (role) out[role] = { email: m[1], password: m[2] };
         }
     }
@@ -44,7 +44,9 @@ const browser = await chromium.launch({
 const DESKTOP = { width: 1440, height: 900 };
 const MOBILE = { width: 390, height: 844 };
 
-async function context({ theme = 'dark', viewport = DESKTOP, mobile = false } = {}) {
+const THEME = process.env.SHOT_THEME;
+
+async function context({ theme = THEME ?? 'dark', viewport = DESKTOP, mobile = false } = {}) {
     const ctx = await browser.newContext({
         viewport,
         deviceScaleFactor: mobile ? 2 : 1,
@@ -74,7 +76,8 @@ async function shot(page, name, path, { before, fullPage = false } = {}) {
     if (path) await page.goto(`${BASE}${path}`, { waitUntil: 'networkidle' });
     await page.waitForTimeout(1400); // let entry animations and count-ups finish
     if (before) await before(page);
-    await page.screenshot({ path: join(OUT, `${name}.jpg`), type: 'jpeg', quality: 82, fullPage });
+    const file = THEME && !name.endsWith('-dark') && !name.endsWith('-light') ? `${name}-${THEME}` : name;
+    await page.screenshot({ path: join(OUT, `${file}.jpg`), type: 'jpeg', quality: 82, fullPage });
     console.log('saved', name);
 }
 
@@ -89,9 +92,11 @@ if (!process.env.SHOT_ADMIN_ONLY) {
     await shot(page, '02-register-dark', '/register');
     await ctx.close();
 
-    const light = await context({ theme: 'light' });
-    await shot(await light.newPage(), '03-login-light', '/login');
-    await light.close();
+    if (!THEME) {
+        const light = await context({ theme: 'light' });
+        await shot(await light.newPage(), '03-login-light', '/login');
+        await light.close();
+    }
 
     const mobile = await context({ viewport: MOBILE, mobile: true });
     await shot(await mobile.newPage(), '04-login-mobile', '/login');
@@ -117,11 +122,13 @@ if (accounts.demo_workspace && !process.env.SHOT_ADMIN_ONLY) {
     await setLocale(page, 'en');
     await ctx.close();
 
-    const light = await context({ theme: 'light' });
-    const lp = await light.newPage();
-    await login(lp, accounts.demo_workspace);
-    await shot(lp, '17-dashboard-light', '/dashboard', { fullPage: true });
-    await light.close();
+    if (!THEME) {
+        const light = await context({ theme: 'light' });
+        const lp = await light.newPage();
+        await login(lp, accounts.demo_workspace);
+        await shot(lp, '17-dashboard-light', '/dashboard', { fullPage: true });
+        await light.close();
+    }
 
     const mobile = await context({ viewport: MOBILE, mobile: true });
     const mp = await mobile.newPage();

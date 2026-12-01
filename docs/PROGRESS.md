@@ -6,8 +6,8 @@ Legend: ✅ done & deployed · 🟡 partial · ⏳ next · ⬜ not started
 | § | Module | Status | Notes |
 |---|---|---|---|
 | 0 | Ground rules | ✅ | Dev in `/home/msgsaas/dev` (msgsaas_dev, Redis 6); live only via deploy.sh |
-| 1 | Design system v2 | ⏳ | M1.5 system in place; v2 polish next |
-| 2 | Master admin panel (M2.5) | ✅ | See below |
+| 1 | Design system v2 | ✅ | Tinted light mode, header hero + stats strip + icon tiles, DataTable (sort, column picker, saved views, CSV), Drawer, Stepper, Timeline, Kanban, number cards with WhatsApp photo + health ring + today counts + quick actions; screenshots dark+light |
+| 2 | Master admin panel (M2.5) | ✅ | Deployed bd9d11f; test number reconnected in 2 s; skbmeme009 verified |
 | 3 | Contacts CRM | ⬜ | |
 | 4 | Templates & media | ⬜ | |
 | 5 | Quick Send | ⬜ | |

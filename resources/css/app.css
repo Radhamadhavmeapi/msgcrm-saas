@@ -99,10 +99,11 @@
     --ai-from: #7c3aed;
     --ai-to: #6366f1;
 
-    --background: #f6f8fa;
+    /* Light mode is tinted (cool slate with an emerald hint), never flat white. */
+    --background: #eef3f1;
     --foreground: #0b1220;
     --surface: #ffffff;
-    --surface-2: #f1f4f7;
+    --surface-2: #e9f0ed;
     --card: #ffffff;
     --card-foreground: #0b1220;
     --popover: #ffffff;
@@ -137,7 +138,7 @@
     --chart-4: #f59e0b;
     --chart-5: #ef4444;
 
-    --sidebar: rgb(255 255 255 / 0.72);
+    --sidebar: rgb(248 252 250 / 0.75);
     --sidebar-foreground: #334155;
     --sidebar-primary: #10b981;
     --sidebar-primary-foreground: #03140d;
@@ -146,8 +147,8 @@
     --sidebar-border: rgb(15 23 42 / 0.08);
     --sidebar-ring: #10b981;
 
-    --dot-color: rgb(15 23 42 / 0.07);
-    --orb-opacity: 0.35;
+    --dot-color: rgb(15 23 42 / 0.08);
+    --orb-opacity: 0.55;
     --noise-opacity: 0.025;
     --glow: 0 0 0 1px rgb(16 185 129 / 0.25), 0 10px 40px -12px rgb(16 185 129 / 0.35);
     --glow-ai: 0 0 0 1px rgb(99 102 241 / 0.25), 0 10px 40px -12px rgb(124 58 237 / 0.35);
@@ -252,6 +253,17 @@
     ::selection {
         background: color-mix(in oklab, var(--primary) 35%, transparent);
     }
+}
+
+/* Per-module accent tiles (icon backgrounds) */
+:root {
+    --tile-emerald: #10b981;
+    --tile-violet: #8b5cf6;
+    --tile-sky: #0ea5e9;
+    --tile-amber: #f59e0b;
+    --tile-rose: #f43f5e;
+    --tile-teal: #14b8a6;
+    --tile-indigo: #6366f1;
 }
 
 @layer utilities {

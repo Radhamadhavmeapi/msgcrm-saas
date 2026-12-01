@@ -1,3 +1,4 @@
+import { ScrollText } from 'lucide-react';
 import { Head, router } from '@inertiajs/react';
 import type { AuditEntry } from '@/components/audit-list';
 import { AuditList } from '@/components/audit-list';
@@ -22,7 +23,7 @@ export default function AuditLogs({ logs, filters, actions }: Props) {
         <>
             <Head title={t('Audit log')} />
             <PageBody>
-                <PageHeader title={t('Audit log')} description={t('Every sensitive action, who did it, from where. Entries cannot be edited or deleted.')} />
+                <PageHeader icon={ScrollText} tone="violet" title={t('Audit log')} description={t('Every sensitive action, who did it, from where. Entries cannot be edited or deleted.')} />
                 <div className="flex flex-col gap-3 sm:flex-row">
                     <SearchInput value={filters.search} placeholder={t('Actor email or IP')} />
                     <Select

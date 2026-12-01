@@ -1,5 +1,5 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { Ban, Play, Plus } from 'lucide-react';
+import { Ban, Play, Plus, Users } from 'lucide-react';
 import { EmptyState } from '@/components/empty-state';
 import { ListToolbar } from '@/components/list-toolbar';
 import { PageBody, PageHeader } from '@/components/page-header';
@@ -8,6 +8,7 @@ import { StatusBadge } from '@/components/status-badge';
 import { UserCell } from '@/components/user-cell';
 import { Button } from '@/components/ui/button';
 import { DataTable } from '@/components/ui/data-table';
+import { useTableLabels } from '@/hooks/use-table-labels';
 import { useTrans } from '@/hooks/use-trans';
 import type { Paginated } from '@/types';
 
@@ -29,6 +30,7 @@ type Props = {
 };
 
 export default function Customers({ customers, filters, counts, canAdd, limit }: Props) {
+    const tableLabels = useTableLabels();
     const { t, locale } = useTrans();
     const date = (iso: string) => new Intl.DateTimeFormat(locale === 'hi' ? 'hi-IN' : 'en-IN', { dateStyle: 'medium' }).format(new Date(iso));
     const bulk = (ids: number[], action: string, clear: () => void) => router.post('/reseller/customers/bulk', { ids, action }, { preserveScroll: true, onSuccess: clear });
@@ -37,7 +39,7 @@ export default function Customers({ customers, filters, counts, canAdd, limit }:
         <>
             <Head title={t('Customers')} />
             <PageBody>
-                <PageHeader
+                <PageHeader icon={Users} tone="amber"
                     title={t('Customers')}
                     description={limit === null ? t('Workspaces of your customers.') : t('Workspaces of your customers (limit :limit).', { limit })}
                     actions={
@@ -65,6 +67,9 @@ export default function Customers({ customers, filters, counts, canAdd, limit }:
                     ]}
                 />
                 <DataTable
+                    id="reseller-customers"
+                    exportName="customers"
+                    labels={tableLabels.labels}
                     label={t('Customers')}
                     rows={customers.data}
                     selectable
@@ -91,11 +96,11 @@ export default function Customers({ customers, filters, counts, canAdd, limit }:
                         </>
                     )}
                     columns={[
-                        { key: 'name', header: t('Workspace'), cell: (c) => <span className="font-medium">{c.name}</span> },
-                        { key: 'owner', header: t('Owner'), cell: (c) => <UserCell name={c.owner?.name} email={c.owner?.email} /> },
-                        { key: 'members', header: t('Members'), className: 'hidden md:table-cell tabular', cell: (c) => c.members },
-                        { key: 'status', header: t('Status'), cell: (c) => <StatusBadge status={c.status} /> },
-                        { key: 'created', header: t('Created'), className: 'hidden md:table-cell text-muted-foreground', cell: (c) => date(c.created_at) },
+                        { key: 'name', value: (c) => c.name, label: t('Workspace'), sortable: true, header: t('Workspace'), cell: (c) => <span className="font-medium">{c.name}</span> },
+                        { key: 'owner', value: (c) => c.owner?.email ?? '', label: t('Owner'), header: t('Owner'), cell: (c) => <UserCell name={c.owner?.name} email={c.owner?.email} /> },
+                        { key: 'members', value: (c) => c.members, label: t('Members'), sortable: true, header: t('Members'), className: 'hidden md:table-cell tabular', cell: (c) => c.members },
+                        { key: 'status', value: (c) => c.status, label: t('Status'), sortable: true, header: t('Status'), cell: (c) => <StatusBadge status={c.status} /> },
+                        { key: 'created', value: (c) => c.created_at, label: t('Created'), sortable: true, header: t('Created'), className: 'hidden md:table-cell text-muted-foreground', cell: (c) => date(c.created_at) },
                         {
                             key: 'actions',
                             header: <span className="sr-only">{t('Actions')}</span>,
