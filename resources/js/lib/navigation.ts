@@ -4,6 +4,7 @@ import {
     CreditCard,
     HardDrive,
     LayoutTemplate,
+    Link2,
     LayoutDashboard,
     Megaphone,
     MessagesSquare,
@@ -34,6 +35,7 @@ export const navGroups: NavGroup[] = [
             { title: 'Campaigns', href: '/campaigns', icon: Megaphone },
             { title: 'Live Chat', href: '/live-chat', icon: MessagesSquare },
             { title: 'Groups', href: '/groups', icon: UsersRound },
+            { title: 'Links & QR', href: '/links', icon: Link2 },
         ],
     },
     {

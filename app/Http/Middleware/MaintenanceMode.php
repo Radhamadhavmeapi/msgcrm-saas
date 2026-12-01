@@ -15,7 +15,7 @@ use Symfony\Component\HttpFoundation\Response;
 class MaintenanceMode
 {
     /** Paths that stay open so admins can sign in. */
-    private const OPEN = ['login', 'logout', 'two-factor-challenge', 'forgot-password', 'reset-password*', 'locale', 'up', 'internal/*'];
+    private const OPEN = ['login', 'logout', 'two-factor-challenge', 'forgot-password', 'reset-password*', 'locale', 'up', 'internal/*', 'c/*', 'w/*'];
 
     public function handle(Request $request, Closure $next): Response
     {

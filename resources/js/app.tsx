@@ -23,6 +23,8 @@ void createInertiaApp({
     title: (title) => (title ? `${title} - ${appName}` : appName),
     layout: (name) => {
         switch (true) {
+            case name.startsWith('public/'):
+                return undefined; // standalone public pages (chat forms)
             case name.startsWith('auth/'):
             case name.startsWith('workspaces/'):
             case name.startsWith('invitations/'):

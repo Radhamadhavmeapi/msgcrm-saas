@@ -12,6 +12,7 @@ use App\Http\Controllers\App\DashboardController;
 use App\Http\Controllers\App\Groups\GroupController;
 use App\Http\Controllers\App\Library\MediaController;
 use App\Http\Controllers\App\Library\TemplateController;
+use App\Http\Controllers\App\Links\LinkController;
 use App\Http\Controllers\App\Messaging\CampaignController;
 use App\Http\Controllers\App\Messaging\InboxController;
 use App\Http\Controllers\App\Messaging\QuickSendController;
@@ -21,6 +22,7 @@ use App\Http\Controllers\App\NumberToolsController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\PublicLinkController;
 use App\Http\Controllers\Settings\MemberController;
 use App\Http\Controllers\Settings\WorkspaceSettingsController;
 use App\Http\Controllers\WorkspaceController;
@@ -32,6 +34,12 @@ Route::post('locale', [LocaleController::class, 'update'])->name('locale.update'
 
 // Invitation links work for guests too (they log in or sign up, then come back).
 Route::get('invitations/{token}', [InvitationController::class, 'show'])->name('invitations.show');
+
+// Public click-to-chat, widget script and chat forms (work order §13): no login.
+Route::get('c/{slug}', [PublicLinkController::class, 'redirect'])->where('slug', '[a-z0-9-]{3,40}')->middleware('throttle:120,1')->name('public.link');
+Route::get('w/{key}.js', [PublicLinkController::class, 'widget'])->where('key', '[a-z0-9]{20}')->middleware('throttle:300,1')->name('public.widget');
+Route::get('f/{slug}', [PublicLinkController::class, 'form'])->where('slug', '[a-z0-9-]{3,40}')->name('public.form');
+Route::post('f/{slug}', [PublicLinkController::class, 'submit'])->where('slug', '[a-z0-9-]{3,40}')->middleware('throttle:10,1')->name('public.form.submit');
 
 // Engine media download: signed, expiring URL; no session (work order §4).
 Route::get('internal/media/{media}', [MediaController::class, 'engine'])->whereNumber('media')->middleware(['signed', 'throttle:120,1'])->name('media.engine');
@@ -218,6 +226,18 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('groups/{group}/invite-reset', [GroupController::class, 'resetInvite'])->whereNumber('group')->name('groups.invite-reset');
         Route::post('group-posts', [GroupController::class, 'storePost'])->name('group-posts.store');
         Route::post('group-posts/{post}/cancel', [GroupController::class, 'cancelPost'])->whereNumber('post')->name('group-posts.cancel');
+
+        // Links, QR & widgets (work order §13)
+        Route::get('links/{tab?}', [LinkController::class, 'index'])->whereIn('tab', ['links', 'qr', 'widgets', 'forms'])->name('links');
+        Route::post('chat-links', [LinkController::class, 'saveLink'])->name('chat-links.store');
+        Route::put('chat-links/{link}', [LinkController::class, 'saveLink'])->whereNumber('link')->name('chat-links.update');
+        Route::delete('chat-links/{link}', [LinkController::class, 'destroyLink'])->whereNumber('link')->name('chat-links.destroy');
+        Route::post('chat-widgets', [LinkController::class, 'saveWidget'])->name('chat-widgets.store');
+        Route::put('chat-widgets/{widget}', [LinkController::class, 'saveWidget'])->whereNumber('widget')->name('chat-widgets.update');
+        Route::delete('chat-widgets/{widget}', [LinkController::class, 'destroyWidget'])->whereNumber('widget')->name('chat-widgets.destroy');
+        Route::post('chat-forms', [LinkController::class, 'saveForm'])->name('chat-forms.store');
+        Route::put('chat-forms/{form}', [LinkController::class, 'saveForm'])->whereNumber('form')->name('chat-forms.update');
+        Route::delete('chat-forms/{form}', [LinkController::class, 'destroyForm'])->whereNumber('form')->name('chat-forms.destroy');
 
         Route::get('{module}', [ModuleController::class, 'show'])
             ->whereIn('module', array_keys(ModuleController::MODULES))
