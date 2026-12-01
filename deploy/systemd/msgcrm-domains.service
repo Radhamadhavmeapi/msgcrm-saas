@@ -1,0 +1,6 @@
+[Unit]
+Description=MsgCRM reseller domains: SSL certificates and nginx blocks
+
+[Service]
+Type=oneshot
+ExecStart=/home/msgsaas/app/scripts/provision-domains.sh

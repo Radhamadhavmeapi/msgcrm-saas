@@ -13,11 +13,11 @@ class Payment extends Model
 
     public const METHODS = ['razorpay', 'upi', 'bank', 'manual', 'wallet'];
 
-    protected $fillable = ['workspace_id', 'reseller_id', 'user_id', 'purpose', 'plan_id', 'interval', 'addons', 'coupon_id', 'subtotal', 'discount', 'tax', 'total', 'currency', 'method', 'status', 'reference', 'gateway_order_id', 'proof_path', 'notes', 'reviewed_by', 'reviewed_at', 'reject_reason'];
+    protected $fillable = ['workspace_id', 'reseller_id', 'collected_by_reseller', 'user_id', 'purpose', 'plan_id', 'interval', 'addons', 'coupon_id', 'subtotal', 'discount', 'tax', 'total', 'currency', 'method', 'status', 'reference', 'gateway_order_id', 'proof_path', 'notes', 'reviewed_by', 'reviewed_at', 'reject_reason'];
 
     protected function casts(): array
     {
-        return ['addons' => 'array', 'subtotal' => 'decimal:2', 'discount' => 'decimal:2', 'tax' => 'decimal:2', 'total' => 'decimal:2', 'reviewed_at' => 'datetime'];
+        return ['collected_by_reseller' => 'boolean', 'addons' => 'array', 'subtotal' => 'decimal:2', 'discount' => 'decimal:2', 'tax' => 'decimal:2', 'total' => 'decimal:2', 'reviewed_at' => 'datetime'];
     }
 
     public function plan(): BelongsTo

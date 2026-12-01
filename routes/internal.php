@@ -25,4 +25,4 @@ Route::post('hooks/in/{token}', IntegrationHookController::class)
     ->name('hooks.integrations');
 
 // Razorpay payment webhooks (work order §16).
-Route::post('hooks/razorpay', RazorpayWebhookController::class)->middleware('throttle:120,1')->name('hooks.razorpay');
+Route::post('hooks/razorpay/{reseller?}', RazorpayWebhookController::class)->where('reseller', '[a-z0-9-]{2,40}')->middleware('throttle:120,1')->name('hooks.razorpay');

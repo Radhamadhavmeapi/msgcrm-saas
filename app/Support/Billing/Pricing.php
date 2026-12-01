@@ -75,9 +75,10 @@ class Pricing
         }
 
         $taxable = round($subtotal - $discount, 2);
-        $rate = $purpose === 'wallet' ? 0.0 : (float) (Settings::get('billing.gst_rate') ?? 18);
+        $cfg = PaymentConfig::for($ws);
+        $rate = $purpose === 'wallet' ? 0.0 : (float) ($cfg->seller['gst_rate'] ?? Settings::get('billing.gst_rate') ?? 18);
         $tax = round($taxable * $rate / 100, 2);
-        $intra = self::intraState($ws);
+        $intra = self::intraState($ws, $cfg);
         $cgst = $intra ? round($tax / 2, 2) : 0.0;
         $sgst = $intra ? round($tax - $cgst, 2) : 0.0;
 
@@ -99,9 +100,9 @@ class Pricing
     }
 
     /** Same state as the seller (or buyer state unknown) means CGST + SGST; otherwise IGST. */
-    public static function intraState(Workspace $ws): bool
+    public static function intraState(Workspace $ws, ?PaymentConfig $cfg = null): bool
     {
-        $seller = (string) Settings::get('billing.state_code');
+        $seller = (string) (($cfg ?? PaymentConfig::for($ws))->seller['state_code'] ?? '');
         $buyer = (string) ($ws->billing_profile['state_code'] ?? '');
 
         return $buyer === '' || $seller === '' || $buyer === $seller;

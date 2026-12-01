@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Internal;
 
 use App\Http\Controllers\Controller;
 use App\Models\Payment;
+use App\Models\Reseller;
 use App\Support\Billing\Billing;
+use App\Support\Billing\PaymentConfig;
 use App\Support\Billing\Razorpay;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -12,9 +14,15 @@ use Illuminate\Http\Request;
 /** POST /hooks/razorpay: payment.captured / order.paid approve the matching payment (idempotent). */
 class RazorpayWebhookController extends Controller
 {
-    public function __invoke(Request $request): JsonResponse
+    public function __invoke(Request $request, ?string $reseller = null): JsonResponse
     {
-        if (! Razorpay::webhookSignatureOk($request->getContent(), (string) $request->header('X-Razorpay-Signature'))) {
+        $r = $reseller ? Reseller::where('slug', $reseller)->first() : null;
+        if ($reseller && ! $r) {
+            return response()->json(['error' => 'not_found'], 404);
+        }
+        $cfg = $r ? PaymentConfig::forReseller($r) : PaymentConfig::platform();
+
+        if (! Razorpay::webhookSignatureOk($cfg, $request->getContent(), (string) $request->header('X-Razorpay-Signature'))) {
             return response()->json(['error' => 'invalid_signature'], 401);
         }
 
@@ -26,7 +34,9 @@ class RazorpayWebhookController extends Controller
             return response()->json(['ok' => true, 'ignored' => true]);
         }
 
-        $p = Payment::withoutGlobalScopes()->where('gateway_order_id', $orderId)->first();
+        // Each collector's webhook can only settle its own orders.
+        $p = Payment::withoutGlobalScopes()->where('gateway_order_id', $orderId)
+            ->when($r, fn ($q) => $q->where('collected_by_reseller', true)->where('reseller_id', $r->id), fn ($q) => $q->where('collected_by_reseller', false))->first();
         if (! $p) {
             return response()->json(['ok' => true, 'ignored' => 'unknown_order']);
         }

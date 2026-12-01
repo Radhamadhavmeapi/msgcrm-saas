@@ -89,6 +89,11 @@ export default function Domains({ domains, cnameTarget, fallbackHost }: { domain
                                         <StatusBadge status={d.ssl_status} />
                                     </CardDescription>
                                 </div>
+                                {d.ssl_status !== 'active' && (
+                                    <Button variant="outline" size="sm" onClick={() => router.post(`/reseller/domains/${d.id}/verify`, {}, { preserveScroll: true })}>
+                                        {t('Check now')}
+                                    </Button>
+                                )}
                                 <Button
                                     variant="ghost"
                                     size="icon"
@@ -113,7 +118,10 @@ export default function Domains({ domains, cnameTarget, fallbackHost }: { domain
                                         </div>
                                     </>
                                 )}
+                                {d.verified && d.ssl_status === 'issuing' && <p className="text-sm text-muted-foreground">{t('Verified. The SSL certificate is being issued; your domain goes live when SSL shows active.')}</p>}
+                                {d.verified && d.ssl_status === 'active' && <p className="text-sm text-muted-foreground">{t('Live at https://:domain', { domain: d.domain })}</p>}
                                 {d.last_error && <p className="mt-3 text-sm text-destructive">{d.last_error}</p>}
+                                {!d.verified && <p className="mt-2 text-xs text-muted-foreground">{t('We check automatically every 10 minutes. DNS changes can take up to an hour.')}</p>}
                             </CardContent>
                         </Card>
                     ))

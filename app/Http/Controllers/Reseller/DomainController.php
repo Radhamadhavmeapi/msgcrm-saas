@@ -7,6 +7,7 @@ use App\Models\Reseller;
 use App\Models\ResellerDomain;
 use App\Support\Audit;
 use App\Support\Branding\BrandResolver;
+use App\Support\Branding\DomainVerifier;
 use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -16,7 +17,8 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Custom domains: data model and UI. DNS verification + SSL issuing run in M7.
+ * Custom domains: add, DNS verification (TXT ownership + CNAME/A routing), SSL status. Certificates
+ * and nginx server blocks are issued by scripts/provision-domains.sh (root) for verified domains.
  */
 class DomainController extends Controller
 {
@@ -31,6 +33,7 @@ class DomainController extends Controller
                 'txt_name' => $d->txtRecordName(),
                 'txt_value' => $d->verification_token,
                 'last_error' => $d->last_error,
+                'last_checked_at' => $d->last_checked_at?->toIso8601String(),
                 'created_at' => $d->created_at->toIso8601String(),
             ]),
             'cnameTarget' => config('msgsaas.custom_domain_cname_target'),
@@ -66,6 +69,15 @@ class DomainController extends Controller
         Audit::log('reseller.domain_added', $domain, ['domain' => $domain->domain], resellerId: $reseller->id);
 
         $this->toast(__('Domain added. Add the DNS records below to verify it.'));
+
+        return back();
+    }
+
+    public function verify(Reseller $reseller, DomainVerifier $verifier, int $domain): RedirectResponse
+    {
+        $row = $reseller->domains()->findOrFail($domain);
+        $ok = $verifier->check($row);
+        $this->toast($ok ? __('Domain verified. SSL is being set up; this can take a few minutes.') : ($row->last_error ?? __('Not verified yet.')), $ok ? 'success' : 'error');
 
         return back();
     }

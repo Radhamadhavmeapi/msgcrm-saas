@@ -11,7 +11,7 @@ use App\Models\Wallet;
 use App\Models\Workspace;
 use App\Notifications\BillingNotification;
 use App\Support\Audit;
-use App\Support\Settings\Settings;
+use App\Support\Branding\BrandContext;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Throwable;
@@ -23,7 +23,7 @@ class Billing
     public static function create(Workspace $ws, ?User $user, array $quote, string $method, array $extra = []): Payment
     {
         return Payment::withoutGlobalScopes()->create([
-            'workspace_id' => $ws->id, 'reseller_id' => $ws->reseller_id, 'user_id' => $user?->id,
+            'workspace_id' => $ws->id, 'reseller_id' => $ws->reseller_id, 'collected_by_reseller' => $method !== 'wallet' && $method !== 'manual' ? PaymentConfig::for($ws)->byReseller() : (bool) ($extra['collected_by_reseller'] ?? false), 'user_id' => $user?->id,
             'purpose' => $quote['purpose'], 'plan_id' => $quote['plan_id'], 'interval' => $quote['interval'], 'addons' => $quote['addons'],
             'coupon_id' => $quote['coupon_id'], 'subtotal' => $quote['subtotal'], 'discount' => $quote['discount'], 'tax' => $quote['tax'],
             'total' => $quote['total'], 'currency' => 'INR', 'method' => $method, 'status' => 'pending', ...$extra,
@@ -116,22 +116,19 @@ class Billing
 
     private static function invoice(Workspace $ws, Payment $p): Invoice
     {
+        $cfg = $p->collected_by_reseller ? PaymentConfig::for($ws) : PaymentConfig::platform();
         $year = now()->format('Y');
-        $prefix = (string) (Settings::get('billing.invoice_prefix') ?: 'INV-');
+        $prefix = (string) ($cfg->seller['invoice_prefix'] ?: 'INV-');
         $seq = Invoice::withoutGlobalScopes()->where('number', 'like', $prefix.$year.'-%')->lockForUpdate()->count() + 1;
         $profile = $ws->billing_profile ?? [];
         $quote = ['lines' => [['label' => $p->describe(), 'amount' => (float) $p->subtotal]]];
-        $intra = (float) $p->tax > 0 && Pricing::intraState($ws);
+        $intra = (float) $p->tax > 0 && Pricing::intraState($ws, $cfg);
         $cgst = $intra ? round((float) $p->tax / 2, 2) : 0;
 
         return Invoice::withoutGlobalScopes()->create([
             'workspace_id' => $ws->id, 'reseller_id' => $ws->reseller_id, 'payment_id' => $p->id,
             'number' => $prefix.$year.'-'.str_pad((string) $seq, 5, '0', STR_PAD_LEFT),
-            'seller' => [
-                'name' => Settings::get('billing.company_name') ?: Settings::get('general.platform_name'),
-                'gstin' => Settings::get('billing.gstin'), 'state_code' => Settings::get('billing.state_code'),
-                'address' => Settings::get('billing.address'), 'email' => Settings::get('general.support_email'),
-            ],
+            'seller' => collect($cfg->seller)->except(['invoice_prefix', 'gst_rate'])->all(),
             'buyer' => [
                 'name' => $profile['legal_name'] ?? $ws->name, 'gstin' => $profile['gstin'] ?? null, 'state_code' => $profile['state_code'] ?? null,
                 'address' => $profile['address'] ?? null, 'email' => $profile['email'] ?? $ws->owner?->email,
@@ -150,7 +147,8 @@ class Billing
             return;
         }
         try {
-            $ws->owner->notify(new BillingNotification($template, $vars));
+            // Reseller customers get the reseller's brand (name, support email, domain).
+            BrandContext::forWorkspace($ws, fn () => $ws->owner->notify(new BillingNotification($template, $vars)));
         } catch (Throwable $e) {
             report($e); // mail not configured yet must not break billing
         }

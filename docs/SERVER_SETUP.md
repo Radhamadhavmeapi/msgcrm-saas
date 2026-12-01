@@ -144,8 +144,14 @@ Notes:
 - Certificates: `/www/server/panel/vhost/cert/<domain>/` (both valid until 2027-03-01, auto-renewed).
 - On a plain server use certbot: `certbot certonly --webroot -w /var/www/acme -d login.msgcrm.in -d loginapi.msgcrm.in`
   and point the ACME location and `ssl_certificate*` paths accordingly.
-- Reseller custom domains (M7) will get generated server blocks from a template; only verified
-  domains are answered by the app (unknown hosts get 404 from `ResolveBrand`).
+- Reseller custom domains: the app verifies DNS (TXT `_msgcrm-verify.<domain>` + CNAME/A to the platform)
+  every 10 minutes and marks the domain `issuing`. `scripts/provision-domains.sh` (root) then writes
+  `reseller-<domain>.conf` from `deploy/nginx/reseller-domain.conf.tpl`, gets a Let's Encrypt
+  certificate with certbot (webroot `/var/www/acme`), runs `nginx -t` before every reload, removes its
+  own file on any failure, and reports back (`domains:mark`). It never edits other vhosts.
+  Enable once: `apt install certbot && cp deploy/systemd/msgcrm-domains.* /etc/systemd/system/ &&
+  systemctl enable --now msgcrm-domains.timer`. Preview without changes: `DRY_RUN=1 scripts/provision-domains.sh`.
+  Only verified domains are answered by the app (unknown hosts get 404 from `ResolveBrand`).
 
 ## 8. Application
 

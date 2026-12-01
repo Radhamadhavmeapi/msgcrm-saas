@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Reseller;
 
 use App\Concerns\PasswordValidationRules;
 use App\Http\Controllers\Controller;
+use App\Models\Plan;
 use App\Models\Reseller;
 use App\Models\User;
 use App\Models\Workspace;
@@ -31,7 +32,7 @@ class CustomerController extends Controller
         $status = $request->query('status');
 
         $customers = $reseller->workspaces()
-            ->with('owner:id,name,email')
+            ->with('owner:id,name,email', 'plan:id,name')
             ->withCount('users')
             ->when($search !== '', fn ($q) => $q->where(fn ($q) => $q
                 ->where('name', 'like', "%{$search}%")
@@ -46,6 +47,9 @@ class CustomerController extends Controller
                 'owner' => $w->owner?->only(['name', 'email']),
                 'members' => $w->users_count,
                 'status' => $w->status,
+                'plan' => $w->plan?->only(['id', 'name']),
+                'plan_expires_at' => $w->plan_expires_at?->toDateString(),
+                'billing_state' => $w->billingState(),
                 'created_at' => $w->created_at->toIso8601String(),
             ]);
 
@@ -59,6 +63,7 @@ class CustomerController extends Controller
             ],
             'canAdd' => $reseller->canAddWorkspace(),
             'limit' => $reseller->max_workspaces,
+            'plans' => Plan::where('reseller_id', $reseller->id)->orderBy('sort')->get(['id', 'name']),
         ]);
     }
 
@@ -112,6 +117,26 @@ class CustomerController extends Controller
             : __('Customer created.'));
 
         return redirect()->route('reseller.customers.index');
+    }
+
+    /** Put a customer on one of the reseller's plans (or none) with an expiry date. */
+    public function updatePlan(Request $request, Reseller $reseller, int $customer): RedirectResponse
+    {
+        $workspace = $reseller->workspaces()->findOrFail($customer);
+        $data = $request->validate([
+            'plan_id' => ['nullable', 'integer', Rule::exists('plans', 'id')->where('reseller_id', $reseller->id)],
+            'plan_expires_at' => ['nullable', 'date', 'after:today'],
+        ]);
+        $before = ['plan_id' => $workspace->plan_id, 'plan_expires_at' => $workspace->plan_expires_at?->toDateString()];
+        $workspace->forceFill([
+            'plan_id' => $data['plan_id'] ?? null,
+            'plan_expires_at' => ! empty($data['plan_expires_at']) ? now()->parse($data['plan_expires_at'])->endOfDay() : null,
+            'renewal_stage' => null,
+        ])->save();
+        Audit::log('reseller.customer_plan_changed', $workspace, ['before' => $before, 'after' => $data], workspaceId: $workspace->id, resellerId: $reseller->id);
+        $this->toast(__('Plan updated.'));
+
+        return back();
     }
 
     public function suspend(Reseller $reseller, int $customer): RedirectResponse

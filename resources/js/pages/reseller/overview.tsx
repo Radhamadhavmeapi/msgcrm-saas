@@ -1,5 +1,6 @@
 import { Head, Link } from '@inertiajs/react';
-import { Ban, Building2, CheckCircle2, Globe, Store } from 'lucide-react';
+import { Ban, Building2, CheckCircle2, Globe, IndianRupee, MessageSquare, Smartphone, Store, TimerReset } from 'lucide-react';
+import { Meter } from '@/components/ui/meter';
 import { PageBody, PageHeader } from '@/components/page-header';
 import { StatCard } from '@/components/stat-card';
 import { Button } from '@/components/ui/button';
@@ -16,9 +17,11 @@ type Props = {
         credits: string;
     };
     stats: { customers: number; active: number; suspended: number; domains: number };
+    revenue: { month: number; to_review: number; months: { month: string; total: number }[] };
+    usage: { messages: number; numbers: number; expiring: number; paused: number };
 };
 
-export default function ResellerOverview({ reseller, stats }: Props) {
+export default function ResellerOverview({ reseller, stats, revenue, usage }: Props) {
     const { t, locale } = useTrans();
     const nf = new Intl.NumberFormat(locale === 'hi' ? 'hi-IN' : 'en-IN');
     const limit = (v: number | null) => (v === null ? t('Unlimited') : nf.format(v));
@@ -41,6 +44,59 @@ export default function ResellerOverview({ reseller, stats }: Props) {
                     <StatCard label={t('Active')} value={stats.active} format={(n: number) => nf.format(Math.round(n))} icon={CheckCircle2} />
                     <StatCard label={t('Suspended')} value={stats.suspended} format={(n: number) => nf.format(Math.round(n))} icon={Ban} />
                     <StatCard label={t('Domains')} value={stats.domains} format={(n: number) => nf.format(Math.round(n))} icon={Globe} />
+                </div>
+                <div className="grid gap-4 lg:grid-cols-2">
+                    <Card>
+                        <CardHeader>
+                            <CardTitle className="flex items-center gap-2">
+                                <IndianRupee className="size-4" />
+                                {t('Revenue')}
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent className="grid gap-3">
+                            <p className="text-2xl font-bold tabular">₹{nf.format(Math.round(revenue.month))}</p>
+                            <p className="text-xs text-muted-foreground">
+                                {t('This month, from payments you collected.')}{' '}
+                                {revenue.to_review > 0 && (
+                                    <Link href="/reseller/payments" className="text-brand underline">
+                                        {t(':n to review', { n: revenue.to_review })}
+                                    </Link>
+                                )}
+                            </p>
+                            <div className="flex h-24 items-end gap-2" role="img" aria-label={t('Revenue for the last 6 months')}>
+                                {revenue.months.map((m) => {
+                                    const max = Math.max(1, ...revenue.months.map((x) => x.total));
+                                    return (
+                                        <div key={m.month} className="flex flex-1 flex-col items-center gap-1">
+                                            <div className="w-full rounded-t-md bg-brand-gradient" style={{ height: `${Math.max(2, (m.total / max) * 72)}px` }} title={`₹${nf.format(Math.round(m.total))}`} />
+                                            <span className="text-[10px] text-muted-foreground">{m.month}</span>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        </CardContent>
+                    </Card>
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>{t('Usage across customers')}</CardTitle>
+                        </CardHeader>
+                        <CardContent className="grid gap-4">
+                            <Meter label={t('Messages this month')} used={usage.messages} limit={reseller.monthly_message_pool} unlimitedLabel={t('Unlimited')} />
+                            <Meter label={t('WhatsApp numbers')} used={usage.numbers} limit={reseller.max_numbers} unlimitedLabel={t('Unlimited')} />
+                            <dl className="grid grid-cols-2 gap-2 text-sm">
+                                <div className="flex items-center gap-2">
+                                    <TimerReset className="size-4 text-warning" />
+                                    <dt className="text-muted-foreground">{t('Expiring in 7 days')}</dt>
+                                    <dd className="ml-auto font-semibold">{usage.expiring}</dd>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                    <Ban className="size-4 text-destructive-foreground" />
+                                    <dt className="text-muted-foreground">{t('Sending paused')}</dt>
+                                    <dd className="ml-auto font-semibold">{usage.paused}</dd>
+                                </div>
+                            </dl>
+                        </CardContent>
+                    </Card>
                 </div>
                 <Card>
                     <CardHeader>

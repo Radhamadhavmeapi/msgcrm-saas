@@ -10,6 +10,7 @@ use App\Support\Audit;
 use App\Support\Billing\Billing;
 use App\Support\Billing\BillingException;
 use App\Support\Billing\InvoicePdf;
+use App\Support\Billing\PaymentConfig;
 use App\Support\Billing\Pricing;
 use App\Support\Billing\Razorpay;
 use App\Support\Settings\Settings;
@@ -40,12 +41,7 @@ class BillingController extends Controller
             'plans' => Pricing::plans($ws)->map(fn ($p) => $p->only(['id', 'name', 'price', 'price_yearly', 'max_numbers', 'max_messages_month', 'max_contacts', 'max_storage_mb', 'max_agents', 'max_flows', 'features'])),
             'wallet' => ['balance' => (float) $wallet->balance, 'transactions' => $wallet->transactions()->latest('id')->limit(20)->get(['id', 'type', 'amount', 'balance_after', 'description', 'created_at'])],
             'payments' => Payment::with('plan:id,name')->latest('id')->limit(30)->get()->map(fn (Payment $p) => [...$p->only(['id', 'purpose', 'total', 'method', 'status', 'reference', 'reject_reason', 'created_at']), 'label' => $p->describe(), 'invoice_id' => $p->invoice?->id]),
-            'methods' => [
-                'razorpay' => Razorpay::enabled() ? ['key_id' => Settings::get('payments.razorpay.key_id')] : null,
-                'upi' => Settings::get('payments.upi.enabled') && Settings::get('payments.upi.vpa') ? ['vpa' => Settings::get('payments.upi.vpa'), 'payee' => Settings::get('payments.upi.payee_name') ?: Settings::get('general.platform_name')] : null,
-                'bank' => Settings::get('payments.bank.enabled') && Settings::get('payments.bank.ifsc') ? ['account_name' => Settings::get('payments.bank.account_name'), 'account_number' => Settings::get('payments.bank.account_number'), 'ifsc' => Settings::get('payments.bank.ifsc'), 'bank_name' => Settings::get('payments.bank.bank_name'), 'branch' => Settings::get('payments.bank.branch')] : null,
-                'manual' => Settings::get('payments.manual.enabled') ? ['instructions' => Settings::get('payments.manual.instructions')] : null,
-            ],
+            'methods' => PaymentConfig::for($ws)->public(),
             'addonPrices' => ['number' => (int) Settings::get('billing.addon_number_price'), 'messages' => (int) Settings::get('billing.addon_messages_price')],
             'walletMin' => (int) (Settings::get('billing.wallet_min_topup') ?: 100),
             'gstRate' => (int) (Settings::get('billing.gst_rate') ?? 18),
@@ -80,17 +76,18 @@ class BillingController extends Controller
 
                 return response()->json(['payment_id' => $p->id, 'status' => $p->status]);
             }
+            $cfg = PaymentConfig::for($ws);
             if ($method === 'razorpay') {
-                abort_unless(Razorpay::enabled(), 422, __('Razorpay is not enabled.'));
+                abort_unless($cfg->enabled('razorpay'), 422, __('Razorpay is not enabled.'));
                 $p = Billing::create($ws, $request->user(), $quote, 'razorpay');
-                $order = Razorpay::createOrder((float) $p->total, 'pay_'.$p->id);
+                $order = Razorpay::createOrder($cfg, (float) $p->total, 'pay_'.$p->id);
                 $p->forceFill(['gateway_order_id' => $order['id']])->save();
 
-                return response()->json(['payment_id' => $p->id, 'order_id' => $order['id'], 'amount' => (int) round((float) $p->total * 100), 'key_id' => Settings::get('payments.razorpay.key_id'), 'name' => Settings::get('general.platform_name'), 'description' => $p->describe(), 'prefill' => ['email' => $request->user()->email, 'name' => $request->user()->name]]);
+                return response()->json(['payment_id' => $p->id, 'order_id' => $order['id'], 'amount' => (int) round((float) $p->total * 100), 'key_id' => $cfg->get('razorpay', 'key_id'), 'name' => $cfg->seller['name'] ?? '', 'description' => $p->describe(), 'prefill' => ['email' => $request->user()->email, 'name' => $request->user()->name]]);
             }
-            abort_unless(Settings::get("payments.{$method}.enabled"), 422, __('This payment method is not enabled.'));
+            abort_unless($cfg->enabled($method), 422, __('This payment method is not enabled.'));
             $p = Billing::create($ws, $request->user(), $quote, $method);
-            $upi = $method === 'upi' ? 'upi://pay?'.http_build_query(['pa' => Settings::get('payments.upi.vpa'), 'pn' => Settings::get('payments.upi.payee_name') ?: Settings::get('general.platform_name'), 'am' => number_format((float) $p->total, 2, '.', ''), 'cu' => 'INR', 'tn' => 'Payment '.$p->id], '', '&', PHP_QUERY_RFC3986) : null;
+            $upi = $method === 'upi' ? 'upi://pay?'.http_build_query(['pa' => $cfg->get('upi', 'vpa'), 'pn' => $cfg->get('upi', 'payee') ?: ($cfg->seller['name'] ?? ''), 'am' => number_format((float) $p->total, 2, '.', ''), 'cu' => 'INR', 'tn' => 'Payment '.$p->id], '', '&', PHP_QUERY_RFC3986) : null;
             Audit::log('billing.payment_started', $p, ['method' => $method, 'total' => (string) $p->total]);
 
             return response()->json(['payment_id' => $p->id, 'total' => (float) $p->total, 'upi_url' => $upi]);
@@ -106,7 +103,8 @@ class BillingController extends Controller
         $p = Payment::where('method', 'razorpay')->findOrFail($payment);
         $data = $request->validate(['razorpay_payment_id' => ['required', 'string', 'max:64'], 'razorpay_order_id' => ['required', 'string', 'max:64'], 'razorpay_signature' => ['required', 'string', 'max:128']]);
 
-        if ($data['razorpay_order_id'] !== $p->gateway_order_id || ! Razorpay::checkoutSignatureOk($data['razorpay_order_id'], $data['razorpay_payment_id'], $data['razorpay_signature'])) {
+        $cfg = $p->collected_by_reseller ? PaymentConfig::for($current->get()) : PaymentConfig::platform();
+        if ($data['razorpay_order_id'] !== $p->gateway_order_id || ! Razorpay::checkoutSignatureOk($cfg, $data['razorpay_order_id'], $data['razorpay_payment_id'], $data['razorpay_signature'])) {
             return response()->json(['message' => __('We could not verify this payment. If money was debited it will be confirmed automatically.')], 422);
         }
         Billing::approve($p, null, $data['razorpay_payment_id']);

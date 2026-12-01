@@ -30,12 +30,16 @@ class Reseller extends Model
 
     protected $fillable = [
         'owner_user_id', 'name', 'slug', 'status',
-        'max_workspaces', 'max_numbers', 'monthly_message_pool', 'credits',
+        'max_workspaces', 'max_numbers', 'monthly_message_pool', 'credits', 'payment_settings', 'invoice_profile',
     ];
+
+    protected $hidden = ['payment_settings'];
 
     protected function casts(): array
     {
         return [
+            'payment_settings' => 'encrypted:array',
+            'invoice_profile' => 'array',
             'max_workspaces' => 'integer',
             'max_numbers' => 'integer',
             'monthly_message_pool' => 'integer',

@@ -14,3 +14,4 @@ Schedule::command('automation:run')->everyMinute()->withoutOverlapping();
 Schedule::command('flows:expire')->everyFiveMinutes()->withoutOverlapping();
 
 Schedule::command('billing:renewals')->dailyAt('10:00')->withoutOverlapping();
+Schedule::command('domains:verify')->everyTenMinutes()->withoutOverlapping();
