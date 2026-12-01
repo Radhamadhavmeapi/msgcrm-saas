@@ -28,6 +28,7 @@ class CustomerController extends Controller
     public function index(Request $request, Reseller $reseller): Response
     {
         $search = trim((string) $request->query('search'));
+        $status = $request->query('status');
 
         $customers = $reseller->workspaces()
             ->with('owner:id,name,email')
@@ -35,6 +36,7 @@ class CustomerController extends Controller
             ->when($search !== '', fn ($q) => $q->where(fn ($q) => $q
                 ->where('name', 'like', "%{$search}%")
                 ->orWhereHas('owner', fn ($o) => $o->where('email', 'like', "%{$search}%")->orWhere('name', 'like', "%{$search}%"))))
+            ->when(in_array($status, [Workspace::STATUS_ACTIVE, Workspace::STATUS_SUSPENDED], true), fn ($q) => $q->where('status', $status))
             ->latest()
             ->paginate(20)
             ->withQueryString()
@@ -49,7 +51,12 @@ class CustomerController extends Controller
 
         return Inertia::render('reseller/customers/index', [
             'customers' => $customers,
-            'filters' => ['search' => $search],
+            'filters' => ['search' => $search, 'status' => $status],
+            'counts' => [
+                'all' => $reseller->workspaces()->count(),
+                'active' => $reseller->workspaces()->where('status', Workspace::STATUS_ACTIVE)->count(),
+                'suspended' => $reseller->workspaces()->where('status', Workspace::STATUS_SUSPENDED)->count(),
+            ],
             'canAdd' => $reseller->canAddWorkspace(),
             'limit' => $reseller->max_workspaces,
         ]);
@@ -125,6 +132,29 @@ class CustomerController extends Controller
         Audit::log('reseller.customer_activated', $workspace, ['name' => $workspace->name], workspaceId: $workspace->id, resellerId: $reseller->id);
 
         $this->toast(__('Customer reactivated.'));
+
+        return back();
+    }
+
+    public function bulk(Request $request, Reseller $reseller): RedirectResponse
+    {
+        $data = $request->validate([
+            'ids' => ['required', 'array', 'max:200'],
+            'ids.*' => ['integer'],
+            'action' => ['required', 'in:suspend,activate'],
+        ]);
+        $status = $data['action'] === 'suspend' ? Workspace::STATUS_SUSPENDED : Workspace::STATUS_ACTIVE;
+
+        // Scoped to this reseller: other resellers' ids are silently ignored.
+        $count = 0;
+        $reseller->workspaces()->whereIn('id', $data['ids'])->where('status', '!=', $status)->get()
+            ->each(function (Workspace $workspace) use ($status, $reseller, &$count) {
+                $workspace->update(['status' => $status]);
+                Audit::log($status === Workspace::STATUS_SUSPENDED ? 'reseller.customer_suspended' : 'reseller.customer_activated', $workspace, ['name' => $workspace->name, 'bulk' => true], workspaceId: $workspace->id, resellerId: $reseller->id);
+                $count++;
+            });
+
+        $this->toast(trans_choice(':count customer updated.|:count customers updated.', $count, ['count' => $count]));
 
         return back();
     }

@@ -37,7 +37,33 @@ class WorkspaceController extends Controller
                     'created_at' => $w->created_at->toIso8601String(),
                 ]),
             'filters' => ['search' => $search, 'status' => $status],
+            'counts' => [
+                'all' => Workspace::count(),
+                'active' => Workspace::where('status', Workspace::STATUS_ACTIVE)->count(),
+                'suspended' => Workspace::where('status', Workspace::STATUS_SUSPENDED)->count(),
+            ],
         ]);
+    }
+
+    public function bulk(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'ids' => ['required', 'array', 'max:200'],
+            'ids.*' => ['integer'],
+            'action' => ['required', 'in:suspend,activate'],
+        ]);
+        $status = $data['action'] === 'suspend' ? Workspace::STATUS_SUSPENDED : Workspace::STATUS_ACTIVE;
+
+        $count = 0;
+        Workspace::whereIn('id', $data['ids'])->where('status', '!=', $status)->each(function (Workspace $workspace) use ($status, &$count) {
+            $workspace->update(['status' => $status]);
+            Audit::log($status === Workspace::STATUS_SUSPENDED ? 'workspace.suspended' : 'workspace.activated', $workspace, ['name' => $workspace->name, 'bulk' => true], workspaceId: $workspace->id, resellerId: $workspace->reseller_id);
+            $count++;
+        });
+
+        $this->toast(trans_choice(':count workspace updated.|:count workspaces updated.', $count, ['count' => $count]));
+
+        return back();
     }
 
     public function suspend(Workspace $workspace): RedirectResponse

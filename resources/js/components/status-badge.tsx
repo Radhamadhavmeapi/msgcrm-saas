@@ -1,14 +1,13 @@
 import { Badge } from '@/components/ui/badge';
 import { useTrans } from '@/hooks/use-trans';
-import { cn } from '@/lib/utils';
 
-const styles: Record<string, string> = {
-    active: 'border-success/30 bg-success/10 text-success',
-    verified: 'border-success/30 bg-success/10 text-success',
-    suspended: 'border-destructive/30 bg-destructive/10 text-destructive',
-    failed: 'border-destructive/30 bg-destructive/10 text-destructive',
-    pending: 'border-warning/40 bg-warning/15 text-foreground',
-    issuing: 'border-warning/40 bg-warning/15 text-foreground',
+const variants: Record<string, 'success' | 'danger' | 'warning' | 'muted' | 'brand'> = {
+    active: 'success',
+    verified: 'success',
+    suspended: 'danger',
+    failed: 'danger',
+    pending: 'warning',
+    issuing: 'warning',
 };
 
 const labels: Record<string, string> = {
@@ -24,7 +23,8 @@ export function StatusBadge({ status, className }: { status: string; className?:
     const { t } = useTrans();
 
     return (
-        <Badge variant="outline" className={cn('font-medium', styles[status], className)}>
+        <Badge variant={variants[status] ?? 'muted'} className={className}>
+            <span className="size-1.5 rounded-full bg-current" />
             {t(labels[status] ?? status)}
         </Badge>
     );

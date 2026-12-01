@@ -20,6 +20,7 @@ class ResellerController extends Controller
     public function index(Request $request): Response
     {
         $search = trim((string) $request->query('search'));
+        $status = $request->query('status');
 
         return Inertia::render('admin/resellers/index', [
             'resellers' => Reseller::query()
@@ -28,10 +29,16 @@ class ResellerController extends Controller
                 ->when($search !== '', fn ($q) => $q->where(fn ($q) => $q
                     ->where('name', 'like', "%{$search}%")
                     ->orWhere('slug', 'like', "%{$search}%")))
+                ->when(in_array($status, [Reseller::STATUS_ACTIVE, Reseller::STATUS_SUSPENDED], true), fn ($q) => $q->where('status', $status))
                 ->latest()
                 ->paginate(20)->withQueryString()
                 ->through(fn (Reseller $r) => $this->present($r)),
-            'filters' => ['search' => $search],
+            'filters' => ['search' => $search, 'status' => $status],
+            'counts' => [
+                'all' => Reseller::count(),
+                'active' => Reseller::where('status', Reseller::STATUS_ACTIVE)->count(),
+                'suspended' => Reseller::where('status', Reseller::STATUS_SUSPENDED)->count(),
+            ],
         ]);
     }
 

@@ -21,10 +21,12 @@ Route::middleware(['auth', 'verified', 'super-admin', 'not-impersonating'])->pre
     Route::post('resellers/{reseller}/activate', [ResellerController::class, 'activate'])->name('resellers.activate');
 
     Route::get('workspaces', [WorkspaceController::class, 'index'])->name('workspaces.index');
+    Route::post('workspaces/bulk', [WorkspaceController::class, 'bulk'])->name('workspaces.bulk');
     Route::post('workspaces/{workspace}/suspend', [WorkspaceController::class, 'suspend'])->name('workspaces.suspend');
     Route::post('workspaces/{workspace}/activate', [WorkspaceController::class, 'activate'])->name('workspaces.activate');
 
     Route::get('users', [UserController::class, 'index'])->name('users.index');
+    Route::post('users/bulk', [UserController::class, 'bulk'])->name('users.bulk');
     Route::post('users/{user}/suspend', [UserController::class, 'suspend'])->name('users.suspend');
     Route::post('users/{user}/unsuspend', [UserController::class, 'unsuspend'])->name('users.unsuspend');
     Route::post('users/{user}/impersonate', [ImpersonationController::class, 'start'])->name('users.impersonate');

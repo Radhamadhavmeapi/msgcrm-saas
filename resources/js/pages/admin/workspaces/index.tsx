@@ -1,15 +1,14 @@
 import { Head, router } from '@inertiajs/react';
-import { Building2 } from 'lucide-react';
+import { Ban, Play } from 'lucide-react';
 import { EmptyState } from '@/components/empty-state';
+import { ListToolbar } from '@/components/list-toolbar';
 import { PageBody, PageHeader } from '@/components/page-header';
 import { Pagination } from '@/components/pagination';
-import { SearchInput } from '@/components/search-input';
 import { StatusBadge } from '@/components/status-badge';
+import { UserCell } from '@/components/user-cell';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { DataTable } from '@/components/ui/data-table';
 import { useTrans } from '@/hooks/use-trans';
-import { cn } from '@/lib/utils';
 import type { Paginated } from '@/types';
 
 type Row = {
@@ -22,86 +21,81 @@ type Row = {
     created_at: string;
 };
 
-export default function AdminWorkspaces({ workspaces, filters }: { workspaces: Paginated<Row>; filters: { search: string; status: string | null } }) {
+type Props = { workspaces: Paginated<Row>; filters: { search: string; status: string | null }; counts: Record<string, number> };
+
+export default function AdminWorkspaces({ workspaces, filters, counts }: Props) {
     const { t, locale } = useTrans();
     const date = (iso: string) => new Intl.DateTimeFormat(locale === 'hi' ? 'hi-IN' : 'en-IN', { dateStyle: 'medium' }).format(new Date(iso));
-    const setStatus = (status: string | null) =>
-        router.get('/admin/workspaces', { ...(filters.search ? { search: filters.search } : {}), ...(status ? { status } : {}) }, { preserveState: true, replace: true });
+    const bulk = (ids: number[], action: string, clear: () => void) => router.post('/admin/workspaces/bulk', { ids, action }, { preserveScroll: true, onSuccess: clear });
 
     return (
         <>
             <Head title={t('Workspaces')} />
             <PageBody>
                 <PageHeader title={t('Workspaces')} description={t('Every customer workspace on the platform.')} />
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                    <SearchInput value={filters.search} placeholder={t('Search by name or owner email')} />
-                    <div className="flex gap-1">
-                        {[
-                            [null, 'All'],
-                            ['active', 'Active'],
-                            ['suspended', 'Suspended'],
-                        ].map(([value, label]) => (
-                            <Button
-                                key={label}
-                                size="sm"
-                                variant="outline"
-                                className={cn((filters.status ?? null) === value && 'bg-muted')}
-                                onClick={() => setStatus(value)}
-                            >
-                                {t(label as string)}
+                <ListToolbar
+                    path="/admin/workspaces"
+                    filters={filters}
+                    counts={counts}
+                    searchPlaceholder={t('Search by name or owner email')}
+                    chips={[
+                        { value: null, label: 'All', countKey: 'all' },
+                        { value: 'active', label: 'Active', countKey: 'active' },
+                        { value: 'suspended', label: 'Suspended', countKey: 'suspended' },
+                    ]}
+                />
+                <DataTable
+                    label={t('Workspaces')}
+                    rows={workspaces.data}
+                    selectable
+                    selectLabel={t('Select row')}
+                    selectAllLabel={t('Select all')}
+                    selectedLabel={(n) => t(':count selected', { count: n })}
+                    empty={<EmptyState illustration="empty" title={t('No workspaces found')} />}
+                    bulkActions={(ids, clear) => (
+                        <>
+                            <Button size="sm" variant="outline" onClick={() => bulk(ids, 'activate', clear)}>
+                                <Play className="size-3.5" />
+                                {t('Reactivate')}
                             </Button>
-                        ))}
-                    </div>
-                </div>
-                {workspaces.data.length === 0 ? (
-                    <EmptyState icon={Building2} title={t('No workspaces found')} />
-                ) : (
-                    <Card className="py-0">
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead>{t('Workspace')}</TableHead>
-                                    <TableHead>{t('Owner')}</TableHead>
-                                    <TableHead className="hidden md:table-cell">{t('Reseller')}</TableHead>
-                                    <TableHead className="hidden md:table-cell">{t('Members')}</TableHead>
-                                    <TableHead>{t('Status')}</TableHead>
-                                    <TableHead className="hidden lg:table-cell">{t('Created')}</TableHead>
-                                    <TableHead />
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {workspaces.data.map((w) => (
-                                    <TableRow key={w.id}>
-                                        <TableCell className="font-medium">
-                                            {w.name} <span className="text-xs text-muted-foreground">#{w.id}</span>
-                                        </TableCell>
-                                        <TableCell>
-                                            <div>{w.owner?.name}</div>
-                                            <div className="text-xs text-muted-foreground">{w.owner?.email}</div>
-                                        </TableCell>
-                                        <TableCell className="hidden md:table-cell">{w.reseller ?? <span className="text-muted-foreground">{t('Direct')}</span>}</TableCell>
-                                        <TableCell className="hidden md:table-cell">{w.members}</TableCell>
-                                        <TableCell>
-                                            <StatusBadge status={w.status} />
-                                        </TableCell>
-                                        <TableCell className="hidden text-muted-foreground lg:table-cell">{date(w.created_at)}</TableCell>
-                                        <TableCell className="text-right">
-                                            {w.status === 'active' ? (
-                                                <Button size="sm" variant="ghost" className="text-destructive" onClick={() => router.post(`/admin/workspaces/${w.id}/suspend`, {}, { preserveScroll: true })}>
-                                                    {t('Suspend')}
-                                                </Button>
-                                            ) : (
-                                                <Button size="sm" variant="ghost" onClick={() => router.post(`/admin/workspaces/${w.id}/activate`, {}, { preserveScroll: true })}>
-                                                    {t('Reactivate')}
-                                                </Button>
-                                            )}
-                                        </TableCell>
-                                    </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
-                    </Card>
-                )}
+                            <Button size="sm" variant="destructive" onClick={() => confirm(t('Suspend :count workspaces?', { count: ids.length })) && bulk(ids, 'suspend', clear)}>
+                                <Ban className="size-3.5" />
+                                {t('Suspend')}
+                            </Button>
+                        </>
+                    )}
+                    columns={[
+                        {
+                            key: 'name',
+                            header: t('Workspace'),
+                            cell: (w) => (
+                                <span className="font-medium">
+                                    {w.name} <span className="text-xs text-muted-foreground tabular">#{w.id}</span>
+                                </span>
+                            ),
+                        },
+                        { key: 'owner', header: t('Owner'), cell: (w) => <UserCell name={w.owner?.name} email={w.owner?.email} /> },
+                        { key: 'reseller', header: t('Reseller'), className: 'hidden md:table-cell', cell: (w) => w.reseller ?? <span className="text-muted-foreground">{t('Direct')}</span> },
+                        { key: 'members', header: t('Members'), className: 'hidden md:table-cell tabular', cell: (w) => w.members },
+                        { key: 'status', header: t('Status'), cell: (w) => <StatusBadge status={w.status} /> },
+                        { key: 'created', header: t('Created'), className: 'hidden lg:table-cell text-muted-foreground', cell: (w) => date(w.created_at) },
+                        {
+                            key: 'actions',
+                            header: <span className="sr-only">{t('Actions')}</span>,
+                            className: 'text-right',
+                            cell: (w) =>
+                                w.status === 'active' ? (
+                                    <Button size="sm" variant="ghost" className="text-destructive-foreground" onClick={() => router.post(`/admin/workspaces/${w.id}/suspend`, {}, { preserveScroll: true })}>
+                                        {t('Suspend')}
+                                    </Button>
+                                ) : (
+                                    <Button size="sm" variant="ghost" onClick={() => router.post(`/admin/workspaces/${w.id}/activate`, {}, { preserveScroll: true })}>
+                                        {t('Reactivate')}
+                                    </Button>
+                                ),
+                        },
+                    ]}
+                />
                 <Pagination page={workspaces} />
             </PageBody>
         </>

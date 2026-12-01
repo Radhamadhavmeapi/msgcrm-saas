@@ -1,14 +1,15 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { MoreHorizontal, Plus, Store } from 'lucide-react';
+import { MoreHorizontal, Plus } from 'lucide-react';
 import { EmptyState } from '@/components/empty-state';
+import { ListToolbar } from '@/components/list-toolbar';
 import { PageBody, PageHeader } from '@/components/page-header';
 import { Pagination } from '@/components/pagination';
-import { SearchInput } from '@/components/search-input';
 import { StatusBadge } from '@/components/status-badge';
+import { UserCell } from '@/components/user-cell';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
+import { DataTable } from '@/components/ui/data-table';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Meter } from '@/components/ui/meter';
 import { useTrans } from '@/hooks/use-trans';
 import type { Paginated } from '@/types';
 
@@ -26,9 +27,10 @@ export type AdminReseller = {
     created_at: string;
 };
 
-export default function AdminResellers({ resellers, filters }: { resellers: Paginated<AdminReseller>; filters: { search: string } }) {
+type Props = { resellers: Paginated<AdminReseller>; filters: { search: string; status: string | null }; counts: Record<string, number> };
+
+export default function AdminResellers({ resellers, filters, counts }: Props) {
     const { t } = useTrans();
-    const lim = (v: number | null) => (v === null ? '∞' : v);
 
     return (
         <>
@@ -38,7 +40,7 @@ export default function AdminResellers({ resellers, filters }: { resellers: Pagi
                     title={t('Resellers')}
                     description={t('White-label partners and their limits.')}
                     actions={
-                        <Button asChild className="gap-1.5">
+                        <Button asChild variant="gradient">
                             <Link href="/admin/resellers/create">
                                 <Plus className="size-4" />
                                 {t('New reseller')}
@@ -46,69 +48,69 @@ export default function AdminResellers({ resellers, filters }: { resellers: Pagi
                         </Button>
                     }
                 />
-                <SearchInput value={filters.search} placeholder={t('Search by name or slug')} />
-                {resellers.data.length === 0 ? (
-                    <EmptyState icon={Store} title={t('No resellers yet')} />
-                ) : (
-                    <Card className="py-0">
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead>{t('Reseller')}</TableHead>
-                                    <TableHead>{t('Owner')}</TableHead>
-                                    <TableHead>{t('Customers')}</TableHead>
-                                    <TableHead className="hidden lg:table-cell">{t('Numbers limit')}</TableHead>
-                                    <TableHead>{t('Status')}</TableHead>
-                                    <TableHead className="w-12" />
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {resellers.data.map((r) => (
-                                    <TableRow key={r.id}>
-                                        <TableCell>
-                                            <div className="font-medium">{r.name}</div>
-                                            <div className="font-mono text-xs text-muted-foreground">{r.slug}</div>
-                                        </TableCell>
-                                        <TableCell>
-                                            <div>{r.owner?.name}</div>
-                                            <div className="text-xs text-muted-foreground">{r.owner?.email}</div>
-                                        </TableCell>
-                                        <TableCell className="tabular-nums">
-                                            {r.customers} / {lim(r.max_workspaces)}
-                                        </TableCell>
-                                        <TableCell className="hidden tabular-nums lg:table-cell">{lim(r.max_numbers)}</TableCell>
-                                        <TableCell>
-                                            <StatusBadge status={r.status} />
-                                        </TableCell>
-                                        <TableCell>
-                                            <DropdownMenu>
-                                                <DropdownMenuTrigger asChild>
-                                                    <Button variant="ghost" size="icon" className="size-8" aria-label={t('Actions')}>
-                                                        <MoreHorizontal className="size-4" />
-                                                    </Button>
-                                                </DropdownMenuTrigger>
-                                                <DropdownMenuContent align="end">
-                                                    <DropdownMenuItem asChild>
-                                                        <Link href={`/admin/resellers/${r.id}/edit`}>{t('Edit limits')}</Link>
-                                                    </DropdownMenuItem>
-                                                    {r.status === 'active' ? (
-                                                        <DropdownMenuItem className="text-destructive" onSelect={() => router.post(`/admin/resellers/${r.id}/suspend`, {}, { preserveScroll: true })}>
-                                                            {t('Suspend')}
-                                                        </DropdownMenuItem>
-                                                    ) : (
-                                                        <DropdownMenuItem onSelect={() => router.post(`/admin/resellers/${r.id}/activate`, {}, { preserveScroll: true })}>
-                                                            {t('Reactivate')}
-                                                        </DropdownMenuItem>
-                                                    )}
-                                                </DropdownMenuContent>
-                                            </DropdownMenu>
-                                        </TableCell>
-                                    </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
-                    </Card>
-                )}
+                <ListToolbar
+                    path="/admin/resellers"
+                    filters={filters}
+                    counts={counts}
+                    searchPlaceholder={t('Search by name or slug')}
+                    chips={[
+                        { value: null, label: 'All', countKey: 'all' },
+                        { value: 'active', label: 'Active', countKey: 'active' },
+                        { value: 'suspended', label: 'Suspended', countKey: 'suspended' },
+                    ]}
+                />
+                <DataTable
+                    label={t('Resellers')}
+                    rows={resellers.data}
+                    empty={<EmptyState illustration="empty" title={t('No resellers yet')} />}
+                    columns={[
+                        {
+                            key: 'name',
+                            header: t('Reseller'),
+                            cell: (r) => (
+                                <div className="grid">
+                                    <span className="font-medium">{r.name}</span>
+                                    <span className="font-mono text-xs text-muted-foreground">{r.slug}</span>
+                                </div>
+                            ),
+                        },
+                        { key: 'owner', header: t('Owner'), className: 'hidden md:table-cell', cell: (r) => <UserCell name={r.owner?.name} email={r.owner?.email} /> },
+                        {
+                            key: 'customers',
+                            header: t('Customers'),
+                            className: 'min-w-40',
+                            cell: (r) => <Meter label={t('Customer workspaces')} used={r.customers} limit={r.max_workspaces} unlimitedLabel={t('Unlimited')} />,
+                        },
+                        { key: 'numbers', header: t('Numbers limit'), className: 'hidden lg:table-cell tabular', cell: (r) => r.max_numbers ?? '∞' },
+                        { key: 'status', header: t('Status'), cell: (r) => <StatusBadge status={r.status} /> },
+                        {
+                            key: 'actions',
+                            header: <span className="sr-only">{t('Actions')}</span>,
+                            className: 'w-12',
+                            cell: (r) => (
+                                <DropdownMenu>
+                                    <DropdownMenuTrigger asChild>
+                                        <Button variant="ghost" size="icon" className="size-8" aria-label={t('Actions')}>
+                                            <MoreHorizontal className="size-4" />
+                                        </Button>
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align="end">
+                                        <DropdownMenuItem asChild>
+                                            <Link href={`/admin/resellers/${r.id}/edit`}>{t('Edit limits')}</Link>
+                                        </DropdownMenuItem>
+                                        {r.status === 'active' ? (
+                                            <DropdownMenuItem className="text-destructive-foreground" onSelect={() => router.post(`/admin/resellers/${r.id}/suspend`, {}, { preserveScroll: true })}>
+                                                {t('Suspend')}
+                                            </DropdownMenuItem>
+                                        ) : (
+                                            <DropdownMenuItem onSelect={() => router.post(`/admin/resellers/${r.id}/activate`, {}, { preserveScroll: true })}>{t('Reactivate')}</DropdownMenuItem>
+                                        )}
+                                    </DropdownMenuContent>
+                                </DropdownMenu>
+                            ),
+                        },
+                    ]}
+                />
                 <Pagination page={resellers} />
             </PageBody>
         </>

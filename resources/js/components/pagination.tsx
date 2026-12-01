@@ -9,7 +9,7 @@ export function Pagination<T>({ page }: { page: Paginated<T> }) {
 
     if (page.last_page <= 1) {
         return page.total > 0 ? (
-            <p className="text-xs text-muted-foreground">{t(':count results', { count: page.total })}</p>
+            <p className="text-xs text-muted-foreground">{t('Total: :count', { count: page.total })}</p>
         ) : null;
     }
 

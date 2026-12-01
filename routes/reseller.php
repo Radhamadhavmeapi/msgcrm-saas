@@ -14,6 +14,7 @@ Route::middleware(['auth', 'verified', 'reseller'])->prefix('reseller')->name('r
     Route::get('customers', [CustomerController::class, 'index'])->name('customers.index');
     Route::get('customers/create', [CustomerController::class, 'create'])->name('customers.create');
     Route::post('customers', [CustomerController::class, 'store'])->name('customers.store');
+    Route::post('customers/bulk', [CustomerController::class, 'bulk'])->name('customers.bulk');
     Route::post('customers/{customer}/suspend', [CustomerController::class, 'suspend'])->whereNumber('customer')->name('customers.suspend');
     Route::post('customers/{customer}/activate', [CustomerController::class, 'activate'])->whereNumber('customer')->name('customers.activate');
 
