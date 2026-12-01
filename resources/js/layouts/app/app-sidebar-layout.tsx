@@ -2,6 +2,7 @@ import { usePage } from '@inertiajs/react';
 import { AppContent } from '@/components/app-content';
 import { AppShell } from '@/components/app-shell';
 import { AppSidebar } from '@/components/app-sidebar';
+import { AnnouncementBanner } from '@/components/announcement-banner';
 import { AppSidebarHeader } from '@/components/app-sidebar-header';
 import { ImpersonationBanner } from '@/components/impersonation-banner';
 import { AppBackground } from '@/components/ui/app-background';
@@ -19,6 +20,7 @@ export default function AppSidebarLayout({ children, breadcrumbs = [] }: AppLayo
                 <AppSidebar />
                 <AppContent variant="sidebar" className="min-w-0 overflow-x-clip" id="main" tabIndex={-1}>
                     <AppSidebarHeader breadcrumbs={breadcrumbs} />
+                    <AnnouncementBanner />
                     <PageTransition key={url.split('?')[0]} className="flex flex-1 flex-col">
                         {children}
                     </PageTransition>

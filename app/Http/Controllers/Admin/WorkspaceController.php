@@ -7,6 +7,7 @@ use App\Models\Workspace;
 use App\Support\Audit;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -62,6 +63,26 @@ class WorkspaceController extends Controller
         });
 
         $this->toast(trans_choice(':count workspace updated.|:count workspaces updated.', $count, ['count' => $count]));
+
+        return back();
+    }
+
+    /** Change a workspace's plan and expiry (Admin -> Users -> user -> workspaces). */
+    public function updatePlan(Request $request, Workspace $workspace): RedirectResponse
+    {
+        $data = $request->validate([
+            'plan_id' => ['nullable', 'integer', Rule::exists('plans', 'id')],
+            'plan_expires_at' => ['nullable', 'date'],
+        ]);
+
+        $before = ['plan_id' => $workspace->plan_id, 'plan_expires_at' => $workspace->plan_expires_at?->toDateString()];
+        $workspace->forceFill([
+            'plan_id' => $data['plan_id'] ?? null,
+            'plan_expires_at' => isset($data['plan_expires_at']) ? now()->parse($data['plan_expires_at'])->endOfDay() : null,
+        ])->save();
+
+        Audit::log('admin.workspace_plan_changed', $workspace, ['before' => $before, 'after' => ['plan_id' => $workspace->plan_id, 'plan_expires_at' => $workspace->plan_expires_at?->toDateString()]], workspaceId: $workspace->id, resellerId: $workspace->reseller_id);
+        $this->toast(__('Plan updated.'));
 
         return back();
     }

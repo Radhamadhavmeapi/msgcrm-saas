@@ -6,6 +6,10 @@ export type Brand = {
     support_email: string | null;
     support_phone: string | null;
     footer_text: string | null;
+    logo_dark_url?: string | null;
+    support_whatsapp?: string | null;
+    terms_url?: string | null;
+    privacy_url?: string | null;
     is_platform: boolean;
 };
 

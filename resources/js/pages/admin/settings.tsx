@@ -1,0 +1,590 @@
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
+import {
+    AlertTriangle,
+    CheckCircle2,
+    CreditCard,
+    Eye,
+    Globe,
+    HardDrive,
+    ImageUp,
+    KeyRound,
+    Landmark,
+    Lock,
+    Mail,
+    MessageSquare,
+    RotateCcw,
+    Send,
+    ShieldCheck,
+    Smartphone,
+    Sparkles,
+    UserPlus,
+    Wrench,
+    X,
+    XCircle,
+} from 'lucide-react';
+import type { FormEvent, ReactNode } from 'react';
+import { useRef, useState } from 'react';
+import InputError from '@/components/input-error';
+import { PageBody, PageHeader } from '@/components/page-header';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Spinner } from '@/components/ui/spinner';
+import { Switch } from '@/components/ui/switch';
+import { Textarea } from '@/components/ui/textarea';
+import { useTrans } from '@/hooks/use-trans';
+import { cn } from '@/lib/utils';
+
+type Values = Record<string, string | number | boolean | null>;
+type Template = { name: string; label: string; vars: string[]; defaults: { subject: string; body: string; action: string | null } };
+
+type Props = {
+    tab: string;
+    values: Values;
+    secretsSet: Record<string, boolean>;
+    templates: Template[];
+    timezones: string[];
+    plans: { id: number; name: string }[];
+    locales: Record<string, string>;
+    yourIp: string;
+    mailUsesSettings: boolean;
+};
+
+const TABS = [
+    { key: 'general', label: 'General', icon: Globe },
+    { key: 'email', label: 'Email (SMTP)', icon: Mail },
+    { key: 'templates', label: 'Email templates', icon: MessageSquare },
+    { key: 'registration', label: 'Registration', icon: UserPlus },
+    { key: 'whatsapp', label: 'WhatsApp', icon: Smartphone },
+    { key: 'payments', label: 'Payments', icon: CreditCard },
+    { key: 'ai', label: 'AI provider', icon: Sparkles },
+    { key: 'storage', label: 'Storage', icon: HardDrive },
+    { key: 'security', label: 'Security', icon: ShieldCheck },
+    { key: 'maintenance', label: 'Maintenance', icon: Wrench },
+];
+
+/** Form field names use "__" for "." (e.g. mail__host -> mail.host). */
+const f = (key: string) => key.replaceAll('.', '__');
+
+function Card({ title, description, icon: Icon, children, footer, tone }: { title: string; description?: string; icon?: typeof Globe; children: ReactNode; footer?: ReactNode; tone?: 'ai' }) {
+    return (
+        <section className={cn('rounded-2xl border bg-card/80 shadow-soft backdrop-blur-sm', tone === 'ai' && 'border-gradient-ai')}>
+            <div className="flex items-start gap-3 border-b px-5 py-4">
+                {Icon && (
+                    <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[color-mix(in_oklab,var(--primary)_12%,transparent)] text-brand">
+                        <Icon className="size-4" />
+                    </div>
+                )}
+                <div>
+                    <h2 className="font-semibold">{title}</h2>
+                    {description && <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>}
+                </div>
+            </div>
+            <div className="grid gap-5 p-5">{children}</div>
+            {footer && <div className="flex items-center justify-end gap-2 border-t px-5 py-3">{footer}</div>}
+        </section>
+    );
+}
+
+function Field({ label, hint, error, children, htmlFor }: { label: string; hint?: ReactNode; error?: string; children: ReactNode; htmlFor?: string }) {
+    return (
+        <div className="grid content-start gap-2">
+            <Label htmlFor={htmlFor}>{label}</Label>
+            {children}
+            {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+            <InputError message={error} />
+        </div>
+    );
+}
+
+function Toggle({ label, hint, checked, onChange }: { label: string; hint?: string; checked: boolean; onChange: (v: boolean) => void }) {
+    return (
+        <label className="flex cursor-pointer items-start justify-between gap-4 rounded-xl border bg-surface/50 p-4">
+            <span className="grid gap-0.5">
+                <span className="text-sm font-medium">{label}</span>
+                {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
+            </span>
+            <Switch checked={checked} onCheckedChange={onChange} />
+        </label>
+    );
+}
+
+export default function AdminSettings(props: Props) {
+    const { t } = useTrans();
+    const { tab } = props;
+
+    return (
+        <>
+            <Head title={t('Settings')} />
+            <PageBody>
+                <PageHeader title={t('Platform settings')} description={t('Stored in the database; secrets are encrypted. .env values are only used as a fallback.')} />
+                <div className="flex flex-col gap-6 lg:flex-row">
+                    <nav aria-label={t('Settings sections')} className="flex gap-1 overflow-x-auto pb-1 lg:w-56 lg:shrink-0 lg:flex-col lg:overflow-visible">
+                        {TABS.map((item) => (
+                            <Link
+                                key={item.key}
+                                href={`/admin/settings/${item.key}`}
+                                preserveScroll
+                                aria-current={tab === item.key ? 'page' : undefined}
+                                className={cn(
+                                    'flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-sm whitespace-nowrap transition-colors hover:bg-accent',
+                                    tab === item.key && 'bg-[linear-gradient(90deg,color-mix(in_oklab,var(--brand-from)_18%,transparent),transparent)] font-medium text-foreground shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--brand-to)_25%,transparent)]',
+                                )}
+                            >
+                                <item.icon className={cn('size-4', tab === item.key ? 'text-brand' : 'text-muted-foreground')} />
+                                {t(item.label)}
+                            </Link>
+                        ))}
+                    </nav>
+                    <div className="min-w-0 flex-1">
+                        {tab === 'templates' ? <TemplatesTab {...props} /> : <SettingsForm {...props} />}
+                    </div>
+                </div>
+            </PageBody>
+        </>
+    );
+}
+
+function SettingsForm({ tab, values, secretsSet, timezones, plans, locales, yourIp, mailUsesSettings }: Props) {
+    const { t } = useTrans();
+    const initial: Record<string, unknown> = Object.fromEntries(Object.entries(values).map(([k, v]) => [f(k), v ?? (typeof v === 'boolean' ? false : '')]));
+    const form = useForm<Record<string, any>>(initial);
+    const v = (key: string) => form.data[f(key)];
+    const set = (key: string, value: unknown) => form.setData(f(key), value);
+    const err = (key: string) => form.errors[f(key)];
+
+    const submit = (e: FormEvent) => {
+        e.preventDefault();
+        form.post(`/admin/settings/${tab}`, {
+            preserveScroll: true,
+            forceFormData: tab === 'general',
+            onSuccess: () => {
+                // Secrets are never sent back: clear what was typed.
+                Object.keys(secretsSet).forEach((k) => form.setData(f(k), ''));
+            },
+        });
+    };
+
+    const text = (key: string, label: string, opts: { type?: string; placeholder?: string; hint?: ReactNode } = {}) => (
+        <Field label={label} hint={opts.hint} error={err(key)} htmlFor={f(key)}>
+            <Input id={f(key)} type={opts.type ?? 'text'} value={(v(key) as string) ?? ''} placeholder={opts.placeholder} onChange={(e) => set(key, e.target.value)} />
+        </Field>
+    );
+    const secret = (key: string, label: string) => (
+        <Field label={label} error={err(key)} htmlFor={f(key)} hint={secretsSet[key] ? t('Saved. Leave blank to keep the current value.') : t('Not set.')}>
+            <div className="relative">
+                <Input id={f(key)} type="password" autoComplete="new-password" value={(v(key) as string) ?? ''} placeholder={secretsSet[key] ? '••••••••••••' : ''} onChange={(e) => set(key, e.target.value)} className="pr-10" />
+                <Lock className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground" />
+            </div>
+        </Field>
+    );
+    const toggle = (key: string, label: string, hint?: string) => <Toggle label={label} hint={hint} checked={!!v(key)} onChange={(c) => set(key, c)} />;
+    const select = (key: string, label: string, options: [string, string][], hint?: string) => (
+        <Field label={label} hint={hint} error={err(key)} htmlFor={f(key)}>
+            <Select value={String(v(key) ?? '')} onValueChange={(val) => set(key, val === '__none' ? '' : val)}>
+                <SelectTrigger id={f(key)}>
+                    <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="max-h-72">
+                    {options.map(([value, label]) => (
+                        <SelectItem key={value} value={value === '' ? '__none' : value}>
+                            {label}
+                        </SelectItem>
+                    ))}
+                </SelectContent>
+            </Select>
+        </Field>
+    );
+    const image = (key: string, label: string, hint: string) => {
+        const field = f(key);
+        const file = form.data[field] instanceof File ? (form.data[field] as File) : null;
+        const current = typeof values[key] === 'string' ? (values[key] as string) : null;
+        const removing = !!form.data[`remove_${field}`];
+
+        return (
+            <Field label={label} hint={hint} error={err(key)}>
+                <div className="flex items-center gap-3">
+                    <div className="flex size-14 items-center justify-center overflow-hidden rounded-xl border bg-surface-2">
+                        {file ? <img src={URL.createObjectURL(file)} alt="" className="size-full object-contain" /> : current && !removing ? <img src={current} alt="" className="size-full object-contain" /> : <ImageUp className="size-5 text-muted-foreground" />}
+                    </div>
+                    <label className="flex h-9 cursor-pointer items-center gap-2 rounded-[10px] border px-3 text-sm hover:bg-accent">
+                        <ImageUp className="size-4" />
+                        {file?.name ?? t('Choose file')}
+                        <input type="file" className="sr-only" accept="image/png,image/jpeg,image/webp,image/x-icon" onChange={(e) => form.setData(field, e.target.files?.[0] ?? null)} />
+                    </label>
+                    {(current || file) && !removing && (
+                        <Button type="button" variant="ghost" size="sm" onClick={() => form.setData((d: Record<string, any>) => ({ ...d, [field]: null, [`remove_${field}`]: true }))}>
+                            <X className="size-3.5" />
+                            {t('Remove')}
+                        </Button>
+                    )}
+                </div>
+            </Field>
+        );
+    };
+
+    const save = (
+        <Button type="submit" variant="gradient" disabled={form.processing}>
+            {form.processing && <Spinner />}
+            {t('Save changes')}
+        </Button>
+    );
+
+    return (
+        <form onSubmit={submit} className="grid gap-6">
+            {tab === 'general' && (
+                <>
+                    <Card title={t('Brand')} description={t('Shown on login.msgcrm.in, in emails and the app.')} icon={Globe} footer={save}>
+                        {text('general.platform_name', t('Platform name'))}
+                        <div className="grid gap-5 sm:grid-cols-3">
+                            {image('general.logo_light', t('Logo (light mode)'), t('PNG/JPG/WebP, up to 1 MB'))}
+                            {image('general.logo_dark', t('Logo (dark mode)'), t('Optional'))}
+                            {image('general.favicon', t('Favicon'), t('PNG/ICO, up to 256 KB'))}
+                        </div>
+                        <Field label={t('Footer text')} error={err('general.footer_text')}>
+                            <Textarea rows={2} value={(v('general.footer_text') as string) ?? ''} onChange={(e) => set('general.footer_text', e.target.value)} />
+                        </Field>
+                    </Card>
+                    <Card title={t('Support & legal')} icon={MessageSquare} footer={save}>
+                        <div className="grid gap-5 sm:grid-cols-3">
+                            {text('general.support_email', t('Support email'), { type: 'email' })}
+                            {text('general.support_phone', t('Support phone'))}
+                            {text('general.support_whatsapp', t('Support WhatsApp'), { placeholder: '+91…' })}
+                        </div>
+                        <div className="grid gap-5 sm:grid-cols-2">
+                            {text('general.terms_url', t('Terms URL'), { type: 'url', placeholder: 'https://' })}
+                            {text('general.privacy_url', t('Privacy URL'), { type: 'url', placeholder: 'https://' })}
+                        </div>
+                    </Card>
+                    <Card title={t('Regional')} icon={Globe} footer={save}>
+                        <div className="grid gap-5 sm:grid-cols-2">
+                            {select('general.timezone', t('Default time zone'), timezones.map((z) => [z, z.replaceAll('_', ' ')]), t('Used for new workspaces.'))}
+                            {select('general.default_locale', t('Default language'), Object.entries(locales))}
+                        </div>
+                    </Card>
+                </>
+            )}
+
+            {tab === 'email' && (
+                <>
+                    <Card
+                        title={t('SMTP server')}
+                        description={mailUsesSettings ? t('Emails are sent through this server.') : t('No host saved yet: emails use the .env mail settings (currently not delivered).')}
+                        icon={Mail}
+                        footer={save}
+                    >
+                        <div className="grid gap-5 sm:grid-cols-[1fr_8rem_10rem]">
+                            {text('mail.host', t('Host'), { placeholder: 'smtp.example.com' })}
+                            {text('mail.port', t('Port'), { type: 'number', placeholder: '587' })}
+                            {select('mail.encryption', t('Encryption'), [
+                                ['tls', 'TLS (STARTTLS)'],
+                                ['ssl', 'SSL'],
+                                ['none', t('None')],
+                            ])}
+                        </div>
+                        <div className="grid gap-5 sm:grid-cols-2">
+                            {text('mail.username', t('Username'))}
+                            {secret('mail.password', t('Password'))}
+                        </div>
+                        <div className="grid gap-5 sm:grid-cols-3">
+                            {text('mail.from_address', t('From address'), { type: 'email' })}
+                            {text('mail.from_name', t('From name'))}
+                            {text('mail.reply_to', t('Reply-to'), { type: 'email' })}
+                        </div>
+                    </Card>
+                    <TestMailCard />
+                </>
+            )}
+
+            {tab === 'registration' && (
+                <Card title={t('Sign-up')} icon={UserPlus} footer={save}>
+                    {toggle('registration.enabled', t('Allow public sign-up'), t('Off: only admins and resellers can create accounts.'))}
+                    {toggle('registration.require_verification', t('Require email verification'), t('Needs working SMTP. Off: new accounts are verified immediately.'))}
+                    <div className="grid gap-5 sm:grid-cols-2">
+                        {select('registration.default_plan_id', t('Default plan for new sign-ups'), [['', t('No plan (free limits)')], ...plans.map((p) => [String(p.id), p.name] as [string, string])])}
+                        {text('registration.trial_days', t('Trial days'), { type: 'number', hint: t('0 = no trial. Sets the plan expiry for new sign-ups.') })}
+                    </div>
+                </Card>
+            )}
+
+            {tab === 'whatsapp' && (
+                <Card title={t('WhatsApp defaults')} description={t('Apply to new numbers and new connections.')} icon={Smartphone} footer={save}>
+                    <div className="grid gap-5 sm:grid-cols-2">
+                        {text('whatsapp.default_hourly_cap', t('Default hourly cap per number'), { type: 'number', placeholder: t('No cap') })}
+                        {text('whatsapp.default_daily_cap', t('Default daily cap per number'), { type: 'number', placeholder: t('No cap') })}
+                        {text('whatsapp.default_max_numbers', t('Numbers per workspace without a plan'), { type: 'number' })}
+                        {text('whatsapp.default_max_messages', t('Messages per month without a plan'), { type: 'number' })}
+                        {text('whatsapp.qr_expiry_seconds', t('QR code expiry (seconds)'), { type: 'number', hint: t('WhatsApp refreshes the code every ~20 s; linking stops after this time.') })}
+                        {text('whatsapp.reconnect_attempts', t('Reconnect attempts before giving up'), { type: 'number' })}
+                    </div>
+                    {text('whatsapp.opt_out_keywords', t('Opt-out keywords'), { hint: t('Comma separated. Contacts who send one are blacklisted (M6).') })}
+                </Card>
+            )}
+
+            {tab === 'payments' && (
+                <>
+                    <p className="flex items-center gap-2 rounded-xl border border-[color-mix(in_oklab,var(--info)_35%,transparent)] bg-[color-mix(in_oklab,var(--info)_10%,transparent)] px-4 py-3 text-sm">
+                        <AlertTriangle className="size-4 text-info" />
+                        {t('Saved now; checkout and payment review arrive in milestone M7.')}
+                    </p>
+                    <Card title="Razorpay" icon={CreditCard} footer={save}>
+                        {toggle('payments.razorpay.enabled', t('Enable Razorpay'))}
+                        <div className="grid gap-5 sm:grid-cols-3">
+                            {text('payments.razorpay.key_id', t('Key ID'), { placeholder: 'rzp_live_…' })}
+                            {secret('payments.razorpay.key_secret', t('Key secret'))}
+                            {secret('payments.razorpay.webhook_secret', t('Webhook secret'))}
+                        </div>
+                    </Card>
+                    <Card title="UPI" icon={KeyRound} footer={save}>
+                        {toggle('payments.upi.enabled', t('Enable UPI (direct)'))}
+                        <div className="grid gap-5 sm:grid-cols-2">
+                            {text('payments.upi.vpa', t('UPI ID'), { placeholder: 'business@okhdfcbank' })}
+                            {text('payments.upi.payee_name', t('Payee name'))}
+                        </div>
+                    </Card>
+                    <Card title={t('Bank transfer')} icon={Landmark} footer={save}>
+                        {toggle('payments.bank.enabled', t('Enable bank transfer'))}
+                        <div className="grid gap-5 sm:grid-cols-2">
+                            {text('payments.bank.account_name', t('Account name'))}
+                            {secret('payments.bank.account_number', t('Account number'))}
+                            {text('payments.bank.ifsc', 'IFSC', { placeholder: 'HDFC0001234' })}
+                            {text('payments.bank.bank_name', t('Bank name'))}
+                            {text('payments.bank.branch', t('Branch'))}
+                        </div>
+                    </Card>
+                    <Card title={t('Manual payments')} icon={CreditCard} footer={save}>
+                        {toggle('payments.manual.enabled', t('Allow admins to record manual payments'))}
+                        <Field label={t('Instructions shown to customers')} error={err('payments.manual.instructions')}>
+                            <Textarea rows={3} value={(v('payments.manual.instructions') as string) ?? ''} onChange={(e) => set('payments.manual.instructions', e.target.value)} />
+                        </Field>
+                    </Card>
+                </>
+            )}
+
+            {tab === 'ai' && (
+                <Card title={t('AI provider')} description={t('Optional. Powers AI replies, knowledge base and the writing assistant on plans that include AI.')} icon={Sparkles} footer={save} tone="ai">
+                    <div className="grid gap-5 sm:grid-cols-2">
+                        {select('ai.provider', t('Provider'), [
+                            ['', t('Off')],
+                            ['openai', 'OpenAI'],
+                            ['anthropic', 'Anthropic'],
+                        ])}
+                        {text('ai.model', t('Model'), { placeholder: v('ai.provider') === 'anthropic' ? 'claude-sonnet-5-5' : 'gpt-…' })}
+                    </div>
+                    {secret('ai.api_key', t('API key'))}
+                </Card>
+            )}
+
+            {tab === 'storage' && (
+                <Card title={t('File storage')} description={t('Where uploads (logos, media) are stored. Local now; S3 or Cloudflare R2 by entering credentials.')} icon={HardDrive} footer={save}>
+                    {select('storage.driver', t('Driver'), [
+                        ['local', t('Local disk (this server)')],
+                        ['s3', 'S3 / R2'],
+                    ])}
+                    {v('storage.driver') === 's3' && (
+                        <>
+                            <div className="grid gap-5 sm:grid-cols-2">
+                                {text('storage.s3_key', t('Access key ID'))}
+                                {secret('storage.s3_secret', t('Secret access key'))}
+                                {text('storage.s3_bucket', t('Bucket'))}
+                                {text('storage.s3_region', t('Region'), { placeholder: 'auto' })}
+                            </div>
+                            {text('storage.s3_endpoint', t('Endpoint (R2 / custom)'), { type: 'url', placeholder: 'https://<account>.r2.cloudflarestorage.com' })}
+                            {text('storage.s3_url', t('Public URL'), { type: 'url', placeholder: 'https://cdn.example.com' })}
+                        </>
+                    )}
+                </Card>
+            )}
+
+            {tab === 'security' && (
+                <Card title={t('Security')} icon={ShieldCheck} footer={save}>
+                    {toggle('security.force_admin_2fa', t('Force two-factor authentication for admins'), t('Admins without 2FA are sent to set it up before using the admin panel.'))}
+                    <div className="grid gap-5 sm:grid-cols-3">
+                        {text('security.session_lifetime', t('Session lifetime (minutes)'), { type: 'number' })}
+                        {text('security.login_attempts_per_email', t('Login attempts per minute (per email)'), { type: 'number' })}
+                        {text('security.login_attempts_per_ip', t('Login attempts per minute (per IP)'), { type: 'number' })}
+                    </div>
+                    <Field label={t('Admin IP allowlist (optional)')} error={err('security.admin_ip_allowlist')} hint={t('One IP or CIDR per line. Empty = any IP. Your IP: :ip', { ip: yourIp })}>
+                        <Textarea rows={3} className="font-mono" value={(v('security.admin_ip_allowlist') as string) ?? ''} onChange={(e) => set('security.admin_ip_allowlist', e.target.value)} placeholder={'203.0.113.4\n198.51.100.0/24'} />
+                    </Field>
+                </Card>
+            )}
+
+            {tab === 'maintenance' && (
+                <Card title={t('Maintenance mode')} description={t('Customers and resellers see a maintenance page. Super admins can still sign in and use everything.')} icon={Wrench} footer={save}>
+                    {toggle('maintenance.enabled', t('Maintenance mode on'))}
+                    <Field label={t('Message')} error={err('maintenance.message')}>
+                        <Textarea rows={3} value={(v('maintenance.message') as string) ?? ''} onChange={(e) => set('maintenance.message', e.target.value)} placeholder={t('We are upgrading the platform and will be back by 11:00 IST.')} />
+                    </Field>
+                    {!!v('maintenance.enabled') && (
+                        <p className="flex items-center gap-2 text-sm text-warning">
+                            <AlertTriangle className="size-4" />
+                            {t('Maintenance mode is on.')}
+                        </p>
+                    )}
+                </Card>
+            )}
+        </form>
+    );
+}
+
+function TestMailCard() {
+    const { t } = useTrans();
+    const { auth, once } = usePage().props;
+    const [to, setTo] = useState(auth.user.email);
+    const [sending, setSending] = useState(false);
+    const result = once?.mailTest;
+
+    return (
+        <Card title={t('Send test email')} description={t('Uses the saved settings. Save first if you changed anything.')} icon={Send}>
+            <div className="flex flex-col gap-2 sm:flex-row">
+                <Input type="email" value={to} onChange={(e) => setTo(e.target.value)} aria-label={t('Recipient')} />
+                <Button
+                    type="button"
+                    variant="outline"
+                    disabled={sending}
+                    onClick={() => {
+                        setSending(true);
+                        router.post('/admin/settings/email/test', { to }, { preserveScroll: true, onFinish: () => setSending(false) });
+                    }}
+                >
+                    {sending ? <Spinner /> : <Send />}
+                    {t('Send test email')}
+                </Button>
+            </div>
+            {result && (
+                <div
+                    role="status"
+                    className={cn(
+                        'flex gap-3 rounded-xl border p-3 text-sm',
+                        result.ok ? 'border-[color-mix(in_oklab,var(--success)_35%,transparent)] bg-[color-mix(in_oklab,var(--success)_10%,transparent)]' : 'border-[color-mix(in_oklab,var(--destructive)_35%,transparent)] bg-[color-mix(in_oklab,var(--destructive)_10%,transparent)]',
+                    )}
+                >
+                    {result.ok ? <CheckCircle2 className="size-4 shrink-0 text-success" /> : <XCircle className="size-4 shrink-0 text-destructive-foreground" />}
+                    <div className="grid min-w-0 gap-1">
+                        <span className="font-medium">{result.ok ? t('Test email sent') : t('Sending failed')}</span>
+                        <span className={cn('break-words', !result.ok && 'font-mono text-xs')}>{result.message}</span>
+                    </div>
+                </div>
+            )}
+        </Card>
+    );
+}
+
+function TemplatesTab({ values, templates }: Props) {
+    const { t } = useTrans();
+    const initial: Record<string, string> = Object.fromEntries(Object.entries(values).map(([k, v]) => [f(k), (v as string) ?? '']));
+    const form = useForm<Record<string, string>>(initial);
+    const [active, setActive] = useState(templates[0]?.name ?? '');
+    const [preview, setPreview] = useState<{ subject: string; html: string } | null>(null);
+    const [loading, setLoading] = useState(false);
+    const bodyRef = useRef<HTMLTextAreaElement>(null);
+    const tpl = templates.find((x) => x.name === active)!;
+    const key = (part: string) => f(`templates.${active}.${part}`);
+
+    const insert = (variable: string) => {
+        const el = bodyRef.current;
+        const token = `{{${variable}}}`;
+        const value = form.data[key('body')] ?? '';
+        const pos = el?.selectionStart ?? value.length;
+        form.setData(key('body'), value.slice(0, pos) + token + value.slice(el?.selectionEnd ?? pos));
+        requestAnimationFrame(() => el?.focus());
+    };
+
+    const runPreview = async () => {
+        setLoading(true);
+        const xsrf = decodeURIComponent(document.cookie.split('; ').find((c) => c.startsWith('XSRF-TOKEN='))?.split('=')[1] ?? '');
+        const res = await fetch('/admin/settings/templates/preview', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-XSRF-TOKEN': xsrf },
+            body: JSON.stringify({ name: active, subject: form.data[key('subject')], body: form.data[key('body')], action: form.data[key('action')] || null }),
+            credentials: 'same-origin',
+        });
+        setLoading(false);
+        setPreview(res.ok ? await res.json() : null);
+    };
+
+    return (
+        <form
+            onSubmit={(e) => {
+                e.preventDefault();
+                form.post('/admin/settings/templates', { preserveScroll: true });
+            }}
+            className="grid gap-6 xl:grid-cols-[14rem_1fr]"
+        >
+            <div className="flex gap-1 overflow-x-auto xl:flex-col">
+                {templates.map((x) => (
+                    <button
+                        key={x.name}
+                        type="button"
+                        onClick={() => {
+                            setActive(x.name);
+                            setPreview(null);
+                        }}
+                        className={cn('shrink-0 rounded-xl px-3 py-2 text-left text-sm whitespace-nowrap hover:bg-accent', active === x.name && 'bg-accent font-medium')}
+                    >
+                        {t(x.label)}
+                    </button>
+                ))}
+            </div>
+            <div className="grid gap-6">
+                <Card
+                    title={t(tpl.label)}
+                    icon={Mail}
+                    footer={
+                        <>
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                onClick={() => form.setData((d) => ({ ...d, [key('subject')]: tpl.defaults.subject, [key('body')]: tpl.defaults.body, [key('action')]: tpl.defaults.action ?? '' }))}
+                            >
+                                <RotateCcw />
+                                {t('Reset to default')}
+                            </Button>
+                            <Button type="button" variant="outline" onClick={runPreview} disabled={loading}>
+                                {loading ? <Spinner /> : <Eye />}
+                                {t('Preview')}
+                            </Button>
+                            <Button type="submit" variant="gradient" disabled={form.processing}>
+                                {form.processing && <Spinner />}
+                                {t('Save templates')}
+                            </Button>
+                        </>
+                    }
+                >
+                    <Field label={t('Subject')} error={form.errors[key('subject')]}>
+                        <Input value={form.data[key('subject')] ?? ''} onChange={(e) => form.setData(key('subject'), e.target.value)} />
+                    </Field>
+                    <Field label={t('Body (Markdown)')} error={form.errors[key('body')]}>
+                        <Textarea ref={bodyRef} rows={9} className="font-mono text-[13px]" value={form.data[key('body')] ?? ''} onChange={(e) => form.setData(key('body'), e.target.value)} />
+                    </Field>
+                    <Field label={t('Button label')} hint={t('Shown when the email has a link. Empty = no button.')} error={form.errors[key('action')]}>
+                        <Input value={form.data[key('action')] ?? ''} onChange={(e) => form.setData(key('action'), e.target.value)} />
+                    </Field>
+                    <div className="grid gap-2">
+                        <span className="text-xs font-medium text-muted-foreground">{t('Variables (click to insert)')}</span>
+                        <div className="flex flex-wrap gap-1.5">
+                            {tpl.vars.map((variable) => (
+                                <button key={variable} type="button" onClick={() => insert(variable)} className="rounded-full border bg-surface-2 px-2.5 py-1 font-mono text-xs hover:border-[color-mix(in_oklab,var(--primary)_45%,transparent)]">
+                                    {`{{${variable}}}`}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                </Card>
+                {preview && (
+                    <Card title={t('Preview')} description={preview.subject} icon={Eye}>
+                        <iframe title={t('Email preview')} srcDoc={preview.html} className="h-[520px] w-full rounded-xl border bg-white" sandbox="" />
+                        <Badge variant="muted" className="w-fit">
+                            {t('Sample data')}
+                        </Badge>
+                    </Card>
+                )}
+            </div>
+        </form>
+    );
+}
+
+AdminSettings.layout = { breadcrumbs: [{ title: 'Settings', href: '/admin/settings' }] };

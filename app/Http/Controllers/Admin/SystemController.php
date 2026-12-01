@@ -1,0 +1,60 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Services\WhatsAppEngine;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Redis;
+use Illuminate\Support\Str;
+use Inertia\Inertia;
+use Inertia\Response;
+use Laravel\Horizon\Contracts\MasterSupervisorRepository;
+use Throwable;
+
+/** Admin -> System: Horizon, queues, engine, disk, database and Redis at a glance. */
+class SystemController extends Controller
+{
+    public function __invoke(WhatsAppEngine $engine): Response
+    {
+        $safe = function (callable $fn, mixed $fallback = null) {
+            try {
+                return $fn();
+            } catch (Throwable) {
+                return $fallback;
+            }
+        };
+
+        $disk = fn (string $path) => $safe(fn () => ['path' => $path, 'free' => disk_free_space($path), 'total' => disk_total_space($path)]);
+
+        return Inertia::render('admin/system', [
+            'horizon' => $safe(function () {
+                $masters = app(MasterSupervisorRepository::class)->all();
+
+                return ['status' => $masters === [] ? 'inactive' : (collect($masters)->every(fn ($m) => $m->status === 'paused') ? 'paused' : 'running'), 'masters' => count($masters)];
+            }, ['status' => 'unknown', 'masters' => 0]),
+            'queues' => collect(['default'])->map(fn ($q) => ['name' => $q, 'size' => $safe(fn () => Queue::size($q), null)])->all(),
+            'failedJobs' => $safe(fn () => DB::table('failed_jobs')->count(), null),
+            'failedList' => $safe(fn () => DB::table('failed_jobs')->latest('failed_at')->limit(15)->get(['uuid', 'queue', 'payload', 'exception', 'failed_at'])->map(fn ($j) => [
+                'uuid' => $j->uuid,
+                'queue' => $j->queue,
+                'job' => json_decode($j->payload, true)['displayName'] ?? 'job',
+                'error' => Str::limit(strtok((string) $j->exception, "\n"), 200),
+                'failed_at' => $j->failed_at,
+            ])->all(), []),
+            'engine' => $safe(fn () => $engine->health(), null),
+            'disks' => array_values(array_filter([$disk('/'), $disk(storage_path())])),
+            'database' => $safe(fn () => [
+                'driver' => DB::getDriverName(),
+                'size_mb' => DB::getDriverName() === 'sqlite' ? null : round((float) DB::selectOne('select sum(data_length + index_length) / 1048576 as mb from information_schema.tables where table_schema = database()')->mb, 1),
+            ]),
+            'redis' => $safe(fn () => ['used_memory' => Redis::connection()->info('memory')['used_memory_human'] ?? null]),
+            'versions' => [
+                'php' => PHP_VERSION,
+                'laravel' => app()->version(),
+                'commit' => $safe(fn () => trim((string) @file_get_contents(base_path('.git/refs/heads/main'))) ?: null),
+            ],
+        ]);
+    }
+}

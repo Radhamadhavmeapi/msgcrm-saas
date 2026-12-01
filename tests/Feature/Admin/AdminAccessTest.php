@@ -1,0 +1,44 @@
+<?php
+
+use App\Models\Announcement;
+use App\Models\Plan;
+use App\Models\Reseller;
+use App\Models\User;
+use App\Models\WaNumber;
+use App\Models\Workspace;
+use Illuminate\Support\Facades\Route;
+
+test('non-admins get 403 on every admin route', function () {
+    $customer = User::factory()->withWorkspace()->create();
+    $ids = [
+        'user' => User::factory()->create()->id,
+        'workspace' => Workspace::factory()->create()->id,
+        'reseller' => Reseller::factory()->create()->id,
+        'plan' => Plan::create(['name' => 'P', 'price' => 0, 'interval' => 'month'])->id,
+        'announcement' => Announcement::create(['title' => 'A'])->id,
+        'number' => WaNumber::withoutGlobalScopes()->create(['workspace_id' => $customer->current_workspace_id, 'connect_method' => 'qr', 'status' => 'pending'])->id,
+        'tab' => 'general',
+        'uuid' => 'abc',
+    ];
+
+    $checked = 0;
+
+    foreach (Route::getRoutes() as $route) {
+        if (! str_starts_with((string) $route->getName(), 'admin.')) {
+            continue;
+        }
+
+        $uri = preg_replace_callback('/\{(\w+)\??\}/', fn ($m) => $ids[$m[1]] ?? '1', $route->uri());
+
+        foreach (array_diff($route->methods(), ['HEAD']) as $method) {
+            $this->actingAs($customer)->call($method, '/'.$uri)->assertForbidden();
+            $checked++;
+        }
+    }
+
+    expect($checked)->toBeGreaterThan(40);
+});
+
+test('admins can open every admin page', function (string $path) {
+    $this->actingAs(User::factory()->superAdmin()->create())->get($path)->assertOk();
+})->with(['/admin', '/admin/users', '/admin/workspaces', '/admin/resellers', '/admin/numbers', '/admin/plans', '/admin/payments', '/admin/coupons', '/admin/invoices', '/admin/settings/general', '/admin/announcements', '/admin/audit-logs', '/admin/system']);

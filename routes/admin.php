@@ -1,16 +1,42 @@
 <?php
 
+use App\Http\Controllers\Admin\AnnouncementController;
 use App\Http\Controllers\Admin\AuditLogController;
 use App\Http\Controllers\Admin\ImpersonationController;
+use App\Http\Controllers\Admin\NumberController;
 use App\Http\Controllers\Admin\OverviewController;
+use App\Http\Controllers\Admin\PaymentController;
+use App\Http\Controllers\Admin\PlanController;
 use App\Http\Controllers\Admin\ResellerController;
+use App\Http\Controllers\Admin\SettingsController;
+use App\Http\Controllers\Admin\SystemActionController;
+use App\Http\Controllers\Admin\SystemController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\WorkspaceController;
 use Illuminate\Support\Facades\Route;
 
-// Super admin panel (PLAN §6).
-Route::middleware(['auth', 'verified', 'super-admin', 'not-impersonating'])->prefix('admin')->name('admin.')->group(function () {
+// Super admin panel. AdminSecurity applies the IP allowlist and "force 2FA for admins".
+Route::middleware(['auth', 'verified', 'super-admin', 'not-impersonating', 'admin-security'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/', OverviewController::class)->name('overview');
+
+    Route::get('users', [UserController::class, 'index'])->name('users.index');
+    Route::post('users', [UserController::class, 'store'])->name('users.store');
+    Route::post('users/bulk', [UserController::class, 'bulk'])->name('users.bulk');
+    Route::get('users/{user}', [UserController::class, 'show'])->whereNumber('user')->name('users.show');
+    Route::delete('users/{user}', [UserController::class, 'destroy'])->whereNumber('user')->name('users.destroy');
+    Route::post('users/{user}/verify-email', [UserController::class, 'verify'])->name('users.verify');
+    Route::post('users/{user}/password', [UserController::class, 'setPassword'])->name('users.password');
+    Route::post('users/{user}/send-reset', [UserController::class, 'sendReset'])->middleware('throttle:10,1')->name('users.send-reset');
+    Route::post('users/{user}/reset-2fa', [UserController::class, 'resetTwoFactor'])->name('users.reset-2fa');
+    Route::post('users/{user}/suspend', [UserController::class, 'suspend'])->name('users.suspend');
+    Route::post('users/{user}/unsuspend', [UserController::class, 'unsuspend'])->name('users.unsuspend');
+    Route::post('users/{user}/impersonate', [ImpersonationController::class, 'start'])->name('users.impersonate');
+
+    Route::get('workspaces', [WorkspaceController::class, 'index'])->name('workspaces.index');
+    Route::post('workspaces/bulk', [WorkspaceController::class, 'bulk'])->name('workspaces.bulk');
+    Route::patch('workspaces/{workspace}/plan', [WorkspaceController::class, 'updatePlan'])->name('workspaces.plan');
+    Route::post('workspaces/{workspace}/suspend', [WorkspaceController::class, 'suspend'])->name('workspaces.suspend');
+    Route::post('workspaces/{workspace}/activate', [WorkspaceController::class, 'activate'])->name('workspaces.activate');
 
     Route::get('resellers', [ResellerController::class, 'index'])->name('resellers.index');
     Route::get('resellers/create', [ResellerController::class, 'create'])->name('resellers.create');
@@ -20,18 +46,34 @@ Route::middleware(['auth', 'verified', 'super-admin', 'not-impersonating'])->pre
     Route::post('resellers/{reseller}/suspend', [ResellerController::class, 'suspend'])->name('resellers.suspend');
     Route::post('resellers/{reseller}/activate', [ResellerController::class, 'activate'])->name('resellers.activate');
 
-    Route::get('workspaces', [WorkspaceController::class, 'index'])->name('workspaces.index');
-    Route::post('workspaces/bulk', [WorkspaceController::class, 'bulk'])->name('workspaces.bulk');
-    Route::post('workspaces/{workspace}/suspend', [WorkspaceController::class, 'suspend'])->name('workspaces.suspend');
-    Route::post('workspaces/{workspace}/activate', [WorkspaceController::class, 'activate'])->name('workspaces.activate');
+    Route::get('numbers', [NumberController::class, 'index'])->name('numbers.index');
+    Route::post('numbers/{number}/disconnect', [NumberController::class, 'disconnect'])->whereNumber('number')->name('numbers.disconnect');
+    Route::post('users/{user}/wallet-credit', [UserController::class, 'walletCredit'])->name('users.wallet-credit');
 
-    Route::get('users', [UserController::class, 'index'])->name('users.index');
-    Route::post('users/bulk', [UserController::class, 'bulk'])->name('users.bulk');
-    Route::post('users/{user}/suspend', [UserController::class, 'suspend'])->name('users.suspend');
-    Route::post('users/{user}/unsuspend', [UserController::class, 'unsuspend'])->name('users.unsuspend');
-    Route::post('users/{user}/impersonate', [ImpersonationController::class, 'start'])->name('users.impersonate');
+    Route::get('plans', [PlanController::class, 'index'])->name('plans.index');
+    Route::post('plans', [PlanController::class, 'store'])->name('plans.store');
+    Route::patch('plans/{plan}', [PlanController::class, 'update'])->name('plans.update');
+    Route::delete('plans/{plan}', [PlanController::class, 'destroy'])->name('plans.destroy');
+
+    Route::get('payments', PaymentController::class)->name('payments.index');
+    Route::inertia('coupons', 'admin/coming-soon', ['module' => 'coupons'])->name('coupons.index');
+    Route::inertia('invoices', 'admin/coming-soon', ['module' => 'invoices'])->name('invoices.index');
+
+    Route::get('announcements', [AnnouncementController::class, 'index'])->name('announcements.index');
+    Route::post('announcements', [AnnouncementController::class, 'store'])->name('announcements.store');
+    Route::patch('announcements/{announcement}', [AnnouncementController::class, 'update'])->name('announcements.update');
+    Route::delete('announcements/{announcement}', [AnnouncementController::class, 'destroy'])->name('announcements.destroy');
+
+    Route::redirect('settings', '/admin/settings/general')->name('settings');
+    Route::get('settings/{tab}', [SettingsController::class, 'show'])->name('settings.show');
+    Route::post('settings/email/test', [SettingsController::class, 'testMail'])->middleware('throttle:6,1')->name('settings.test-mail');
+    Route::post('settings/templates/preview', [SettingsController::class, 'previewTemplate'])->name('settings.preview');
+    Route::post('settings/{tab}', [SettingsController::class, 'update'])->name('settings.update');
 
     Route::get('audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
+    Route::get('system', SystemController::class)->name('system');
+    Route::post('system/failed-jobs/{uuid}/retry', [SystemActionController::class, 'retry'])->name('system.retry');
+    Route::delete('system/failed-jobs/{uuid}', [SystemActionController::class, 'forget'])->name('system.forget');
 });
 
 Route::post('impersonation/stop', [ImpersonationController::class, 'stop'])

@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import AppLogo from '@/components/app-logo';
 import { AppContent } from '@/components/app-content';
 import { AppShell } from '@/components/app-shell';
+import { AnnouncementBanner } from '@/components/announcement-banner';
 import { AppSidebarHeader } from '@/components/app-sidebar-header';
 import type { PanelBadge } from '@/components/app-sidebar-header';
 import { ImpersonationBanner } from '@/components/impersonation-banner';
@@ -86,6 +87,7 @@ export function PanelLayout({
                 </Sidebar>
                 <AppContent variant="sidebar" className="min-w-0 overflow-x-clip" id="main" tabIndex={-1}>
                     <AppSidebarHeader breadcrumbs={breadcrumbs} badge={badge} />
+                    <AnnouncementBanner />
                     <PageTransition key={url.split('?')[0]} className="flex flex-1 flex-col">
                         {children}
                     </PageTransition>

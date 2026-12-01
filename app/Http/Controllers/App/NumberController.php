@@ -9,6 +9,7 @@ use App\Models\WaNumber;
 use App\Services\EngineException;
 use App\Services\WhatsAppEngine;
 use App\Support\Audit;
+use App\Support\Settings\Settings;
 use App\Support\Tenancy\CurrentWorkspace;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -89,6 +90,8 @@ class NumberController extends Controller
             'connect_method' => $data['method'],
             'phone' => $data['phone'] ?? null,
             'status' => 'pending',
+            'hourly_cap' => Settings::get('whatsapp.default_hourly_cap'),
+            'daily_cap' => Settings::get('whatsapp.default_daily_cap'),
         ]);
         Audit::log('number.created', $number, ['method' => $data['method']]);
 

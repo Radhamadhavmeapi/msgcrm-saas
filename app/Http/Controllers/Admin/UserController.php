@@ -2,87 +2,241 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Concerns\PasswordValidationRules;
 use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
+use App\Models\Plan;
+use App\Models\Reseller;
 use App\Models\User;
+use App\Models\Wallet;
+use App\Models\Workspace;
+use App\Notifications\WelcomeNotification;
 use App\Support\Audit;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
+/**
+ * Admin -> Users. Every action is audit-logged. Super admins (and yourself) are protected from
+ * suspend / delete / impersonate / password changes from this panel.
+ */
 class UserController extends Controller
 {
+    use PasswordValidationRules;
+
     public function index(Request $request): Response
     {
-        $search = trim((string) $request->query('search'));
-        $status = $request->query('status');
+        $f = $request->validate([
+            'search' => ['nullable', 'string', 'max:100'],
+            'status' => ['nullable', 'in:active,suspended,verified,unverified,admins'],
+            'reseller' => ['nullable', 'string', 'max:20'],
+            'plan' => ['nullable', 'string', 'max:20'],
+            'from' => ['nullable', 'date'],
+            'to' => ['nullable', 'date'],
+        ]);
 
         return Inertia::render('admin/users/index', [
-            'users' => User::query()
-                ->with('reseller:id,name')
+            'users' => $this->filtered($f)
+                ->with(['reseller:id,name', 'workspaces' => fn ($q) => $q->with('plan:id,name')->orderBy('workspace_user.id')])
                 ->withCount('workspaces')
-                ->when($search !== '', fn ($q) => $q->where(fn ($q) => $q
-                    ->where('name', 'like', "%{$search}%")
-                    ->orWhere('email', 'like', "%{$search}%")))
-                ->when($status === 'active', fn ($q) => $q->whereNull('suspended_at'))
-                ->when($status === 'suspended', fn ($q) => $q->whereNotNull('suspended_at'))
-                ->when($status === 'admins', fn ($q) => $q->where('is_super_admin', true))
                 ->latest()
                 ->paginate(25)->withQueryString()
-                ->through(fn (User $u) => [
-                    'id' => $u->id,
-                    'name' => $u->name,
-                    'email' => $u->email,
-                    'reseller' => $u->reseller?->name,
-                    'workspaces' => $u->workspaces_count,
-                    'is_super_admin' => $u->is_super_admin,
-                    'two_factor' => $u->two_factor_confirmed_at !== null,
-                    'verified' => $u->email_verified_at !== null,
-                    'suspended' => $u->isSuspended(),
-                    'created_at' => $u->created_at->toIso8601String(),
-                    'can_act' => ! $u->is_super_admin && ! $u->is($request->user()),
-                ]),
-            'filters' => ['search' => $search, 'status' => $status],
+                ->through(fn (User $u) => $this->row($u, $request->user())),
+            'filters' => ['search' => $f['search'] ?? '', 'status' => $f['status'] ?? null, 'reseller' => $f['reseller'] ?? null, 'plan' => $f['plan'] ?? null, 'from' => $f['from'] ?? null, 'to' => $f['to'] ?? null],
             'counts' => [
                 'all' => User::count(),
                 'active' => User::whereNull('suspended_at')->count(),
                 'suspended' => User::whereNotNull('suspended_at')->count(),
+                'verified' => User::whereNotNull('email_verified_at')->count(),
+                'unverified' => User::whereNull('email_verified_at')->count(),
                 'admins' => User::where('is_super_admin', true)->count(),
             ],
+            'resellers' => Reseller::orderBy('name')->get(['id', 'name']),
+            'plans' => Plan::whereNull('reseller_id')->orderBy('sort')->get(['id', 'name']),
         ]);
     }
 
-    public function bulk(Request $request): RedirectResponse
+    /**
+     * @param  array<string, mixed>  $f
+     */
+    private function filtered(array $f): Builder
+    {
+        $search = trim((string) ($f['search'] ?? ''));
+
+        return User::query()
+            ->when($search !== '', fn ($q) => $q->where(fn ($q) => $q->where('name', 'like', "%{$search}%")->orWhere('email', 'like', "%{$search}%")->orWhere('phone', 'like', "%{$search}%")))
+            ->when(($f['status'] ?? null) === 'active', fn ($q) => $q->whereNull('suspended_at'))
+            ->when(($f['status'] ?? null) === 'suspended', fn ($q) => $q->whereNotNull('suspended_at'))
+            ->when(($f['status'] ?? null) === 'verified', fn ($q) => $q->whereNotNull('email_verified_at'))
+            ->when(($f['status'] ?? null) === 'unverified', fn ($q) => $q->whereNull('email_verified_at'))
+            ->when(($f['status'] ?? null) === 'admins', fn ($q) => $q->where('is_super_admin', true))
+            ->when(($f['reseller'] ?? null) === 'direct', fn ($q) => $q->whereNull('reseller_id'))
+            ->when(ctype_digit((string) ($f['reseller'] ?? '')), fn ($q) => $q->where('reseller_id', (int) $f['reseller']))
+            ->when(($f['plan'] ?? null) === 'none', fn ($q) => $q->whereDoesntHave('workspaces', fn ($w) => $w->whereNotNull('plan_id')))
+            ->when(ctype_digit((string) ($f['plan'] ?? '')), fn ($q) => $q->whereHas('workspaces', fn ($w) => $w->where('plan_id', (int) $f['plan'])))
+            ->when($f['from'] ?? null, fn ($q, $d) => $q->where('created_at', '>=', $d))
+            ->when($f['to'] ?? null, fn ($q, $d) => $q->where('created_at', '<', now()->parse($d)->addDay()));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function row(User $u, User $me): array
+    {
+        $ws = $u->workspaces->first();
+
+        return [
+            'id' => $u->id,
+            'name' => $u->name,
+            'email' => $u->email,
+            'phone' => $u->phone,
+            'reseller' => $u->reseller?->name,
+            'workspaces' => $u->workspaces_count ?? $u->workspaces->count(),
+            'plan' => $ws?->plan?->name,
+            'is_super_admin' => $u->is_super_admin,
+            'two_factor' => $u->two_factor_confirmed_at !== null,
+            'verified' => $u->email_verified_at !== null,
+            'suspended' => $u->isSuspended(),
+            'created_at' => $u->created_at->toIso8601String(),
+            'can_act' => $this->canAct($u, $me),
+        ];
+    }
+
+    private function canAct(User $target, User $me): bool
+    {
+        return ! $target->is_super_admin && ! $target->is($me);
+    }
+
+    public function show(Request $request, User $user): Response
+    {
+        $user->load(['reseller:id,name', 'workspaces' => fn ($q) => $q->with('plan:id,name')]);
+
+        return Inertia::render('admin/users/show', [
+            'user' => [
+                ...$this->row($user, $request->user()),
+                'locale' => $user->locale,
+                'last_login_at' => AuditLog::where('action', 'auth.login')->where('actor_id', $user->id)->latest('id')->value('created_at')?->toIso8601String(),
+            ],
+            'workspaces' => $user->workspaces->map(fn (Workspace $w) => [
+                'id' => $w->id,
+                'name' => $w->name,
+                'role' => $w->pivot->role,
+                'status' => $w->status,
+                'plan_id' => $w->plan_id,
+                'plan' => $w->plan?->name,
+                'plan_expires_at' => $w->plan_expires_at?->toDateString(),
+                'is_owner' => $w->owner_id === $user->id,
+                'wallet' => Wallet::where('workspace_id', $w->id)->value('balance') ?? '0.00',
+            ]),
+            'activity' => AuditLog::with('actor:id,name,email')
+                ->where(fn ($q) => $q->where('actor_id', $user->id)->orWhere(fn ($q) => $q->where('subject_type', 'User')->where('subject_id', $user->id)))
+                ->latest('id')->limit(20)->get()->map(fn (AuditLog $l) => AuditLogController::present($l)),
+            'plans' => Plan::whereNull('reseller_id')->orderBy('sort')->get(['id', 'name']),
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
     {
         $data = $request->validate([
-            'ids' => ['required', 'array', 'max:200'],
-            'ids.*' => ['integer'],
-            'action' => ['required', 'in:suspend,unsuspend'],
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'email', 'max:255', Rule::unique(User::class, 'email')],
+            'phone' => ['nullable', 'string', 'max:32'],
+            'password' => ['nullable', ...array_filter($this->passwordRules(), fn ($r) => $r !== 'required' && $r !== 'confirmed')],
+            'workspace_name' => ['required', 'string', 'max:100'],
+            'plan_id' => ['nullable', 'integer', Rule::exists('plans', 'id')],
+            'mark_verified' => ['boolean'],
+            'send_welcome' => ['boolean'],
         ]);
-        $suspend = $data['action'] === 'suspend';
 
-        // Super admins and yourself are never touched by bulk actions.
-        $count = 0;
-        User::whereIn('id', $data['ids'])
-            ->where('is_super_admin', false)
-            ->whereKeyNot($request->user()->id)
-            ->each(function (User $user) use ($suspend, &$count) {
-                if ($user->isSuspended() === $suspend) {
-                    return;
-                }
-                $user->forceFill(['suspended_at' => $suspend ? now() : null])->save();
-                Audit::log($suspend ? 'user.suspended' : 'user.unsuspended', $user, ['email' => $user->email, 'bulk' => true]);
-                $count++;
-            });
+        $generated = empty($data['password']) ? Str::password(16, symbols: false) : null;
 
-        $this->toast(trans_choice(':count user updated.|:count users updated.', $count, ['count' => $count]));
+        $user = DB::transaction(function () use ($data, $generated) {
+            $user = User::create([
+                'name' => $data['name'],
+                'email' => Str::lower($data['email']),
+                'phone' => $data['phone'] ?? null,
+                'password' => $generated ?? $data['password'],
+            ]);
+            $user->forceFill(['email_verified_at' => ($data['mark_verified'] ?? true) ? now() : null])->save();
+
+            $workspace = Workspace::createFor($user, $data['workspace_name']);
+            $workspace->forceFill(['plan_id' => $data['plan_id'] ?? null])->save();
+            $user->switchWorkspace($workspace);
+
+            return $user;
+        });
+
+        if ($data['send_welcome'] ?? false) {
+            $user->notify(new WelcomeNotification($data['workspace_name']));
+        }
+
+        Audit::log('admin.user_created', $user, ['email' => $user->email, 'verified' => $user->email_verified_at !== null, 'welcome' => (bool) ($data['send_welcome'] ?? false)]);
+        $this->toast(__('User created.'));
+
+        return redirect()->route('admin.users.show', $user)->with('generatedPassword', $generated);
+    }
+
+    public function verify(User $user): RedirectResponse
+    {
+        if (! $user->hasVerifiedEmail()) {
+            $user->markEmailAsVerified();
+            Audit::log('admin.email_verified', $user, ['email' => $user->email]);
+        }
+
+        $this->toast(__('Email marked as verified.'));
+
+        return back();
+    }
+
+    public function setPassword(Request $request, User $user): RedirectResponse
+    {
+        $this->guard($request, $user);
+
+        $data = $request->validate([
+            'password' => ['nullable', 'required_unless:generate,true', ...array_filter($this->passwordRules(), fn ($r) => $r !== 'required' && $r !== 'confirmed')],
+            'generate' => ['boolean'],
+        ]);
+
+        $password = ($data['generate'] ?? false) ? Str::password(16, symbols: false) : $data['password'];
+        $user->forceFill(['password' => $password, 'remember_token' => Str::random(60)])->save();
+
+        Audit::log('admin.password_set', $user, ['email' => $user->email, 'generated' => (bool) ($data['generate'] ?? false)]);
+        $this->toast(__('Password changed.'));
+
+        // Shown once on the next page, never stored or logged.
+        return back()->with('generatedPassword', ($data['generate'] ?? false) ? $password : null);
+    }
+
+    public function sendReset(User $user): RedirectResponse
+    {
+        $status = Password::broker()->sendResetLink(['email' => $user->email]);
+        Audit::log('admin.password_reset_sent', $user, ['email' => $user->email, 'status' => $status]);
+
+        $this->toast($status === Password::RESET_LINK_SENT ? __('Password reset email sent.') : __($status), $status === Password::RESET_LINK_SENT ? 'success' : 'error');
+
+        return back();
+    }
+
+    public function resetTwoFactor(Request $request, User $user): RedirectResponse
+    {
+        $this->guard($request, $user);
+
+        $user->forceFill(['two_factor_secret' => null, 'two_factor_recovery_codes' => null, 'two_factor_confirmed_at' => null])->save();
+        Audit::log('admin.two_factor_reset', $user, ['email' => $user->email]);
+        $this->toast(__('Two-factor authentication removed. The user can set it up again.'));
 
         return back();
     }
 
     public function suspend(Request $request, User $user): RedirectResponse
     {
-        $this->guardTarget($request, $user);
+        $this->guard($request, $user);
 
         $user->forceFill(['suspended_at' => now()])->save();
         Audit::log('user.suspended', $user, ['email' => $user->email]);
@@ -93,7 +247,7 @@ class UserController extends Controller
 
     public function unsuspend(Request $request, User $user): RedirectResponse
     {
-        $this->guardTarget($request, $user);
+        $this->guard($request, $user);
 
         $user->forceFill(['suspended_at' => null])->save();
         Audit::log('user.unsuspended', $user, ['email' => $user->email]);
@@ -102,11 +256,79 @@ class UserController extends Controller
         return back();
     }
 
-    /**
-     * Super admins (including yourself) cannot be suspended or impersonated from the panel.
-     */
-    private function guardTarget(Request $request, User $user): void
+    public function destroy(Request $request, User $user): RedirectResponse
     {
-        abort_if($user->is_super_admin || $user->is($request->user()), 403);
+        $this->guard($request, $user);
+
+        abort_if($user->ownedReseller()->exists(), 422, __('This user owns a reseller account. Move or close the reseller first.'));
+
+        $user->delete(); // soft delete: data kept, sign-in impossible
+        Audit::log('admin.user_deleted', $user, ['email' => $user->email]);
+        $this->toast(__('User deleted.'));
+
+        return redirect()->route('admin.users.index');
+    }
+
+    /** Add wallet credit to one of the user's owned workspaces. */
+    public function walletCredit(Request $request, User $user): RedirectResponse
+    {
+        $data = $request->validate([
+            'workspace_id' => ['required', 'integer'],
+            'amount' => ['required', 'numeric', 'min:1', 'max:1000000'],
+            'note' => ['required', 'string', 'max:200'],
+        ]);
+        $workspace = $user->ownedWorkspaces()->findOrFail($data['workspace_id']);
+
+        $tx = Wallet::for($workspace)->post('credit', (float) $data['amount'], $data['note'], $request->user(), 'admin');
+        Audit::log('admin.wallet_credit', $workspace, ['amount' => $tx->amount, 'balance_after' => $tx->balance_after, 'note' => $data['note']], workspaceId: $workspace->id);
+        $this->toast(__('₹:amount added. New balance ₹:balance.', ['amount' => $tx->amount, 'balance' => $tx->balance_after]));
+
+        return back();
+    }
+
+    public function bulk(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'ids' => ['required', 'array', 'max:200'],
+            'ids.*' => ['integer'],
+            'action' => ['required', 'in:suspend,unsuspend,verify'],
+        ]);
+
+        $count = 0;
+        $query = User::whereIn('id', $data['ids']);
+
+        if ($data['action'] !== 'verify') {
+            // Super admins and yourself are never touched by bulk suspend.
+            $query->where('is_super_admin', false)->whereKeyNot($request->user()->id);
+        }
+
+        $query->each(function (User $user) use ($data, &$count) {
+            if ($data['action'] === 'verify') {
+                if (! $user->hasVerifiedEmail()) {
+                    $user->markEmailAsVerified();
+                    Audit::log('admin.email_verified', $user, ['email' => $user->email, 'bulk' => true]);
+                    $count++;
+                }
+
+                return;
+            }
+
+            $suspend = $data['action'] === 'suspend';
+
+            if ($user->isSuspended() !== $suspend) {
+                $user->forceFill(['suspended_at' => $suspend ? now() : null])->save();
+                Audit::log($suspend ? 'user.suspended' : 'user.unsuspended', $user, ['email' => $user->email, 'bulk' => true]);
+                $count++;
+            }
+        });
+
+        $this->toast(trans_choice(':count user updated.|:count users updated.', $count, ['count' => $count]));
+
+        return back();
+    }
+
+    private function guard(Request $request, User $user): void
+    {
+        abort_unless($this->canAct($user, $request->user()), 403);
     }
 }

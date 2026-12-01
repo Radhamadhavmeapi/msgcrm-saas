@@ -1,0 +1,278 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Mail\TestMail;
+use App\Models\Plan;
+use App\Support\Audit;
+use App\Support\Branding\Brand;
+use App\Support\Settings\MailTemplates;
+use App\Support\Settings\RuntimeConfig;
+use App\Support\Settings\Settings;
+use App\Support\Settings\SettingsSchema;
+use DateTimeZone;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+use Inertia\Response;
+use Symfony\Component\HttpFoundation\IpUtils;
+use Throwable;
+
+/**
+ * Admin -> Settings (tabbed). Values live in the settings table; secrets are encrypted and never
+ * sent back to the browser (only "is set"); leaving a secret blank keeps it.
+ */
+class SettingsController extends Controller
+{
+    public const TABS = ['general', 'email', 'templates', 'registration', 'whatsapp', 'payments', 'ai', 'storage', 'security', 'maintenance'];
+
+    public function show(Request $request, string $tab = 'general'): Response
+    {
+        abort_unless(in_array($tab, self::TABS, true), 404);
+
+        $values = [];
+        $secretsSet = [];
+
+        foreach (SettingsSchema::keysForTab($tab) as $key) {
+            $type = SettingsSchema::fields()[$key]['type'];
+
+            if ($type === 'secret') {
+                $secretsSet[$key] = Settings::has($key) || Settings::get($key) !== null;
+                $values[$key] = null;
+            } elseif ($type === 'path') {
+                $values[$key] = Brand::assetUrl(Settings::get($key));
+            } else {
+                $values[$key] = Settings::get($key);
+            }
+        }
+
+        return Inertia::render('admin/settings', [
+            'tab' => $tab,
+            'values' => $values,
+            'secretsSet' => $secretsSet,
+            'templates' => $tab === 'templates' ? collect(MailTemplates::TEMPLATES)->map(fn ($t, $name) => [
+                'name' => $name,
+                'label' => $t['label'],
+                'vars' => [...$t['vars'], ...MailTemplates::COMMON_VARS],
+                'defaults' => ['subject' => $t['subject'], 'body' => $t['body'], 'action' => $t['action'] ?? null],
+            ])->values() : [],
+            'timezones' => $tab === 'general' ? DateTimeZone::listIdentifiers() : [],
+            'plans' => $tab === 'registration' ? Plan::whereNull('reseller_id')->orderBy('sort')->get(['id', 'name']) : [],
+            'locales' => config('msgsaas.locales'),
+            'yourIp' => $request->ip(),
+            'mailUsesSettings' => (bool) Settings::get('mail.host'),
+        ]);
+    }
+
+    public function update(Request $request, string $tab): RedirectResponse
+    {
+        abort_unless(in_array($tab, self::TABS, true), 404);
+
+        $data = $request->validate($this->rules($tab));
+        $values = collect($data)->mapWithKeys(fn ($v, $k) => [str_replace('__', '.', $k) => $v])->all();
+
+        if ($tab === 'general') {
+            foreach (['general.logo_light', 'general.logo_dark', 'general.favicon'] as $key) {
+                $field = str_replace('.', '__', $key);
+                unset($values[$key]);
+
+                if ($request->boolean("remove_{$field}")) {
+                    $this->deleteAsset(Settings::get($key));
+                    Settings::set([$key => null], $request->user());
+                }
+
+                if ($request->hasFile($field)) {
+                    $this->deleteAsset(Settings::get($key));
+                    $values[$key] = $request->file($field)->storeAs('branding/platform', Str::afterLast($key, '.').'-'.Str::lower(Str::random(8)).'.'.$request->file($field)->guessExtension(), ['disk' => config('msgsaas.branding_disk'), 'visibility' => 'public']);
+                }
+            }
+        }
+
+        if ($tab === 'security') {
+            $this->guardAllowlist($request, (string) ($values['security.admin_ip_allowlist'] ?? ''));
+        }
+
+        $changed = Settings::set($values, $request->user());
+        RuntimeConfig::apply();
+
+        $this->toast($changed === [] ? __('Nothing changed.') : __('Settings saved.'));
+
+        return back();
+    }
+
+    /** Send a test email with the saved SMTP settings; report the exact error on failure. */
+    public function testMail(Request $request): RedirectResponse
+    {
+        $data = $request->validate(['to' => ['required', 'email']]);
+        RuntimeConfig::applyMail();
+
+        try {
+            Mail::mailer(config('mail.default'))->to($data['to'])->send(new TestMail);
+        } catch (Throwable $e) {
+            Audit::log('settings.test_mail_failed', null, ['to' => $data['to'], 'error' => Str::limit($e->getMessage(), 300)]);
+
+            return back()->with('mailTest', ['ok' => false, 'message' => Str::limit($e->getMessage(), 600), 'mailer' => config('mail.default')]);
+        }
+
+        Audit::log('settings.test_mail_sent', null, ['to' => $data['to'], 'mailer' => config('mail.default')]);
+
+        return back()->with('mailTest', [
+            'ok' => true,
+            'message' => config('mail.default') === 'smtp'
+                ? __('Sent to :to through :host. Check the inbox (and spam folder).', ['to' => $data['to'], 'host' => config('mail.mailers.smtp.host')])
+                : __('No SMTP host is set, so the email went to the :mailer mailer (not delivered).', ['mailer' => config('mail.default')]),
+            'mailer' => config('mail.default'),
+        ]);
+    }
+
+    public function previewTemplate(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', Rule::in(array_keys(MailTemplates::TEMPLATES))],
+            'subject' => ['required', 'string', 'max:200'],
+            'body' => ['required', 'string', 'max:10000'],
+            'action' => ['nullable', 'string', 'max:80'],
+        ]);
+
+        $sample = ['name' => 'Ravi Kumar', 'email' => 'ravi@example.com', 'workspace' => 'Sharma Traders', 'inviter' => 'Anita', 'role' => __('role.agent'),
+            'number' => '+91 98765 43210', 'reason' => 'max_retries', 'amount' => '₹999', 'method' => 'UPI', 'reference' => 'UTR123456', 'plan' => 'Growth',
+            'expires_at' => now()->addMonth()->toFormattedDateString(), 'days_left' => 3, 'expires_minutes' => 60, 'expires_days' => 7, 'action_url' => url('/dashboard')];
+
+        $message = MailTemplates::message($data['name'], $sample, ['subject' => $data['subject'], 'body' => $data['body'], 'action' => $data['action'] ?? null]);
+
+        return response()->json(['subject' => $message->subject, 'html' => (string) $message->render()]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function rules(string $tab): array
+    {
+        $k = fn (string $key) => str_replace('.', '__', $key);
+        $bool = ['sometimes', 'boolean'];
+        $str = fn (int $max = 255) => ['nullable', 'string', 'max:'.$max];
+        $int = fn (int $min, int $max) => ['nullable', 'integer', "min:{$min}", "max:{$max}"];
+        $image = ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:1024'];
+
+        return match ($tab) {
+            'general' => [
+                $k('general.platform_name') => ['required', 'string', 'max:60'],
+                $k('general.support_email') => ['nullable', 'email', 'max:255'],
+                $k('general.support_phone') => $str(32),
+                $k('general.support_whatsapp') => $str(32),
+                $k('general.timezone') => ['required', Rule::in(DateTimeZone::listIdentifiers())],
+                $k('general.default_locale') => ['required', Rule::in(array_keys(config('msgsaas.locales')))],
+                $k('general.footer_text') => $str(500),
+                $k('general.terms_url') => ['nullable', 'url', 'max:255'],
+                $k('general.privacy_url') => ['nullable', 'url', 'max:255'],
+                $k('general.logo_light') => $image,
+                $k('general.logo_dark') => $image,
+                $k('general.favicon') => ['nullable', 'image', 'mimes:png,ico,webp', 'max:256'],
+            ],
+            'email' => [
+                $k('mail.host') => ['nullable', 'string', 'max:255', 'regex:/^[a-zA-Z0-9.\-]+$/'],
+                $k('mail.port') => ['nullable', 'integer', 'min:1', 'max:65535'],
+                $k('mail.encryption') => ['required', 'in:none,ssl,tls'],
+                $k('mail.username') => $str(),
+                $k('mail.password') => $str(),
+                $k('mail.from_address') => ['required', 'email', 'max:255'],
+                $k('mail.from_name') => ['required', 'string', 'max:100'],
+                $k('mail.reply_to') => ['nullable', 'email', 'max:255'],
+            ],
+            'templates' => collect(MailTemplates::TEMPLATES)->keys()->flatMap(fn ($name) => [
+                $k("templates.{$name}.subject") => ['required', 'string', 'max:200'],
+                $k("templates.{$name}.body") => ['required', 'string', 'max:10000'],
+                $k("templates.{$name}.action") => ['nullable', 'string', 'max:80'],
+            ])->all(),
+            'registration' => [
+                $k('registration.enabled') => $bool,
+                $k('registration.require_verification') => $bool,
+                $k('registration.default_plan_id') => ['nullable', 'integer', Rule::exists('plans', 'id')->whereNull('reseller_id')],
+                $k('registration.trial_days') => $int(0, 365),
+            ],
+            'whatsapp' => [
+                $k('whatsapp.default_hourly_cap') => $int(1, 10000),
+                $k('whatsapp.default_daily_cap') => $int(1, 100000),
+                $k('whatsapp.default_max_numbers') => ['required', 'integer', 'min:0', 'max:1000'],
+                $k('whatsapp.default_max_messages') => ['required', 'integer', 'min:0'],
+                $k('whatsapp.qr_expiry_seconds') => ['required', 'integer', 'min:20', 'max:600'],
+                $k('whatsapp.reconnect_attempts') => ['required', 'integer', 'min:1', 'max:50'],
+                $k('whatsapp.opt_out_keywords') => $str(500),
+            ],
+            'payments' => [
+                $k('payments.razorpay.enabled') => $bool,
+                $k('payments.razorpay.key_id') => $str(),
+                $k('payments.razorpay.key_secret') => $str(),
+                $k('payments.razorpay.webhook_secret') => $str(),
+                $k('payments.upi.enabled') => $bool,
+                $k('payments.upi.vpa') => ['nullable', 'string', 'max:100', 'regex:/^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}$/'],
+                $k('payments.upi.payee_name') => $str(100),
+                $k('payments.bank.enabled') => $bool,
+                $k('payments.bank.account_name') => $str(),
+                $k('payments.bank.account_number') => ['nullable', 'string', 'max:34', 'regex:/^[0-9A-Za-z]+$/'],
+                $k('payments.bank.ifsc') => ['nullable', 'string', 'regex:/^[A-Z]{4}0[A-Z0-9]{6}$/'],
+                $k('payments.bank.bank_name') => $str(),
+                $k('payments.bank.branch') => $str(),
+                $k('payments.manual.enabled') => $bool,
+                $k('payments.manual.instructions') => $str(2000),
+            ],
+            'ai' => [
+                $k('ai.provider') => ['nullable', 'in:openai,anthropic'],
+                $k('ai.api_key') => $str(500),
+                $k('ai.model') => $str(100),
+            ],
+            'storage' => [
+                $k('storage.driver') => ['required', 'in:local,s3'],
+                $k('storage.s3_key') => $str(),
+                $k('storage.s3_secret') => $str(),
+                $k('storage.s3_region') => $str(50),
+                $k('storage.s3_bucket') => ['nullable', 'required_if:storage__driver,s3', 'string', 'max:100'],
+                $k('storage.s3_endpoint') => ['nullable', 'url', 'max:255'],
+                $k('storage.s3_url') => ['nullable', 'url', 'max:255'],
+            ],
+            'security' => [
+                $k('security.force_admin_2fa') => $bool,
+                $k('security.session_lifetime') => ['required', 'integer', 'min:5', 'max:43200'],
+                $k('security.login_attempts_per_email') => ['required', 'integer', 'min:1', 'max:100'],
+                $k('security.login_attempts_per_ip') => ['required', 'integer', 'min:1', 'max:1000'],
+                $k('security.admin_ip_allowlist') => $str(2000),
+            ],
+            'maintenance' => [
+                $k('maintenance.enabled') => $bool,
+                $k('maintenance.message') => $str(1000),
+            ],
+        };
+    }
+
+    /** Refuse an allowlist that is invalid or would lock out the admin saving it. */
+    private function guardAllowlist(Request $request, string $list): void
+    {
+        $entries = array_values(array_filter(array_map('trim', preg_split('/[\s,]+/', $list) ?: [])));
+
+        foreach ($entries as $entry) {
+            [$ip, $bits] = array_pad(explode('/', $entry, 2), 2, null);
+
+            if (! filter_var($ip, FILTER_VALIDATE_IP) || ($bits !== null && (! ctype_digit($bits) || (int) $bits > 128))) {
+                throw ValidationException::withMessages(['security__admin_ip_allowlist' => __(':entry is not a valid IP address or CIDR range.', ['entry' => $entry])]);
+            }
+        }
+
+        if ($entries !== [] && ! IpUtils::checkIp((string) $request->ip(), $entries)) {
+            throw ValidationException::withMessages(['security__admin_ip_allowlist' => __('Your current IP (:ip) is not in the list; saving it would lock you out.', ['ip' => $request->ip()])]);
+        }
+    }
+
+    private function deleteAsset(?string $path): void
+    {
+        if ($path) {
+            Storage::disk(config('msgsaas.branding_disk'))->delete($path);
+        }
+    }
+}

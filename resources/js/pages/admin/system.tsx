@@ -1,0 +1,177 @@
+import { Head, router } from '@inertiajs/react';
+import { Activity, Cpu, Database, ExternalLink, HardDrive, Layers3, Server, Smartphone } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { PageBody, PageHeader } from '@/components/page-header';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { LiveDot } from '@/components/ui/live-dot';
+import { Meter } from '@/components/ui/meter';
+import { Stagger, StaggerItem } from '@/components/ui/motion';
+import { useTrans } from '@/hooks/use-trans';
+
+type Props = {
+    horizon: { status: string; masters: number };
+    queues: { name: string; size: number | null }[];
+    failedJobs: number | null;
+    failedList: { uuid: string; queue: string; job: string; error: string; failed_at: string }[];
+    engine: { ok: boolean; uptime_s: number; sessions: number; connected: number; memory_mb: number } | null;
+    disks: { path: string; free: number; total: number }[];
+    database: { driver: string; size_mb: number | null } | null;
+    redis: { used_memory: string | null } | null;
+    versions: { php: string; laravel: string; commit: string | null };
+};
+
+function Tile({ icon: Icon, title, status, children }: { icon: typeof Activity; title: string; status: 'ok' | 'warn' | 'down'; children: ReactNode }) {
+    const dot = status === 'ok' ? 'connected' : status === 'warn' ? 'connecting' : 'disconnected';
+
+    return (
+        <section className="flex h-full flex-col gap-3 rounded-2xl border bg-card/80 p-5 shadow-soft backdrop-blur-sm">
+            <div className="flex items-center gap-2">
+                <div className="flex size-9 items-center justify-center rounded-xl bg-[color-mix(in_oklab,var(--primary)_12%,transparent)] text-brand">
+                    <Icon className="size-4" />
+                </div>
+                <h2 className="font-semibold">{title}</h2>
+                <LiveDot status={dot} className="ml-auto" label={status} />
+            </div>
+            <div className="text-sm">{children}</div>
+        </section>
+    );
+}
+
+const gb = (b: number) => (b / 1024 ** 3).toFixed(1);
+const uptime = (s: number) => (s > 86400 ? `${Math.floor(s / 86400)}d ${Math.floor((s % 86400) / 3600)}h` : s > 3600 ? `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m` : `${Math.floor(s / 60)}m`);
+
+export default function AdminSystem({ horizon, queues, failedJobs, failedList, engine, disks, database, redis, versions }: Props) {
+    const { t } = useTrans();
+
+    return (
+        <>
+            <Head title={t('System')} />
+            <PageBody>
+                <PageHeader
+                    title={t('System')}
+                    description={t('Queues, WhatsApp engine and server resources.')}
+                    actions={
+                        <Button asChild variant="outline">
+                            <a href="/admin/horizon" target="_blank" rel="noreferrer">
+                                <ExternalLink />
+                                {t('Open Horizon')}
+                            </a>
+                        </Button>
+                    }
+                />
+                <Stagger className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                    <StaggerItem>
+                        <Tile icon={Layers3} title="Horizon" status={horizon.status === 'running' ? 'ok' : horizon.status === 'paused' ? 'warn' : 'down'}>
+                            <p>
+                                <Badge variant={horizon.status === 'running' ? 'success' : 'danger'}>{t(horizon.status)}</Badge>
+                            </p>
+                            <ul className="mt-3 grid gap-1 text-muted-foreground">
+                                {queues.map((q) => (
+                                    <li key={q.name} className="flex justify-between">
+                                        <span>
+                                            {t('Queue')} <code className="font-mono">{q.name}</code>
+                                        </span>
+                                        <span className="tabular">{q.size ?? '—'}</span>
+                                    </li>
+                                ))}
+                                <li className="flex justify-between">
+                                    <span>{t('Failed jobs')}</span>
+                                    <span className={failedJobs ? 'font-medium text-destructive-foreground tabular' : 'tabular'}>{failedJobs ?? '—'}</span>
+                                </li>
+                            </ul>
+                        </Tile>
+                    </StaggerItem>
+                    <StaggerItem>
+                        <Tile icon={Smartphone} title={t('WhatsApp engine')} status={engine?.ok ? 'ok' : 'down'}>
+                            {engine ? (
+                                <ul className="grid gap-1 text-muted-foreground">
+                                    <li className="flex justify-between">
+                                        <span>{t('Connected numbers')}</span>
+                                        <span className="font-medium text-foreground tabular">
+                                            {engine.connected} / {engine.sessions}
+                                        </span>
+                                    </li>
+                                    <li className="flex justify-between">
+                                        <span>{t('Memory')}</span>
+                                        <span className="tabular">{engine.memory_mb} MB</span>
+                                    </li>
+                                    <li className="flex justify-between">
+                                        <span>{t('Uptime')}</span>
+                                        <span className="tabular">{uptime(engine.uptime_s)}</span>
+                                    </li>
+                                </ul>
+                            ) : (
+                                <p className="text-destructive-foreground">{t('Engine not reachable.')}</p>
+                            )}
+                        </Tile>
+                    </StaggerItem>
+                    <StaggerItem>
+                        <Tile icon={HardDrive} title={t('Disk space')} status={disks.some((d) => d.free / d.total < 0.1) ? 'warn' : 'ok'}>
+                            <div className="grid gap-3">
+                                {disks.map((d) => (
+                                    <Meter key={d.path} label={d.path} used={Number(gb(d.total - d.free))} limit={Number(gb(d.total))} />
+                                ))}
+                                <p className="text-xs text-muted-foreground">{t('GB used of total')}</p>
+                            </div>
+                        </Tile>
+                    </StaggerItem>
+                    <StaggerItem>
+                        <Tile icon={Database} title={t('Database')} status={database ? 'ok' : 'down'}>
+                            <p className="text-muted-foreground">
+                                {database?.driver} · <span className="tabular">{database?.size_mb ?? '—'} MB</span>
+                            </p>
+                        </Tile>
+                    </StaggerItem>
+                    <StaggerItem>
+                        <Tile icon={Server} title="Redis" status={redis ? 'ok' : 'down'}>
+                            <p className="text-muted-foreground">
+                                {t('Memory used')}: <span className="tabular">{redis?.used_memory ?? '—'}</span>
+                            </p>
+                        </Tile>
+                    </StaggerItem>
+                    <StaggerItem>
+                        <Tile icon={Cpu} title={t('Versions')} status="ok">
+                            <ul className="grid gap-1 text-muted-foreground">
+                                <li>PHP {versions.php}</li>
+                                <li>Laravel {versions.laravel}</li>
+                                <li>
+                                    {t('Commit')} <code className="font-mono">{versions.commit?.slice(0, 7) ?? '—'}</code>
+                                </li>
+                            </ul>
+                        </Tile>
+                    </StaggerItem>
+                </Stagger>
+
+                <section className="rounded-2xl border bg-card/80 p-5 shadow-soft">
+                    <h2 className="mb-3 text-sm font-semibold">{t('Failed jobs')}</h2>
+                    {failedList.length === 0 ? (
+                        <p className="text-sm text-muted-foreground">{t('No failed jobs. 🎉')}</p>
+                    ) : (
+                        <ul className="divide-y">
+                            {failedList.map((j) => (
+                                <li key={j.uuid} className="flex flex-wrap items-center gap-3 py-3 text-sm">
+                                    <div className="grid min-w-0 flex-1 gap-0.5">
+                                        <span className="font-medium">{j.job}</span>
+                                        <span className="truncate font-mono text-xs text-muted-foreground">{j.error}</span>
+                                        <span className="text-xs text-muted-foreground">
+                                            {j.queue} · {j.failed_at}
+                                        </span>
+                                    </div>
+                                    <Button size="sm" variant="outline" onClick={() => router.post(`/admin/system/failed-jobs/${j.uuid}/retry`, {}, { preserveScroll: true })}>
+                                        {t('Retry')}
+                                    </Button>
+                                    <Button size="sm" variant="ghost" onClick={() => router.delete(`/admin/system/failed-jobs/${j.uuid}`, { preserveScroll: true })}>
+                                        {t('Remove')}
+                                    </Button>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </section>
+            </PageBody>
+        </>
+    );
+}
+
+AdminSystem.layout = { breadcrumbs: [{ title: 'System', href: '/admin/system' }] };

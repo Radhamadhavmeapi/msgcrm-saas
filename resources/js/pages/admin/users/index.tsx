@@ -1,6 +1,9 @@
-import { Head, router } from '@inertiajs/react';
-import { Ban, MoreHorizontal, ShieldCheck, UserCheck } from 'lucide-react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
+import { Ban, BadgeCheck, MoreHorizontal, ShieldCheck, UserCheck, UserPlus } from 'lucide-react';
+import type { FormEvent } from 'react';
+import { useState } from 'react';
 import { EmptyState } from '@/components/empty-state';
+import InputError from '@/components/input-error';
 import { ListToolbar } from '@/components/list-toolbar';
 import { PageBody, PageHeader } from '@/components/page-header';
 import { Pagination } from '@/components/pagination';
@@ -8,8 +11,14 @@ import { StatusBadge } from '@/components/status-badge';
 import { UserCell } from '@/components/user-cell';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { DataTable } from '@/components/ui/data-table';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Spinner } from '@/components/ui/spinner';
 import { useTrans } from '@/hooks/use-trans';
 import type { Paginated } from '@/types';
 
@@ -17,8 +26,10 @@ type Row = {
     id: number;
     name: string;
     email: string;
+    phone: string | null;
     reseller: string | null;
     workspaces: number;
+    plan: string | null;
     is_super_admin: boolean;
     two_factor: boolean;
     verified: boolean;
@@ -27,10 +38,109 @@ type Row = {
     can_act: boolean;
 };
 
-type Props = { users: Paginated<Row>; filters: { search: string; status: string | null }; counts: Record<string, number> };
+type Filters = { search: string; status: string | null; reseller: string | null; plan: string | null; from: string | null; to: string | null };
 
-export default function AdminUsers({ users, filters, counts }: Props) {
+type Props = {
+    users: Paginated<Row>;
+    filters: Filters;
+    counts: Record<string, number>;
+    resellers: { id: number; name: string }[];
+    plans: { id: number; name: string }[];
+};
+
+function applyFilters(next: Partial<Filters>, current: Filters) {
+    const merged = { ...current, ...next };
+    const query = Object.fromEntries(Object.entries(merged).filter(([, v]) => v !== null && v !== '' && v !== undefined));
+    router.get('/admin/users', query, { preserveState: true, preserveScroll: true, replace: true });
+}
+
+function CreateUserDialog({ open, onOpenChange, plans }: { open: boolean; onOpenChange: (o: boolean) => void; plans: Props['plans'] }) {
+    const { t } = useTrans();
+    const form = useForm({ name: '', email: '', phone: '', password: '', workspace_name: '', plan_id: '', mark_verified: true, send_welcome: false });
+
+    const submit = (e: FormEvent) => {
+        e.preventDefault();
+        form.transform((d) => ({ ...d, plan_id: d.plan_id || null, password: d.password || null }));
+        form.post('/admin/users', { onSuccess: () => onOpenChange(false) });
+    };
+
+    return (
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent className="rounded-2xl sm:max-w-lg">
+                <DialogHeader>
+                    <DialogTitle>{t('Create user')}</DialogTitle>
+                    <DialogDescription>{t('Creates the login and their own workspace.')}</DialogDescription>
+                </DialogHeader>
+                <form onSubmit={submit} className="grid gap-4">
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="grid gap-2">
+                            <Label htmlFor="cu-name">{t('Full name')}</Label>
+                            <Input id="cu-name" value={form.data.name} onChange={(e) => form.setData('name', e.target.value)} required />
+                            <InputError message={form.errors.name} />
+                        </div>
+                        <div className="grid gap-2">
+                            <Label htmlFor="cu-email">{t('Email address')}</Label>
+                            <Input id="cu-email" type="email" value={form.data.email} onChange={(e) => form.setData('email', e.target.value)} required />
+                            <InputError message={form.errors.email} />
+                        </div>
+                        <div className="grid gap-2">
+                            <Label htmlFor="cu-phone">{t('Phone (optional)')}</Label>
+                            <Input id="cu-phone" value={form.data.phone} onChange={(e) => form.setData('phone', e.target.value)} placeholder="+91" />
+                            <InputError message={form.errors.phone} />
+                        </div>
+                        <div className="grid gap-2">
+                            <Label htmlFor="cu-ws">{t('Workspace name')}</Label>
+                            <Input id="cu-ws" value={form.data.workspace_name} onChange={(e) => form.setData('workspace_name', e.target.value)} required />
+                            <InputError message={form.errors.workspace_name} />
+                        </div>
+                        <div className="grid gap-2">
+                            <Label htmlFor="cu-pass">{t('Password (optional)')}</Label>
+                            <Input id="cu-pass" type="password" autoComplete="new-password" value={form.data.password} onChange={(e) => form.setData('password', e.target.value)} placeholder={t('Leave empty to generate')} />
+                            <InputError message={form.errors.password} />
+                        </div>
+                        <div className="grid gap-2">
+                            <Label>{t('Plan')}</Label>
+                            <Select value={form.data.plan_id || 'none'} onValueChange={(v) => form.setData('plan_id', v === 'none' ? '' : v)}>
+                                <SelectTrigger>
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="none">{t('No plan (free limits)')}</SelectItem>
+                                    {plans.map((p) => (
+                                        <SelectItem key={p.id} value={String(p.id)}>
+                                            {p.name}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                    </div>
+                    <label className="flex items-center gap-2 text-sm">
+                        <Checkbox checked={form.data.mark_verified} onCheckedChange={(v) => form.setData('mark_verified', v === true)} />
+                        {t('Mark email as verified')}
+                    </label>
+                    <label className="flex items-center gap-2 text-sm">
+                        <Checkbox checked={form.data.send_welcome} onCheckedChange={(v) => form.setData('send_welcome', v === true)} />
+                        {t('Send welcome email')}
+                    </label>
+                    <DialogFooter>
+                        <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+                            {t('Cancel')}
+                        </Button>
+                        <Button type="submit" variant="gradient" disabled={form.processing}>
+                            {form.processing && <Spinner />}
+                            {t('Create user')}
+                        </Button>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+export default function AdminUsers({ users, filters, counts, resellers, plans }: Props) {
     const { t, locale } = useTrans();
+    const [creating, setCreating] = useState(false);
     const date = (iso: string) => new Intl.DateTimeFormat(locale === 'hi' ? 'hi-IN' : 'en-IN', { dateStyle: 'medium' }).format(new Date(iso));
     const bulk = (ids: number[], action: string, clear: () => void) => router.post('/admin/users/bulk', { ids, action }, { preserveScroll: true, onSuccess: clear });
 
@@ -38,19 +148,77 @@ export default function AdminUsers({ users, filters, counts }: Props) {
         <>
             <Head title={t('Users')} />
             <PageBody>
-                <PageHeader title={t('Users')} description={t('Every account on the platform. Impersonation and suspension are recorded in the audit log.')} />
+                <PageHeader
+                    title={t('Users')}
+                    description={t('Every account on the platform. Every action here is recorded in the audit log.')}
+                    actions={
+                        <Button variant="gradient" onClick={() => setCreating(true)}>
+                            <UserPlus />
+                            {t('Create user')}
+                        </Button>
+                    }
+                />
                 <ListToolbar
                     path="/admin/users"
                     filters={filters}
                     counts={counts}
-                    searchPlaceholder={t('Search by name or email')}
+                    searchPlaceholder={t('Search name, email or phone')}
                     chips={[
                         { value: null, label: 'All', countKey: 'all' },
-                        { value: 'active', label: 'Active', countKey: 'active' },
+                        { value: 'unverified', label: 'Unverified', countKey: 'unverified' },
+                        { value: 'verified', label: 'Verified', countKey: 'verified' },
                         { value: 'suspended', label: 'Suspended', countKey: 'suspended' },
                         { value: 'admins', label: 'Super admins', countKey: 'admins' },
                     ]}
                 />
+                <div className="flex flex-wrap items-end gap-3">
+                    <div className="grid gap-1">
+                        <Label className="text-xs text-muted-foreground">{t('Reseller')}</Label>
+                        <Select value={filters.reseller ?? 'any'} onValueChange={(v) => applyFilters({ reseller: v === 'any' ? null : v }, filters)}>
+                            <SelectTrigger className="h-9 w-44">
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="any">{t('Any')}</SelectItem>
+                                <SelectItem value="direct">{t('Direct')}</SelectItem>
+                                {resellers.map((r) => (
+                                    <SelectItem key={r.id} value={String(r.id)}>
+                                        {r.name}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    <div className="grid gap-1">
+                        <Label className="text-xs text-muted-foreground">{t('Plan')}</Label>
+                        <Select value={filters.plan ?? 'any'} onValueChange={(v) => applyFilters({ plan: v === 'any' ? null : v }, filters)}>
+                            <SelectTrigger className="h-9 w-44">
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="any">{t('Any')}</SelectItem>
+                                <SelectItem value="none">{t('No plan')}</SelectItem>
+                                {plans.map((p) => (
+                                    <SelectItem key={p.id} value={String(p.id)}>
+                                        {p.name}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    <div className="grid gap-1">
+                        <Label htmlFor="from" className="text-xs text-muted-foreground">
+                            {t('Signed up from')}
+                        </Label>
+                        <Input id="from" type="date" className="h-9 w-40" value={filters.from ?? ''} onChange={(e) => applyFilters({ from: e.target.value || null }, filters)} />
+                    </div>
+                    <div className="grid gap-1">
+                        <Label htmlFor="to" className="text-xs text-muted-foreground">
+                            {t('to')}
+                        </Label>
+                        <Input id="to" type="date" className="h-9 w-40" value={filters.to ?? ''} onChange={(e) => applyFilters({ to: e.target.value || null }, filters)} />
+                    </div>
+                </div>
                 <DataTable
                     label={t('Users')}
                     rows={users.data}
@@ -61,6 +229,10 @@ export default function AdminUsers({ users, filters, counts }: Props) {
                     empty={<EmptyState illustration="contacts" title={t('No users found')} />}
                     bulkActions={(ids, clear) => (
                         <>
+                            <Button size="sm" variant="outline" onClick={() => bulk(ids, 'verify', clear)}>
+                                <BadgeCheck className="size-3.5" />
+                                {t('Mark verified')}
+                            </Button>
                             <Button size="sm" variant="outline" onClick={() => bulk(ids, 'unsuspend', clear)}>
                                 <UserCheck className="size-3.5" />
                                 {t('Unsuspend')}
@@ -76,57 +248,72 @@ export default function AdminUsers({ users, filters, counts }: Props) {
                             key: 'user',
                             header: t('User'),
                             cell: (u) => (
-                                <UserCell
-                                    name={u.name}
-                                    email={`${u.email}${!u.verified ? ` · ${t('unverified')}` : ''}${u.two_factor ? ' · 2FA' : ''}`}
-                                    extra={
-                                        u.is_super_admin && (
-                                            <Badge variant="ai" className="gap-1">
-                                                <ShieldCheck className="size-3" />
-                                                {t('Super admin')}
-                                            </Badge>
-                                        )
-                                    }
-                                />
+                                <Link href={`/admin/users/${u.id}`} className="block hover:opacity-80">
+                                    <UserCell
+                                        name={u.name}
+                                        email={u.email}
+                                        extra={
+                                            u.is_super_admin && (
+                                                <Badge variant="ai" className="gap-1">
+                                                    <ShieldCheck className="size-3" />
+                                                    {t('Super admin')}
+                                                </Badge>
+                                            )
+                                        }
+                                    />
+                                </Link>
                             ),
                         },
-                        { key: 'reseller', header: t('Reseller'), className: 'hidden md:table-cell', cell: (u) => u.reseller ?? <span className="text-muted-foreground">{t('Direct')}</span> },
-                        { key: 'workspaces', header: t('Workspaces'), className: 'hidden md:table-cell tabular', cell: (u) => u.workspaces },
+                        {
+                            key: 'email_status',
+                            header: t('Email'),
+                            cell: (u) => (u.verified ? <Badge variant="success">{t('Verified')}</Badge> : <Badge variant="warning">{t('Unverified')}</Badge>),
+                        },
+                        { key: 'plan', header: t('Plan'), className: 'hidden md:table-cell', cell: (u) => u.plan ?? <span className="text-muted-foreground">{t('Free')}</span> },
+                        { key: 'reseller', header: t('Reseller'), className: 'hidden lg:table-cell', cell: (u) => u.reseller ?? <span className="text-muted-foreground">{t('Direct')}</span> },
                         { key: 'status', header: t('Status'), cell: (u) => <StatusBadge status={u.suspended ? 'suspended' : 'active'} /> },
                         { key: 'joined', header: t('Joined'), className: 'hidden lg:table-cell text-muted-foreground', cell: (u) => date(u.created_at) },
                         {
                             key: 'actions',
                             header: <span className="sr-only">{t('Actions')}</span>,
                             className: 'w-12',
-                            cell: (u) =>
-                                u.can_act && (
-                                    <DropdownMenu>
-                                        <DropdownMenuTrigger asChild>
-                                            <Button variant="ghost" size="icon" className="size-8" aria-label={t('Actions')}>
-                                                <MoreHorizontal className="size-4" />
-                                            </Button>
-                                        </DropdownMenuTrigger>
-                                        <DropdownMenuContent align="end">
-                                            {!u.suspended && <DropdownMenuItem onSelect={() => router.post(`/admin/users/${u.id}/impersonate`)}>{t('Impersonate')}</DropdownMenuItem>}
-                                            <DropdownMenuSeparator />
-                                            {u.suspended ? (
-                                                <DropdownMenuItem onSelect={() => router.post(`/admin/users/${u.id}/unsuspend`, {}, { preserveScroll: true })}>{t('Unsuspend')}</DropdownMenuItem>
-                                            ) : (
-                                                <DropdownMenuItem
-                                                    className="text-destructive-foreground"
-                                                    onSelect={() => confirm(t('Suspend :name? They will be signed out.', { name: u.name })) && router.post(`/admin/users/${u.id}/suspend`, {}, { preserveScroll: true })}
-                                                >
-                                                    {t('Suspend')}
-                                                </DropdownMenuItem>
-                                            )}
-                                        </DropdownMenuContent>
-                                    </DropdownMenu>
-                                ),
+                            cell: (u) => (
+                                <DropdownMenu>
+                                    <DropdownMenuTrigger asChild>
+                                        <Button variant="ghost" size="icon" className="size-8" aria-label={t('Actions')}>
+                                            <MoreHorizontal className="size-4" />
+                                        </Button>
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align="end">
+                                        <DropdownMenuItem asChild>
+                                            <Link href={`/admin/users/${u.id}`}>{t('Open')}</Link>
+                                        </DropdownMenuItem>
+                                        {!u.verified && <DropdownMenuItem onSelect={() => router.post(`/admin/users/${u.id}/verify-email`, {}, { preserveScroll: true })}>{t('Mark email verified')}</DropdownMenuItem>}
+                                        {u.can_act && !u.suspended && <DropdownMenuItem onSelect={() => router.post(`/admin/users/${u.id}/impersonate`)}>{t('Impersonate')}</DropdownMenuItem>}
+                                        {u.can_act && (
+                                            <>
+                                                <DropdownMenuSeparator />
+                                                {u.suspended ? (
+                                                    <DropdownMenuItem onSelect={() => router.post(`/admin/users/${u.id}/unsuspend`, {}, { preserveScroll: true })}>{t('Unsuspend')}</DropdownMenuItem>
+                                                ) : (
+                                                    <DropdownMenuItem
+                                                        className="text-destructive-foreground"
+                                                        onSelect={() => confirm(t('Suspend :name? They will be signed out.', { name: u.name })) && router.post(`/admin/users/${u.id}/suspend`, {}, { preserveScroll: true })}
+                                                    >
+                                                        {t('Suspend')}
+                                                    </DropdownMenuItem>
+                                                )}
+                                            </>
+                                        )}
+                                    </DropdownMenuContent>
+                                </DropdownMenu>
+                            ),
                         },
                     ]}
                 />
                 <Pagination page={users} />
             </PageBody>
+            <CreateUserDialog open={creating} onOpenChange={setCreating} plans={plans} />
         </>
     );
 }

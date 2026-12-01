@@ -97,7 +97,7 @@ class EngineEventController extends Controller
 
         $this->status($number, $gaveUp ? 'disconnected' : 'connecting', [], ['last_error' => $reason]);
 
-        if ($gaveUp && ! in_array($reason, ['qr_timeout', 'pairing_timeout'], true)) {
+        if ($gaveUp && ! in_array($reason, ['qr_timeout', 'pairing_timeout', 'admin_disconnect'], true)) {
             Audit::log('number.disconnected', $number, ['reason' => $reason], actor: null, workspaceId: $number->workspace_id);
 
             $admins = $number->workspace->users()

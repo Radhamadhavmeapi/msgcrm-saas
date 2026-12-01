@@ -27,6 +27,7 @@ void createInertiaApp({
             case name.startsWith('workspaces/'):
             case name.startsWith('invitations/'):
             case name === 'workspace-suspended':
+            case name === 'maintenance':
                 return AuthLayout;
             case name.startsWith('admin/'):
                 return AdminLayout;

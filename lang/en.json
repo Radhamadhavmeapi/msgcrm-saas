@@ -24,5 +24,6 @@
     "msg.delivered": "Delivered",
     "msg.read": "Read",
     "msg.failed": "Failed",
-    "msg.received": "Received"
+    "msg.received": "Received",
+    "error.admin_disconnect": "Disconnected by admin"
 }

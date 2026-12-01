@@ -37,6 +37,22 @@ export default function AuthLayout({ title = '', description = '', children }: {
                 </main>
                 <footer className="text-xs text-muted-foreground">
                     {brand.footer_text ?? `© ${new Date().getFullYear()} ${brand.app_name}`}
+                    {brand.terms_url && (
+                        <>
+                            {' · '}
+                            <a className="hover:text-foreground" href={brand.terms_url} target="_blank" rel="noreferrer">
+                                {t('Terms')}
+                            </a>
+                        </>
+                    )}
+                    {brand.privacy_url && (
+                        <>
+                            {' · '}
+                            <a className="hover:text-foreground" href={brand.privacy_url} target="_blank" rel="noreferrer">
+                                {t('Privacy')}
+                            </a>
+                        </>
+                    )}
                     {brand.support_email && (
                         <>
                             {' · '}

@@ -71,7 +71,7 @@ class ProfileController extends Controller
         // "All of its resources": workspaces the user owns go with it (members/invitations cascade).
         DB::transaction(function () use ($user) {
             $user->ownedWorkspaces()->each(fn ($workspace) => $workspace->delete());
-            $user->delete();
+            $user->forceDelete(); // the user asked for permanent deletion
         });
 
         $request->session()->invalidate();
