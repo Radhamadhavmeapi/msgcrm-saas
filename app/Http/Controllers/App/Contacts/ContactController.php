@@ -1,0 +1,432 @@
+<?php
+
+namespace App\Http\Controllers\App\Contacts;
+
+use App\Http\Controllers\Controller;
+use App\Jobs\CheckWhatsAppNumbers;
+use App\Models\AuditLog;
+use App\Models\Contact;
+use App\Models\ContactNote;
+use App\Models\ContactTask;
+use App\Models\CustomField;
+use App\Models\LifecycleStage;
+use App\Models\Message;
+use App\Models\Segment;
+use App\Models\Tag;
+use App\Models\WaNumber;
+use App\Support\Audit;
+use App\Support\Contacts\ContactFilter;
+use App\Support\Phone;
+use App\Support\Tenancy\CurrentWorkspace;
+use App\Support\Usage;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+/**
+ * Contacts CRM. Everything is loaded through the workspace scope by id (no route-model binding),
+ * so another workspace's contact is a 404. Any member can view and work contacts; deleting,
+ * exporting, importing, merging and managing fields/tags/stages need owner or admin.
+ */
+class ContactController extends Controller
+{
+    private const SORTS = ['name', 'phone', 'created_at', 'last_message_at'];
+
+    public function index(Request $request, CurrentWorkspace $current): Response
+    {
+        $filters = ContactFilter::clean($request->query());
+        $segmentId = $request->integer('segment') ?: null;
+        $sort = in_array($request->query('sort'), self::SORTS, true) ? $request->query('sort') : 'created_at';
+        $dir = $request->query('dir') === 'asc' ? 'asc' : 'desc';
+
+        $query = $this->filtered($filters, $segmentId)->with(['tags', 'stage', 'owner']);
+        $sort === 'name' ? $query->orderByRaw('name is null')->orderBy('name', $dir) : $query->orderBy($sort, $dir);
+
+        return Inertia::render('contacts/index', [
+            'contacts' => $query->orderBy('id', $dir)->paginate(25)->withQueryString()->through(fn (Contact $c) => $c->toRow()),
+            'filters' => [...$filters, 'segment' => $segmentId, 'sort' => $sort, 'dir' => $dir],
+            'counts' => [
+                'all' => Contact::count(),
+                'subscribed' => Contact::whereNull('opted_out_at')->count(),
+                'opted_out' => Contact::whereNotNull('opted_out_at')->count(),
+            ],
+            ...$this->lookups($current),
+        ]);
+    }
+
+    public function pipeline(Request $request, CurrentWorkspace $current): Response
+    {
+        $filters = ContactFilter::clean($request->query());
+        $stages = LifecycleStage::ordered();
+        $columns = $stages->map(fn (LifecycleStage $s) => [
+            'id' => (string) $s->id,
+            'title' => $s->name,
+            'tone' => $s->color,
+            'total' => $this->filtered($filters)->where('lifecycle_stage_id', $s->id)->count(),
+            'items' => $this->filtered($filters)->with(['tags', 'stage', 'owner'])->where('lifecycle_stage_id', $s->id)->latest('updated_at')->limit(50)->get()->map->toRow(),
+        ]);
+        $columns->prepend([
+            'id' => 'none',
+            'title' => __('No stage'),
+            'tone' => '#94a3b8',
+            'total' => $this->filtered($filters)->whereNull('lifecycle_stage_id')->count(),
+            'items' => $this->filtered($filters)->with(['tags', 'stage', 'owner'])->whereNull('lifecycle_stage_id')->latest('updated_at')->limit(50)->get()->map->toRow(),
+        ]);
+
+        return Inertia::render('contacts/pipeline', ['columns' => $columns->values(), 'filters' => $filters, ...$this->lookups($current)]);
+    }
+
+    public function show(Request $request, CurrentWorkspace $current, int $contact): Response
+    {
+        $row = Contact::with(['tags', 'stage', 'owner'])->findOrFail($contact);
+        $messages = Message::query()->with('number:id,name,phone')
+            ->where(fn (Builder $q) => $q->where('contact_id', $row->id)->orWhere('remote_phone', $row->phone))
+            ->latest('id')->limit(100)->get();
+
+        return Inertia::render('contacts/show', [
+            'contact' => [
+                ...$row->toRow(),
+                'custom_fields' => (object) ($row->custom_fields ?? []),
+                'opted_in_at' => $row->opted_in_at?->toIso8601String(),
+                'opt_in_source' => $row->opt_in_source,
+                'opted_out_at' => $row->opted_out_at?->toIso8601String(),
+                'opt_out_source' => $row->opt_out_source,
+                'wa_checked_at' => $row->wa_checked_at?->toIso8601String(),
+            ],
+            'messages' => $messages->map(fn (Message $m) => [
+                'id' => $m->id,
+                'direction' => $m->direction,
+                'type' => $m->type,
+                'body' => $m->body,
+                'status' => $m->status,
+                'source' => $m->source,
+                'number' => $m->number ? ($m->number->name ?: $m->number->phone) : null,
+                'created_at' => $m->created_at->toIso8601String(),
+            ]),
+            'stats' => [
+                'sent' => Message::where('contact_id', $row->id)->where('direction', 'out')->count(),
+                'received' => Message::where('contact_id', $row->id)->where('direction', 'in')->count(),
+                'campaigns' => Message::where('contact_id', $row->id)->where('source', 'campaign')->count(),
+            ],
+            'notes' => $row->notes()->with('user:id,name')->latest()->get()->map(fn (ContactNote $n) => [
+                'id' => $n->id, 'body' => $n->body, 'user' => $n->user?->name, 'user_id' => $n->user_id, 'created_at' => $n->created_at->toIso8601String(),
+            ]),
+            'tasks' => $row->tasks()->with('assignee:id,name')->orderByRaw('done_at is not null')->orderBy('due_at')->get()->map(fn (ContactTask $t) => [
+                'id' => $t->id, 'title' => $t->title, 'due_at' => $t->due_at?->toIso8601String(), 'done' => $t->done_at !== null, 'assignee' => $t->assignee?->only(['id', 'name']),
+            ]),
+            'activity' => AuditLog::where('workspace_id', $current->id())->where('subject_type', 'Contact')->where('subject_id', $row->id)
+                ->with('actor:id,name')->latest('id')->limit(30)->get()->map(fn (AuditLog $a) => [
+                    'id' => $a->id, 'action' => $a->action, 'actor' => $a->actor?->name, 'created_at' => $a->created_at->toIso8601String(),
+                ]),
+            ...$this->lookups($current),
+        ]);
+    }
+
+    public function store(Request $request, CurrentWorkspace $current): RedirectResponse
+    {
+        $data = $this->validated($request, $current);
+        $this->ensureCapacity($current, 1);
+
+        $existing = Contact::withTrashed()->where('phone', $data['phone'])->first();
+
+        if ($existing && ! $existing->trashed()) {
+            throw ValidationException::withMessages(['phone' => __('A contact with this number already exists.')]);
+        }
+
+        $contact = DB::transaction(function () use ($existing, $data) {
+            $attrs = collect($data)->except(['tags', 'fields'])->all() + ['source' => 'manual', 'custom_fields' => $data['fields'] ?: null];
+            $contact = $existing ? tap($existing)->restore() : new Contact;
+            $contact->fill($attrs)->save();
+            $contact->tags()->sync($data['tags']);
+
+            return $contact;
+        });
+        Audit::log('contact.created', $contact, ['phone' => $contact->phone]);
+
+        return redirect()->route('contacts.show', $contact->id)->with('success', __('Contact added.'));
+    }
+
+    public function update(Request $request, CurrentWorkspace $current, int $contact): RedirectResponse
+    {
+        $row = Contact::findOrFail($contact);
+        $data = $this->validated($request, $current, $row);
+
+        DB::transaction(function () use ($row, $data) {
+            $row->fill(collect($data)->except(['tags', 'fields'])->all() + ['custom_fields' => $data['fields'] ?: null])->save();
+            $row->tags()->sync($data['tags']);
+        });
+        Audit::log('contact.updated', $row, ['fields' => array_keys($row->getChanges())]);
+
+        return back()->with('success', __('Contact saved.'));
+    }
+
+    /** Kanban drag & drop. */
+    public function stage(Request $request, int $contact): RedirectResponse
+    {
+        $row = Contact::findOrFail($contact);
+        $stage = $request->validate(['stage' => ['nullable']])['stage'] ?? null;
+        $stageId = $stage === null || $stage === 'none' ? null : LifecycleStage::findOrFail((int) $stage)->id;
+
+        $row->forceFill(['lifecycle_stage_id' => $stageId])->save();
+        Audit::log('contact.stage_changed', $row, ['stage_id' => $stageId]);
+
+        return back();
+    }
+
+    public function opt(Request $request, int $contact): RedirectResponse
+    {
+        $row = Contact::findOrFail($contact);
+        $data = $request->validate(['status' => ['required', Rule::in(['in', 'out'])], 'source' => ['nullable', 'string', 'max:40']]);
+
+        $data['status'] === 'out' ? $row->optOut('manual') : $row->optIn($data['source'] ?? 'manual');
+        Audit::log($data['status'] === 'out' ? 'contact.opted_out' : 'contact.opted_in', $row, ['source' => $data['status'] === 'out' ? 'manual' : ($data['source'] ?? 'manual')]);
+
+        return back()->with('success', $data['status'] === 'out' ? __('Contact opted out. They will not receive messages.') : __('Contact opted in.'));
+    }
+
+    public function destroy(Request $request, CurrentWorkspace $current, int $contact): RedirectResponse
+    {
+        $this->authorize('update', $current->get());
+        $row = Contact::findOrFail($contact);
+        $row->delete();
+        Audit::log('contact.deleted', $row, ['phone' => $row->phone]);
+
+        return redirect()->route('contacts.index')->with('success', __('Contact deleted.'));
+    }
+
+    /** Bulk actions on selected ids, or on everything matching the current filters ("all"). */
+    public function bulk(Request $request, CurrentWorkspace $current): RedirectResponse
+    {
+        $data = $request->validate([
+            'action' => ['required', Rule::in(['tag', 'untag', 'stage', 'owner', 'delete', 'opt_out', 'opt_in', 'check_whatsapp', 'segment'])],
+            'ids' => ['array', 'max:5000'],
+            'ids.*' => ['integer'],
+            'all' => ['boolean'],
+            'filters' => ['array'],
+            'value' => ['nullable'],
+        ]);
+
+        if ($data['action'] === 'delete') {
+            $this->authorize('update', $current->get());
+        }
+
+        $query = ! empty($data['all']) ? $this->filtered(ContactFilter::clean($data['filters'] ?? [])) : Contact::whereIn('id', $data['ids'] ?? []);
+        $ids = $query->pluck('id');
+        $value = $data['value'] ?? null;
+
+        if ($ids->isEmpty()) {
+            return back();
+        }
+
+        $message = match ($data['action']) {
+            'tag', 'untag' => (function () use ($ids, $value, $data) {
+                $tag = Tag::findOrFail((int) $value);
+                $data['action'] === 'tag'
+                    ? DB::table('contact_tag')->insertOrIgnore($ids->map(fn ($id) => ['contact_id' => $id, 'tag_id' => $tag->id])->all())
+                    : DB::table('contact_tag')->where('tag_id', $tag->id)->whereIn('contact_id', $ids)->delete();
+
+                return $data['action'] === 'tag' ? __('Tag added to :count contacts.', ['count' => $ids->count()]) : __('Tag removed from :count contacts.', ['count' => $ids->count()]);
+            })(),
+            'stage' => (function () use ($ids, $value) {
+                $stageId = $value === null || $value === 'none' ? null : LifecycleStage::findOrFail((int) $value)->id;
+                Contact::whereIn('id', $ids)->update(['lifecycle_stage_id' => $stageId]);
+
+                return __(':count contacts moved.', ['count' => $ids->count()]);
+            })(),
+            'owner' => (function () use ($ids, $value, $current) {
+                $ownerId = $value === null || $value === 'none' ? null : (int) $value;
+                abort_if($ownerId !== null && ! $current->get()->users()->whereKey($ownerId)->exists(), 422);
+                Contact::whereIn('id', $ids)->update(['owner_id' => $ownerId]);
+
+                return __('Owner set for :count contacts.', ['count' => $ids->count()]);
+            })(),
+            'opt_out' => tap(__(':count contacts opted out.', ['count' => $ids->count()]), fn () => Contact::whereIn('id', $ids)->whereNull('opted_out_at')->update(['opted_out_at' => now(), 'opt_out_source' => 'manual'])),
+            'opt_in' => tap(__(':count contacts opted in.', ['count' => $ids->count()]), fn () => Contact::whereIn('id', $ids)->update(['opted_out_at' => null, 'opt_out_source' => null, 'opted_in_at' => now(), 'opt_in_source' => 'manual'])),
+            'segment' => (function () use ($ids, $value) {
+                $segment = Segment::where('type', 'static')->findOrFail((int) $value);
+                DB::table('contact_segment')->insertOrIgnore($ids->map(fn ($id) => ['segment_id' => $segment->id, 'contact_id' => $id])->all());
+
+                return __(':count contacts added to :name.', ['count' => $ids->count(), 'name' => $segment->name]);
+            })(),
+            'check_whatsapp' => $this->queueCheck($current, $ids->all()),
+            'delete' => tap(__(':count contacts deleted.', ['count' => $ids->count()]), fn () => Contact::whereIn('id', $ids)->delete()),
+        };
+
+        Audit::log('contact.bulk_'.$data['action'], null, ['count' => $ids->count(), 'value' => is_scalar($value) ? $value : null]);
+
+        return back()->with('success', $message);
+    }
+
+    /** Contacts sharing an email or a name (phones are unique), for the merge tool. */
+    public function duplicates(CurrentWorkspace $current): Response
+    {
+        $this->authorize('update', $current->get());
+        $groups = collect();
+
+        foreach (['email', 'name'] as $col) {
+            $values = Contact::whereNotNull($col)->where($col, '!=', '')->groupBy($col)->havingRaw('count(*) > 1')->limit(50)->pluck($col);
+
+            foreach ($values as $v) {
+                $groups->push(['key' => $col.':'.$v, 'by' => $col, 'value' => $v, 'contacts' => Contact::with(['tags', 'stage', 'owner'])->where($col, $v)->orderBy('id')->limit(10)->get()->map->toRow()]);
+            }
+        }
+
+        return Inertia::render('contacts/duplicates', ['groups' => $groups->unique(fn ($g) => $g['contacts']->pluck('id')->join(','))->values()]);
+    }
+
+    public function merge(Request $request, CurrentWorkspace $current): RedirectResponse
+    {
+        $this->authorize('update', $current->get());
+        $data = $request->validate(['primary' => ['required', 'integer'], 'ids' => ['required', 'array', 'min:1', 'max:20'], 'ids.*' => ['integer']]);
+
+        $primary = Contact::findOrFail($data['primary']);
+        $others = Contact::whereIn('id', array_diff($data['ids'], [$primary->id]))->get();
+
+        DB::transaction(function () use ($primary, $others) {
+            foreach ($others as $o) {
+                foreach (['name', 'email', 'company', 'lifecycle_stage_id', 'owner_id', 'opted_in_at', 'opt_in_source'] as $f) {
+                    $primary->{$f} ??= $o->{$f};
+                }
+                $primary->custom_fields = ($primary->custom_fields ?? []) + ($o->custom_fields ?? []);
+                if ($o->opted_out_at && ! $primary->opted_out_at) {
+                    $primary->opted_out_at = $o->opted_out_at; // an opt-out always survives a merge
+                    $primary->opt_out_source = $o->opt_out_source;
+                }
+                $primary->last_message_at = max($primary->last_message_at, $o->last_message_at);
+
+                DB::table('contact_tag')->insertOrIgnore(DB::table('contact_tag')->where('contact_id', $o->id)->pluck('tag_id')->map(fn ($t) => ['contact_id' => $primary->id, 'tag_id' => $t])->all());
+                DB::table('contact_segment')->insertOrIgnore(DB::table('contact_segment')->where('contact_id', $o->id)->pluck('segment_id')->map(fn ($s) => ['contact_id' => $primary->id, 'segment_id' => $s])->all());
+                ContactNote::where('contact_id', $o->id)->update(['contact_id' => $primary->id]);
+                ContactTask::where('contact_id', $o->id)->update(['contact_id' => $primary->id]);
+                Message::where('contact_id', $o->id)->update(['contact_id' => $primary->id]);
+                ContactNote::create(['contact_id' => $primary->id, 'user_id' => auth()->id(), 'body' => __('Merged from :name (+:phone).', ['name' => $o->name ?? '—', 'phone' => $o->phone])]);
+                $o->delete();
+            }
+            $primary->save();
+        });
+        Audit::log('contact.merged', $primary, ['merged' => $others->pluck('id')->all()]);
+
+        return redirect()->route('contacts.show', $primary->id)->with('success', __(':count contacts merged.', ['count' => $others->count()]));
+    }
+
+    public function export(Request $request, CurrentWorkspace $current): StreamedResponse
+    {
+        $this->authorize('update', $current->get());
+        $filters = ContactFilter::clean($request->query());
+        $query = $this->filtered($filters, $request->integer('segment') ?: null)->with(['tags', 'stage', 'owner'])->orderBy('id');
+        $fields = CustomField::orderBy('sort')->get();
+        Audit::log('contact.exported', null, ['count' => (clone $query)->count(), 'filters' => $filters]);
+
+        return response()->streamDownload(function () use ($query, $fields) {
+            $out = fopen('php://output', 'w');
+            fwrite($out, "\xEF\xBB\xBF");
+            $safe = fn ($v) => is_string($v) && preg_match('/^[=+\-@\t\r]/', $v) ? "'".$v : $v;
+            fputcsv($out, ['phone', 'name', 'email', 'company', 'stage', 'owner', 'tags', 'status', 'on_whatsapp', 'last_message_at', 'created_at', ...$fields->pluck('key')], escape: '');
+            $query->chunkById(1000, function ($rows) use ($out, $fields, $safe) {
+                foreach ($rows as $c) {
+                    fputcsv($out, array_map($safe, [
+                        '+'.$c->phone, $c->name, $c->email, $c->company, $c->stage?->name, $c->owner?->name, $c->tags->pluck('name')->join('; '),
+                        $c->opted_out_at ? 'opted_out' : 'subscribed', $c->on_whatsapp === null ? '' : ($c->on_whatsapp ? 'yes' : 'no'),
+                        $c->last_message_at?->toDateTimeString(), $c->created_at?->toDateTimeString(),
+                        ...$fields->map(fn ($f) => is_bool($v = $c->custom_fields[$f->key] ?? null) ? ($v ? 'yes' : 'no') : $v),
+                    ]), escape: '');
+                }
+            });
+            fclose($out);
+        }, 'contacts-'.now()->format('Y-m-d').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    private function queueCheck(CurrentWorkspace $current, array $ids): string
+    {
+        $number = WaNumber::where('status', 'connected')->first();
+
+        if (! $number) {
+            throw ValidationException::withMessages(['action' => __('Connect a WhatsApp number first to check contacts.')]);
+        }
+
+        CheckWhatsAppNumbers::dispatch($current->id(), $number->id, $ids);
+
+        return __('Checking :count contacts on WhatsApp. Results appear in a few minutes.', ['count' => count($ids)]);
+    }
+
+    private function filtered(array $filters, ?int $segmentId = null): Builder
+    {
+        $q = ContactFilter::apply(Contact::query(), $filters);
+
+        if ($segmentId) {
+            $q->whereIn('contacts.id', Segment::findOrFail($segmentId)->contactsQuery()->select('contacts.id'));
+        }
+
+        return $q;
+    }
+
+    private function ensureCapacity(CurrentWorkspace $current, int $adding): void
+    {
+        $limit = $current->get()->planLimits()['max_contacts'] ?? null;
+
+        if ($limit !== null && Usage::for($current->get())['contacts'] + $adding > $limit) {
+            throw ValidationException::withMessages(['phone' => __('Your plan allows :limit contacts. Upgrade to add more.', ['limit' => $limit])]);
+        }
+    }
+
+    /** @return array<string, mixed> */
+    private function validated(Request $request, CurrentWorkspace $current, ?Contact $row = null): array
+    {
+        $data = $request->validate([
+            'phone' => ['required', 'string', 'max:30'],
+            'name' => ['nullable', 'string', 'max:150'],
+            'email' => ['nullable', 'email', 'max:191'],
+            'company' => ['nullable', 'string', 'max:150'],
+            'lifecycle_stage_id' => ['nullable', 'integer'],
+            'owner_id' => ['nullable', 'integer'],
+            'tags' => ['array', 'max:50'],
+            'tags.*' => ['integer'],
+            'fields' => ['array'],
+        ]);
+
+        $data['phone'] = Phone::normalize($data['phone']) ?? throw ValidationException::withMessages(['phone' => __('Enter a valid phone number with country code, e.g. +91 98765 43210.')]);
+
+        if ($row && $data['phone'] !== $row->phone && Contact::withTrashed()->where('phone', $data['phone'])->exists()) {
+            throw ValidationException::withMessages(['phone' => __('A contact with this number already exists.')]);
+        }
+
+        $data['lifecycle_stage_id'] = isset($data['lifecycle_stage_id']) ? LifecycleStage::findOrFail($data['lifecycle_stage_id'])->id : null;
+
+        if (isset($data['owner_id']) && ! $current->get()->users()->whereKey($data['owner_id'])->exists()) {
+            throw ValidationException::withMessages(['owner_id' => __('Choose a member of this workspace.')]);
+        }
+
+        $data['tags'] = Tag::whereIn('id', $data['tags'] ?? [])->pluck('id')->all();
+        $values = [];
+
+        foreach (CustomField::all() as $field) {
+            $v = $field->cast($data['fields'][$field->key] ?? null);
+            if ($v !== null) {
+                $values[$field->key] = $v;
+            }
+        }
+        $data['fields'] = $values;
+
+        return $data;
+    }
+
+    /** @return array<string, mixed> */
+    private function lookups(CurrentWorkspace $current): array
+    {
+        return [
+            'tags' => Tag::orderBy('name')->get(['id', 'name', 'color']),
+            'stages' => LifecycleStage::ordered()->map->only(['id', 'name', 'color']),
+            'members' => $current->get()->users()->orderBy('name')->get(['users.id', 'users.name'])->map->only(['id', 'name']),
+            'fields' => CustomField::orderBy('sort')->orderBy('id')->get(['id', 'key', 'label', 'type', 'options']),
+            'segments' => Segment::orderBy('name')->get(['id', 'name', 'type']),
+            'canManage' => request()->user()->can('update', $current->get()),
+            'limit' => $current->get()->planLimits()['max_contacts'] ?? null,
+        ];
+    }
+}

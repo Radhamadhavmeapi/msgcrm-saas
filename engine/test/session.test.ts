@@ -237,3 +237,17 @@ describe('profile photo', () => {
         expect(events.at(-1)).toMatchObject({ event: 'connected', data: { avatar_url: null } });
     });
 });
+
+describe('number check', () => {
+    it('reports which phones are on WhatsApp, without sending anything', async () => {
+        const { manager, sockets } = setup();
+        const s = await manager.connect(60, 'qr', null);
+        sockets[0]!.user = { id: '919876543210:2@s.whatsapp.net' };
+        (sockets[0] as any).onWhatsApp = async (...jids: string[]) => jids.map((jid) => ({ jid, exists: jid.startsWith('9111') }));
+        sockets[0]!.emit('connection.update', { connection: 'open' });
+        await tick();
+
+        expect(await s.checkNumbers(['+91 11111 11111', '919222222222', 'abc'])).toEqual({ '911111111111': true, '919222222222': false });
+        expect(sockets[0]!.sent).toHaveLength(0);
+    });
+});

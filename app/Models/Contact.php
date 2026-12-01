@@ -1,0 +1,107 @@
+<?php
+
+namespace App\Models;
+
+use App\Models\Concerns\BelongsToWorkspace;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Carbon;
+
+/**
+ * @property int $id
+ * @property int $workspace_id
+ * @property string $phone
+ * @property string|null $name
+ * @property array<string, mixed>|null $custom_fields
+ * @property Carbon|null $opted_out_at
+ */
+class Contact extends Model
+{
+    use BelongsToWorkspace, HasFactory, SoftDeletes;
+
+    protected $fillable = [
+        'workspace_id', 'phone', 'name', 'email', 'company', 'lifecycle_stage_id', 'owner_id', 'custom_fields', 'source',
+        'opted_in_at', 'opt_in_source', 'opted_out_at', 'opt_out_source', 'on_whatsapp', 'wa_checked_at', 'last_message_at',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'custom_fields' => 'array',
+            'opted_in_at' => 'datetime',
+            'opted_out_at' => 'datetime',
+            'on_whatsapp' => 'boolean',
+            'wa_checked_at' => 'datetime',
+            'last_message_at' => 'datetime',
+        ];
+    }
+
+    public function tags(): BelongsToMany
+    {
+        return $this->belongsToMany(Tag::class);
+    }
+
+    public function stage(): BelongsTo
+    {
+        return $this->belongsTo(LifecycleStage::class, 'lifecycle_stage_id');
+    }
+
+    public function owner(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'owner_id');
+    }
+
+    public function notes(): HasMany
+    {
+        return $this->hasMany(ContactNote::class);
+    }
+
+    public function tasks(): HasMany
+    {
+        return $this->hasMany(ContactTask::class);
+    }
+
+    public function messages(): HasMany
+    {
+        return $this->hasMany(Message::class);
+    }
+
+    public function isOptedOut(): bool
+    {
+        return $this->opted_out_at !== null;
+    }
+
+    public function optOut(string $source): void
+    {
+        $this->forceFill(['opted_out_at' => now(), 'opt_out_source' => mb_substr($source, 0, 50)])->save();
+    }
+
+    public function optIn(string $source): void
+    {
+        $this->forceFill(['opted_out_at' => null, 'opt_out_source' => null, 'opted_in_at' => now(), 'opt_in_source' => mb_substr($source, 0, 50)])->save();
+    }
+
+    /** @return array<string, mixed> */
+    public function toRow(): array
+    {
+        return [
+            'id' => $this->id,
+            'phone' => $this->phone,
+            'name' => $this->name,
+            'email' => $this->email,
+            'company' => $this->company,
+            'stage' => $this->stage ? ['id' => $this->stage->id, 'name' => $this->stage->name, 'color' => $this->stage->color] : null,
+            'owner' => $this->owner ? ['id' => $this->owner->id, 'name' => $this->owner->name] : null,
+            'tags' => $this->tags->map(fn (Tag $t) => ['id' => $t->id, 'name' => $t->name, 'color' => $t->color])->values(),
+            'opted_out' => $this->opted_out_at !== null,
+            'on_whatsapp' => $this->on_whatsapp,
+            'source' => $this->source,
+            'last_message_at' => $this->last_message_at?->toIso8601String(),
+            'created_at' => $this->created_at?->toIso8601String(),
+        ];
+    }
+}

@@ -13,18 +13,6 @@ class ModuleController extends Controller
 {
     /** @var array<string, array{title: string, description: string, milestone: string, illustration: string, features: list<string>}> */
     public const MODULES = [
-        'contacts' => [
-            'title' => 'Contacts',
-            'description' => 'Import contacts from CSV or Excel, organise them with tags and segments, and manage opt-outs.',
-            'milestone' => 'M3',
-            'illustration' => 'contacts',
-            'features' => [
-                'Import 50,000+ rows from CSV or Excel with column mapping',
-                'Automatic +91 / E.164 clean-up and duplicate removal',
-                'Tags, custom fields and saved segments',
-                'Opt-out list respected by every campaign',
-            ],
-        ],
         'campaigns' => [
             'title' => 'Campaigns',
             'description' => 'Send templates to an audience across several numbers with random delays, live progress and reports.',

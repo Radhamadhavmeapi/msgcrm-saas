@@ -75,7 +75,7 @@ export function createApi(manager: SessionManager, secret: string, log: Logger, 
             }
 
             const json = body ? JSON.parse(body) : {};
-            const m = url.pathname.match(/^\/numbers(?:\/(\d+))?(?:\/(logout|reconnect|status|messages|disconnect))?$/);
+            const m = url.pathname.match(/^\/numbers(?:\/(\d+))?(?:\/(logout|reconnect|status|messages|disconnect|check))?$/);
 
             if (!m) {
                 throw new HttpError(404, 'not_found');
@@ -126,6 +126,25 @@ export function createApi(manager: SessionManager, secret: string, log: Logger, 
                 const s = manager.get(id);
 
                 return send(res, 200, s ? s.snapshot() : { number_id: id, status: 'idle' });
+            }
+
+            if (method === 'POST' && action === 'check') {
+                const s = manager.get(id);
+                const phones = Array.isArray(json.phones) ? json.phones.map(String).slice(0, 50) : [];
+
+                if (!s) {
+                    throw new HttpError(409, 'not_connected');
+                }
+
+                if (phones.length === 0) {
+                    throw new HttpError(422, 'phones_required');
+                }
+
+                const result = await s.checkNumbers(phones).catch((err: Error) => {
+                    throw new HttpError(err.message === 'not_connected' ? 409 : 502, err.message);
+                });
+
+                return send(res, 200, { results: result });
             }
 
             if (method === 'POST' && action === 'messages') {

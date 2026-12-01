@@ -14,6 +14,7 @@ export interface SocketLike {
     requestPairingCode(phone: string): Promise<string>;
     sendMessage(jid: string, content: { text: string }): Promise<{ key?: { id?: string | null } } | undefined>;
     profilePictureUrl?(jid: string, type?: 'image' | 'preview', timeoutMs?: number): Promise<string | undefined>;
+    onWhatsApp?(...jids: string[]): Promise<{ jid: string; exists: unknown }[] | undefined>;
 }
 
 export type SocketFactory = (numberId: number) => Promise<{ socket: SocketLike; sessionId: number; registered: boolean; archive: (reason: string) => Promise<void> }>;
@@ -305,6 +306,19 @@ export class Session {
         const res = await this.socket.sendMessage(`${to.replace(/\D/g, '')}@s.whatsapp.net`, { text });
 
         return res?.key?.id ?? null;
+    }
+
+    /** Which of these phones (digits) have WhatsApp. Read-only lookup, nothing is sent. */
+    async checkNumbers(phones: string[]): Promise<Record<string, boolean>> {
+        if (this.status !== 'connected' || !this.socket?.onWhatsApp) {
+            throw new Error('not_connected');
+        }
+
+        const digits = [...new Set(phones.map((p) => p.replace(/\D/g, '')).filter((p) => p.length >= 8 && p.length <= 15))];
+        const found = (await this.socket.onWhatsApp(...digits.map((d) => `${d}@s.whatsapp.net`))) ?? [];
+        const on = new Set(found.filter((r) => r.exists).map((r) => r.jid.split(/[@:]/)[0] ?? ''));
+
+        return Object.fromEntries(digits.map((d) => [d, on.has(d)]));
     }
 
     /** Resolve once connected (or after the timeout). */

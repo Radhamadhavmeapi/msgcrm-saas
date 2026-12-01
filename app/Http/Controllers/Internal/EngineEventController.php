@@ -5,11 +5,14 @@ namespace App\Http\Controllers\Internal;
 use App\Enums\WorkspaceRole;
 use App\Events\NumberUpdated;
 use App\Http\Controllers\Controller;
+use App\Models\Contact;
 use App\Models\Message;
 use App\Models\WaNumber;
 use App\Notifications\NumberDisconnectedNotification;
 use App\Support\Audit;
+use App\Support\Settings\Settings;
 use App\Support\Tenancy\CurrentWorkspace;
+use App\Support\Usage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -162,7 +165,18 @@ class EngineEventController extends Controller
             return;
         }
 
-        Message::firstOrCreate(
+        $phone = isset($p['from']) && ! str_contains((string) $p['from'], '@g.us') ? preg_replace('/\D/', '', (string) $p['from']) : null;
+        $body = isset($p['body']) ? trim((string) $p['body']) : '';
+        $keywords = array_map(fn ($k) => mb_strtoupper(trim($k)), (array) Settings::get('whatsapp.opt_out_keywords', ['STOP', 'UNSUBSCRIBE']));
+        $isOptOut = $body !== '' && in_array(mb_strtoupper($body), array_filter($keywords), true);
+        $contact = $phone ? $this->contactFor($number, $phone, $p['push_name'] ?? null, $isOptOut) : null;
+
+        if ($contact && $isOptOut && ! $contact->isOptedOut()) {
+            $contact->optOut('keyword:'.mb_strtoupper($body));
+            Audit::log('contact.opted_out', $contact, ['source' => 'keyword'], actor: null, workspaceId: $number->workspace_id);
+        }
+
+        $message = Message::firstOrCreate(
             ['wa_number_id' => $number->id, 'wa_message_id' => (string) $p['wa_message_id']],
             [
                 'direction' => 'in',
@@ -176,7 +190,35 @@ class EngineEventController extends Controller
             ],
         );
 
+        if ($contact) {
+            $message->contact_id ??= $contact->id;
+            $message->save();
+            $contact->forceFill(['last_message_at' => now(), 'on_whatsapp' => true])->save();
+        }
+
         $number->forceFill(['last_seen_at' => now()])->save();
+    }
+
+    /** Find or create the contact for an incoming message (plan contact limit applies, except to opt-outs). */
+    private function contactFor(WaNumber $number, string $phone, ?string $pushName, bool $optOut): ?Contact
+    {
+        $contact = Contact::withTrashed()->where('phone', $phone)->first();
+
+        if ($contact) {
+            if ($contact->trashed()) {
+                return $optOut ? tap($contact)->restore() : null;
+            }
+
+            return $contact;
+        }
+
+        $limit = $number->workspace->planLimits()['max_contacts'] ?? null;
+
+        if (! $optOut && $limit !== null && Usage::for($number->workspace)['contacts'] >= $limit) {
+            return null;
+        }
+
+        return Contact::create(['phone' => $phone, 'name' => $pushName ? mb_substr((string) $pushName, 0, 150) : null, 'source' => 'whatsapp']);
     }
 
     private function messageStatus(WaNumber $number, array $p): void

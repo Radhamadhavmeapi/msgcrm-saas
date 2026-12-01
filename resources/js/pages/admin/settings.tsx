@@ -294,10 +294,11 @@ function SettingsForm({ tab, values, secretsSet, timezones, plans, locales, your
                         {text('whatsapp.default_daily_cap', t('Default daily cap per number'), { type: 'number', placeholder: t('No cap') })}
                         {text('whatsapp.default_max_numbers', t('Numbers per workspace without a plan'), { type: 'number' })}
                         {text('whatsapp.default_max_messages', t('Messages per month without a plan'), { type: 'number' })}
+                        {text('whatsapp.default_max_contacts', t('Contacts per workspace without a plan'), { type: 'number', placeholder: t('No limit') })}
                         {text('whatsapp.qr_expiry_seconds', t('QR code expiry (seconds)'), { type: 'number', hint: t('WhatsApp refreshes the code every ~20 s; linking stops after this time.') })}
                         {text('whatsapp.reconnect_attempts', t('Reconnect attempts before giving up'), { type: 'number' })}
                     </div>
-                    {text('whatsapp.opt_out_keywords', t('Opt-out keywords'), { hint: t('Comma separated. Contacts who send one are blacklisted (M6).') })}
+                    {text('whatsapp.opt_out_keywords', t('Opt-out keywords'), { hint: t('Comma separated. Contacts who send one are opted out automatically.') })}
                 </Card>
             )}
 

@@ -63,6 +63,15 @@ class WhatsAppEngine
         return $this->call('POST', "/numbers/{$number->id}/messages", ['to' => $to, 'text' => $text])['wa_message_id'] ?? null;
     }
 
+    /**
+     * @param  list<string>  $phones  E.164 digits, max 50
+     * @return array<string, bool>
+     */
+    public function checkNumbers(int $numberId, array $phones): array
+    {
+        return array_map('boolval', $this->call('POST', "/numbers/{$numberId}/check", ['phones' => array_values($phones)])['results'] ?? []);
+    }
+
     public function health(): array
     {
         return $this->call('GET', '/health');

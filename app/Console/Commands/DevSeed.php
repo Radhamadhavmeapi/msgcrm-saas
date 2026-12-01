@@ -3,14 +3,22 @@
 namespace App\Console\Commands;
 
 use App\Models\Announcement;
+use App\Models\Contact;
+use App\Models\ContactNote;
+use App\Models\ContactTask;
+use App\Models\CustomField;
+use App\Models\LifecycleStage;
 use App\Models\Message;
 use App\Models\Plan;
 use App\Models\Reseller;
+use App\Models\Segment;
+use App\Models\Tag;
 use App\Models\User;
 use App\Models\Wallet;
 use App\Models\WaNumber;
 use App\Models\Workspace;
 use App\Support\Audit;
+use App\Support\Tenancy\CurrentWorkspace;
 use Illuminate\Console\Command;
 use Illuminate\Support\Str;
 
@@ -109,6 +117,8 @@ class DevSeed extends Command
             }
         }
 
+        $this->seedContacts(Workspace::where('name', 'Patel Sweets')->first());
+
         Announcement::firstOrCreate(['title' => 'New: pairing-code linking'], ['body' => 'You can now link WhatsApp numbers with an 8-character code, no QR scan needed.', 'level' => 'success', 'created_by' => $admin->id]);
         Audit::log('system.dev_seeded', null, ['users' => count($people)], actor: null);
 
@@ -122,5 +132,67 @@ class DevSeed extends Command
         $this->info('Dev data ready. Logins (new ones only) in '.$file);
 
         return self::SUCCESS;
+    }
+
+    /** CRM demo data for one workspace: stages, tags, fields, 60 contacts with notes, tasks and messages. */
+    private function seedContacts(?Workspace $ws): void
+    {
+        if (! $ws) {
+            return;
+        }
+
+        app(CurrentWorkspace::class)->runAs($ws, function () use ($ws) {
+            if (Contact::exists()) {
+                return;
+            }
+
+            $stages = LifecycleStage::ordered();
+            $tags = collect([['VIP', '#f59e0b'], ['Wholesale', '#6366f1'], ['Diwali 2026', '#f43f5e'], ['Repeat buyer', '#10b981'], ['Mumbai', '#0ea5e9']])
+                ->map(fn ($t) => Tag::create(['name' => $t[0], 'color' => $t[1]]));
+            CustomField::create(['key' => 'city', 'label' => 'City', 'type' => 'dropdown', 'options' => ['Ahmedabad', 'Mumbai', 'Pune', 'Surat'], 'sort' => 0]);
+            CustomField::create(['key' => 'birthday', 'label' => 'Birthday', 'type' => 'date', 'sort' => 1]);
+            CustomField::create(['key' => 'orders', 'label' => 'Orders', 'type' => 'number', 'sort' => 2]);
+            $owner = $ws->owner;
+            $number = WaNumber::first();
+            $first = ['Asha', 'Bhavesh', 'Chirag', 'Deepa', 'Esha', 'Farhan', 'Gauri', 'Hitesh', 'Isha', 'Jay', 'Komal', 'Lalit', 'Mansi', 'Nikhil', 'Ojas', 'Priya', 'Qasim', 'Riya', 'Sagar', 'Tanvi'];
+            $last = ['Shah', 'Desai', 'Joshi', 'Mehta', 'Patel'];
+
+            for ($i = 0; $i < 60; $i++) {
+                $name = $first[$i % 20].' '.$last[intdiv($i, 12) % 5];
+                $c = Contact::create([
+                    'phone' => '9198'.str_pad((string) (25000000 + $i * 7331), 8, '0', STR_PAD_LEFT),
+                    'name' => $i % 13 === 5 ? null : $name,
+                    'email' => $i % 3 === 0 ? Str::slug($name, '.').'@example.com' : null,
+                    'company' => $i % 4 === 0 ? $last[$i % 5].' & Sons' : null,
+                    'lifecycle_stage_id' => $i % 7 === 6 ? null : $stages[$i % 4]->id,
+                    'owner_id' => $i % 2 ? $owner->id : null,
+                    'custom_fields' => ['city' => ['Ahmedabad', 'Mumbai', 'Pune', 'Surat'][$i % 4], 'orders' => $i % 9],
+                    'source' => ['import', 'whatsapp', 'manual'][$i % 3],
+                    'opted_in_at' => $i % 3 === 0 ? now()->subDays(40) : null,
+                    'opt_in_source' => $i % 3 === 0 ? 'import' : null,
+                    'opted_out_at' => $i % 17 === 4 ? now()->subDays(3) : null,
+                    'opt_out_source' => $i % 17 === 4 ? 'keyword:STOP' : null,
+                    'on_whatsapp' => $i % 11 === 3 ? false : ($i % 5 === 0 ? null : true),
+                    'last_message_at' => $i % 6 === 5 ? null : now()->subHours($i * 9),
+                    'created_at' => now()->subDays(60 - $i),
+                ]);
+                $c->tags()->attach($tags->random(random_int(0, 2))->pluck('id'));
+
+                if ($number && $i < 25) {
+                    foreach (['Hi, is the kaju katli available?', 'Yes! 500 g box is ₹450. Shall I book one?', 'Please book 2 boxes for Saturday.'] as $k => $body) {
+                        $at = now()->subHours($i * 9 + (3 - $k));
+                        Message::create(['wa_number_id' => $number->id, 'contact_id' => $c->id, 'direction' => $k === 1 ? 'out' : 'in', 'type' => 'text', 'body' => $body, 'wa_message_id' => Str::uuid()->toString(), 'remote_phone' => $c->phone, 'status' => $k === 1 ? 'read' : 'received', 'source' => $k === 1 ? 'manual' : 'incoming', 'created_at' => $at, 'updated_at' => $at]);
+                    }
+                }
+                if ($i % 5 === 0) {
+                    ContactNote::create(['contact_id' => $c->id, 'user_id' => $owner->id, 'body' => 'Prefers delivery after 6 pm. Asked about Diwali hampers.']);
+                    ContactTask::create(['contact_id' => $c->id, 'user_id' => $owner->id, 'created_by' => $owner->id, 'title' => 'Send Diwali hamper price list', 'due_at' => now()->addDays($i % 4 - 1)]);
+                }
+            }
+
+            Segment::create(['name' => 'Mumbai VIPs', 'type' => 'dynamic', 'filters' => ['tags' => [$tags[0]->id]]]);
+            $list = Segment::create(['name' => 'Diwali hamper list', 'type' => 'static']);
+            $list->contacts()->attach(Contact::limit(12)->pluck('id'));
+        });
     }
 }

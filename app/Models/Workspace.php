@@ -74,13 +74,14 @@ class Workspace extends Model
         $plan = $this->plan_id ? $this->plan : null;
 
         if ($plan) {
-            return ['name' => $plan->name, 'max_numbers' => $plan->max_numbers, 'max_messages_month' => $plan->max_messages_month];
+            return ['name' => $plan->name, 'max_numbers' => $plan->max_numbers, 'max_messages_month' => $plan->max_messages_month, 'max_contacts' => $plan->max_contacts];
         }
 
         return [
             'name' => config('msgsaas.default_plan.name'),
             'max_numbers' => Settings::get('whatsapp.default_max_numbers'),
             'max_messages_month' => Settings::get('whatsapp.default_max_messages'),
+            'max_contacts' => Settings::get('whatsapp.default_max_contacts'),
         ];
     }
 

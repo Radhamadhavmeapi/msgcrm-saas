@@ -116,6 +116,16 @@ if (accounts.demo_workspace && !process.env.SHOT_ADMIN_ONLY) {
     await shot(page, '13b-connect-dialog-qr', '/numbers?connect=1');
     await shot(page, '13c-connect-dialog-pairing', '/numbers?connect=1', { before: async (p) => { await p.getByRole('tab').nth(1).click(); await p.waitForTimeout(300); } });
     await shot(page, '14-automation-coming-soon', '/automation');
+    await shot(page, '60-contacts', '/contacts', { fullPage: true });
+    await shot(page, '61-contacts-filters', '/contacts?filters=1&status=subscribed');
+    await shot(page, '62-contacts-pipeline', '/contacts/pipeline');
+    const firstContact = await page.evaluate(() => document.querySelector('a[href^="/contacts/"][href$="1"], table a[href^="/contacts/"]')?.getAttribute('href'));
+    if (firstContact) await shot(page, '63-contact-profile', firstContact, { fullPage: true });
+    await shot(page, '64-contacts-segments', '/contacts/segments');
+    await shot(page, '65-contacts-import', '/contacts/import');
+    await shot(page, '66-contacts-fields', '/contacts/settings/fields');
+    await shot(page, '67-contacts-stages', '/contacts/settings/stages');
+    await shot(page, '68-contacts-duplicates', '/contacts/duplicates');
     await shot(page, '15-settings-members', '/settings/members');
     await setLocale(page, 'hi');
     await shot(page, '16-dashboard-hindi', '/dashboard');

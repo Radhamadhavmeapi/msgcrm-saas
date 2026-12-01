@@ -14,10 +14,10 @@ export function translate(
 ): string {
     let text = translations[key] ?? key;
 
-    if (replace) {
-        for (const [name, value] of Object.entries(replace)) {
-            text = text.replaceAll(`:${name}`, String(value));
-        }
+    if (replace && Object.keys(replace).length > 0) {
+        // Longest names first so ":to" never eats the start of ":total" (same rule as Laravel).
+        const names = Object.keys(replace).sort((a, b) => b.length - a.length);
+        text = text.replace(new RegExp(`:(${names.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`, 'g'), (_, n: string) => String(replace[n]));
     }
 
     return text;

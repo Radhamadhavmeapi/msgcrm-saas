@@ -1,5 +1,10 @@
 <?php
 
+use App\Http\Controllers\App\Contacts\ContactActivityController;
+use App\Http\Controllers\App\Contacts\ContactController;
+use App\Http\Controllers\App\Contacts\ContactImportController;
+use App\Http\Controllers\App\Contacts\ContactSettingsController;
+use App\Http\Controllers\App\Contacts\SegmentController;
 use App\Http\Controllers\App\DashboardController;
 use App\Http\Controllers\App\ModuleController;
 use App\Http\Controllers\App\NumberController;
@@ -52,6 +57,50 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('numbers/{number}/logout', [NumberController::class, 'logout'])->whereNumber('number')->name('numbers.logout');
         Route::delete('numbers/{number}', [NumberController::class, 'destroy'])->whereNumber('number')->name('numbers.destroy');
         Route::post('numbers/{number}/test-message', [NumberController::class, 'testMessage'])->whereNumber('number')->middleware('throttle:10,1')->name('numbers.test-message');
+
+        // Contacts CRM (work order §3)
+        Route::prefix('contacts')->name('contacts.')->group(function () {
+            Route::get('/', [ContactController::class, 'index'])->name('index');
+            Route::post('/', [ContactController::class, 'store'])->middleware('throttle:120,1')->name('store');
+            Route::get('pipeline', [ContactController::class, 'pipeline'])->name('pipeline');
+            Route::post('bulk', [ContactController::class, 'bulk'])->middleware('throttle:60,1')->name('bulk');
+            Route::get('duplicates', [ContactController::class, 'duplicates'])->name('duplicates');
+            Route::post('merge', [ContactController::class, 'merge'])->name('merge');
+            Route::get('export', [ContactController::class, 'export'])->middleware('throttle:10,1')->name('export');
+
+            Route::get('import', [ContactImportController::class, 'index'])->name('import');
+            Route::get('import/sample', [ContactImportController::class, 'sample'])->name('import.sample');
+            Route::post('import', [ContactImportController::class, 'upload'])->middleware('throttle:20,1')->name('import.upload');
+            Route::get('import/{import}', [ContactImportController::class, 'show'])->whereNumber('import')->name('import.show');
+            Route::post('import/{import}/start', [ContactImportController::class, 'start'])->whereNumber('import')->name('import.start');
+            Route::get('import/{import}/errors', [ContactImportController::class, 'errors'])->whereNumber('import')->name('import.errors');
+
+            Route::get('segments', [SegmentController::class, 'index'])->name('segments');
+            Route::post('segments', [SegmentController::class, 'store'])->name('segments.store');
+            Route::patch('segments/{segment}', [SegmentController::class, 'update'])->whereNumber('segment')->name('segments.update');
+            Route::delete('segments/{segment}', [SegmentController::class, 'destroy'])->whereNumber('segment')->name('segments.destroy');
+            Route::post('segments/{segment}/remove', [SegmentController::class, 'detach'])->whereNumber('segment')->name('segments.detach');
+
+            Route::get('settings/{tab?}', [ContactSettingsController::class, 'show'])->name('settings');
+            Route::post('fields', [ContactSettingsController::class, 'storeField'])->name('fields.store');
+            Route::patch('fields/{field}', [ContactSettingsController::class, 'updateField'])->whereNumber('field')->name('fields.update');
+            Route::delete('fields/{field}', [ContactSettingsController::class, 'destroyField'])->whereNumber('field')->name('fields.destroy');
+            Route::post('tags', [ContactSettingsController::class, 'storeTag'])->name('tags.store');
+            Route::patch('tags/{tag}', [ContactSettingsController::class, 'updateTag'])->whereNumber('tag')->name('tags.update');
+            Route::delete('tags/{tag}', [ContactSettingsController::class, 'destroyTag'])->whereNumber('tag')->name('tags.destroy');
+            Route::put('stages', [ContactSettingsController::class, 'saveStages'])->name('stages.save');
+
+            Route::get('{contact}', [ContactController::class, 'show'])->whereNumber('contact')->name('show');
+            Route::patch('{contact}', [ContactController::class, 'update'])->whereNumber('contact')->name('update');
+            Route::delete('{contact}', [ContactController::class, 'destroy'])->whereNumber('contact')->name('destroy');
+            Route::post('{contact}/stage', [ContactController::class, 'stage'])->whereNumber('contact')->name('stage');
+            Route::post('{contact}/opt', [ContactController::class, 'opt'])->whereNumber('contact')->name('opt');
+            Route::post('{contact}/notes', [ContactActivityController::class, 'storeNote'])->whereNumber('contact')->name('notes.store');
+            Route::delete('{contact}/notes/{note}', [ContactActivityController::class, 'destroyNote'])->whereNumber(['contact', 'note'])->name('notes.destroy');
+            Route::post('{contact}/tasks', [ContactActivityController::class, 'storeTask'])->whereNumber('contact')->name('tasks.store');
+            Route::patch('{contact}/tasks/{task}', [ContactActivityController::class, 'toggleTask'])->whereNumber(['contact', 'task'])->name('tasks.toggle');
+            Route::delete('{contact}/tasks/{task}', [ContactActivityController::class, 'destroyTask'])->whereNumber(['contact', 'task'])->name('tasks.destroy');
+        });
 
         Route::get('{module}', [ModuleController::class, 'show'])
             ->whereIn('module', array_keys(ModuleController::MODULES))

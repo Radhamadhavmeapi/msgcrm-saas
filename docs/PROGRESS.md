@@ -8,7 +8,7 @@ Legend: ✅ done & deployed · 🟡 partial · ⏳ next · ⬜ not started
 | 0 | Ground rules | ✅ | Dev in `/home/msgsaas/dev` (msgsaas_dev, Redis 6); live only via deploy.sh |
 | 1 | Design system v2 | ✅ | Tinted light mode, header hero + stats strip + icon tiles, DataTable (sort, column picker, saved views, CSV), Drawer, Stepper, Timeline, Kanban, number cards with WhatsApp photo + health ring + today counts + quick actions; screenshots dark+light |
 | 2 | Master admin panel (M2.5) | ✅ | Deployed bd9d11f; test number reconnected in 2 s; skbmeme009 verified |
-| 3 | Contacts CRM | ⬜ | |
+| 3 | Contacts CRM | ✅ | List (filters, server sort, bulk tag/stage/owner/list/opt-out/delete, "all matching"), profile (messages across numbers, notes, tasks, activity, consent), pipeline Kanban, CSV/XLSX import wizard (mapping, preview, E.164, dedupe modes, background job, error report), filtered export, custom fields, tags, stages, static + dynamic segments, merge duplicates, WhatsApp checker (queued, batched, engine /check), STOP keyword opt-out on incoming. "Campaigns received" counts campaign-sourced messages until §6 lands. |
 | 4 | Templates & media | ⬜ | |
 | 5 | Quick Send | ⬜ | |
 | 6 | Campaigns | ⬜ | |
