@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\Tenancy\CurrentWorkspace;
 use App\Support\Translations;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -34,11 +35,41 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $user,
             ],
+            'workspace' => fn () => $this->workspace($request),
+            'workspaces' => fn () => $user
+                ? $user->workspaces()->orderBy('name')->get()
+                    ->map(fn ($w) => ['id' => $w->id, 'name' => $w->name, 'role' => $w->pivot->role])
+                : [],
             'locale' => $locale,
             'locales' => config('msgsaas.locales'),
             'translations' => fn () => Translations::for($locale),
             'notificationsUnread' => fn () => $user ? $user->unreadNotifications()->count() : 0,
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function workspace(Request $request): ?array
+    {
+        $workspace = app(CurrentWorkspace::class)->get();
+        $user = $request->user();
+
+        if (! $workspace || ! $user) {
+            return null;
+        }
+
+        return [
+            'id' => $workspace->id,
+            'name' => $workspace->name,
+            'role' => $workspace->pivot?->role ?? $user->roleIn($workspace)?->value,
+            'status' => $workspace->status,
+            'can' => [
+                'manage' => $user->can('update', $workspace),
+                'manage_members' => $user->can('manageMembers', $workspace),
+                'billing' => $user->can('billing', $workspace),
+            ],
         ];
     }
 }

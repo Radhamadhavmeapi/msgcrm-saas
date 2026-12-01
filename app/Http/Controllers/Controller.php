@@ -2,10 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Inertia\Inertia;
 
 abstract class Controller
 {
+    use AuthorizesRequests;
+
     /**
      * Show a toast on the next page (rendered by resources/js/hooks/use-flash-toast.ts).
      */

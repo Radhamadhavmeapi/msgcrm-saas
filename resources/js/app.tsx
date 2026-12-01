@@ -11,13 +11,20 @@ configureEcho({
     broadcaster: 'reverb',
 });
 
-const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
+// Brand name comes from the server (reseller domains show their own name).
+const appName =
+    document.querySelector<HTMLMetaElement>('meta[name="application-name"]')?.content ||
+    import.meta.env.VITE_APP_NAME ||
+    'MsgCrm';
 
 void createInertiaApp({
     title: (title) => (title ? `${title} - ${appName}` : appName),
     layout: (name) => {
         switch (true) {
             case name.startsWith('auth/'):
+            case name.startsWith('workspaces/'):
+            case name.startsWith('invitations/'):
+            case name === 'workspace-suspended':
                 return AuthLayout;
             case name.startsWith('settings/'):
                 return [AppLayout, SettingsLayout];

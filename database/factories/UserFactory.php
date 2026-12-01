@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use App\Models\User;
+use App\Models\Workspace;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -56,5 +57,21 @@ class UserFactory extends Factory
             'two_factor_recovery_codes' => encrypt(json_encode(['recovery-code-1'])),
             'two_factor_confirmed_at' => now(),
         ]);
+    }
+
+    /**
+     * Give the user their own workspace (as owner) and make it current.
+     */
+    public function withWorkspace(?string $name = null): static
+    {
+        return $this->afterCreating(function (User $user) use ($name) {
+            $workspace = Workspace::createFor($user, $name ?? "{$user->name}'s workspace");
+            $user->switchWorkspace($workspace);
+        });
+    }
+
+    public function superAdmin(): static
+    {
+        return $this->state(fn () => ['is_super_admin' => true]);
     }
 }

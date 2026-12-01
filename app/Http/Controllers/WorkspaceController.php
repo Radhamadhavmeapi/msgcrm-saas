@@ -1,0 +1,56 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Workspace;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class WorkspaceController extends Controller
+{
+    public function create(Request $request): Response
+    {
+        return Inertia::render('workspaces/create', [
+            'hasWorkspaces' => $request->user()->workspaces()->exists(),
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:100'],
+        ]);
+
+        $workspace = Workspace::createFor($request->user(), $data['name']);
+        $request->user()->switchWorkspace($workspace);
+
+        $this->toast(__('Workspace created.'));
+
+        return redirect()->route('dashboard');
+    }
+
+    public function switch(Request $request, Workspace $workspace): RedirectResponse
+    {
+        $this->authorize('view', $workspace);
+
+        $request->user()->switchWorkspace($workspace);
+
+        return redirect()->route('dashboard');
+    }
+
+    public function leave(Request $request, Workspace $workspace): RedirectResponse
+    {
+        $this->authorize('view', $workspace);
+
+        abort_if($workspace->owner_id === $request->user()->id, 422, __('The owner cannot leave the workspace.'));
+
+        $workspace->users()->detach($request->user()->id);
+        $request->user()->forceFill(['current_workspace_id' => null])->save();
+
+        $this->toast(__('You left :workspace.', ['workspace' => $workspace->name]));
+
+        return redirect()->route('dashboard');
+    }
+}
