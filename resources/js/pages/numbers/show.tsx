@@ -1,5 +1,5 @@
 import { Form, Head, Link, router } from '@inertiajs/react';
-import { ArrowDownLeft, ArrowLeft, ArrowUpRight, LogOut, QrCode, RefreshCw, Send, Trash2 } from 'lucide-react';
+import { ArrowDownLeft, ArrowLeft, ArrowUpRight, LogOut, QrCode, RefreshCw, Send, Trash2, Wrench } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import InputError from '@/components/input-error';
 import { ConnectDialog } from '@/components/numbers/connect-dialog';
@@ -97,6 +97,12 @@ export default function NumberShow({ number: initial, linking: initialLinking, s
                     actions={
                         canManage && (
                             <>
+                                <Button variant="outline" asChild>
+                                    <Link href={`/numbers/${number.id}/tools`}>
+                                        <Wrench />
+                                        {t('Profile & tools')}
+                                    </Link>
+                                </Button>
                                 {(number.status === 'disconnected' || number.status === 'connecting') && (
                                     <Button variant="outline" onClick={() => router.post(`/numbers/${number.id}/reconnect`, {}, { preserveScroll: true })}>
                                         <RefreshCw />

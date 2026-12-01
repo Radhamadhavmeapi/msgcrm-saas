@@ -12,6 +12,11 @@ export type GroupSocket = SocketLike & {
     groupParticipantsUpdate?(jid: string, participants: string[], action: 'add' | 'remove'): Promise<{ status: string; jid: string }[]>;
     groupInviteCode?(jid: string): Promise<string | undefined>;
     groupRevokeInvite?(jid: string): Promise<string | undefined>;
+    updateProfileName?(name: string): Promise<void>;
+    updateProfileStatus?(status: string): Promise<void>;
+    fetchStatus?(...jids: string[]): Promise<any>;
+    fetchBlocklist?(): Promise<(string | undefined)[]>;
+    updateBlockStatus?(jid: string, action: 'block' | 'unblock'): Promise<void>;
 };
 
 export const GROUP_JID = /^[\d-]{5,40}@g\.us$/;

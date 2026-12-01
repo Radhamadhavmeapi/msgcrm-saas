@@ -141,6 +141,35 @@ class WhatsAppEngine
         return $this->call('POST', "/numbers/{$number->id}/groups/{$jid}/messages", $payload)['wa_message_id'] ?? null;
     }
 
+    /** @return array{name: ?string, about: ?string} */
+    public function profile(WaNumber $number): array
+    {
+        return $this->call('GET', "/numbers/{$number->id}/profile");
+    }
+
+    /** @param array<string, mixed> $changes name, about, photo{url,mime} */
+    public function updateProfile(WaNumber $number, array $changes): void
+    {
+        $this->call('POST', "/numbers/{$number->id}/profile", $changes);
+    }
+
+    /** @param array<string, mixed> $payload @param list<string> $recipients */
+    public function postStatus(WaNumber $number, array $payload, array $recipients, string $background): ?string
+    {
+        return $this->call('POST', "/numbers/{$number->id}/status-post", [...$payload, 'recipients' => array_values($recipients), 'background' => $background])['wa_message_id'] ?? null;
+    }
+
+    /** @return list<string> */
+    public function blocklist(WaNumber $number): array
+    {
+        return $this->call('GET', "/numbers/{$number->id}/blocklist")['phones'] ?? [];
+    }
+
+    public function block(WaNumber $number, string $phone, bool $block = true): void
+    {
+        $this->call('POST', "/numbers/{$number->id}/block", ['phone' => $phone, 'action' => $block ? 'block' : 'unblock']);
+    }
+
     public function health(): array
     {
         return $this->call('GET', '/health');

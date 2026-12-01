@@ -3,12 +3,16 @@
 namespace App\Console\Commands;
 
 use App\Jobs\SendGroupPost;
+use App\Jobs\SendStatusPost;
 use App\Models\Contact;
 use App\Models\DateGreeting;
 use App\Models\GroupPost;
 use App\Models\ScheduledMessage;
+use App\Models\StatusPost;
+use App\Models\Warmup;
 use App\Models\Workspace;
 use App\Support\Automation\AutomationCampaign;
+use App\Support\Numbers\WarmupRunner;
 use App\Support\Tenancy\CurrentWorkspace;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
@@ -39,6 +43,18 @@ class RunScheduledMessages extends Command
         foreach (GroupPost::withoutGlobalScopes()->where('status', 'scheduled')->where('scheduled_at', '<=', now())->limit(200)->get() as $post) {
             $post->forceFill(['status' => 'sending'])->save();
             SendGroupPost::dispatch($post->id);
+        }
+
+        foreach (StatusPost::withoutGlobalScopes()->where('status', 'scheduled')->where('scheduled_at', '<=', now())->limit(100)->get() as $post) {
+            SendStatusPost::dispatch($post->id);
+        }
+
+        foreach (Warmup::withoutGlobalScopes()->where('status', 'active')->get() as $w) {
+            try {
+                $current->runAs(Workspace::findOrFail($w->workspace_id), fn () => app(WarmupRunner::class)->step($w));
+            } catch (Throwable $e) {
+                report($e);
+            }
         }
 
         foreach (DateGreeting::withoutGlobalScopes()->where('is_active', true)->get() as $g) {

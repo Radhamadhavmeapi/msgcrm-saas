@@ -17,6 +17,7 @@ use App\Http\Controllers\App\Messaging\InboxController;
 use App\Http\Controllers\App\Messaging\QuickSendController;
 use App\Http\Controllers\App\ModuleController;
 use App\Http\Controllers\App\NumberController;
+use App\Http\Controllers\App\NumberToolsController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\NotificationController;
@@ -68,6 +69,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('numbers/{number}/reconnect', [NumberController::class, 'reconnect'])->whereNumber('number')->name('numbers.reconnect');
         Route::post('numbers/{number}/logout', [NumberController::class, 'logout'])->whereNumber('number')->name('numbers.logout');
         Route::delete('numbers/{number}', [NumberController::class, 'destroy'])->whereNumber('number')->name('numbers.destroy');
+        Route::get('numbers/{number}/tools', [NumberToolsController::class, 'show'])->whereNumber('number')->name('numbers.tools');
+        Route::post('numbers/{number}/profile', [NumberToolsController::class, 'updateProfile'])->whereNumber('number')->middleware('throttle:10,1')->name('numbers.profile');
+        Route::post('numbers/{number}/status-posts', [NumberToolsController::class, 'storeStatus'])->whereNumber('number')->middleware('throttle:20,1')->name('numbers.status-posts');
+        Route::post('numbers/{number}/status-posts/{post}/cancel', [NumberToolsController::class, 'cancelStatus'])->whereNumber(['number', 'post'])->name('numbers.status-posts.cancel');
+        Route::post('numbers/{number}/block', [NumberToolsController::class, 'block'])->whereNumber('number')->middleware('throttle:30,1')->name('numbers.block');
+        Route::get('numbers/{number}/export', [NumberToolsController::class, 'export'])->whereNumber('number')->middleware('throttle:10,1')->name('numbers.export');
+        Route::post('warmups', [NumberToolsController::class, 'startWarmup'])->name('warmups.store');
+        Route::post('warmups/{warmup}/toggle', [NumberToolsController::class, 'toggleWarmup'])->whereNumber('warmup')->name('warmups.toggle');
         Route::post('numbers/{number}/test-message', [NumberController::class, 'testMessage'])->whereNumber('number')->middleware('throttle:10,1')->name('numbers.test-message');
 
         // Contacts CRM (work order §3)

@@ -85,6 +85,83 @@ export function createApi(manager: SessionManager, secret: string, log: Logger, 
             }
 
             const json = body ? JSON.parse(body) : {};
+            const pm = url.pathname.match(/^\/numbers\/(\d+)\/(profile|status-post|blocklist|block)$/);
+
+            if (pm) {
+                const s = manager.get(Number(pm[1]));
+                const sock = s?.groupSocket();
+                const op = pm[2];
+
+                if (!s || !sock) {
+                    throw new HttpError(409, 'not_connected');
+                }
+
+                const own = String(sock.user?.id ?? '').replace(/:\d+@/, '@');
+                const guard = async <T>(fn: () => Promise<T>): Promise<T> => {
+                    try {
+                        return await fn();
+                    } catch (err) {
+                        throw new HttpError(502, (err instanceof Error ? err.message : 'error').slice(0, 120));
+                    }
+                };
+
+                if (op === 'profile' && method === 'GET') {
+                    const st = await guard(async () => (sock.fetchStatus ? await sock.fetchStatus(own) : null)).catch(() => null);
+                    const about = Array.isArray(st) ? (st[0]?.status?.status ?? null) : (st?.status ?? null);
+
+                    return send(res, 200, { name: sock.user?.name ?? null, about, phone: phoneFromJidSafe(own) });
+                }
+                if (op === 'profile' && method === 'POST') {
+                    if (typeof json.name === 'string' && json.name.trim()) {
+                        await guard(() => sock.updateProfileName!(json.name.slice(0, 25)));
+                    }
+                    if (typeof json.about === 'string') {
+                        await guard(() => sock.updateProfileStatus!(json.about.slice(0, 139)));
+                    }
+                    if (json.photo && typeof json.photo === 'object') {
+                        const parsed = parseContent({ type: 'image', media: json.photo }, opts.mediaOrigin ?? '');
+                        if (parsed.type === 'image') {
+                            const buf = await fetchMedia(parsed.media.url);
+                            await guard(() => sock.updateProfilePicture!(own, buf));
+                        }
+                    }
+
+                    return send(res, 200, { ok: true });
+                }
+                if (op === 'status-post' && method === 'POST') {
+                    const recipients: string[] = (Array.isArray(json.recipients) ? json.recipients : []).map(String).filter((p: string) => /^\d{8,15}$/.test(p)).slice(0, 5000);
+                    if (recipients.length === 0) {
+                        throw new HttpError(422, 'recipients_required');
+                    }
+                    let content: Record<string, unknown>;
+                    try {
+                        content = await toBaileys(parseContent(json, opts.mediaOrigin ?? ''), fetchMedia);
+                    } catch (err) {
+                        throw new HttpError(422, err instanceof Error ? err.message : 'invalid_message');
+                    }
+                    const color = typeof json.background === 'string' && /^#[0-9a-f]{6}$/i.test(json.background) ? json.background : '#128C7E';
+                    const r = await guard(() => sock.sendMessage('status@broadcast', content, { statusJidList: [own, ...recipients.map(toJid)], backgroundColor: color, font: 1 }));
+
+                    return send(res, 202, { wa_message_id: r?.key?.id ?? null });
+                }
+                if (op === 'blocklist' && method === 'GET') {
+                    const list = await guard(async () => (await sock.fetchBlocklist?.()) ?? []);
+
+                    return send(res, 200, { phones: list.map((j) => phoneFromJidSafe(String(j ?? ''))).filter((p) => /^\d{6,15}$/.test(p)) });
+                }
+                if (op === 'block' && method === 'POST') {
+                    const phone = String(json.phone ?? '').replace(/\D/g, '');
+                    if (phone.length < 8 || phone.length > 15) {
+                        throw new HttpError(422, 'invalid_phone');
+                    }
+                    await guard(() => sock.updateBlockStatus!(toJid(phone), json.action === 'unblock' ? 'unblock' : 'block'));
+
+                    return send(res, 200, { ok: true });
+                }
+
+                throw new HttpError(405, 'method_not_allowed');
+            }
+
             const gm = url.pathname.match(/^\/numbers\/(\d+)\/groups(?:\/([\d-]{5,40}@g\.us))?(?:\/(update|participants|invite|invite-reset|messages))?$/);
 
             if (gm) {

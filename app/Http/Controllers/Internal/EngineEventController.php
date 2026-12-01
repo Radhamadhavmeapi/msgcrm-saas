@@ -176,6 +176,18 @@ class EngineEventController extends Controller
         }
 
         $phone = isset($p['from']) && ! str_contains((string) $p['from'], '@g.us') ? preg_replace('/\D/', '', (string) $p['from']) : null;
+
+        // Messages between the workspace's own numbers (warm-up) are stored but never become
+        // contacts, chats or automation triggers.
+        $internal = $phone !== null && WaNumber::where('phone', $phone)->exists();
+        if ($internal) {
+            Message::firstOrCreate(
+                ['wa_number_id' => $number->id, 'wa_message_id' => (string) $p['wa_message_id']],
+                ['direction' => 'in', 'type' => mb_substr((string) ($p['type'] ?? 'text'), 0, 24), 'body' => isset($p['body']) ? (string) $p['body'] : null, 'remote_phone' => $phone, 'status' => 'received', 'source' => 'warmup'],
+            );
+
+            return;
+        }
         $body = isset($p['body']) ? trim((string) $p['body']) : '';
         $keywords = array_map(fn ($k) => mb_strtoupper(trim($k)), (array) Settings::get('whatsapp.opt_out_keywords', ['STOP', 'UNSUBSCRIBE']));
         $isOptOut = $body !== '' && in_array(mb_strtoupper($body), array_filter($keywords), true);

@@ -69,3 +69,26 @@ describe('groups api', () => {
         expect((await call('GET', '/numbers/9/groups')).status).toBe(409);
     });
 });
+
+describe('profile, status and block list', () => {
+    it('updates the profile, posts a status to listed contacts, manages the block list', async () => {
+        const sock = sockets[0] as any;
+        const calls: unknown[] = [];
+        sock.updateProfileName = async (n: string) => void calls.push(['name', n]);
+        sock.updateProfileStatus = async (a: string) => void calls.push(['about', a]);
+        sock.fetchBlocklist = async () => ['919444444444@s.whatsapp.net'];
+        sock.updateBlockStatus = async (j: string, a: string) => void calls.push([a, j]);
+
+        expect((await call('POST', '/numbers/5/profile', { name: 'Patel Sweets', about: 'Open 9-9' })).status).toBe(200);
+        expect(calls).toEqual([['name', 'Patel Sweets'], ['about', 'Open 9-9']]);
+
+        const st = await call('POST', '/numbers/5/status-post', { type: 'text', text: 'Diwali sale!', recipients: ['919111111111', 'bad'], background: '#ff0000' });
+        expect(st.status).toBe(202);
+        expect(sockets[0]!.sent.at(-1)).toMatchObject({ jid: 'status@broadcast', text: 'Diwali sale!' });
+
+        expect((await call('GET', '/numbers/5/blocklist')).json.phones).toEqual(['919444444444']);
+        await call('POST', '/numbers/5/block', { phone: '+91 95555 55555', action: 'block' });
+        expect(calls.at(-1)).toEqual(['block', '919555555555@s.whatsapp.net']);
+        expect((await call('POST', '/numbers/5/status-post', { type: 'text', text: 'x', recipients: [] })).status).toBe(422);
+    });
+});
