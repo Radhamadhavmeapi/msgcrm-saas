@@ -12,6 +12,7 @@ use App\Models\WaNumber;
 use App\Support\Flows\FlowRunner;
 use App\Support\Flows\LiveIO;
 use App\Support\Messaging\OutboundPayload;
+use App\Support\Webhooks\Webhooks;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -95,6 +96,7 @@ class FlowEngine
         }
 
         if ($done) {
+            Webhooks::dispatch($session->workspace_id, $done === 'handoff' ? 'flow.handoff' : 'flow.completed', ['flow_id' => $session->flow_id, 'session_id' => $session->id, 'phone' => $session->phone, 'contact_id' => $session->contact_id, 'vars' => $state['vars'] ?? []]);
             $session->forceFill(['state' => $state, 'node' => $state['node'], 'status' => $done === 'handoff' ? 'handoff' : 'completed', 'expires_at' => null])->save();
             if ($done === 'completed') {
                 Flow::whereKey($session->flow_id)->increment('completions');

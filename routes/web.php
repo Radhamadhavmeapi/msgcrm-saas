@@ -9,6 +9,7 @@ use App\Http\Controllers\App\Contacts\ContactImportController;
 use App\Http\Controllers\App\Contacts\ContactSettingsController;
 use App\Http\Controllers\App\Contacts\SegmentController;
 use App\Http\Controllers\App\DashboardController;
+use App\Http\Controllers\App\DeveloperController;
 use App\Http\Controllers\App\Groups\GroupController;
 use App\Http\Controllers\App\Library\MediaController;
 use App\Http\Controllers\App\Library\TemplateController;
@@ -238,6 +239,16 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('chat-forms', [LinkController::class, 'saveForm'])->name('chat-forms.store');
         Route::put('chat-forms/{form}', [LinkController::class, 'saveForm'])->whereNumber('form')->name('chat-forms.update');
         Route::delete('chat-forms/{form}', [LinkController::class, 'destroyForm'])->whereNumber('form')->name('chat-forms.destroy');
+
+        // Developer API & webhooks (work order §14)
+        Route::get('developer/{tab?}', [DeveloperController::class, 'index'])->whereIn('tab', ['keys', 'webhooks', 'docs'])->name('developer');
+        Route::post('developer/keys', [DeveloperController::class, 'storeKey'])->middleware('throttle:20,1')->name('developer.keys.store');
+        Route::post('developer/keys/{key}/revoke', [DeveloperController::class, 'revokeKey'])->whereNumber('key')->name('developer.keys.revoke');
+        Route::post('developer/webhooks', [DeveloperController::class, 'storeEndpoint'])->name('developer.webhooks.store');
+        Route::put('developer/webhooks/{endpoint}', [DeveloperController::class, 'storeEndpoint'])->whereNumber('endpoint')->name('developer.webhooks.update');
+        Route::delete('developer/webhooks/{endpoint}', [DeveloperController::class, 'destroyEndpoint'])->whereNumber('endpoint')->name('developer.webhooks.destroy');
+        Route::post('developer/webhooks/{endpoint}/ping', [DeveloperController::class, 'ping'])->whereNumber('endpoint')->middleware('throttle:10,1')->name('developer.webhooks.ping');
+        Route::post('developer/deliveries/{delivery}/replay', [DeveloperController::class, 'replay'])->whereNumber('delivery')->name('developer.deliveries.replay');
 
         Route::get('{module}', [ModuleController::class, 'show'])
             ->whereIn('module', array_keys(ModuleController::MODULES))

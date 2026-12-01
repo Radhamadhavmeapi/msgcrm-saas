@@ -13,6 +13,7 @@ use App\Support\Messaging\TemplateRenderer;
 use App\Support\Phone;
 use App\Support\Tenancy\CurrentWorkspace;
 use App\Support\Usage;
+use App\Support\Webhooks\Webhooks;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -102,6 +103,7 @@ class PublicLinkController extends Controller
         });
 
         ChatForm::withoutGlobalScopes()->whereKey($form->id)->increment('submissions');
+        Webhooks::dispatch($form->workspace_id, 'form.submitted', ['form' => $form->slug, 'phone' => $phone, 'contact_id' => $contact?->id, 'fields' => $values]);
         $vars = ['name' => (string) ($values['name'] ?? ''), 'first_name' => explode(' ', trim((string) ($values['name'] ?? '')))[0] ?? '', 'phone' => '+'.$phone, 'email' => (string) ($values['email'] ?? ''), 'message' => (string) ($values['message'] ?? '')];
         $text = TemplateRenderer::render((string) ($form->settings['message'] ?? 'Hi! I just filled your form. {{message}}'), [...$vars, ...collect($values)->mapWithKeys(fn ($v, $k) => [$k => (string) $v])->all()]);
 

@@ -20,6 +20,7 @@ use App\Support\Inbox\Inbox;
 use App\Support\Settings\Settings;
 use App\Support\Tenancy\CurrentWorkspace;
 use App\Support\Usage;
+use App\Support\Webhooks\Webhooks;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -82,6 +83,7 @@ class EngineEventController extends Controller
             Cache::put(self::linkingKey($number->id), [...$extra, 'expires_at' => now()->addSeconds($ttl)->toIso8601String()], $ttl);
         } elseif (in_array($status, ['connected', 'disconnected', 'logged_out'], true)) {
             Cache::forget(self::linkingKey($number->id));
+            Webhooks::dispatch($number->workspace_id, 'number.status', ['number_id' => $number->id, 'phone' => $number->phone, 'status' => $status]);
         }
 
         broadcast(new NumberUpdated($number, $extra));
@@ -223,6 +225,7 @@ class EngineEventController extends Controller
         }
 
         if ($phone && $message->wasRecentlyCreated) {
+            Webhooks::dispatch($number->workspace_id, 'message.incoming', ['message_id' => $message->id, 'wa_message_id' => $message->wa_message_id, 'number_id' => $number->id, 'from' => $phone, 'name' => $message->remote_name, 'contact_id' => $contact?->id, 'type' => $message->type, 'text' => $message->body, 'received_at' => $message->created_at?->toIso8601String()]);
             Inbox::incoming($number, $message, $contact, $p['push_name'] ?? null);
             app(Automation::class)->onIncoming($number, $message, $contact);
         }
@@ -279,6 +282,8 @@ class EngineEventController extends Controller
         if ($c = Conversation::where('wa_number_id', $number->id)->where('phone', $message->remote_phone)->first()) {
             Inbox::push($c, $message);
         }
+
+        Webhooks::dispatch($number->workspace_id, 'message.status', ['message_id' => $message->id, 'wa_message_id' => $message->wa_message_id, 'number_id' => $number->id, 'to' => $message->remote_phone, 'status' => $status, 'campaign_id' => $message->campaign_id]);
 
         if ($message->campaign_id) {
             $this->campaignReceipt($message, $status, ! $wasDelivered && $message->delivered_at !== null, ! $wasRead && $message->read_at !== null);

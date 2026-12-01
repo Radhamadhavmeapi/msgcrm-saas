@@ -13,18 +13,6 @@ class ModuleController extends Controller
 {
     /** @var array<string, array{title: string, description: string, milestone: string, illustration: string, features: list<string>}> */
     public const MODULES = [
-        'developer' => [
-            'title' => 'Developer',
-            'description' => 'API keys, signed webhooks and the REST API documentation.',
-            'milestone' => 'M7b',
-            'illustration' => 'developer',
-            'features' => [
-                'REST API with per-workspace API keys',
-                'Signed webhooks with retries and a delivery log',
-                'Idempotency keys and per-key rate limits',
-                'Interactive OpenAPI documentation',
-            ],
-        ],
         'billing' => [
             'title' => 'Billing',
             'description' => 'Your plan and usage, wallet, invoices and payments by UPI, bank transfer or Razorpay.',

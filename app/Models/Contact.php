@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToWorkspace;
+use App\Support\Webhooks\Webhooks;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -38,6 +39,11 @@ class Contact extends Model
             'wa_checked_at' => 'datetime',
             'last_message_at' => 'datetime',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::created(fn (Contact $c) => Webhooks::dispatch($c->workspace_id, 'contact.created', ['contact_id' => $c->id, 'phone' => $c->phone, 'name' => $c->name, 'email' => $c->email, 'source' => $c->source]));
     }
 
     public function tags(): BelongsToMany

@@ -1,0 +1,28 @@
+<?php
+
+namespace App\Models;
+
+use App\Models\Concerns\BelongsToWorkspace;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class WebhookEndpoint extends Model
+{
+    use BelongsToWorkspace;
+
+    public const EVENTS = ['message.incoming', 'message.status', 'number.status', 'contact.created', 'campaign.completed', 'flow.completed', 'flow.handoff', 'form.submitted'];
+
+    protected $fillable = ['workspace_id', 'url', 'secret', 'events', 'is_active', 'failures', 'last_success_at', 'last_failure_at'];
+
+    protected $hidden = ['secret'];
+
+    protected function casts(): array
+    {
+        return ['secret' => 'encrypted', 'events' => 'array', 'is_active' => 'boolean', 'last_success_at' => 'datetime', 'last_failure_at' => 'datetime'];
+    }
+
+    public function deliveries(): HasMany
+    {
+        return $this->hasMany(WebhookDelivery::class);
+    }
+}

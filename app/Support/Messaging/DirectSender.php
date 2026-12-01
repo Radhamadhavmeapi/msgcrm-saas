@@ -1,0 +1,60 @@
+<?php
+
+namespace App\Support\Messaging;
+
+use App\Models\Contact;
+use App\Models\Message;
+use App\Models\WaNumber;
+use App\Services\EngineException;
+use App\Services\WhatsAppEngine;
+use App\Support\Inbox\Inbox;
+use App\Support\Usage;
+
+/** One immediate message with every safety check (opt-out, connection, caps, plan limit). */
+class DirectSender
+{
+    public function __construct(private readonly WhatsAppEngine $engine) {}
+
+    /**
+     * @param  array<string, mixed>  $payload
+     *
+     * @throws SendRefused
+     */
+    public function send(WaNumber $number, string $phone, array $payload, string $source): Message
+    {
+        $contact = Contact::where('phone', $phone)->first();
+
+        if ($contact?->opted_out_at) {
+            throw new SendRefused('opted_out', 'This contact opted out of messages.');
+        }
+        if ($number->status !== 'connected') {
+            throw new SendRefused('number_not_connected', 'The number is not connected.');
+        }
+
+        $out = fn ($since) => Message::where('wa_number_id', $number->id)->where('direction', 'out')->where('created_at', '>=', $since)->count();
+        if (($number->hourly_cap && $out(now()->subHour()) >= $number->hourly_cap) || ($number->daily_cap && $out(now()->startOfDay()) >= $number->daily_cap)) {
+            throw new SendRefused('number_cap_reached', 'This number reached its hourly or daily cap.');
+        }
+
+        $ws = $number->workspace;
+        $limit = $ws->planLimits()['max_messages_month'] ?? null;
+        if ($limit !== null && Usage::for($ws)['messages'] >= $limit) {
+            throw new SendRefused('monthly_message_limit', 'The monthly message limit of the plan is reached.');
+        }
+
+        try {
+            $waId = $this->engine->send($number, $phone, $payload);
+        } catch (EngineException $e) {
+            throw new SendRefused($e->getCode() === 409 ? 'number_not_connected' : 'whatsapp_rejected', $e->getMessage());
+        }
+
+        $m = Message::create([
+            'wa_number_id' => $number->id, 'contact_id' => $contact?->id, 'direction' => 'out', 'type' => $payload['type'],
+            'body' => mb_substr(OutboundPayload::summary($payload), 0, 4096), 'wa_message_id' => $waId, 'remote_phone' => $phone,
+            'status' => 'sent', 'source' => $source, 'sent_at' => now(),
+        ]);
+        Inbox::outgoing($m);
+
+        return $m;
+    }
+}

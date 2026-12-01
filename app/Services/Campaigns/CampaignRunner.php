@@ -15,6 +15,7 @@ use App\Services\WhatsAppEngine;
 use App\Support\Inbox\Inbox;
 use App\Support\Messaging\OutboundPayload;
 use App\Support\Usage;
+use App\Support\Webhooks\Webhooks;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -126,6 +127,7 @@ class CampaignRunner
         if (! (clone $open)->exists()) {
             $c->forceFill(['status' => 'completed', 'completed_at' => now(), 'tick_token' => null, 'status_reason' => null])->save();
             $this->broadcast($c, force: true);
+            Webhooks::dispatch($c->workspace_id, 'campaign.completed', $c->fresh()->toCard());
 
             return null;
         }
