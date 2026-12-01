@@ -25,6 +25,15 @@ function logins() {
         if (m) (out[m[1]] ??= {})[m[2]] = m[3]; // later blocks win
     }
     if (process.env.SHOT_ADMIN_EMAIL) out.super_admin = { email: process.env.SHOT_ADMIN_EMAIL, password: process.env.SHOT_ADMIN_PASSWORD };
+    // Dev environment: ~/.secrets-dev holds "email=password" lines from msgsaas:dev-seed.
+    if (process.env.SHOT_DEV) {
+        for (const line of readFileSync(join(homedir(), '.secrets-dev'), 'utf8').split('\n')) {
+            const m = line.match(/^([^#=\s]+@[^=\s]+)=(.+)$/);
+            if (!m) continue;
+            const role = m[1].startsWith('admin@') ? 'super_admin' : m[1].startsWith('reseller@') ? 'reseller' : m[1].startsWith('aarav.sharma@') ? 'demo_workspace' : null;
+            if (role) out[role] = { email: m[1], password: m[2] };
+        }
+    }
     return out;
 }
 
@@ -73,7 +82,7 @@ const accounts = logins();
 const done = [];
 
 // ---- Guest pages
-{
+if (!process.env.SHOT_ADMIN_ONLY) {
     const ctx = await context();
     const page = await ctx.newPage();
     await shot(page, '01-login-dark', '/login');
@@ -91,7 +100,7 @@ const done = [];
 }
 
 // ---- Customer (demo workspace)
-if (accounts.demo_workspace) {
+if (accounts.demo_workspace && !process.env.SHOT_ADMIN_ONLY) {
     const ctx = await context();
     const page = await ctx.newPage();
     await login(page, accounts.demo_workspace);
@@ -124,7 +133,7 @@ if (accounts.demo_workspace) {
 }
 
 // ---- Reseller
-if (accounts.reseller) {
+if (accounts.reseller && !process.env.SHOT_ADMIN_ONLY) {
     const ctx = await context();
     const page = await ctx.newPage();
     await login(page, accounts.reseller);
@@ -136,15 +145,43 @@ if (accounts.reseller) {
     done.push('reseller');
 }
 
-// ---- Super admin (only if credentials are given)
+// ---- Super admin (only if credentials are given): every admin page, dark and light
 if (accounts.super_admin?.password) {
-    const ctx = await context();
-    const page = await ctx.newPage();
-    await login(page, accounts.super_admin);
-    await shot(page, '30-admin-overview', '/admin');
-    await shot(page, '31-admin-users', '/admin/users');
-    await shot(page, '32-admin-audit-log', '/admin/audit-logs');
-    await ctx.close();
+    const pages = [
+        ['30-admin-overview', '/admin'],
+        ['31-admin-users', '/admin/users'],
+        ['32-admin-user-detail', '/admin/users/3'],
+        ['33-admin-workspaces', '/admin/workspaces'],
+        ['34-admin-resellers', '/admin/resellers'],
+        ['35-admin-numbers', '/admin/numbers'],
+        ['36-admin-plans', '/admin/plans'],
+        ['37-admin-payments', '/admin/payments'],
+        ['38-admin-coupons', '/admin/coupons'],
+        ['39-admin-invoices', '/admin/invoices'],
+        ['40-admin-settings-general', '/admin/settings/general'],
+        ['41-admin-settings-email', '/admin/settings/email'],
+        ['42-admin-email-templates', '/admin/settings/templates'],
+        ['43-admin-settings-registration', '/admin/settings/registration'],
+        ['44-admin-settings-whatsapp', '/admin/settings/whatsapp'],
+        ['45-admin-settings-payments', '/admin/settings/payments'],
+        ['46-admin-settings-ai', '/admin/settings/ai'],
+        ['47-admin-settings-storage', '/admin/settings/storage'],
+        ['48-admin-settings-security', '/admin/settings/security'],
+        ['49-admin-settings-maintenance', '/admin/settings/maintenance'],
+        ['50-admin-announcements', '/admin/announcements'],
+        ['51-admin-audit-logs', '/admin/audit-logs'],
+        ['52-admin-system', '/admin/system'],
+    ];
+    for (const theme of ['dark', 'light']) {
+        const ctx = await context({ theme });
+        const page = await ctx.newPage();
+        await login(page, accounts.super_admin);
+        for (const [name, path] of pages) {
+            if (process.env.SHOT_ONLY && !name.startsWith(process.env.SHOT_ONLY)) continue;
+            await shot(page, `${name}-${theme}`, path, { fullPage: true });
+        }
+        await ctx.close();
+    }
     done.push('admin');
 }
 
