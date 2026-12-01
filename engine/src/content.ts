@@ -96,6 +96,22 @@ export function parseContent(json: Record<string, unknown>, mediaOrigin: string)
     }
 }
 
+/** Optional quoted message (reply): Baileys only needs the key and a text stub. */
+export function parseQuote(json: Record<string, unknown>, to: string): Record<string, unknown> | undefined {
+    const q = json.quote as Record<string, unknown> | undefined;
+
+    if (!q || typeof q.id !== 'string' || q.id.length === 0 || q.id.length > 128) {
+        return undefined;
+    }
+
+    return {
+        quoted: {
+            key: { remoteJid: `${to}@s.whatsapp.net`, id: q.id, fromMe: Boolean(q.from_me) },
+            message: { conversation: String(q.text ?? '').slice(0, 1000) },
+        },
+    };
+}
+
 export type MediaFetch = (url: string) => Promise<Buffer>;
 
 /** Fetch a media file (Laravel signed URL) with a timeout and a byte cap. */

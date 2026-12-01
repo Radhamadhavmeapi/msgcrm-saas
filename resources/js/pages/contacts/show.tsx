@@ -252,10 +252,16 @@ export default function ContactShow(props: Props) {
                                     })}
                                 </dl>
                             )}
-                            <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
-                                <Pencil className="size-3.5" />
-                                {t('Edit details')}
-                            </Button>
+                            <div className="grid grid-cols-2 gap-2">
+                                <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
+                                    <Pencil className="size-3.5" />
+                                    {t('Edit details')}
+                                </Button>
+                                <Button variant="gradient" size="sm" onClick={() => router.post(`/live-chat/start/${contact.id}`)}>
+                                    <MessageSquare className="size-3.5" />
+                                    {t('Open chat')}
+                                </Button>
+                            </div>
                         </section>
 
                         <section className="grid gap-2 rounded-2xl border bg-card/80 p-5 text-sm shadow-soft backdrop-blur-sm">

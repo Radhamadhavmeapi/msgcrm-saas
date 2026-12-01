@@ -82,6 +82,22 @@ class WhatsAppEngine
         return array_map('boolval', $this->call('POST', "/numbers/{$numberId}/check", ['phones' => array_values($phones)])['results'] ?? []);
     }
 
+    /** @param list<string> $waMessageIds */
+    public function markRead(WaNumber $number, string $from, array $waMessageIds): void
+    {
+        $this->call('POST', "/numbers/{$number->id}/read", ['to' => $from, 'ids' => array_values($waMessageIds)]);
+    }
+
+    public function presence(WaNumber $number, string $to, string $state = 'composing'): void
+    {
+        $this->call('POST', "/numbers/{$number->id}/presence", ['to' => $to, 'state' => $state]);
+    }
+
+    public function rejectCall(WaNumber $number, string $callId, string $fromJid): void
+    {
+        $this->call('POST', "/numbers/{$number->id}/reject-call", ['call_id' => $callId, 'from_jid' => $fromJid]);
+    }
+
     public function health(): array
     {
         return $this->call('GET', '/health');

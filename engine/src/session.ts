@@ -12,7 +12,10 @@ export interface SocketLike {
     end(error?: Error): void;
     logout(msg?: string): Promise<void>;
     requestPairingCode(phone: string): Promise<string>;
-    sendMessage(jid: string, content: Record<string, unknown>): Promise<{ key?: { id?: string | null } } | undefined>;
+    sendMessage(jid: string, content: Record<string, unknown>, options?: Record<string, unknown>): Promise<{ key?: { id?: string | null } } | undefined>;
+    sendPresenceUpdate?(type: 'available' | 'composing' | 'paused', jid?: string): Promise<void>;
+    readMessages?(keys: { remoteJid: string; id: string; fromMe: boolean }[]): Promise<void>;
+    rejectCall?(callId: string, callFrom: string): Promise<void>;
     profilePictureUrl?(jid: string, type?: 'image' | 'preview', timeoutMs?: number): Promise<string | undefined>;
     onWhatsApp?(...jids: string[]): Promise<{ jid: string; exists: unknown }[] | undefined>;
 }
@@ -24,6 +27,8 @@ export type SessionOptions = {
     qrMaxRefreshes: number;
     pairingTimeoutMs: number;
     random?: () => number;
+    /** Download + forward incoming media (index.ts wires Baileys' downloader and the upload callback). */
+    onMedia?: (numberId: number, waMessageId: string, message: unknown, size: number) => void;
 };
 
 // Baileys DisconnectReason codes
@@ -100,6 +105,7 @@ export class Session {
         socket.ev.on('connection.update', (u) => void this.onConnectionUpdate(u, gen, registered));
         socket.ev.on('messages.upsert', (u) => this.onMessages(u));
         socket.ev.on('messages.update', (u) => this.onStatusUpdates(u));
+        socket.ev.on('call', (calls) => this.onCalls(calls));
     }
 
     private archive: (reason: string) => Promise<void> = async () => undefined;
@@ -276,8 +282,11 @@ export class Session {
             const body: string | null =
                 msg.conversation ?? msg.extendedTextMessage?.text ?? msg.imageMessage?.caption ?? msg.videoMessage?.caption ?? msg.documentMessage?.caption ?? null;
 
+            const media = ['image', 'video', 'audio', 'document', 'sticker', 'ptv'].includes(type) ? msg[`${type}Message`] : null;
+
             this.notify(this.numberId, 'message.incoming', {
                 wa_message_id: key.id,
+                media: media ? { mime: media.mimetype ?? null, file_name: media.fileName ?? null, size: Number(media.fileLength ?? 0) || null } : null,
                 from: phone,
                 from_jid: jid,
                 push_name: m.pushName ?? null,
@@ -285,6 +294,31 @@ export class Session {
                 body,
                 timestamp: Number(m.messageTimestamp ?? Math.floor(Date.now() / 1000)),
             });
+
+            if (media && this.opts.onMedia) {
+                this.opts.onMedia(this.numberId, key.id, m, Number(media.fileLength ?? 0));
+            }
+        }
+    }
+
+    /** Incoming WhatsApp calls (Laravel may reject + auto-reply: missed-call automation). */
+    private onCalls(calls: any[]): void {
+        for (const c of calls ?? []) {
+            if (c?.status !== 'offer' || c.isGroup) {
+                continue;
+            }
+
+            const phone = phoneFromJid(c.from) ?? phoneFromJid(c.callerPn);
+
+            if (phone) {
+                this.notify(this.numberId, 'call.incoming', { call_id: String(c.id), from: phone, from_jid: String(c.from), video: Boolean(c.isVideo) });
+            }
+        }
+    }
+
+    async rejectCall(callId: string, fromJid: string): Promise<void> {
+        if (this.status === 'connected' && this.socket?.rejectCall) {
+            await this.socket.rejectCall(callId, fromJid);
         }
     }
 
@@ -303,14 +337,28 @@ export class Session {
     }
 
     /** Send any Baileys content (already built by content.ts) to a phone (digits). */
-    async sendContent(to: string, content: Record<string, unknown>): Promise<string | null> {
+    async sendContent(to: string, content: Record<string, unknown>, options?: Record<string, unknown>): Promise<string | null> {
         if (this.status !== 'connected' || !this.socket) {
             throw new Error('not_connected');
         }
 
-        const res = await this.socket.sendMessage(`${to.replace(/\D/g, '')}@s.whatsapp.net`, content);
+        const res = await this.socket.sendMessage(`${to.replace(/\D/g, '')}@s.whatsapp.net`, content, options);
 
         return res?.key?.id ?? null;
+    }
+
+    /** "typing…" / stop typing in a chat (best effort). */
+    async presence(to: string, state: 'composing' | 'paused'): Promise<void> {
+        if (this.status === 'connected' && this.socket?.sendPresenceUpdate) {
+            await this.socket.sendPresenceUpdate(state, `${to.replace(/\D/g, '')}@s.whatsapp.net`);
+        }
+    }
+
+    /** Blue ticks for incoming messages an agent has seen (best effort). */
+    async markRead(from: string, ids: string[]): Promise<void> {
+        if (this.status === 'connected' && this.socket?.readMessages && ids.length) {
+            await this.socket.readMessages(ids.map((id) => ({ remoteJid: `${from.replace(/\D/g, '')}@s.whatsapp.net`, id, fromMe: false })));
+        }
     }
 
     /** Which of these phones (digits) have WhatsApp. Read-only lookup, nothing is sent. */

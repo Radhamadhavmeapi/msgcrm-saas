@@ -1,4 +1,4 @@
-import { makeMediaFetch, parseContent, toBaileys } from './content.js';
+import { makeMediaFetch, parseContent, parseQuote, toBaileys } from './content.js';
 import type { MediaFetch } from './content.js';
 import { createServer } from 'node:http';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
@@ -81,7 +81,7 @@ export function createApi(manager: SessionManager, secret: string, log: Logger, 
             }
 
             const json = body ? JSON.parse(body) : {};
-            const m = url.pathname.match(/^\/numbers(?:\/(\d+))?(?:\/(logout|reconnect|status|messages|disconnect|check))?$/);
+            const m = url.pathname.match(/^\/numbers(?:\/(\d+))?(?:\/(logout|reconnect|status|messages|disconnect|check|presence|read|reject-call))?$/);
 
             if (!m) {
                 throw new HttpError(404, 'not_found');
@@ -153,6 +153,38 @@ export function createApi(manager: SessionManager, secret: string, log: Logger, 
                 return send(res, 200, { results: result });
             }
 
+            if (method === 'POST' && action === 'reject-call') {
+                const s = manager.get(id);
+                const callId = String(json.call_id ?? '');
+                const fromJid = String(json.from_jid ?? '');
+
+                if (!s || !callId || !/^[\w.:-]+@(s\.whatsapp\.net|lid)$/.test(fromJid)) {
+                    throw new HttpError(s ? 422 : 409, s ? 'invalid_request' : 'not_connected');
+                }
+
+                await s.rejectCall(callId, fromJid).catch(() => undefined);
+
+                return send(res, 200, { ok: true });
+            }
+
+            if (method === 'POST' && (action === 'presence' || action === 'read')) {
+                const s = manager.get(id);
+                const to = String(json.to ?? '').replace(/\D/g, '');
+
+                if (!s || to.length < 8 || to.length > 15) {
+                    throw new HttpError(s ? 422 : 409, s ? 'invalid_request' : 'not_connected');
+                }
+
+                if (action === 'presence') {
+                    await s.presence(to, json.state === 'paused' ? 'paused' : 'composing').catch(() => undefined);
+                } else {
+                    const ids = Array.isArray(json.ids) ? json.ids.map(String).filter((x: string) => x.length > 0 && x.length <= 128).slice(0, 100) : [];
+                    await s.markRead(to, ids).catch(() => undefined);
+                }
+
+                return send(res, 200, { ok: true });
+            }
+
             if (method === 'POST' && action === 'messages') {
                 const s = manager.get(id);
                 const to = String(json.to ?? '').replace(/\D/g, '');
@@ -174,7 +206,7 @@ export function createApi(manager: SessionManager, secret: string, log: Logger, 
                     throw new HttpError(422, err instanceof Error ? err.message : 'invalid_message');
                 }
 
-                const waMessageId = await s.sendContent(to, content).catch((err: Error) => {
+                const waMessageId = await s.sendContent(to, content, parseQuote(json, to)).catch((err: Error) => {
                     throw new HttpError(err.message === 'not_connected' ? 409 : 502, err.message);
                 });
 

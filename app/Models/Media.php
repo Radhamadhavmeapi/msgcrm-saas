@@ -26,7 +26,7 @@ class Media extends Model
         'image' => ['ext' => ['jpg', 'jpeg', 'png', 'webp'], 'max' => 5 * 1024 * 1024],
         'video' => ['ext' => ['mp4', '3gp'], 'max' => 16 * 1024 * 1024],
         'audio' => ['ext' => ['mp3', 'ogg', 'opus', 'm4a', 'aac', 'amr'], 'max' => 16 * 1024 * 1024],
-        'document' => ['ext' => ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'txt', 'csv', 'zip'], 'max' => 100 * 1024 * 1024],
+        'document' => ['ext' => ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'txt', 'csv', 'zip'], 'max' => 45 * 1024 * 1024], // WhatsApp allows 100 MB; the server accepts 50 MB uploads
     ];
 
     protected $fillable = ['workspace_id', 'folder_id', 'user_id', 'disk', 'path', 'thumb_path', 'original_name', 'mime', 'kind', 'size', 'width', 'height'];

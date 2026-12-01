@@ -8,11 +8,15 @@ use App\Http\Controllers\Controller;
 use App\Models\Campaign;
 use App\Models\CampaignRecipient;
 use App\Models\Contact;
+use App\Models\Conversation;
+use App\Models\Media;
 use App\Models\Message;
 use App\Models\WaNumber;
 use App\Notifications\NumberDisconnectedNotification;
 use App\Services\Campaigns\CampaignRunner;
 use App\Support\Audit;
+use App\Support\Automation\Automation;
+use App\Support\Inbox\Inbox;
 use App\Support\Settings\Settings;
 use App\Support\Tenancy\CurrentWorkspace;
 use App\Support\Usage;
@@ -36,7 +40,7 @@ class EngineEventController extends Controller
     public function __invoke(Request $request, CurrentWorkspace $current): JsonResponse
     {
         $data = $request->validate([
-            'event' => ['required', 'string', 'in:qr,pairing_code,connected,disconnected,logged_out,message.incoming,message.status'],
+            'event' => ['required', 'string', 'in:qr,pairing_code,connected,disconnected,logged_out,message.incoming,message.status,message.media,call.incoming'],
             'number_id' => ['required', 'integer'],
             'data' => ['array'],
         ]);
@@ -58,6 +62,8 @@ class EngineEventController extends Controller
             'logged_out' => $this->loggedOut($number, $payload),
             'message.incoming' => $this->incoming($number, $payload),
             'message.status' => $this->messageStatus($number, $payload),
+            'message.media' => $this->incomingMedia($number, $payload),
+            'call.incoming' => $this->call($number, $payload),
         });
 
         return response()->json(['ok' => true]);
@@ -204,6 +210,11 @@ class EngineEventController extends Controller
             $contact->forceFill(['last_message_at' => now(), 'on_whatsapp' => true])->save();
         }
 
+        if ($phone && $message->wasRecentlyCreated) {
+            Inbox::incoming($number, $message, $contact, $p['push_name'] ?? null);
+            app(Automation::class)->onIncoming($number, $message, $contact);
+        }
+
         $number->forceFill(['last_seen_at' => now()])->save();
     }
 
@@ -253,8 +264,62 @@ class EngineEventController extends Controller
             'read_at' => $status === 'read' ? now() : $message->read_at,
         ])->save();
 
+        if ($c = Conversation::where('wa_number_id', $number->id)->where('phone', $message->remote_phone)->first()) {
+            Inbox::push($c, $message);
+        }
+
         if ($message->campaign_id) {
             $this->campaignReceipt($message, $status, ! $wasDelivered && $message->delivered_at !== null, ! $wasRead && $message->read_at !== null);
+        }
+    }
+
+    /** Received media (photo, voice note, document...) forwarded by the engine after the message. */
+    private function incomingMedia(WaNumber $number, array $p): void
+    {
+        $message = Message::where('wa_number_id', $number->id)->where('wa_message_id', (string) ($p['wa_message_id'] ?? ''))->first();
+        $data = base64_decode((string) ($p['data'] ?? ''), true);
+
+        if (! $message || $message->media_id || $data === false || $data === '' || strlen($data) > 16 * 1024 * 1024) {
+            return;
+        }
+
+        $mime = preg_match('#^[\w.+-]+/[\w.+-]+$#', (string) ($p['mime'] ?? '')) ? strtolower(explode(';', (string) $p['mime'])[0]) : 'application/octet-stream';
+        $kind = match (true) {
+            str_starts_with($mime, 'image/') => 'image',
+            str_starts_with($mime, 'video/') => 'video',
+            str_starts_with($mime, 'audio/') => 'audio',
+            default => 'document',
+        };
+        $ext = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'video/mp4' => 'mp4', 'audio/ogg' => 'ogg', 'audio/mpeg' => 'mp3', 'audio/mp4' => 'm4a', 'application/pdf' => 'pdf'][$mime] ?? 'bin';
+        $base = 'media/'.$number->workspace_id.'/inbox/'.Str::uuid();
+        Storage::disk('local')->put($base.'.'.$ext, $data);
+
+        $thumb = null;
+        $w = $h = null;
+        if ($kind === 'image' && ($img = @imagecreatefromstring($data))) {
+            [$w, $h] = [imagesx($img), imagesy($img)];
+            $scale = min(1, 480 / max($w, $h, 1));
+            ob_start();
+            imagejpeg(imagescale($img, max(1, (int) ($w * $scale)), max(1, (int) ($h * $scale))), null, 78);
+            Storage::disk('local')->put($thumb = $base.'-thumb.jpg', (string) ob_get_clean());
+        }
+
+        $media = Media::create([
+            'disk' => 'local', 'path' => $base.'.'.$ext, 'thumb_path' => $thumb, 'mime' => $mime, 'kind' => $kind, 'size' => strlen($data), 'width' => $w, 'height' => $h,
+            'original_name' => mb_substr(preg_replace('/[^\pL\pN.\- _()]/u', '_', (string) ($p['file_name'] ?? '')) ?: 'whatsapp-'.$kind.'.'.$ext, 0, 191),
+        ]);
+        $message->forceFill(['media_id' => $media->id])->save();
+
+        if ($c = Conversation::where('wa_number_id', $number->id)->where('phone', $message->remote_phone)->first()) {
+            Inbox::push($c, $message);
+        }
+    }
+
+    /** Incoming WhatsApp call: missed-call automation decides whether to reject and reply. */
+    private function call(WaNumber $number, array $p): void
+    {
+        if (! empty($p['from']) && ! empty($p['call_id'])) {
+            app(Automation::class)->onCall($number, preg_replace('/\D/', '', (string) $p['from']), (string) $p['call_id'], (string) ($p['from_jid'] ?? ''));
         }
     }
 

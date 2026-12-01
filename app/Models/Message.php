@@ -20,7 +20,7 @@ class Message extends Model
 
     protected $fillable = [
         'workspace_id', 'wa_number_id', 'contact_id', 'campaign_id', 'direction', 'type', 'body', 'media_id',
-        'wa_message_id', 'remote_phone', 'remote_name', 'status', 'source', 'sent_at', 'delivered_at', 'read_at',
+        'wa_message_id', 'remote_phone', 'remote_name', 'status', 'source', 'sent_by', 'reply_to_message_id', 'response_seconds', 'sent_at', 'delivered_at', 'read_at',
     ];
 
     protected function casts(): array
@@ -30,6 +30,16 @@ class Message extends Model
             'delivered_at' => 'datetime',
             'read_at' => 'datetime',
         ];
+    }
+
+    public function media(): BelongsTo
+    {
+        return $this->belongsTo(Media::class)->withTrashed();
+    }
+
+    public function sender(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'sent_by');
     }
 
     public function number(): BelongsTo

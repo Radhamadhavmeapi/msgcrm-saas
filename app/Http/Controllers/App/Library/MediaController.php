@@ -56,7 +56,7 @@ class MediaController extends Controller
     {
         $request->validate([
             'files' => ['required', 'array', 'min:1', 'max:20'],
-            'files.*' => ['file', 'max:102400'],
+            'files.*' => ['file', 'max:46080'],
             'folder_id' => ['nullable', 'integer'],
         ]);
         $folderId = $request->filled('folder_id') ? MediaFolder::findOrFail($request->integer('folder_id'))->id : null;

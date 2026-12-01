@@ -9,6 +9,7 @@ use App\Http\Controllers\App\DashboardController;
 use App\Http\Controllers\App\Library\MediaController;
 use App\Http\Controllers\App\Library\TemplateController;
 use App\Http\Controllers\App\Messaging\CampaignController;
+use App\Http\Controllers\App\Messaging\InboxController;
 use App\Http\Controllers\App\Messaging\QuickSendController;
 use App\Http\Controllers\App\ModuleController;
 use App\Http\Controllers\App\NumberController;
@@ -140,6 +141,21 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('campaigns/{campaign}/{action}', [CampaignController::class, 'action'])->whereNumber('campaign')->whereIn('action', ['pause', 'resume', 'cancel', 'retry'])->name('campaigns.action');
         Route::get('campaigns/{campaign}/export', [CampaignController::class, 'export'])->whereNumber('campaign')->name('campaigns.export');
         Route::delete('campaigns/{campaign}', [CampaignController::class, 'destroy'])->whereNumber('campaign')->name('campaigns.destroy');
+
+        // Live Chat (work order §7)
+        Route::get('live-chat', [InboxController::class, 'index'])->name('inbox');
+        Route::get('live-chat/stats', [InboxController::class, 'stats'])->name('inbox.stats');
+        Route::get('live-chat/{conversation}/messages', [InboxController::class, 'messages'])->whereNumber('conversation')->name('inbox.messages');
+        Route::post('live-chat/{conversation}/messages', [InboxController::class, 'send'])->whereNumber('conversation')->middleware('throttle:60,1')->name('inbox.send');
+        Route::post('live-chat/{conversation}/read', [InboxController::class, 'read'])->whereNumber('conversation')->name('inbox.read');
+        Route::post('live-chat/{conversation}/typing', [InboxController::class, 'typing'])->whereNumber('conversation')->middleware('throttle:30,1')->name('inbox.typing');
+        Route::patch('live-chat/{conversation}', [InboxController::class, 'update'])->whereNumber('conversation')->name('inbox.update');
+        Route::post('live-chat/{conversation}/notes', [InboxController::class, 'note'])->whereNumber('conversation')->name('inbox.note');
+        Route::post('live-chat/start/{contact}', [InboxController::class, 'start'])->whereNumber('contact')->name('inbox.start');
+        Route::post('live-chat/labels', [InboxController::class, 'storeLabel'])->name('inbox.labels.store');
+        Route::delete('live-chat/labels/{label}', [InboxController::class, 'destroyLabel'])->whereNumber('label')->name('inbox.labels.destroy');
+        Route::post('live-chat/quick-replies', [InboxController::class, 'storeQuickReply'])->name('inbox.quick-replies.store');
+        Route::delete('live-chat/quick-replies/{reply}', [InboxController::class, 'destroyQuickReply'])->whereNumber('reply')->name('inbox.quick-replies.destroy');
 
         Route::get('{module}', [ModuleController::class, 'show'])
             ->whereIn('module', array_keys(ModuleController::MODULES))

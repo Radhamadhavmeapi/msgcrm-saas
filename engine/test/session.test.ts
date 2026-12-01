@@ -7,7 +7,7 @@ import { captureLogger, FakeSocket, tick } from './helpers.js';
 
 const closeWith = (code: number) => ({ connection: 'close', lastDisconnect: { error: { output: { statusCode: code } } } });
 
-function setup(registered = false) {
+function setup(registered = false, extra: Record<string, unknown> = {}) {
     const sockets: FakeSocket[] = [];
     const archived: string[] = [];
     const events: { id: number; event: EngineEvent; data: any }[] = [];
@@ -23,6 +23,7 @@ function setup(registered = false) {
         qrMaxRefreshes: 2,
         pairingTimeoutMs: 120000,
         random: () => 0.5,
+        ...extra,
     });
 
     return { manager, sockets, archived, events, raw };
@@ -249,5 +250,36 @@ describe('number check', () => {
 
         expect(await s.checkNumbers(['+91 11111 11111', '919222222222', 'abc'])).toEqual({ '911111111111': true, '919222222222': false });
         expect(sockets[0]!.sent).toHaveLength(0);
+    });
+});
+
+describe('inbox helpers', () => {
+    it('reports media and calls, quotes replies, marks read and sends presence', async () => {
+        const media: string[] = [];
+        const { manager, sockets, events } = setup(false, { onMedia: (_n: number, id: string) => media.push(id) });
+        const s = await manager.connect(70, 'qr', null);
+        const sock = sockets[0]! as any;
+        sock.user = { id: '919876543210:2@s.whatsapp.net' };
+        const reads: unknown[] = [];
+        const presence: unknown[] = [];
+        sock.readMessages = async (keys: unknown[]) => void reads.push(...keys);
+        sock.sendPresenceUpdate = async (type: string, jid: string) => void presence.push([type, jid]);
+        sockets[0]!.emit('connection.update', { connection: 'open' });
+        await tick();
+
+        sockets[0]!.emit('messages.upsert', { type: 'notify', messages: [{ key: { id: 'M1', remoteJid: '919111111111@s.whatsapp.net' }, message: { imageMessage: { mimetype: 'image/jpeg', caption: 'Look', fileLength: 1234 } } }] });
+        expect(events.at(-1)).toMatchObject({ event: 'message.incoming', data: { type: 'image', body: 'Look', media: { mime: 'image/jpeg', size: 1234 } } });
+        expect(media).toEqual(['M1']);
+
+        sockets[0]!.emit('call', [{ id: 'C1', from: '919111111111@s.whatsapp.net', status: 'offer' }]);
+        expect(events.at(-1)).toMatchObject({ event: 'call.incoming', data: { call_id: 'C1', from: '919111111111' } });
+
+        await s.markRead('919111111111', ['M1']);
+        await s.presence('919111111111', 'composing');
+        expect(reads).toEqual([{ remoteJid: '919111111111@s.whatsapp.net', id: 'M1', fromMe: false }]);
+        expect(presence).toEqual([['composing', '919111111111@s.whatsapp.net']]);
+
+        await s.sendContent('919111111111', { text: 'Yes' }, { quoted: { key: { id: 'M1' } } });
+        expect(sockets[0]!.sent.at(-1)?.content).toEqual({ text: 'Yes' });
     });
 });

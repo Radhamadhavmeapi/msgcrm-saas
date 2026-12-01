@@ -8,7 +8,9 @@ export type EngineEvent =
     | 'disconnected'
     | 'logged_out'
     | 'message.incoming'
-    | 'message.status';
+    | 'message.status'
+    | 'message.media'
+    | 'call.incoming';
 
 export type Notify = (numberId: number, event: EngineEvent, data?: Record<string, unknown>) => void;
 

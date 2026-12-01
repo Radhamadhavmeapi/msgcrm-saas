@@ -136,6 +136,8 @@ if (accounts.demo_workspace && !process.env.SHOT_ADMIN_ONLY) {
     const firstCampaign = await page.evaluate(() => document.querySelector('a[href^="/campaigns/"]:not([href$="create"])')?.getAttribute('href'));
     if (firstCampaign) await shot(page, '82-campaign-detail', firstCampaign, { fullPage: true });
     await shot(page, '83-campaign-wizard', '/campaigns/create');
+    await shot(page, '84-live-chat', '/live-chat', { before: async (p) => { await p.locator('[role="option"] button').first().click(); await p.waitForTimeout(1200); } });
+    await shot(page, '85-live-chat-team', '/live-chat/stats');
     await shot(page, '15-settings-members', '/settings/members');
     await setLocale(page, 'hi');
     await shot(page, '16-dashboard-hindi', '/dashboard');

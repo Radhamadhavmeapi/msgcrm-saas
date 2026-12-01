@@ -1,4 +1,4 @@
-import { Browsers, makeWASocket } from 'baileys';
+import { Browsers, downloadMediaMessage, makeWASocket } from 'baileys';
 import { Redis } from 'ioredis';
 import { createPool } from 'mysql2/promise';
 import { CallbackClient } from './callbacks.js';
@@ -55,6 +55,26 @@ const manager = new SessionManager(factory, callbacks.notify, log, {
     reconnect: config.reconnect,
     qrMaxRefreshes: config.qrMaxRefreshes,
     pairingTimeoutMs: config.pairingTimeoutMs,
+    // Received media: download (max 16 MB) and forward to Laravel after the message callback.
+    onMedia: (numberId, waMessageId, message, size) => {
+        if (size > 16 * 1024 * 1024) {
+            return;
+        }
+
+        void (async () => {
+            try {
+                const buffer = (await downloadMediaMessage(message as never, 'buffer', {})) as Buffer;
+                const inner = (message as { message?: Record<string, { mimetype?: string; fileName?: string }> }).message ?? {};
+                const part = Object.values(inner).find((v) => v && typeof v === 'object' && 'mimetype' in v);
+
+                if (buffer.length <= 16 * 1024 * 1024) {
+                    callbacks.notify(numberId, 'message.media', { wa_message_id: waMessageId, mime: part?.mimetype ?? 'application/octet-stream', file_name: part?.fileName ?? null, data: buffer.toString('base64') });
+                }
+            } catch (err) {
+                log.warn({ numberId, err: (err as Error).message }, 'media download failed');
+            }
+        })();
+    },
 });
 
 const server = createApi(manager, config.secret, log.child({ mod: 'api' }), new Date(), { mediaOrigin: new URL(config.callbackUrl).origin });

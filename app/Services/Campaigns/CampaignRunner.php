@@ -12,6 +12,7 @@ use App\Models\MessageTemplate;
 use App\Models\WaNumber;
 use App\Services\EngineException;
 use App\Services\WhatsAppEngine;
+use App\Support\Inbox\Inbox;
 use App\Support\Messaging\OutboundPayload;
 use App\Support\Usage;
 use Carbon\CarbonImmutable;
@@ -206,6 +207,7 @@ class CampaignRunner
             'sent_at' => now(),
         ]);
         $contact?->forceFill(['last_message_at' => now()])->saveQuietly();
+        Inbox::outgoing($message);
 
         $nextStep = $c->kind === 'drip' ? $c->steps()->where('position', $r->step + 1)->first() : null;
         $r->forceFill([

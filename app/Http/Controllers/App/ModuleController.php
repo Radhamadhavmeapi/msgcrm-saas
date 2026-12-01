@@ -13,18 +13,6 @@ class ModuleController extends Controller
 {
     /** @var array<string, array{title: string, description: string, milestone: string, illustration: string, features: list<string>}> */
     public const MODULES = [
-        'live-chat' => [
-            'title' => 'Live Chat',
-            'description' => 'A shared inbox for your team: assign chats, add notes and labels, and reply with quick replies.',
-            'milestone' => 'M6',
-            'illustration' => 'chat',
-            'features' => [
-                'One inbox for all your numbers',
-                'Assign chats to agents, add notes and labels',
-                'Quick replies and templates',
-                'Real-time updates and unread counts',
-            ],
-        ],
         'automation' => [
             'title' => 'Automation',
             'description' => 'Greeting and away messages, keyword replies and opt-out keywords.',
