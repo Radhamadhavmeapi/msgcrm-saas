@@ -1,0 +1,64 @@
+<?php
+
+namespace App\Support\Messaging;
+
+use App\Models\Contact;
+use App\Models\Media;
+use App\Models\MessageTemplate;
+
+/** Builds the engine's /messages body (type + content) from a template or free text. */
+class OutboundPayload
+{
+    /** @return array<string, mixed> */
+    public static function fromTemplate(MessageTemplate $template, ?Contact $contact = null, array $extra = []): array
+    {
+        $vars = TemplateRenderer::variables($contact, $extra);
+        $text = TemplateRenderer::render($template->body, $vars);
+        $p = $template->payload ?? [];
+
+        return match ($template->type) {
+            'text' => ['type' => 'text', 'text' => $text],
+            'image', 'video', 'document' => ['type' => $template->type, 'media' => self::media($template->media), 'caption' => $text ?: null],
+            'audio' => ['type' => 'audio', 'media' => self::media($template->media)],
+            'location' => ['type' => 'location', 'location' => ['lat' => (float) ($p['lat'] ?? 0), 'lng' => (float) ($p['lng'] ?? 0), 'name' => $p['name'] ?? null, 'address' => $p['address'] ?? null]],
+            'contact' => ['type' => 'contact', 'contact' => ['name' => (string) ($p['name'] ?? ''), 'phone' => (string) ($p['phone'] ?? '')]],
+            'poll' => ['type' => 'poll', 'poll' => ['name' => TemplateRenderer::render((string) ($p['question'] ?? ''), $vars), 'options' => array_values($p['options'] ?? []), 'selectable' => (int) ($p['selectable'] ?? 1)]],
+        };
+    }
+
+    /** @return array<string, mixed> */
+    public static function text(string $text, ?Contact $contact = null, ?Media $media = null): array
+    {
+        $rendered = TemplateRenderer::render($text, TemplateRenderer::variables($contact));
+
+        if ($media) {
+            return $media->kind === 'audio'
+                ? ['type' => 'audio', 'media' => self::media($media)]
+                : ['type' => $media->kind, 'media' => self::media($media), 'caption' => $rendered ?: null];
+        }
+
+        return ['type' => 'text', 'text' => $rendered];
+    }
+
+    /** Short preview text stored on the message row. */
+    public static function summary(array $payload): string
+    {
+        return match ($payload['type']) {
+            'text' => $payload['text'],
+            'location' => '📍 '.($payload['location']['name'] ?? 'Location'),
+            'contact' => '👤 '.$payload['contact']['name'],
+            'poll' => '📊 '.$payload['poll']['name'],
+            default => trim(($payload['caption'] ?? '') ?: '['.$payload['type'].']'),
+        };
+    }
+
+    /** @return array<string, string|null> */
+    private static function media(?Media $media): array
+    {
+        if (! $media) {
+            throw new \RuntimeException('The template\'s media file is missing.');
+        }
+
+        return ['url' => $media->engineUrl(), 'mime' => $media->mime, 'file_name' => $media->original_name];
+    }
+}

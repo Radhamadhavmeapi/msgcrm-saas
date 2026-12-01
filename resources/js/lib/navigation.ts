@@ -2,6 +2,8 @@ import {
     Bot,
     Code2,
     CreditCard,
+    HardDrive,
+    LayoutTemplate,
     LayoutDashboard,
     Megaphone,
     MessagesSquare,
@@ -22,6 +24,8 @@ export const navGroups: NavGroup[] = [
         items: [
             { title: 'Numbers', href: '/numbers', icon: Smartphone },
             { title: 'Contacts', href: '/contacts', icon: Users },
+            { title: 'Templates', href: '/templates', icon: LayoutTemplate },
+            { title: 'Media', href: '/media', icon: HardDrive },
             { title: 'Campaigns', href: '/campaigns', icon: Megaphone },
             { title: 'Live Chat', href: '/live-chat', icon: MessagesSquare },
         ],

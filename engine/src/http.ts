@@ -1,3 +1,5 @@
+import { makeMediaFetch, parseContent, toBaileys } from './content.js';
+import type { MediaFetch } from './content.js';
 import { createServer } from 'node:http';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import type { Logger } from 'pino';
@@ -46,7 +48,11 @@ function send(res: ServerResponse, status: number, payload: unknown): void {
  * Internal API (127.0.0.1 only). Every request except GET /health must carry a valid HMAC
  * signature (see hmac.ts).
  */
-export function createApi(manager: SessionManager, secret: string, log: Logger, startedAt = new Date()): Server {
+export type ApiOptions = { mediaOrigin?: string; fetchMedia?: MediaFetch };
+
+export function createApi(manager: SessionManager, secret: string, log: Logger, startedAt = new Date(), opts: ApiOptions = {}): Server {
+    const fetchMedia = opts.fetchMedia ?? makeMediaFetch();
+
     return createServer(async (req, res) => {
         const url = new URL(req.url ?? '/', 'http://engine.local');
         const method = req.method ?? 'GET';
@@ -150,17 +156,25 @@ export function createApi(manager: SessionManager, secret: string, log: Logger, 
             if (method === 'POST' && action === 'messages') {
                 const s = manager.get(id);
                 const to = String(json.to ?? '').replace(/\D/g, '');
-                const text = String(json.text ?? '');
 
                 if (!s) {
                     throw new HttpError(409, 'not_connected');
                 }
 
-                if (to.length < 8 || to.length > 15 || text.length === 0 || text.length > 4096) {
+                if (to.length < 8 || to.length > 15) {
                     throw new HttpError(422, 'invalid_message');
                 }
 
-                const waMessageId = await s.sendText(to, text).catch((err: Error) => {
+                let content: Record<string, unknown>;
+
+                try {
+                    const parsed = parseContent(json.type ? json : { type: 'text', text: json.text }, opts.mediaOrigin ?? '');
+                    content = await toBaileys(parsed, fetchMedia);
+                } catch (err) {
+                    throw new HttpError(422, err instanceof Error ? err.message : 'invalid_message');
+                }
+
+                const waMessageId = await s.sendContent(to, content).catch((err: Error) => {
                     throw new HttpError(err.message === 'not_connected' ? 409 : 502, err.message);
                 });
 

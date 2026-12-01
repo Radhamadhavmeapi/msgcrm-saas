@@ -8,7 +8,9 @@ use App\Models\ContactNote;
 use App\Models\ContactTask;
 use App\Models\CustomField;
 use App\Models\LifecycleStage;
+use App\Models\Media;
 use App\Models\Message;
+use App\Models\MessageTemplate;
 use App\Models\Plan;
 use App\Models\Reseller;
 use App\Models\Segment;
@@ -20,6 +22,7 @@ use App\Models\Workspace;
 use App\Support\Audit;
 use App\Support\Tenancy\CurrentWorkspace;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 /**
@@ -189,6 +192,24 @@ class DevSeed extends Command
                     ContactTask::create(['contact_id' => $c->id, 'user_id' => $owner->id, 'created_by' => $owner->id, 'title' => 'Send Diwali hamper price list', 'due_at' => now()->addDays($i % 4 - 1)]);
                 }
             }
+
+            $img = imagecreatetruecolor(1080, 720);
+            imagefilledrectangle($img, 0, 0, 1080, 720, imagecolorallocate($img, 16, 185, 129));
+            imagefilledellipse($img, 760, 300, 520, 520, imagecolorallocate($img, 245, 158, 11));
+            imagestring($img, 5, 80, 340, 'DIWALI HAMPERS - 20% OFF', imagecolorallocate($img, 255, 255, 255));
+            ob_start();
+            imagejpeg($img, null, 85);
+            $path = 'media/'.$ws->id.'/seed-diwali.jpg';
+            Storage::disk('local')->put($path, (string) ob_get_clean());
+            $thumb = imagescale($img, 480, 320);
+            ob_start();
+            imagejpeg($thumb, null, 78);
+            Storage::disk('local')->put('media/'.$ws->id.'/seed-diwali-thumb.jpg', (string) ob_get_clean());
+            $media = Media::create(['disk' => 'local', 'path' => $path, 'thumb_path' => 'media/'.$ws->id.'/seed-diwali-thumb.jpg', 'original_name' => 'diwali-hampers.jpg', 'mime' => 'image/jpeg', 'kind' => 'image', 'size' => Storage::disk('local')->size($path), 'width' => 1080, 'height' => 720, 'user_id' => $owner->id]);
+            MessageTemplate::create(['name' => 'Diwali hamper offer', 'type' => 'image', 'media_id' => $media->id, 'body' => "{Hi|Hello|Namaste} {{first_name|there}} 🪔\n\nOur *Diwali hampers* are here: 20% off till Sunday.\nReply YES to book yours!", 'created_by' => $owner->id]);
+            MessageTemplate::create(['name' => 'Order confirmation', 'type' => 'text', 'body' => "Thanks {{first_name|there}}! Your order is confirmed ✅\nWe will deliver after 6 pm.", 'created_by' => $owner->id]);
+            MessageTemplate::create(['name' => 'Sweet of the week poll', 'type' => 'poll', 'payload' => ['question' => 'Which sweet should we make for Diwali?', 'options' => ['Kaju katli', 'Motichoor laddoo', 'Rasgulla', 'Soan papdi'], 'selectable' => 1], 'created_by' => $owner->id]);
+            MessageTemplate::create(['name' => 'Shop location', 'type' => 'location', 'payload' => ['lat' => 19.1197, 'lng' => 72.8468, 'name' => 'Patel Sweets, Andheri', 'address' => 'SV Road, Andheri West, Mumbai'], 'created_by' => $owner->id]);
 
             Segment::create(['name' => 'Mumbai VIPs', 'type' => 'dynamic', 'filters' => ['tags' => [$tags[0]->id]]]);
             $list = Segment::create(['name' => 'Diwali hamper list', 'type' => 'static']);

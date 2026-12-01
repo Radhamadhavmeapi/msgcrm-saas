@@ -126,6 +126,11 @@ if (accounts.demo_workspace && !process.env.SHOT_ADMIN_ONLY) {
     await shot(page, '66-contacts-fields', '/contacts/settings/fields');
     await shot(page, '67-contacts-stages', '/contacts/settings/stages');
     await shot(page, '68-contacts-duplicates', '/contacts/duplicates');
+    await shot(page, '70-templates', '/templates', { fullPage: true });
+    const firstTpl = await page.evaluate(() => document.querySelector('a[href$="/edit"]')?.getAttribute('href'));
+    if (firstTpl) await shot(page, '71-template-builder', firstTpl, { fullPage: true });
+    await shot(page, '72-template-new-poll', '/templates/create?type=poll', { fullPage: true });
+    await shot(page, '73-media-library', '/media');
     await shot(page, '15-settings-members', '/settings/members');
     await setLocale(page, 'hi');
     await shot(page, '16-dashboard-hindi', '/dashboard');

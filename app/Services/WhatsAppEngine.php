@@ -64,6 +64,16 @@ class WhatsAppEngine
     }
 
     /**
+     * Send any content built by OutboundPayload (text, media, location, contact, poll).
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    public function send(WaNumber $number, string $to, array $payload): ?string
+    {
+        return $this->call('POST', "/numbers/{$number->id}/messages", ['to' => $to, ...$payload])['wa_message_id'] ?? null;
+    }
+
+    /**
      * @param  list<string>  $phones  E.164 digits, max 50
      * @return array<string, bool>
      */

@@ -26,7 +26,7 @@ export class FakeSocket implements SocketLike {
     user: SocketLike['user'] = undefined;
     ended = 0;
     loggedOut = 0;
-    sent: { jid: string; text: string }[] = [];
+    sent: { jid: string; text: string; content?: Record<string, unknown> }[] = [];
     pairingRequests: string[] = [];
 
     emit(event: string, arg: unknown) {
@@ -47,8 +47,8 @@ export class FakeSocket implements SocketLike {
         return 'ABCD1234';
     }
 
-    async sendMessage(jid: string, content: { text: string }) {
-        this.sent.push({ jid, text: content.text });
+    async sendMessage(jid: string, content: Record<string, unknown>) {
+        this.sent.push({ jid, text: String(content.text ?? ''), content });
 
         return { key: { id: 'WAMID1' } };
     }

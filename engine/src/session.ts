@@ -12,7 +12,7 @@ export interface SocketLike {
     end(error?: Error): void;
     logout(msg?: string): Promise<void>;
     requestPairingCode(phone: string): Promise<string>;
-    sendMessage(jid: string, content: { text: string }): Promise<{ key?: { id?: string | null } } | undefined>;
+    sendMessage(jid: string, content: Record<string, unknown>): Promise<{ key?: { id?: string | null } } | undefined>;
     profilePictureUrl?(jid: string, type?: 'image' | 'preview', timeoutMs?: number): Promise<string | undefined>;
     onWhatsApp?(...jids: string[]): Promise<{ jid: string; exists: unknown }[] | undefined>;
 }
@@ -299,11 +299,16 @@ export class Session {
     }
 
     async sendText(to: string, text: string): Promise<string | null> {
+        return this.sendContent(to, { text });
+    }
+
+    /** Send any Baileys content (already built by content.ts) to a phone (digits). */
+    async sendContent(to: string, content: Record<string, unknown>): Promise<string | null> {
         if (this.status !== 'connected' || !this.socket) {
             throw new Error('not_connected');
         }
 
-        const res = await this.socket.sendMessage(`${to.replace(/\D/g, '')}@s.whatsapp.net`, { text });
+        const res = await this.socket.sendMessage(`${to.replace(/\D/g, '')}@s.whatsapp.net`, content);
 
         return res?.key?.id ?? null;
     }

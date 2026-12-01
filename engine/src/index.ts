@@ -57,7 +57,7 @@ const manager = new SessionManager(factory, callbacks.notify, log, {
     pairingTimeoutMs: config.pairingTimeoutMs,
 });
 
-const server = createApi(manager, config.secret, log.child({ mod: 'api' }));
+const server = createApi(manager, config.secret, log.child({ mod: 'api' }), new Date(), { mediaOrigin: new URL(config.callbackUrl).origin });
 
 server.listen(config.port, config.host, async () => {
     log.info({ host: config.host, port: config.port }, 'engine listening');

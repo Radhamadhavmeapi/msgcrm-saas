@@ -295,6 +295,7 @@ function SettingsForm({ tab, values, secretsSet, timezones, plans, locales, your
                         {text('whatsapp.default_max_numbers', t('Numbers per workspace without a plan'), { type: 'number' })}
                         {text('whatsapp.default_max_messages', t('Messages per month without a plan'), { type: 'number' })}
                         {text('whatsapp.default_max_contacts', t('Contacts per workspace without a plan'), { type: 'number', placeholder: t('No limit') })}
+                        {text('whatsapp.default_max_storage_mb', t('Media storage (MB) without a plan'), { type: 'number', placeholder: t('No limit') })}
                         {text('whatsapp.qr_expiry_seconds', t('QR code expiry (seconds)'), { type: 'number', hint: t('WhatsApp refreshes the code every ~20 s; linking stops after this time.') })}
                         {text('whatsapp.reconnect_attempts', t('Reconnect attempts before giving up'), { type: 'number' })}
                     </div>

@@ -6,6 +6,8 @@ use App\Http\Controllers\App\Contacts\ContactImportController;
 use App\Http\Controllers\App\Contacts\ContactSettingsController;
 use App\Http\Controllers\App\Contacts\SegmentController;
 use App\Http\Controllers\App\DashboardController;
+use App\Http\Controllers\App\Library\MediaController;
+use App\Http\Controllers\App\Library\TemplateController;
 use App\Http\Controllers\App\ModuleController;
 use App\Http\Controllers\App\NumberController;
 use App\Http\Controllers\InvitationController;
@@ -22,6 +24,9 @@ Route::post('locale', [LocaleController::class, 'update'])->name('locale.update'
 
 // Invitation links work for guests too (they log in or sign up, then come back).
 Route::get('invitations/{token}', [InvitationController::class, 'show'])->name('invitations.show');
+
+// Engine media download: signed, expiring URL; no session (work order §4).
+Route::get('internal/media/{media}', [MediaController::class, 'engine'])->whereNumber('media')->middleware(['signed', 'throttle:120,1'])->name('media.engine');
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('invitations/{token}/accept', [InvitationController::class, 'accept'])->name('invitations.accept');
@@ -101,6 +106,24 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::patch('{contact}/tasks/{task}', [ContactActivityController::class, 'toggleTask'])->whereNumber(['contact', 'task'])->name('tasks.toggle');
             Route::delete('{contact}/tasks/{task}', [ContactActivityController::class, 'destroyTask'])->whereNumber(['contact', 'task'])->name('tasks.destroy');
         });
+
+        // Templates & media (work order §4)
+        Route::get('templates', [TemplateController::class, 'index'])->name('templates.index');
+        Route::get('templates/create', [TemplateController::class, 'create'])->name('templates.create');
+        Route::post('templates', [TemplateController::class, 'store'])->name('templates.store');
+        Route::get('templates/{template}/edit', [TemplateController::class, 'edit'])->whereNumber('template')->name('templates.edit');
+        Route::patch('templates/{template}', [TemplateController::class, 'update'])->whereNumber('template')->name('templates.update');
+        Route::post('templates/{template}/duplicate', [TemplateController::class, 'duplicate'])->whereNumber('template')->name('templates.duplicate');
+        Route::delete('templates/{template}', [TemplateController::class, 'destroy'])->whereNumber('template')->name('templates.destroy');
+
+        Route::get('media', [MediaController::class, 'index'])->name('media.index');
+        Route::get('media/picker', [MediaController::class, 'picker'])->name('media.picker');
+        Route::post('media', [MediaController::class, 'store'])->middleware('throttle:30,1')->name('media.store');
+        Route::get('media/{media}/file', [MediaController::class, 'file'])->whereNumber('media')->name('media.file');
+        Route::patch('media/{media}', [MediaController::class, 'update'])->whereNumber('media')->name('media.update');
+        Route::delete('media/{media}', [MediaController::class, 'destroy'])->whereNumber('media')->name('media.destroy');
+        Route::post('media/folders', [MediaController::class, 'storeFolder'])->name('media.folders.store');
+        Route::delete('media/folders/{folder}', [MediaController::class, 'destroyFolder'])->whereNumber('folder')->name('media.folders.destroy');
 
         Route::get('{module}', [ModuleController::class, 'show'])
             ->whereIn('module', array_keys(ModuleController::MODULES))

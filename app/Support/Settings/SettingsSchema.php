@@ -52,6 +52,7 @@ class SettingsSchema
             'whatsapp.default_max_numbers' => $f('whatsapp', 'int', (int) config('msgsaas.default_plan.max_numbers', 2)),
             'whatsapp.default_max_messages' => $f('whatsapp', 'int', (int) config('msgsaas.default_plan.max_messages_month', 1000)),
             'whatsapp.default_max_contacts' => $f('whatsapp', 'int', 1000),
+            'whatsapp.default_max_storage_mb' => $f('whatsapp', 'int', 500),
             'whatsapp.qr_expiry_seconds' => $f('whatsapp', 'int', 120),
             'whatsapp.reconnect_attempts' => $f('whatsapp', 'int', 8),
             'whatsapp.opt_out_keywords' => $f('whatsapp', 'csv', 'STOP,UNSUBSCRIBE'),

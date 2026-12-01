@@ -18,7 +18,7 @@ class PlanController extends Controller
     {
         return Inertia::render('admin/plans', [
             'plans' => Plan::whereNull('reseller_id')->withCount('workspaces')->orderBy('sort')->orderBy('id')->get()->map(fn (Plan $p) => [
-                ...$p->only(['id', 'name', 'price', 'currency', 'interval', 'max_numbers', 'max_messages_month', 'max_contacts', 'max_agents', 'max_campaigns_month', 'max_flows', 'max_api_calls_month', 'is_public', 'is_active', 'sort']),
+                ...$p->only(['id', 'name', 'price', 'currency', 'interval', 'max_numbers', 'max_messages_month', 'max_contacts', 'max_storage_mb', 'max_agents', 'max_campaigns_month', 'max_flows', 'max_api_calls_month', 'is_public', 'is_active', 'sort']),
                 'features' => $p->features ?? [],
                 'workspaces' => $p->workspaces_count,
                 'is_default' => (int) Settings::get('registration.default_plan_id') === $p->id,
@@ -76,6 +76,7 @@ class PlanController extends Controller
             'max_numbers' => ['nullable', 'integer', 'min:0', 'max:100000'],
             'max_messages_month' => ['nullable', 'integer', 'min:0'],
             'max_contacts' => ['nullable', 'integer', 'min:0'],
+            'max_storage_mb' => ['nullable', 'integer', 'min:0'],
             'max_agents' => ['nullable', 'integer', 'min:0', 'max:10000'],
             'max_campaigns_month' => ['nullable', 'integer', 'min:0'],
             'max_flows' => ['nullable', 'integer', 'min:0'],
