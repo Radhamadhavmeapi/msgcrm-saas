@@ -85,10 +85,20 @@ class FortifyServiceProvider extends ServiceProvider
             return Limit::perMinute(5)->by($request->session()->get('login.id'));
         });
 
+        // 5 attempts per minute per email+IP, and 20 per minute per IP across all emails
+        // (stops one IP from spraying many accounts).
         RateLimiter::for('login', function (Request $request) {
             $throttleKey = Str::transliterate(Str::lower($request->input(Fortify::username())).'|'.$request->ip());
 
-            return Limit::perMinute(5)->by($throttleKey);
+            return [
+                Limit::perMinute(5)->by($throttleKey),
+                Limit::perMinute(20)->by('login-ip|'.$request->ip()),
+            ];
+        });
+
+        // Sign-up and password-reset forms (applied by App\Http\Middleware\ThrottleAuthForms).
+        RateLimiter::for('auth-forms', function (Request $request) {
+            return Limit::perMinute(10)->by('auth-forms|'.$request->ip());
         });
 
         RateLimiter::for('passkeys', function (Request $request) {
