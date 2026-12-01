@@ -99,6 +99,8 @@ if (accounts.demo_workspace) {
     await shot(page, '11-command-palette', '/dashboard', { before: async (p) => { await p.keyboard.press('Control+k'); await p.waitForTimeout(400); } });
     await shot(page, '12-notifications-drawer', '/dashboard', { before: async (p) => { await p.click('[data-test="notifications-trigger"]'); await p.waitForTimeout(600); } });
     await shot(page, '13-numbers', '/numbers', { fullPage: true });
+    await shot(page, '13b-connect-dialog-qr', '/numbers?connect=1');
+    await shot(page, '13c-connect-dialog-pairing', '/numbers?connect=1', { before: async (p) => { await p.getByRole('tab').nth(1).click(); await p.waitForTimeout(300); } });
     await shot(page, '14-automation-coming-soon', '/automation');
     await shot(page, '15-settings-members', '/settings/members');
     await setLocale(page, 'hi');
