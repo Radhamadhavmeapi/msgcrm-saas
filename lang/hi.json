@@ -371,5 +371,8 @@
     "Workspace reactivated.": "वर्कस्पेस फिर से चालू कर दिया गया।",
     ":name is suspended and will be signed out.": ":name निलंबित है और साइन आउट कर दिया जाएगा।",
     ":name can sign in again.": ":name फिर से साइन इन कर सकते हैं।",
-    "Unsuspend the user before impersonating them.": "इम्पर्सनेट करने से पहले उपयोगकर्ता का निलंबन हटाएँ।"
+    "Unsuspend the user before impersonating them.": "इम्पर्सनेट करने से पहले उपयोगकर्ता का निलंबन हटाएँ।",
+    "Reseller accounts are closed by support. Please contact us.": "रीसेलर खाते सहायता टीम बंद करती है। कृपया हमसे संपर्क करें।",
+    "Profile updated.": "प्रोफ़ाइल अपडेट हो गई।",
+    "Password updated.": "पासवर्ड बदल गया।"
 }

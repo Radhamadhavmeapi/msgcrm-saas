@@ -22,9 +22,10 @@ class ImpersonationController extends Controller
         // Logged before switching, so the actor is the admin.
         Audit::log('impersonation.started', $user, ['email' => $user->email], actor: $admin);
 
+        // Key first, so the auth.login row for $user records who is really behind it.
+        $request->session()->put(Audit::IMPERSONATOR_SESSION_KEY, $admin->id);
         Auth::guard('web')->login($user);
         $request->session()->regenerate();
-        $request->session()->put(Audit::IMPERSONATOR_SESSION_KEY, $admin->id);
 
         return redirect('/dashboard');
     }

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Reseller;
 
 use App\Http\Controllers\Controller;
 use App\Models\Reseller;
+use App\Support\Audit;
 use App\Support\Branding\Brand;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -60,7 +61,10 @@ class BrandingController extends Controller
             }
         }
 
+        $changed = array_keys($branding->getDirty());
         $branding->save();
+
+        Audit::log('reseller.branding_updated', $branding, ['changed' => $changed], resellerId: $reseller->id);
 
         $this->toast(__('Branding saved.'));
 

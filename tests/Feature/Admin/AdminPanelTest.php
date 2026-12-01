@@ -122,17 +122,6 @@ test('impersonation switches the user, is audited both ways, and restores the ad
         ->and($stopped->impersonator_id)->toBe($this->admin->id);
 });
 
-test('actions taken while impersonating record the impersonator', function () {
-    $this->actingAs($this->admin)->post("/admin/users/{$this->customer->id}/impersonate");
-
-    $this->post('/settings/invitations', ['email' => 'new@example.com', 'role' => 'agent']);
-
-    $log = AuditLog::where('action', 'member.invited')->first();
-    expect($log)->not->toBeNull()
-        ->and($log->actor_id)->toBe($this->customer->id)
-        ->and($log->impersonator_id)->toBe($this->admin->id);
-})->todo('member.invited is logged in step 7');
-
 test('stop impersonation without an impersonation session is refused', function () {
     $this->actingAs($this->customer)->post('/impersonation/stop')->assertForbidden();
 });

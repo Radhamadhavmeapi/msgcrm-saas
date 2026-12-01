@@ -6,6 +6,7 @@ use App\Enums\WorkspaceRole;
 use App\Models\User;
 use App\Models\WorkspaceInvitation;
 use App\Notifications\WorkspaceInvitationNotification;
+use App\Support\Audit;
 use App\Support\Tenancy\CurrentWorkspace;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -43,6 +44,8 @@ class InvitationController extends Controller
         $url = $request->getSchemeAndHttpHost().'/invitations/'.$token;
         $notification = new WorkspaceInvitationNotification($workspace->name, $user->name, $invitation->role, $url);
 
+        Audit::log('member.invited', $invitation, ['email' => $email, 'role' => $invitation->role->value], workspaceId: $workspace->id);
+
         $existing = User::where('email', $email)->first();
         $existing ? $existing->notify($notification) : Notification::route('mail', $email)->notify($notification);
 
@@ -56,7 +59,9 @@ class InvitationController extends Controller
         $this->authorize('manageMembers', $current->get());
 
         // Global scope: an id from another workspace is simply not found.
-        WorkspaceInvitation::query()->whereNull('accepted_at')->findOrFail($invitation)->delete();
+        $row = WorkspaceInvitation::query()->whereNull('accepted_at')->findOrFail($invitation);
+        Audit::log('invitation.revoked', $row, ['email' => $row->email]);
+        $row->delete();
 
         $this->toast(__('Invitation revoked.'));
 
@@ -102,6 +107,7 @@ class InvitationController extends Controller
         $workspace->users()->syncWithoutDetaching([$user->id => ['role' => $invitation->role->value]]);
         $invitation->forceFill(['accepted_at' => now()])->save();
         $user->switchWorkspace($workspace);
+        Audit::log('invitation.accepted', $invitation, ['email' => $user->email, 'role' => $invitation->role->value], workspaceId: $workspace->id);
 
         $this->toast(__('You joined :workspace.', ['workspace' => $workspace->name]));
 

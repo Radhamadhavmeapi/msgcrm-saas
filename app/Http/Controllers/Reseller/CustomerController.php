@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Reseller;
 use App\Models\User;
 use App\Models\Workspace;
+use App\Support\Audit;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -93,6 +94,8 @@ class CustomerController extends Controller
             return $user;
         });
 
+        Audit::log('reseller.customer_created', $user->currentWorkspace, ['email' => $user->email], workspaceId: $user->current_workspace_id, resellerId: $reseller->id);
+
         if ($sendLink) {
             Password::broker()->sendResetLink(['email' => $user->email]);
         }
@@ -106,7 +109,9 @@ class CustomerController extends Controller
 
     public function suspend(Reseller $reseller, int $customer): RedirectResponse
     {
-        $reseller->workspaces()->findOrFail($customer)->update(['status' => Workspace::STATUS_SUSPENDED]);
+        $workspace = $reseller->workspaces()->findOrFail($customer);
+        $workspace->update(['status' => Workspace::STATUS_SUSPENDED]);
+        Audit::log('reseller.customer_suspended', $workspace, ['name' => $workspace->name], workspaceId: $workspace->id, resellerId: $reseller->id);
 
         $this->toast(__('Customer suspended.'));
 
@@ -115,7 +120,9 @@ class CustomerController extends Controller
 
     public function activate(Reseller $reseller, int $customer): RedirectResponse
     {
-        $reseller->workspaces()->findOrFail($customer)->update(['status' => Workspace::STATUS_ACTIVE]);
+        $workspace = $reseller->workspaces()->findOrFail($customer);
+        $workspace->update(['status' => Workspace::STATUS_ACTIVE]);
+        Audit::log('reseller.customer_activated', $workspace, ['name' => $workspace->name], workspaceId: $workspace->id, resellerId: $reseller->id);
 
         $this->toast(__('Customer reactivated.'));
 

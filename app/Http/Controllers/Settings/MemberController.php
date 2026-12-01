@@ -6,6 +6,7 @@ use App\Enums\WorkspaceRole;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Models\WorkspaceInvitation;
+use App\Support\Audit;
 use App\Support\Tenancy\CurrentWorkspace;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -66,7 +67,9 @@ class MemberController extends Controller
             'role' => ['required', Rule::in($this->assignableBy($request->user(), $workspace))],
         ]);
 
+        $from = $member->roleIn($workspace)?->value;
         $workspace->users()->updateExistingPivot($member->id, ['role' => $data['role']]);
+        Audit::log('member.role_changed', $member, ['email' => $member->email, 'from' => $from, 'to' => $data['role']], workspaceId: $workspace->id);
 
         $this->toast(__('Role updated.'));
 
@@ -80,6 +83,7 @@ class MemberController extends Controller
         $this->authorize('manageMember', [$workspace, $member]);
 
         $workspace->users()->detach($member->id);
+        Audit::log('member.removed', $member, ['email' => $member->email], workspaceId: $workspace->id);
 
         if ($member->current_workspace_id === $workspace->id) {
             $member->forceFill(['current_workspace_id' => null])->save();

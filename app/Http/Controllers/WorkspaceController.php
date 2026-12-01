@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Workspace;
+use App\Support\Audit;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -31,6 +32,7 @@ class WorkspaceController extends Controller
 
         $workspace = Workspace::createFor($request->user(), $data['name']);
         $request->user()->switchWorkspace($workspace);
+        Audit::log('workspace.created', $workspace, ['name' => $workspace->name], workspaceId: $workspace->id);
 
         $this->toast(__('Workspace created.'));
 
@@ -53,6 +55,7 @@ class WorkspaceController extends Controller
         abort_if($workspace->owner_id === $request->user()->id, 422, __('The owner cannot leave the workspace.'));
 
         $workspace->users()->detach($request->user()->id);
+        Audit::log('member.left', $request->user(), workspaceId: $workspace->id);
         $request->user()->forceFill(['current_workspace_id' => null])->save();
 
         $this->toast(__('You left :workspace.', ['workspace' => $workspace->name]));

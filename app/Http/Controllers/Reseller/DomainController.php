@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Reseller;
 use App\Http\Controllers\Controller;
 use App\Models\Reseller;
 use App\Models\ResellerDomain;
+use App\Support\Audit;
 use App\Support\Branding\BrandResolver;
 use Closure;
 use Illuminate\Http\RedirectResponse;
@@ -61,7 +62,8 @@ class DomainController extends Controller
             ],
         ]);
 
-        $reseller->domains()->create(['domain' => $data['domain']]);
+        $domain = $reseller->domains()->create(['domain' => $data['domain']]);
+        Audit::log('reseller.domain_added', $domain, ['domain' => $domain->domain], resellerId: $reseller->id);
 
         $this->toast(__('Domain added. Add the DNS records below to verify it.'));
 
@@ -70,7 +72,9 @@ class DomainController extends Controller
 
     public function destroy(Reseller $reseller, int $domain): RedirectResponse
     {
-        $reseller->domains()->findOrFail($domain)->delete();
+        $row = $reseller->domains()->findOrFail($domain);
+        Audit::log('reseller.domain_removed', $row, ['domain' => $row->domain], resellerId: $reseller->id);
+        $row->delete();
 
         $this->toast(__('Domain removed.'));
 
