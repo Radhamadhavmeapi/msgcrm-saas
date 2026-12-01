@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\WorkspaceRole;
+use App\Events\NumberUpdated;
 use App\Models\AuditLog;
 use App\Models\Message;
 use App\Models\User;
@@ -9,6 +10,7 @@ use App\Support\Engine\Signature;
 use App\Support\Tenancy\CurrentWorkspace;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -139,4 +141,18 @@ test('usage counts numbers for the sidebar meter', function () {
     numberIn($this->workspace);
 
     $this->actingAs($this->owner)->get('/dashboard')->assertInertia(fn (Assert $p) => $p->where('workspace.usage.numbers', 1)->where('workspace.plan.max_numbers', 2));
+});
+
+test('stale linking attempts expire so the UI offers to link again', function () {
+    Event::fake([NumberUpdated::class]);
+    $stale = numberIn($this->workspace, ['status' => 'qr']);
+    $fresh = numberIn($this->workspace, ['status' => 'pairing']);
+    $live = numberIn($this->workspace, ['status' => 'connected']);
+    WaNumber::withoutGlobalScopes()->whereIn('id', [$stale->id, $live->id])->update(['updated_at' => now()->subMinutes(10)]);
+
+    $this->artisan('numbers:expire-linking')->assertSuccessful();
+
+    expect($stale->fresh())->status->toBe('disconnected')->last_error->toBe('qr_timeout')
+        ->and($fresh->fresh()->status)->toBe('pairing')
+        ->and($live->fresh()->status)->toBe('connected');
 });
