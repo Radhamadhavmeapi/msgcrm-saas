@@ -1,4 +1,4 @@
-import { Head, Link, usePage } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     ArrowRight,
     BrainCircuit,
@@ -21,6 +21,7 @@ import { LiveDot } from '@/components/ui/live-dot';
 import type { LiveStatus } from '@/components/ui/live-dot';
 import { Stagger, StaggerItem } from '@/components/ui/motion';
 import { ProgressRing } from '@/components/ui/progress-ring';
+import { ProductTour } from '@/components/product-tour';
 import { useTrans } from '@/hooks/use-trans';
 import { cn } from '@/lib/utils';
 
@@ -32,13 +33,17 @@ type Props = {
     series: Point[];
     numbers: { id: number; name: string | null; phone: string | null; status: LiveStatus; last_seen: string | null }[];
     campaigns: { id: number; name: string; status: string; sent: number; delivered_rate: number | null }[];
-    checklist: { key: 'connect_number' | 'import_contacts' | 'first_campaign'; done: boolean; href: string }[];
+    checklist: { key: keyof typeof checklistText; done: boolean; href: string }[];
+    tourDone: boolean;
 };
 
 const checklistText = {
     connect_number: { title: 'Connect a WhatsApp number', description: 'Scan a QR code or enter a pairing code.' },
     import_contacts: { title: 'Import your contacts', description: 'Upload a CSV or Excel file.' },
+    create_template: { title: 'Create a message template', description: 'Text, media, poll or location — reuse it anywhere.' },
     first_campaign: { title: 'Send your first campaign', description: 'Pick a template, an audience and go.' },
+    auto_reply: { title: 'Set up an auto-reply', description: 'Welcome message, away message or keyword replies.' },
+    invite_team: { title: 'Invite your team', description: 'Share Live Chat with agents.' },
 } as const;
 
 function Card({ className, children }: { className?: string; children: React.ReactNode }) {
@@ -60,7 +65,7 @@ function greeting(t: (k: string) => string): string {
     return h < 12 ? t('Good morning') : h < 17 ? t('Good afternoon') : t('Good evening');
 }
 
-export default function Dashboard({ kpis, series, numbers, campaigns, checklist }: Props) {
+export default function Dashboard({ kpis, series, numbers, campaigns, checklist, tourDone }: Props) {
     const { t, locale } = useTrans();
     const { auth, workspace } = usePage().props;
     const nf = new Intl.NumberFormat(locale === 'hi' ? 'hi-IN' : 'en-IN');
@@ -73,6 +78,7 @@ export default function Dashboard({ kpis, series, numbers, campaigns, checklist 
     return (
         <>
             <Head title={t('Dashboard')} />
+            {!tourDone && <ProductTour />}
             <PageBody>
                 <PageHeader
                     eyebrow={workspace?.name}
@@ -175,8 +181,17 @@ export default function Dashboard({ kpis, series, numbers, campaigns, checklist 
                         </div>
                     </Card>
 
+                    {checklist.length > 0 && done < checklist.length && (
                     <Card>
-                        <CardTitle>{t('Get started')}</CardTitle>
+                        <CardTitle
+                            action={
+                                <button type="button" className="text-xs text-muted-foreground hover:text-foreground" onClick={() => router.post('/onboarding', { checklist_hidden: true }, { preserveScroll: true })}>
+                                    {t('Hide')}
+                                </button>
+                            }
+                        >
+                            {t('Get started')}
+                        </CardTitle>
                         <div className="mb-4 flex items-center gap-4">
                             <ProgressRing value={done / checklist.length} size={68} />
                             <div>
@@ -201,6 +216,7 @@ export default function Dashboard({ kpis, series, numbers, campaigns, checklist 
                             ))}
                         </div>
                     </Card>
+                    )}
                 </div>
 
                 <div className="grid gap-4 lg:grid-cols-3">

@@ -10,6 +10,7 @@ import {
     Store,
     Sun,
     UserCog,
+    LifeBuoy,
 } from 'lucide-react';
 import {
     DropdownMenuGroup,
@@ -67,6 +68,12 @@ export function UserMenuContent({ user }: Props) {
                     <Link className="block w-full cursor-pointer" href="/settings" prefetch onClick={cleanup}>
                         <Settings className="mr-2" />
                         {t('Settings')}
+                    </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                    <Link className="block w-full cursor-pointer" href="/help" onClick={cleanup}>
+                        <LifeBuoy className="mr-2" />
+                        {t('Help centre')}
                     </Link>
                 </DropdownMenuItem>
                 {access?.reseller && (

@@ -14,6 +14,7 @@ use App\Services\EngineException;
 use App\Services\WhatsAppEngine;
 use App\Support\Inbox\Inbox;
 use App\Support\Messaging\OutboundPayload;
+use App\Support\Notify;
 use App\Support\Usage;
 use App\Support\Webhooks\Webhooks;
 use Carbon\CarbonImmutable;
@@ -135,6 +136,12 @@ class CampaignRunner
             $c->forceFill(['status' => 'completed', 'completed_at' => now(), 'tick_token' => null, 'status_reason' => null])->save();
             $this->broadcast($c, force: true);
             Webhooks::dispatch($c->workspace_id, 'campaign.completed', $c->fresh()->toCard());
+            if (in_array($c->kind, ['bulk', 'quick'], true)) {
+                Notify::managers($c->workspace, 'campaign_completed', fn () => [
+                    __('Campaign finished: :name', ['name' => $c->name]),
+                    __(':sent sent, :delivered delivered, :replied replied, :failed failed.', ['sent' => $c->sent, 'delivered' => $c->delivered, 'replied' => $c->replied, 'failed' => $c->failed]),
+                ], '/campaigns/'.$c->id);
+            }
 
             return null;
         }

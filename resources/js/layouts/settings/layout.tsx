@@ -1,5 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
-import { Building2, Palette, ShieldCheck, UserCog, Users } from 'lucide-react';
+import { Building2, Palette, ShieldCheck, UserCog, Users, Bell } from 'lucide-react';
 import type { PropsWithChildren } from 'react';
 import { PageBody, PageHeader } from '@/components/page-header';
 import { useCurrentUrl } from '@/hooks/use-current-url';
@@ -29,6 +29,7 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
             items: [
                 { title: 'Profile', href: '/settings/profile', icon: UserCog },
                 { title: 'Security', href: '/settings/security', icon: ShieldCheck },
+                { title: 'Notifications', href: '/settings/notifications', icon: Bell },
                 { title: 'Appearance', href: '/settings/appearance', icon: Palette },
             ],
         },

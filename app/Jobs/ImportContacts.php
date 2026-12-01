@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Models\Workspace;
 use App\Support\Audit;
 use App\Support\Contacts\SpreadsheetReader;
+use App\Support\Notify;
 use App\Support\Phone;
 use App\Support\Tenancy\CurrentWorkspace;
 use App\Support\Usage;
@@ -163,10 +164,24 @@ class ImportContacts implements ShouldQueue
 
             $import->forceFill([...$c, 'status' => 'done', 'finished_at' => now(), 'error_file_path' => $this->writeErrors($import, $errors)])->save();
             Audit::log('contact.imported', $import, ['created' => $c['created_count'], 'updated' => $c['updated_count'], 'failed' => $c['failed_count']], actor: $import->user_id ? User::find($import->user_id) : null, workspaceId: $workspace->id);
+            $this->notifyDone($workspace, $import, true);
         } catch (Throwable $e) {
             report($e);
             $import->forceFill([...$c, 'status' => 'failed', 'finished_at' => now(), 'message' => mb_substr(__('The file could not be read. Check it is a valid CSV or XLSX.'), 0, 255), 'error_file_path' => $this->writeErrors($import, $errors)])->save();
+            $this->notifyDone($workspace, $import, false);
         }
+    }
+
+    /** Tell whoever started the import (in-app, plus email/WhatsApp per their settings). */
+    private function notifyDone($workspace, $import, bool $ok): void
+    {
+        $user = $import->user_id ? User::find($import->user_id) : null;
+        if (! $user) {
+            return;
+        }
+        Notify::managers($workspace, 'import_finished', fn () => $ok
+            ? [__('Import finished: :file', ['file' => $import->original_name]), __(':created added, :updated updated, :failed failed.', ['created' => $import->created_count, 'updated' => $import->updated_count, 'failed' => $import->failed_count])]
+            : [__('Import failed: :file', ['file' => $import->original_name]), __('The file could not be read. Check it is a valid CSV or XLSX.')], '/contacts/import', $user);
     }
 
     /** @param array<string, int> $c */

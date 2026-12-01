@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Settings\NotificationPreferencesController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
 use Illuminate\Auth\Middleware\RequirePassword;
@@ -7,6 +8,11 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth'])->group(function () {
     Route::redirect('settings', '/settings/workspace')->name('settings');
+
+    Route::get('settings/notifications', [NotificationPreferencesController::class, 'edit'])->name('notifications.edit');
+    Route::put('settings/notifications', [NotificationPreferencesController::class, 'update'])->name('notifications.update');
+    Route::post('onboarding', [NotificationPreferencesController::class, 'onboarding'])->middleware('throttle:30,1')->name('onboarding.update');
+    Route::inertia('help', 'help/index')->name('help');
 
     Route::get('settings/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('settings/profile', [ProfileController::class, 'update'])->name('profile.update');
