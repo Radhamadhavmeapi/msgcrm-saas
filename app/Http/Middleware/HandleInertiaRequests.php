@@ -2,6 +2,8 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\User;
+use App\Support\Audit;
 use App\Support\Branding\Brand;
 use App\Support\Tenancy\CurrentWorkspace;
 use App\Support\Translations;
@@ -46,6 +48,9 @@ class HandleInertiaRequests extends Middleware
                 ? $user->workspaces()->orderBy('name')->get()
                     ->map(fn ($w) => ['id' => $w->id, 'name' => $w->name, 'role' => $w->pivot->role])
                 : [],
+            'impersonating' => fn () => $request->hasSession() && $request->session()->has(Audit::IMPERSONATOR_SESSION_KEY)
+                ? ['name' => User::find($request->session()->get(Audit::IMPERSONATOR_SESSION_KEY))?->name ?? '']
+                : null,
             'locale' => $locale,
             'locales' => config('msgsaas.locales'),
             'translations' => fn () => Translations::for($locale),

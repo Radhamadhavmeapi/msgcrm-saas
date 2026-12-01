@@ -20,7 +20,14 @@ class EnsureWorkspace
         $workspace = $this->current->get();
 
         if (! $workspace) {
-            return redirect()->route('workspaces.create');
+            $user = $request->user();
+
+            // Staff accounts usually have no workspace of their own: send them to their panel.
+            return match (true) {
+                (bool) $user->is_super_admin => redirect()->route('admin.overview'),
+                $user->ownedReseller()->exists() => redirect()->route('reseller.overview'),
+                default => redirect()->route('workspaces.create'),
+            };
         }
 
         if ($workspace->isSuspended()) {
