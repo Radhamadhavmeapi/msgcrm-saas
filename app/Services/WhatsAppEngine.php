@@ -60,6 +60,8 @@ class WhatsAppEngine
 
     public function sendText(WaNumber $number, string $to, string $text): ?string
     {
+        $this->guardBilling($number);
+
         return $this->call('POST', "/numbers/{$number->id}/messages", ['to' => $to, 'text' => $text])['wa_message_id'] ?? null;
     }
 
@@ -70,7 +72,17 @@ class WhatsAppEngine
      */
     public function send(WaNumber $number, string $to, array $payload): ?string
     {
+        $this->guardBilling($number);
+
         return $this->call('POST', "/numbers/{$number->id}/messages", ['to' => $to, ...$payload])['wa_message_id'] ?? null;
+    }
+
+    /** Plan expired and grace period over: sending is paused, everything else keeps working. */
+    private function guardBilling(WaNumber $number): void
+    {
+        if ($number->workspace?->sendingPaused()) {
+            throw new EngineException('Sending is paused because the plan expired. Renew to continue.', 402);
+        }
     }
 
     /**

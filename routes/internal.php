@@ -3,6 +3,7 @@
 use App\Http\Controllers\Internal\EngineEventController;
 use App\Http\Controllers\Internal\FlowWebhookController;
 use App\Http\Controllers\Internal\IntegrationHookController;
+use App\Http\Controllers\Internal\RazorpayWebhookController;
 use App\Http\Middleware\VerifyEngineSignature;
 use Illuminate\Support\Facades\Route;
 
@@ -22,3 +23,6 @@ Route::post('hooks/in/{token}', IntegrationHookController::class)
     ->where('token', '[A-Za-z0-9]{40}')
     ->middleware('throttle:300,1')
     ->name('hooks.integrations');
+
+// Razorpay payment webhooks (work order §16).
+Route::post('hooks/razorpay', RazorpayWebhookController::class)->middleware('throttle:120,1')->name('hooks.razorpay');

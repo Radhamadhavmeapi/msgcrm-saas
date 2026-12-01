@@ -12,3 +12,5 @@ Schedule::command('numbers:expire-linking')->everyMinute()->withoutOverlapping()
 Schedule::command('campaigns:watchdog')->everyMinute()->withoutOverlapping();
 Schedule::command('automation:run')->everyMinute()->withoutOverlapping();
 Schedule::command('flows:expire')->everyFiveMinutes()->withoutOverlapping();
+
+Schedule::command('billing:renewals')->dailyAt('10:00')->withoutOverlapping();

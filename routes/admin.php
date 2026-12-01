@@ -2,7 +2,9 @@
 
 use App\Http\Controllers\Admin\AnnouncementController;
 use App\Http\Controllers\Admin\AuditLogController;
+use App\Http\Controllers\Admin\CouponController;
 use App\Http\Controllers\Admin\ImpersonationController;
+use App\Http\Controllers\Admin\InvoiceController;
 use App\Http\Controllers\Admin\NumberController;
 use App\Http\Controllers\Admin\OverviewController;
 use App\Http\Controllers\Admin\PaymentController;
@@ -55,9 +57,17 @@ Route::middleware(['auth', 'verified', 'super-admin', 'not-impersonating', 'admi
     Route::patch('plans/{plan}', [PlanController::class, 'update'])->name('plans.update');
     Route::delete('plans/{plan}', [PlanController::class, 'destroy'])->name('plans.destroy');
 
-    Route::get('payments', PaymentController::class)->name('payments.index');
-    Route::inertia('coupons', 'admin/coming-soon', ['module' => 'coupons'])->name('coupons.index');
-    Route::inertia('invoices', 'admin/coming-soon', ['module' => 'invoices'])->name('invoices.index');
+    Route::get('payments', [PaymentController::class, 'index'])->name('payments.index');
+    Route::post('payments/manual', [PaymentController::class, 'manual'])->name('payments.manual');
+    Route::post('payments/{payment}/approve', [PaymentController::class, 'approve'])->whereNumber('payment')->name('payments.approve');
+    Route::post('payments/{payment}/reject', [PaymentController::class, 'reject'])->whereNumber('payment')->name('payments.reject');
+    Route::get('payments/{payment}/proof', [PaymentController::class, 'proof'])->whereNumber('payment')->name('payments.proof');
+    Route::get('coupons', [CouponController::class, 'index'])->name('coupons.index');
+    Route::post('coupons', [CouponController::class, 'store'])->name('coupons.store');
+    Route::put('coupons/{coupon}', [CouponController::class, 'store'])->whereNumber('coupon')->name('coupons.update');
+    Route::delete('coupons/{coupon}', [CouponController::class, 'destroy'])->whereNumber('coupon')->name('coupons.destroy');
+    Route::get('invoices', [InvoiceController::class, 'index'])->name('invoices.index');
+    Route::get('invoices/{invoice}', [InvoiceController::class, 'pdf'])->whereNumber('invoice')->name('invoices.pdf');
 
     Route::get('announcements', [AnnouncementController::class, 'index'])->name('announcements.index');
     Route::post('announcements', [AnnouncementController::class, 'store'])->name('announcements.store');

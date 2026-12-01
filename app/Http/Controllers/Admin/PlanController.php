@@ -18,7 +18,7 @@ class PlanController extends Controller
     {
         return Inertia::render('admin/plans', [
             'plans' => Plan::whereNull('reseller_id')->withCount('workspaces')->orderBy('sort')->orderBy('id')->get()->map(fn (Plan $p) => [
-                ...$p->only(['id', 'name', 'price', 'currency', 'interval', 'max_numbers', 'max_messages_month', 'max_contacts', 'max_storage_mb', 'max_agents', 'max_campaigns_month', 'max_flows', 'max_api_calls_month', 'max_ai_tokens_month', 'is_public', 'is_active', 'sort']),
+                ...$p->only(['id', 'name', 'price', 'price_yearly', 'currency', 'interval', 'max_numbers', 'max_messages_month', 'max_contacts', 'max_storage_mb', 'max_agents', 'max_campaigns_month', 'max_flows', 'max_api_calls_month', 'max_ai_tokens_month', 'is_public', 'is_active', 'sort']),
                 'features' => $p->features ?? [],
                 'workspaces' => $p->workspaces_count,
                 'is_default' => (int) Settings::get('registration.default_plan_id') === $p->id,
@@ -72,6 +72,7 @@ class PlanController extends Controller
         return $request->validate([
             'name' => ['required', 'string', 'max:80'],
             'price' => ['required', 'numeric', 'min:0', 'max:9999999'],
+            'price_yearly' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
             'interval' => ['required', 'in:month,year,lifetime'],
             'max_numbers' => ['nullable', 'integer', 'min:0', 'max:100000'],
             'max_messages_month' => ['nullable', 'integer', 'min:0'],

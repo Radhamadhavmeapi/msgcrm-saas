@@ -38,6 +38,12 @@ class InvitationController extends Controller
             return back()->withErrors(['email' => __('This person is already a member.')]);
         }
 
+        // Plan seat limit counts members plus open invitations.
+        $max = $workspace->plan?->max_agents;
+        if ($max !== null && $workspace->users()->count() + WorkspaceInvitation::whereNull('accepted_at')->where('expires_at', '>', now())->count() >= $max) {
+            return back()->withErrors(['email' => __('Your plan allows :n team members. Upgrade to invite more.', ['n' => $max])]);
+        }
+
         [$invitation, $token] = WorkspaceInvitation::issue($email, WorkspaceRole::from($data['role']), $user);
 
         // Absolute link built now, on the host the inviter is using (keeps reseller domains white-label).

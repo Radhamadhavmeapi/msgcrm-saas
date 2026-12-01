@@ -308,7 +308,7 @@ function SettingsForm({ tab, values, secretsSet, timezones, plans, locales, your
                 <>
                     <p className="flex items-center gap-2 rounded-xl border border-[color-mix(in_oklab,var(--info)_35%,transparent)] bg-[color-mix(in_oklab,var(--info)_10%,transparent)] px-4 py-3 text-sm">
                         <AlertTriangle className="size-4 text-info" />
-                        {t('Saved now; checkout and payment review arrive in milestone M7.')}
+                        {t('Customers pay on Billing; review UPI and bank payments under Admin → Payments.')}
                     </p>
                     <Card title="Razorpay" icon={CreditCard} footer={save}>
                         {toggle('payments.razorpay.enabled', t('Enable Razorpay'))}
@@ -334,6 +334,23 @@ function SettingsForm({ tab, values, secretsSet, timezones, plans, locales, your
                             {text('payments.bank.bank_name', t('Bank name'))}
                             {text('payments.bank.branch', t('Branch'))}
                         </div>
+                    </Card>
+                    <Card title={t('Invoices, add-ons and renewals')} icon={Landmark} footer={save}>
+                        <div className="grid gap-5 sm:grid-cols-3">
+                            {text('billing.company_name', t('Company name on invoices'))}
+                            {text('billing.gstin', 'GSTIN', { placeholder: '27ABCDE1234F1Z5' })}
+                            {text('billing.state_code', t('State code'), { placeholder: '27', hint: t('2-digit GST state code. Same state as the customer: CGST + SGST, otherwise IGST.') })}
+                        </div>
+                        {text('billing.address', t('Registered address'))}
+                        <div className="grid gap-5 sm:grid-cols-3">
+                            {text('billing.gst_rate', t('GST rate (%)'), { type: 'number' })}
+                            {text('billing.invoice_prefix', t('Invoice number prefix'))}
+                            {text('billing.grace_days', t('Grace days after expiry'), { type: 'number', hint: t('Sending pauses after this; data is kept.') })}
+                            {text('billing.wallet_min_topup', t('Minimum wallet top-up (₹)'), { type: 'number' })}
+                            {text('billing.addon_number_price', t('Extra number price (₹/month, 0 = not sold)'), { type: 'number' })}
+                            {text('billing.addon_messages_price', t('1,000 extra messages (₹/month, 0 = not sold)'), { type: 'number' })}
+                        </div>
+                        {text('billing.reminder_number_id', t('WhatsApp number ID for renewal reminders'), { type: 'number', hint: t('Optional. A connected platform number; reminders go to the phone in the customer billing profile.') })}
                     </Card>
                     <Card title={t('Manual payments')} icon={CreditCard} footer={save}>
                         {toggle('payments.manual.enabled', t('Allow admins to record manual payments'))}

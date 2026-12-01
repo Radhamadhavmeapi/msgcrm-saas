@@ -75,6 +75,19 @@ class SettingsSchema
             'payments.manual.enabled' => $f('payments', 'bool', true),
             'payments.manual.instructions' => $f('payments', 'text'),
 
+            // Invoicing, add-ons and renewals (work order §16)
+            'billing.company_name' => $f('payments', 'string'),
+            'billing.gstin' => $f('payments', 'string'),
+            'billing.state_code' => $f('payments', 'string'),
+            'billing.address' => $f('payments', 'text'),
+            'billing.gst_rate' => $f('payments', 'int', 18),
+            'billing.invoice_prefix' => $f('payments', 'string', 'INV-'),
+            'billing.grace_days' => $f('payments', 'int', 3),
+            'billing.wallet_min_topup' => $f('payments', 'int', 100),
+            'billing.addon_number_price' => $f('payments', 'int', 0),
+            'billing.addon_messages_price' => $f('payments', 'int', 0),
+            'billing.reminder_number_id' => $f('payments', 'int'),
+
             // AI provider (optional; AI features are plan-gated)
             'ai.provider' => $f('ai', 'string', ''), // '' | openai | anthropic
             'ai.api_key' => $f('ai', 'secret'),

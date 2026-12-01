@@ -37,6 +37,9 @@ class DirectSender
         }
 
         $ws = $number->workspace;
+        if ($ws->sendingPaused()) {
+            throw new SendRefused('plan_expired', 'The plan expired, so sending is paused. Renew to continue.');
+        }
         $limit = $ws->planLimits()['max_messages_month'] ?? null;
         if ($limit !== null && Usage::for($ws)['messages'] >= $limit) {
             throw new SendRefused('monthly_message_limit', 'The monthly message limit of the plan is reached.');

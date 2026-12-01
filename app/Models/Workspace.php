@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\WorkspaceRole;
 use App\Support\Settings\Settings;
+use Carbon\CarbonInterface;
 use Database\Factories\WorkspaceFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -34,6 +35,8 @@ class Workspace extends Model
     {
         return [
             'plan_expires_at' => 'datetime',
+            'billing_profile' => 'array',
+            'addons' => 'array',
         ];
     }
 
@@ -73,17 +76,47 @@ class Workspace extends Model
     {
         $plan = $this->plan_id ? $this->plan : null;
 
-        if ($plan) {
-            return ['name' => $plan->name, 'max_numbers' => $plan->max_numbers, 'max_messages_month' => $plan->max_messages_month, 'max_contacts' => $plan->max_contacts, 'max_storage_mb' => $plan->max_storage_mb];
+        $limits = $plan
+            ? ['name' => $plan->name, 'max_numbers' => $plan->max_numbers, 'max_messages_month' => $plan->max_messages_month, 'max_contacts' => $plan->max_contacts, 'max_storage_mb' => $plan->max_storage_mb]
+            : [
+                'name' => config('msgsaas.default_plan.name'),
+                'max_numbers' => Settings::get('whatsapp.default_max_numbers'),
+                'max_messages_month' => Settings::get('whatsapp.default_max_messages'),
+                'max_contacts' => Settings::get('whatsapp.default_max_contacts'),
+                'max_storage_mb' => Settings::get('whatsapp.default_max_storage_mb'),
+            ];
+
+        // Paid add-ons raise the caps until they expire (null = unlimited stays unlimited).
+        $a = $this->addons ?? [];
+        if (isset($a['expires_at']) && now()->lt($a['expires_at'])) {
+            foreach (['max_numbers' => 'extra_numbers', 'max_messages_month' => 'extra_messages'] as $limit => $extra) {
+                if ($limits[$limit] !== null && ! empty($a[$extra])) {
+                    $limits[$limit] = (int) $limits[$limit] + (int) $a[$extra];
+                }
+            }
         }
 
-        return [
-            'name' => config('msgsaas.default_plan.name'),
-            'max_numbers' => Settings::get('whatsapp.default_max_numbers'),
-            'max_messages_month' => Settings::get('whatsapp.default_max_messages'),
-            'max_contacts' => Settings::get('whatsapp.default_max_contacts'),
-            'max_storage_mb' => Settings::get('whatsapp.default_max_storage_mb'),
-        ];
+        return $limits;
+    }
+
+    /** active | grace (expired, still sending for the grace days) | paused (sending stopped, data kept) */
+    public function billingState(): string
+    {
+        if (! $this->plan_expires_at || $this->plan_expires_at->isFuture()) {
+            return 'active';
+        }
+
+        return now()->lt($this->graceEndsAt()) ? 'grace' : 'paused';
+    }
+
+    public function graceEndsAt(): ?CarbonInterface
+    {
+        return $this->plan_expires_at?->copy()->addDays((int) (Settings::get('billing.grace_days') ?? 3));
+    }
+
+    public function sendingPaused(): bool
+    {
+        return $this->billingState() === 'paused';
     }
 
     public function plan(): BelongsTo

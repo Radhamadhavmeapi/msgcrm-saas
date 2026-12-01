@@ -21,6 +21,7 @@ type Plan = {
     id: number;
     name: string;
     price: string;
+    price_yearly: string | null;
     currency: string;
     interval: 'month' | 'year' | 'lifetime';
     max_numbers: number | null;
@@ -40,7 +41,7 @@ type Plan = {
     is_default: boolean;
 };
 
-const blank = { name: '', price: '0', interval: 'month', max_numbers: '', max_messages_month: '', max_contacts: '', max_storage_mb: '', max_ai_tokens_month: '', max_agents: '', max_campaigns_month: '', max_flows: '', max_api_calls_month: '', features: [] as string[], is_public: true, is_active: true, sort: '0' };
+const blank = { name: '', price: '0', price_yearly: '', interval: 'month', max_numbers: '', max_messages_month: '', max_contacts: '', max_storage_mb: '', max_ai_tokens_month: '', max_agents: '', max_campaigns_month: '', max_flows: '', max_api_calls_month: '', features: [] as string[], is_public: true, is_active: true, sort: '0' };
 
 const featureLabels: Record<string, string> = { api: 'Developer API', webhooks: 'Webhooks', chatbot: 'Chatbot', flow_builder: 'Flow builder', ai: 'AI features', group_tools: 'Group tools', white_label: 'White-label' };
 
@@ -94,6 +95,11 @@ function PlanDialog({ plan, open, onOpenChange, featureList }: { plan: Plan | nu
                                 </SelectContent>
                             </Select>
                         </div>
+                    </div>
+                    <div className="grid gap-2">
+                        <Label htmlFor="price_yearly">{t('Yearly price (₹, optional)')}</Label>
+                        <Input id="price_yearly" type="number" min={0} step="0.01" value={form.data.price_yearly} placeholder={t('Not sold yearly')} onChange={(e) => form.setData('price_yearly', e.target.value)} />
+                        <InputError message={form.errors.price_yearly} />
                     </div>
                     <div className="grid gap-4 sm:grid-cols-2">
                         {num('max_numbers', t('WhatsApp numbers'))}

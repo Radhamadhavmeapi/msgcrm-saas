@@ -3,22 +3,105 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Payment;
+use App\Models\Plan;
+use App\Models\Workspace;
+use App\Support\Billing\Billing;
+use App\Support\Billing\BillingException;
+use App\Support\Billing\Pricing;
 use App\Support\Settings\Settings;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
-/** Payments arrive in M7; this page shows which methods are configured. */
+/** Payment review queue (UPI / bank), history, and manual payments. Reseller payments are reviewed by the reseller (§17) but visible here. */
 class PaymentController extends Controller
 {
-    public function __invoke(): Response
+    public function index(Request $request): Response
     {
+        $status = $request->string('status')->toString() ?: 'review';
+        $q = Payment::withoutGlobalScopes()->with(['plan:id,name', 'invoice:id,payment_id,number'])
+            ->when($status !== 'all', fn ($q) => $q->where('status', $status))
+            ->when($request->filled('search'), fn ($q) => $q->where(fn ($q) => $q->where('reference', 'like', '%'.$request->string('search').'%')->orWhereIn('workspace_id', Workspace::where('name', 'like', '%'.$request->string('search').'%')->pluck('id'))))
+            ->latest('id');
+
+        $page = $q->paginate(25)->withQueryString();
+        $names = Workspace::whereIn('id', collect($page->items())->pluck('workspace_id'))->pluck('name', 'id');
+
         return Inertia::render('admin/payments', [
+            'payments' => $page->through(fn (Payment $p) => [
+                ...$p->only(['id', 'workspace_id', 'reseller_id', 'purpose', 'subtotal', 'discount', 'tax', 'total', 'method', 'status', 'reference', 'notes', 'reject_reason', 'created_at', 'reviewed_at']),
+                'workspace' => $names[$p->workspace_id] ?? '#'.$p->workspace_id,
+                'label' => $p->describe(),
+                'has_proof' => (bool) $p->proof_path,
+                'invoice' => $p->invoice?->only(['id', 'number']),
+            ]),
+            'counts' => Payment::withoutGlobalScopes()->selectRaw('status, count(*) c')->groupBy('status')->pluck('c', 'status'),
+            'revenue' => ['month' => (float) Payment::withoutGlobalScopes()->where('status', 'approved')->where('purpose', '!=', 'wallet')->where('reviewed_at', '>=', now()->startOfMonth())->sum('total')],
+            'filters' => ['status' => $status, 'search' => $request->string('search')->toString()],
             'methods' => [
                 ['key' => 'razorpay', 'enabled' => (bool) Settings::get('payments.razorpay.enabled'), 'configured' => (bool) Settings::get('payments.razorpay.key_id')],
                 ['key' => 'upi', 'enabled' => (bool) Settings::get('payments.upi.enabled'), 'configured' => (bool) Settings::get('payments.upi.vpa')],
                 ['key' => 'bank', 'enabled' => (bool) Settings::get('payments.bank.enabled'), 'configured' => (bool) Settings::get('payments.bank.ifsc')],
                 ['key' => 'manual', 'enabled' => (bool) Settings::get('payments.manual.enabled'), 'configured' => true],
             ],
+            'plans' => Plan::whereNull('reseller_id')->orderBy('sort')->get(['id', 'name', 'price', 'price_yearly']),
+            'workspaces' => Workspace::orderBy('name')->limit(500)->get(['id', 'name']),
         ]);
+    }
+
+    public function approve(Request $request, int $payment): RedirectResponse
+    {
+        $p = Payment::withoutGlobalScopes()->whereIn('status', ['pending', 'review'])->findOrFail($payment);
+        Billing::approve($p, $request->user(), $request->string('reference')->toString() ?: null);
+
+        return back()->with('success', __('Payment approved and applied.'));
+    }
+
+    public function reject(Request $request, int $payment): RedirectResponse
+    {
+        $p = Payment::withoutGlobalScopes()->findOrFail($payment);
+        $data = $request->validate(['reason' => ['required', 'string', 'max:500']]);
+        Billing::reject($p, $request->user(), $data['reason']);
+
+        return back()->with('success', __('Payment rejected. The customer was told why.'));
+    }
+
+    public function proof(int $payment): StreamedResponse
+    {
+        $p = Payment::withoutGlobalScopes()->whereNotNull('proof_path')->findOrFail($payment);
+        abort_unless(Storage::disk('local')->exists($p->proof_path), 404);
+
+        return Storage::disk('local')->response($p->proof_path, null, ['Content-Security-Policy' => "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'", 'X-Content-Type-Options' => 'nosniff']);
+    }
+
+    /** Record an offline payment (cash, cheque, …) and apply it right away. */
+    public function manual(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'workspace_id' => ['required', 'integer', 'exists:workspaces,id'],
+            'purpose' => ['required', Rule::in(['plan', 'wallet'])],
+            'plan_id' => ['required_if:purpose,plan', 'nullable', 'integer'],
+            'interval' => ['nullable', Rule::in(['month', 'year'])],
+            'amount' => ['required_if:purpose,wallet', 'nullable', 'numeric', 'min:1'],
+            'reference' => ['required', 'string', 'max:120'],
+            'notes' => ['nullable', 'string', 'max:500'],
+        ]);
+        $ws = Workspace::findOrFail($data['workspace_id']);
+
+        try {
+            $quote = Pricing::quote($ws, $data);
+        } catch (BillingException $e) {
+            throw ValidationException::withMessages(['plan_id' => $e->getMessage()]);
+        }
+        $p = Billing::create($ws, null, $quote, 'manual', ['reference' => $data['reference'], 'notes' => $data['notes'] ?? null]);
+        Billing::approve($p, $request->user());
+
+        return back()->with('success', __('Manual payment recorded and applied.'));
     }
 }

@@ -1,0 +1,31 @@
+import { Link, usePage } from '@inertiajs/react';
+import { TriangleAlert } from 'lucide-react';
+import { useTrans } from '@/hooks/use-trans';
+import { cn } from '@/lib/utils';
+
+/** Shown when the plan expired: grace period (warning) or sending paused (error). */
+export function BillingBanner() {
+    const { workspace } = usePage().props as { workspace?: { billing?: { state: string; grace_ends_at: string | null }; can?: { billing?: boolean } } | null };
+    const { t, locale } = useTrans();
+    const b = workspace?.billing;
+
+    if (!b || b.state === 'active') {
+        return null;
+    }
+
+    const until = b.grace_ends_at ? new Date(b.grace_ends_at).toLocaleDateString(locale === 'hi' ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'short' }) : '';
+
+    return (
+        <div className="px-3 pt-3 md:px-4">
+            <div role="alert" className={cn('flex flex-wrap items-center gap-3 rounded-xl border px-4 py-3 text-sm', b.state === 'paused' ? 'border-destructive/40 bg-destructive/10' : 'border-[color-mix(in_oklab,var(--warning)_40%,transparent)] bg-[color-mix(in_oklab,var(--warning)_12%,transparent)]')}>
+                <TriangleAlert className="size-4 shrink-0" />
+                <span className="flex-1">{b.state === 'paused' ? t('Your plan expired and sending is paused. Your data is safe.') : t('Your plan expired. Sending continues until :date.', { date: until })}</span>
+                {workspace?.can?.billing && (
+                    <Link href="/billing" className="font-medium text-brand underline">
+                        {t('Renew now')}
+                    </Link>
+                )}
+            </div>
+        </div>
+    );
+}

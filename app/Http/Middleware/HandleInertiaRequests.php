@@ -103,6 +103,7 @@ class HandleInertiaRequests extends Middleware
             'role' => $workspace->pivot?->role ?? $user->roleIn($workspace)?->value,
             'status' => $workspace->status,
             'plan' => $workspace->planLimits(),
+            'billing' => ['state' => $workspace->billingState(), 'expires_at' => $workspace->plan_expires_at?->toIso8601String(), 'grace_ends_at' => $workspace->graceEndsAt()?->toIso8601String()],
             'usage' => Usage::for($workspace),
             'can' => [
                 'manage' => $user->can('update', $workspace),

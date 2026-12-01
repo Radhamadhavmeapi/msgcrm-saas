@@ -10,6 +10,7 @@ export function CampaignStatus({ c }: { c: Pick<CampaignCard, 'status' | 'status
         waiting_for_number: t('waiting for a connected number'),
         outside_window: t('outside the send window'),
         plan_limit: t('monthly message limit reached'),
+        plan_expired: t('plan expired — renew to continue'),
         paused_by_user: t('paused by you'),
     };
     const variant = c.status === 'running' ? 'brand' : c.status === 'completed' ? 'secondary' : c.status === 'cancelled' ? 'outline' : c.status === 'paused' ? 'outline' : 'ai';

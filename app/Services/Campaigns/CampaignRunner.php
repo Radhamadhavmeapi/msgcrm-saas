@@ -60,6 +60,13 @@ class CampaignRunner
             return $wait;
         }
 
+        if ($c->workspace->sendingPaused()) {
+            $c->forceFill(['status' => 'paused', 'status_reason' => 'plan_expired', 'tick_token' => null])->save();
+            $this->broadcast($c, force: true);
+
+            return null;
+        }
+
         $limit = $c->workspace->planLimits()['max_messages_month'] ?? null;
         if ($limit !== null && Usage::for($c->workspace)['messages'] >= $limit) {
             $c->forceFill(['status' => 'paused', 'status_reason' => 'plan_limit', 'tick_token' => null])->save();

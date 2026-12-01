@@ -3,6 +3,7 @@
 use App\Http\Controllers\App\Ai\AiController;
 use App\Http\Controllers\App\Automation\AutomationController;
 use App\Http\Controllers\App\Automation\FlowController;
+use App\Http\Controllers\App\BillingController;
 use App\Http\Controllers\App\Contacts\ContactActivityController;
 use App\Http\Controllers\App\Contacts\ContactController;
 use App\Http\Controllers\App\Contacts\ContactImportController;
@@ -18,7 +19,6 @@ use App\Http\Controllers\App\Links\LinkController;
 use App\Http\Controllers\App\Messaging\CampaignController;
 use App\Http\Controllers\App\Messaging\InboxController;
 use App\Http\Controllers\App\Messaging\QuickSendController;
-use App\Http\Controllers\App\ModuleController;
 use App\Http\Controllers\App\NumberController;
 use App\Http\Controllers\App\NumberToolsController;
 use App\Http\Controllers\InvitationController;
@@ -257,9 +257,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::put('integrations/{integration}', [IntegrationController::class, 'store'])->whereNumber('integration')->name('integrations.update');
         Route::delete('integrations/{integration}', [IntegrationController::class, 'destroy'])->whereNumber('integration')->name('integrations.destroy');
 
-        Route::get('{module}', [ModuleController::class, 'show'])
-            ->whereIn('module', array_keys(ModuleController::MODULES))
-            ->name('module');
+        // Billing (work order §16)
+        Route::get('billing', [BillingController::class, 'index'])->name('billing');
+        Route::post('billing/quote', [BillingController::class, 'quote'])->middleware('throttle:60,1')->name('billing.quote');
+        Route::post('billing/checkout', [BillingController::class, 'checkout'])->middleware('throttle:20,1')->name('billing.checkout');
+        Route::post('billing/payments/{payment}/razorpay', [BillingController::class, 'razorpayReturn'])->whereNumber('payment')->name('billing.razorpay');
+        Route::post('billing/payments/{payment}/proof', [BillingController::class, 'submitProof'])->whereNumber('payment')->middleware('throttle:20,1')->name('billing.proof');
+        Route::post('billing/payments/{payment}/cancel', [BillingController::class, 'cancel'])->whereNumber('payment')->name('billing.cancel');
+        Route::put('billing/profile', [BillingController::class, 'profile'])->name('billing.profile');
+        Route::get('billing/invoices/{invoice}', [BillingController::class, 'invoice'])->whereNumber('invoice')->name('billing.invoice');
     });
 });
 
