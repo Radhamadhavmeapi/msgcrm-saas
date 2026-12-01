@@ -11,6 +11,7 @@ use App\Http\Controllers\App\Contacts\SegmentController;
 use App\Http\Controllers\App\DashboardController;
 use App\Http\Controllers\App\DeveloperController;
 use App\Http\Controllers\App\Groups\GroupController;
+use App\Http\Controllers\App\IntegrationController;
 use App\Http\Controllers\App\Library\MediaController;
 use App\Http\Controllers\App\Library\TemplateController;
 use App\Http\Controllers\App\Links\LinkController;
@@ -249,6 +250,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::delete('developer/webhooks/{endpoint}', [DeveloperController::class, 'destroyEndpoint'])->whereNumber('endpoint')->name('developer.webhooks.destroy');
         Route::post('developer/webhooks/{endpoint}/ping', [DeveloperController::class, 'ping'])->whereNumber('endpoint')->middleware('throttle:10,1')->name('developer.webhooks.ping');
         Route::post('developer/deliveries/{delivery}/replay', [DeveloperController::class, 'replay'])->whereNumber('delivery')->name('developer.deliveries.replay');
+
+        // Integrations (work order §15)
+        Route::get('integrations', [IntegrationController::class, 'index'])->name('integrations');
+        Route::post('integrations', [IntegrationController::class, 'store'])->name('integrations.store');
+        Route::put('integrations/{integration}', [IntegrationController::class, 'store'])->whereNumber('integration')->name('integrations.update');
+        Route::delete('integrations/{integration}', [IntegrationController::class, 'destroy'])->whereNumber('integration')->name('integrations.destroy');
 
         Route::get('{module}', [ModuleController::class, 'show'])
             ->whereIn('module', array_keys(ModuleController::MODULES))

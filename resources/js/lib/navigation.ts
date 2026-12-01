@@ -8,6 +8,7 @@ import {
     LayoutDashboard,
     Megaphone,
     MessagesSquare,
+    Plug,
     Settings,
     Smartphone,
     Sparkles,
@@ -49,6 +50,7 @@ export const navGroups: NavGroup[] = [
     {
         label: 'Workspace',
         items: [
+            { title: 'Integrations', href: '/integrations', icon: Plug },
             { title: 'Developer', href: '/developer', icon: Code2 },
             { title: 'Billing', href: '/billing', icon: CreditCard },
             { title: 'Settings', href: '/settings', icon: Settings },
