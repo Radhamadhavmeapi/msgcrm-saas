@@ -37,4 +37,4 @@ templates + preview, registration, WhatsApp, payments, AI provider, storage S3/R
 force 2FA + IP allowlist, maintenance) stored in DB, secrets encrypted, runtime mail config incl.
 queued mail; announcements (banner + notification by plan); system (Horizon, queues, failed jobs
 retry, engine health, disk, DB, Redis, versions).
-*Coupons / Invoices: "Coming soon" (checkout & invoicing are §16).
+Coupons and Invoices were completed in §16.
