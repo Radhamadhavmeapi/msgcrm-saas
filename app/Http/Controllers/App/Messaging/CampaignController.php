@@ -73,7 +73,7 @@ class CampaignController extends Controller
             'timezone' => $current->get()->timezone,
             'source' => $source ? [
                 'name' => __(':name (copy)', ['name' => $source->name]),
-                'kind' => $source->kind === 'quick' ? 'bulk' : $source->kind,
+                'kind' => in_array($source->kind, ['bulk', 'drip'], true) ? $source->kind : 'bulk',
                 'template_id' => $source->template_id,
                 'variants' => $source->variants,
                 'number_ids' => $source->number_ids,
@@ -316,6 +316,6 @@ class CampaignController extends Controller
     {
         $max = $current->get()->plan?->max_campaigns_month;
 
-        return $max === null ? null : ['used' => Campaign::where('kind', '!=', 'quick')->where('created_at', '>=', now()->startOfMonth())->count(), 'max' => $max];
+        return $max === null ? null : ['used' => Campaign::whereIn('kind', ['bulk', 'drip'])->where('created_at', '>=', now()->startOfMonth())->count(), 'max' => $max];
     }
 }

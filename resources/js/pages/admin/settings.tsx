@@ -300,6 +300,7 @@ function SettingsForm({ tab, values, secretsSet, timezones, plans, locales, your
                         {text('whatsapp.reconnect_attempts', t('Reconnect attempts before giving up'), { type: 'number' })}
                     </div>
                     {text('whatsapp.opt_out_keywords', t('Opt-out keywords'), { hint: t('Comma separated. Contacts who send one are opted out automatically.') })}
+                    {text('whatsapp.opt_in_keywords', t('Opt-in keywords'), { hint: t('Comma separated. A contact who opted out by keyword is opted back in when they send one.') })}
                 </Card>
             )}
 

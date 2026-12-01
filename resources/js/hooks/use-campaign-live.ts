@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 export type CampaignCard = {
     id: number;
     name: string;
-    kind: 'quick' | 'bulk' | 'drip';
+    kind: 'quick' | 'bulk' | 'drip' | 'auto';
     status: 'draft' | 'scheduled' | 'running' | 'paused' | 'completed' | 'cancelled';
     status_reason: string | null;
     total: number;

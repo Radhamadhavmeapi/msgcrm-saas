@@ -1,0 +1,74 @@
+<?php
+
+namespace App\Jobs;
+
+use App\Models\Contact;
+use App\Models\Message;
+use App\Models\WaNumber;
+use App\Models\Workspace;
+use App\Services\EngineException;
+use App\Services\WhatsAppEngine;
+use App\Support\Inbox\Inbox;
+use App\Support\Messaging\OutboundPayload;
+use App\Support\Tenancy\CurrentWorkspace;
+use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Foundation\Bus\Dispatchable;
+use Illuminate\Queue\InteractsWithQueue;
+
+/**
+ * One automated reply (welcome, away, keyword, missed call, bot). Re-checks opt-out, connection and
+ * the number's hourly/daily caps right before sending.
+ */
+class SendAutoReply implements ShouldQueue
+{
+    use Dispatchable, InteractsWithQueue, Queueable;
+
+    public int $tries = 2;
+
+    public int $backoff = 30;
+
+    /** @param array<string, mixed> $payload */
+    public function __construct(public int $workspaceId, public int $numberId, public string $phone, public array $payload, public string $source = 'automation') {}
+
+    public function handle(CurrentWorkspace $current, WhatsAppEngine $engine): void
+    {
+        $current->runAs(Workspace::findOrFail($this->workspaceId), function () use ($engine) {
+            $number = WaNumber::find($this->numberId);
+            $contact = Contact::where('phone', $this->phone)->first();
+
+            if (! $number || $number->status !== 'connected' || $contact?->opted_out_at) {
+                return;
+            }
+
+            $out = fn ($since) => Message::where('wa_number_id', $number->id)->where('direction', 'out')->where('created_at', '>=', $since)->count();
+            if (($number->hourly_cap && $out(now()->subHour()) >= $number->hourly_cap) || ($number->daily_cap && $out(now()->startOfDay()) >= $number->daily_cap)) {
+                return;
+            }
+
+            try {
+                $waId = $engine->send($number, $this->phone, $this->payload);
+            } catch (EngineException $e) {
+                if ($e->getCode() >= 500) {
+                    throw $e; // retry once
+                }
+
+                return;
+            }
+
+            $message = Message::create([
+                'wa_number_id' => $number->id,
+                'contact_id' => $contact?->id,
+                'direction' => 'out',
+                'type' => $this->payload['type'],
+                'body' => mb_substr(OutboundPayload::summary($this->payload), 0, 4096),
+                'wa_message_id' => $waId,
+                'remote_phone' => $this->phone,
+                'status' => 'sent',
+                'source' => $this->source,
+                'sent_at' => now(),
+            ]);
+            Inbox::outgoing($message);
+        });
+    }
+}

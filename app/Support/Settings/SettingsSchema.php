@@ -56,6 +56,7 @@ class SettingsSchema
             'whatsapp.qr_expiry_seconds' => $f('whatsapp', 'int', 120),
             'whatsapp.reconnect_attempts' => $f('whatsapp', 'int', 8),
             'whatsapp.opt_out_keywords' => $f('whatsapp', 'csv', 'STOP,UNSUBSCRIBE'),
+            'whatsapp.opt_in_keywords' => $f('whatsapp', 'csv', 'START,SUBSCRIBE'),
 
             // Payments (stored now, used by checkout in M7)
             'payments.razorpay.enabled' => $f('payments', 'bool', false),

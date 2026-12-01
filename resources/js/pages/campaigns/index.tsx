@@ -27,7 +27,7 @@ export default function Campaigns({ campaigns, filters, stats, canManage }: Prop
     const { t, locale } = useTrans();
     const workspace = usePage().props.workspace as CurrentWorkspace | undefined;
     const rows = useCampaignsLive(workspace?.id, campaigns.data, ['campaigns', 'stats']);
-    const kind: Record<string, string> = { quick: t('Quick send'), bulk: t('Bulk'), drip: t('Drip') };
+    const kind: Record<string, string> = { quick: t('Quick send'), bulk: t('Bulk'), drip: t('Drip'), auto: t('Automation') };
 
     return (
         <>

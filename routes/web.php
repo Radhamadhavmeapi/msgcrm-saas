@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\App\Automation\AutomationController;
 use App\Http\Controllers\App\Contacts\ContactActivityController;
 use App\Http\Controllers\App\Contacts\ContactController;
 use App\Http\Controllers\App\Contacts\ContactImportController;
@@ -156,6 +157,21 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::delete('live-chat/labels/{label}', [InboxController::class, 'destroyLabel'])->whereNumber('label')->name('inbox.labels.destroy');
         Route::post('live-chat/quick-replies', [InboxController::class, 'storeQuickReply'])->name('inbox.quick-replies.store');
         Route::delete('live-chat/quick-replies/{reply}', [InboxController::class, 'destroyQuickReply'])->whereNumber('reply')->name('inbox.quick-replies.destroy');
+
+        // Automation (work order §8)
+        Route::get('automation/{tab?}', [AutomationController::class, 'index'])->whereIn('tab', ['keywords', 'replies', 'scheduled', 'greetings'])->name('automation');
+        Route::post('automation/rules', [AutomationController::class, 'saveRule'])->name('automation.rules.store');
+        Route::put('automation/rules/{rule}', [AutomationController::class, 'saveRule'])->whereNumber('rule')->name('automation.rules.update');
+        Route::post('automation/rules/{rule}/toggle', [AutomationController::class, 'toggleRule'])->whereNumber('rule')->name('automation.rules.toggle');
+        Route::delete('automation/rules/{rule}', [AutomationController::class, 'destroyRule'])->whereNumber('rule')->name('automation.rules.destroy');
+        Route::put('automation/numbers/{number}', [AutomationController::class, 'saveNumber'])->whereNumber('number')->name('automation.numbers.save');
+        Route::post('automation/scheduled', [AutomationController::class, 'saveScheduled'])->name('automation.scheduled.store');
+        Route::put('automation/scheduled/{scheduled}', [AutomationController::class, 'saveScheduled'])->whereNumber('scheduled')->name('automation.scheduled.update');
+        Route::post('automation/scheduled/{scheduled}/toggle', [AutomationController::class, 'scheduledStatus'])->whereNumber('scheduled')->name('automation.scheduled.toggle');
+        Route::delete('automation/scheduled/{scheduled}', [AutomationController::class, 'destroyScheduled'])->whereNumber('scheduled')->name('automation.scheduled.destroy');
+        Route::post('automation/greetings', [AutomationController::class, 'saveGreeting'])->name('automation.greetings.store');
+        Route::put('automation/greetings/{greeting}', [AutomationController::class, 'saveGreeting'])->whereNumber('greeting')->name('automation.greetings.update');
+        Route::delete('automation/greetings/{greeting}', [AutomationController::class, 'destroyGreeting'])->whereNumber('greeting')->name('automation.greetings.destroy');
 
         Route::get('{module}', [ModuleController::class, 'show'])
             ->whereIn('module', array_keys(ModuleController::MODULES))

@@ -115,7 +115,9 @@ if (accounts.demo_workspace && !process.env.SHOT_ADMIN_ONLY) {
     await shot(page, '13-numbers', '/numbers', { fullPage: true });
     await shot(page, '13b-connect-dialog-qr', '/numbers?connect=1');
     await shot(page, '13c-connect-dialog-pairing', '/numbers?connect=1', { before: async (p) => { await p.getByRole('tab').nth(1).click(); await p.waitForTimeout(300); } });
-    await shot(page, '14-automation-coming-soon', '/automation');
+    await shot(page, '14-automation', '/automation');
+    await shot(page, '14b-automation-replies', '/automation/replies', { fullPage: true });
+    await shot(page, '14c-automation-scheduled', '/automation/scheduled');
     await shot(page, '60-contacts', '/contacts', { fullPage: true });
     await shot(page, '61-contacts-filters', '/contacts?filters=1&status=subscribed');
     await shot(page, '62-contacts-pipeline', '/contacts/pipeline');

@@ -13,18 +13,6 @@ class ModuleController extends Controller
 {
     /** @var array<string, array{title: string, description: string, milestone: string, illustration: string, features: list<string>}> */
     public const MODULES = [
-        'automation' => [
-            'title' => 'Automation',
-            'description' => 'Greeting and away messages, keyword replies and opt-out keywords.',
-            'milestone' => 'M6',
-            'illustration' => 'automation',
-            'features' => [
-                'Greeting and away messages with business hours',
-                'Keyword replies: exact, contains or starts-with',
-                'STOP / UNSUBSCRIBE handled automatically',
-                'AI replies and chatbot flows on the roadmap',
-            ],
-        ],
         'developer' => [
             'title' => 'Developer',
             'description' => 'API keys, signed webhooks and the REST API documentation.',
