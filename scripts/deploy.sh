@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# Deploy msgsaas (login.msgcrm.in / loginapi.msgcrm.in). Run as the "msgsaas" user, from anywhere:
+#   ~/app/scripts/deploy.sh            deploy origin/main
+#   ~/app/scripts/deploy.sh <ref>      deploy a branch, tag or commit
+#   SKIP_BACKUP=1 ~/app/scripts/deploy.sh   skip the pre-deploy backup (not recommended)
+#   NO_FETCH=1 ~/app/scripts/deploy.sh      deploy the local checkout as-is (no git fetch/pull)
+#
+# Steps: lock -> pre-deploy backup (DB + session store) -> git -> composer -> npm build ->
+#        migrate -> cache -> reload FPM pool "msgsaas" -> restart Horizon/Reverb -> health check.
+# Needs no sudo: the FPM master, Horizon and Reverb all run as msgsaas.
+set -euo pipefail
+
+APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+REF="${1:-main}"
+PHP="${PHP_BIN:-/www/server/php/83/bin/php}"
+NODE_DIR="${NODE_DIR:-/www/server/nvm/versions/node/v24.18.0/bin}"
+FPM_PID="${FPM_PID_FILE:-$HOME/run/php-fpm.pid}"
+HEALTH_URL="${HEALTH_URL:-}"
+export PATH="$HOME/bin:$HOME/.local/bin:$(dirname "$PHP"):$NODE_DIR:$PATH"
+
+cd "$APP_DIR"
+log() { printf '\033[1;32m==>\033[0m %s\n' "$*"; }
+fail() { printf '\033[1;31mxx\033[0m %s\n' "$*" >&2; exit 1; }
+
+[ "$(id -un)" = "msgsaas" ] || fail "run as msgsaas (sudo -u msgsaas -H $0)"
+[ -f .env ] || fail ".env missing in $APP_DIR (see docs/SERVER_SETUP.md)"
+
+exec 9>"$HOME/run/deploy.lock"
+flock -n 9 || fail "another deploy is running"
+
+START=$(date +%s)
+PREV=$(git rev-parse --short HEAD)
+
+if [ "${SKIP_BACKUP:-0}" != "1" ]; then
+    log "Pre-deploy backup (database incl. WhatsApp session store, uploads, .env)"
+    BACKUP_DIR="$HOME/backups" KEEP_DAYS=14 scripts/backup.sh predeploy
+fi
+
+log "Updating code to $REF"
+[ -z "$(git status --porcelain --untracked-files=no)" ] || fail "working tree has local changes; commit or stash them first"
+if [ "${NO_FETCH:-0}" = "1" ]; then
+    log "NO_FETCH=1: deploying the local checkout"
+else
+    git fetch --quiet origin
+    if git show-ref --verify --quiet "refs/remotes/origin/$REF"; then
+        git checkout --quiet "$REF" 2>/dev/null || git checkout --quiet -b "$REF" "origin/$REF"
+        git merge --ff-only --quiet "origin/$REF"
+    else
+        git checkout --quiet "$REF"
+    fi
+fi
+NEW=$(git rev-parse --short HEAD)
+log "Code: $PREV -> $NEW"
+
+log "Composer (production)"
+composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction --no-progress --quiet
+
+log "Frontend build"
+npm ci --no-audit --no-fund --loglevel=error
+npm run build --silent >/dev/null
+
+log "Migrations"
+"$PHP" artisan migrate --force
+
+log "Caches"
+"$PHP" artisan storage:link --quiet 2>/dev/null || true
+"$PHP" artisan optimize:clear --quiet
+"$PHP" artisan optimize --quiet
+
+log "Reloading PHP-FPM pool msgsaas"
+if [ -s "$FPM_PID" ] && kill -0 "$(cat "$FPM_PID")" 2>/dev/null; then
+    kill -USR2 "$(cat "$FPM_PID")"   # graceful: finishes running requests, clears OPcache
+else
+    fail "FPM master not running (systemctl status msgsaas-php-fpm)"
+fi
+
+log "Restarting Horizon and Reverb"
+"$PHP" artisan horizon:terminate --quiet || true   # PM2 starts a fresh Horizon when it exits
+"$PHP" artisan reverb:restart --quiet || true
+MSGSAAS_PHP="$PHP" pm2 startOrReload deploy/ecosystem.config.cjs --update-env >/dev/null
+pm2 save --force >/dev/null
+
+log "Health check"
+HOST=$(grep -E '^PLATFORM_HOST=' .env | cut -d= -f2-)
+URL="${HEALTH_URL:-https://$HOST/up}"
+for i in 1 2 3 4 5; do
+    if curl -fsS -o /dev/null --max-time 10 --resolve "$HOST:443:127.0.0.1" "$URL"; then
+        log "Deployed $NEW in $(( $(date +%s) - START ))s ($URL OK)"
+        exit 0
+    fi
+    sleep 2
+done
+fail "health check failed for $URL (previous commit: $PREV; roll back with: scripts/deploy.sh $PREV)"

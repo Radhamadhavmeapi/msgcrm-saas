@@ -132,3 +132,8 @@ test('audit logs are append-only', function () {
     expect(fn () => $log->update(['action' => 'changed']))->toThrow(LogicException::class);
     expect(fn () => $log->delete())->toThrow(LogicException::class);
 });
+
+test('the Horizon dashboard is for super admins only', function () {
+    $this->actingAs($this->customer)->get('/admin/horizon')->assertForbidden();
+    $this->actingAs($this->admin)->get('/admin/horizon')->assertOk();
+});

@@ -20,6 +20,7 @@
     <php>
         <env name="APP_ENV" value="testing"/>
         <env name="APP_URL" value="http://localhost"/>
+        <env name="LOG_CHANNEL" value="null"/>
         <env name="PLATFORM_HOST" value="localhost"/>
         <env name="API_HOST" value="api.localhost"/>
         <env name="RESELLER_SUBDOMAIN_BASE" value="msgcrm.test"/>

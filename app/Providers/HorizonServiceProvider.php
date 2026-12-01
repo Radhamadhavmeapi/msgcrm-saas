@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Support\Audit;
 use Illuminate\Support\Facades\Gate;
 use Laravel\Horizon\Horizon;
 use Laravel\Horizon\HorizonApplicationServiceProvider;
@@ -27,10 +28,8 @@ class HorizonServiceProvider extends HorizonApplicationServiceProvider
      */
     protected function gate(): void
     {
-        Gate::define('viewHorizon', function ($user = null) {
-            return in_array(optional($user)->email, [
-                //
-            ]);
-        });
+        // Horizon dashboard (/horizon): super admins only, and not while impersonating.
+        Gate::define('viewHorizon', fn ($user = null) => (bool) $user?->is_super_admin
+            && ! request()->session()->has(Audit::IMPERSONATOR_SESSION_KEY));
     }
 }
