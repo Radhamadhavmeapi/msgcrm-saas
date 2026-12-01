@@ -10,6 +10,7 @@ import {
     Settings,
     Smartphone,
     Users,
+    Zap,
 } from 'lucide-react';
 import type { NavGroup, NavItem } from '@/types';
 
@@ -26,6 +27,7 @@ export const navGroups: NavGroup[] = [
             { title: 'Contacts', href: '/contacts', icon: Users },
             { title: 'Templates', href: '/templates', icon: LayoutTemplate },
             { title: 'Media', href: '/media', icon: HardDrive },
+            { title: 'Quick Send', href: '/quick-send', icon: Zap },
             { title: 'Campaigns', href: '/campaigns', icon: Megaphone },
             { title: 'Live Chat', href: '/live-chat', icon: MessagesSquare },
         ],

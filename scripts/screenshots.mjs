@@ -131,6 +131,11 @@ if (accounts.demo_workspace && !process.env.SHOT_ADMIN_ONLY) {
     if (firstTpl) await shot(page, '71-template-builder', firstTpl, { fullPage: true });
     await shot(page, '72-template-new-poll', '/templates/create?type=poll', { fullPage: true });
     await shot(page, '73-media-library', '/media');
+    await shot(page, '80-quick-send', '/quick-send', { fullPage: true });
+    await shot(page, '81-campaigns', '/campaigns');
+    const firstCampaign = await page.evaluate(() => document.querySelector('a[href^="/campaigns/"]:not([href$="create"])')?.getAttribute('href'));
+    if (firstCampaign) await shot(page, '82-campaign-detail', firstCampaign, { fullPage: true });
+    await shot(page, '83-campaign-wizard', '/campaigns/create');
     await shot(page, '15-settings-members', '/settings/members');
     await setLocale(page, 'hi');
     await shot(page, '16-dashboard-hindi', '/dashboard');

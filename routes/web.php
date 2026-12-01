@@ -8,6 +8,8 @@ use App\Http\Controllers\App\Contacts\SegmentController;
 use App\Http\Controllers\App\DashboardController;
 use App\Http\Controllers\App\Library\MediaController;
 use App\Http\Controllers\App\Library\TemplateController;
+use App\Http\Controllers\App\Messaging\CampaignController;
+use App\Http\Controllers\App\Messaging\QuickSendController;
 use App\Http\Controllers\App\ModuleController;
 use App\Http\Controllers\App\NumberController;
 use App\Http\Controllers\InvitationController;
@@ -124,6 +126,20 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::delete('media/{media}', [MediaController::class, 'destroy'])->whereNumber('media')->name('media.destroy');
         Route::post('media/folders', [MediaController::class, 'storeFolder'])->name('media.folders.store');
         Route::delete('media/folders/{folder}', [MediaController::class, 'destroyFolder'])->whereNumber('folder')->name('media.folders.destroy');
+
+        // Quick Send + Campaigns (work order §5, §6)
+        Route::get('quick-send', [QuickSendController::class, 'index'])->name('quick-send');
+        Route::get('quick-send/contacts', [QuickSendController::class, 'contacts'])->name('quick-send.contacts');
+        Route::post('quick-send', [QuickSendController::class, 'store'])->middleware('throttle:20,1')->name('quick-send.store');
+
+        Route::get('campaigns', [CampaignController::class, 'index'])->name('campaigns.index');
+        Route::get('campaigns/create', [CampaignController::class, 'create'])->name('campaigns.create');
+        Route::post('campaigns/estimate', [CampaignController::class, 'estimate'])->middleware('throttle:120,1')->name('campaigns.estimate');
+        Route::post('campaigns', [CampaignController::class, 'store'])->middleware('throttle:20,1')->name('campaigns.store');
+        Route::get('campaigns/{campaign}', [CampaignController::class, 'show'])->whereNumber('campaign')->name('campaigns.show');
+        Route::post('campaigns/{campaign}/{action}', [CampaignController::class, 'action'])->whereNumber('campaign')->whereIn('action', ['pause', 'resume', 'cancel', 'retry'])->name('campaigns.action');
+        Route::get('campaigns/{campaign}/export', [CampaignController::class, 'export'])->whereNumber('campaign')->name('campaigns.export');
+        Route::delete('campaigns/{campaign}', [CampaignController::class, 'destroy'])->whereNumber('campaign')->name('campaigns.destroy');
 
         Route::get('{module}', [ModuleController::class, 'show'])
             ->whereIn('module', array_keys(ModuleController::MODULES))

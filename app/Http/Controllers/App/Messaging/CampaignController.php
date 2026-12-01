@@ -1,0 +1,321 @@
+<?php
+
+namespace App\Http\Controllers\App\Messaging;
+
+use App\Http\Controllers\Controller;
+use App\Models\Campaign;
+use App\Models\CampaignRecipient;
+use App\Models\CampaignStep;
+use App\Models\Contact;
+use App\Models\MessageTemplate;
+use App\Models\Segment;
+use App\Models\Tag;
+use App\Models\WaNumber;
+use App\Services\Campaigns\AudienceBuilder;
+use App\Services\Campaigns\CampaignLifecycle;
+use App\Support\Audit;
+use App\Support\Contacts\ContactFilter;
+use App\Support\Phone;
+use App\Support\Tenancy\CurrentWorkspace;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+/**
+ * Bulk and drip campaigns. Creating, launching and controlling campaigns needs owner/admin
+ * (they message many people at once); agents can view progress and reports.
+ */
+class CampaignController extends Controller
+{
+    public function index(Request $request, CurrentWorkspace $current): Response
+    {
+        $q = Campaign::query()->latest('id');
+        $status = $request->query('status');
+        $status === 'active' ? $q->whereIn('status', ['scheduled', 'running', 'paused']) : ($status ? $q->where('status', $status) : null);
+        $request->filled('kind') && $q->where('kind', $request->query('kind'));
+        $request->filled('search') && $q->where('name', 'like', '%'.str_replace(['%', '_'], ['\%', '\_'], (string) $request->query('search')).'%');
+
+        $month = Campaign::where('created_at', '>=', now()->startOfMonth());
+
+        return Inertia::render('campaigns/index', [
+            'campaigns' => $q->paginate(20)->withQueryString()->through(fn (Campaign $c) => $c->toCard()),
+            'filters' => $request->only(['status', 'kind', 'search']),
+            'stats' => [
+                'active' => Campaign::whereIn('status', ['scheduled', 'running', 'paused'])->count(),
+                'sent_month' => (int) (clone $month)->sum('sent'),
+                'delivered_month' => (int) (clone $month)->sum('delivered'),
+                'read_month' => (int) (clone $month)->sum('read'),
+                'replied_month' => (int) (clone $month)->sum('replied'),
+            ],
+            'canManage' => $request->user()->can('update', $current->get()),
+        ]);
+    }
+
+    public function create(Request $request, CurrentWorkspace $current): Response
+    {
+        $this->authorize('update', $current->get());
+        $source = $request->integer('from') ? Campaign::find($request->integer('from')) : null;
+
+        return Inertia::render('campaigns/create', [
+            'numbers' => WaNumber::orderByRaw("status = 'connected' desc")->get()->map(fn (WaNumber $n) => ['id' => $n->id, 'name' => $n->name, 'phone' => $n->phone, 'status' => $n->status, 'hourly_cap' => $n->hourly_cap, 'daily_cap' => $n->daily_cap]),
+            'templates' => MessageTemplate::with('media')->latest('updated_at')->limit(300)->get()->map->toCard(),
+            'segments' => Segment::orderBy('name')->get()->map(fn (Segment $s) => ['id' => $s->id, 'name' => $s->name, 'type' => $s->type, 'count' => $s->contactsQuery()->whereNull('opted_out_at')->count()]),
+            'tags' => Tag::orderBy('name')->get(['id', 'name', 'color']),
+            'counts' => ['all' => Contact::whereNull('opted_out_at')->count(), 'opted_out' => Contact::whereNotNull('opted_out_at')->count()],
+            'defaults' => Campaign::DEFAULTS,
+            'timezone' => $current->get()->timezone,
+            'source' => $source ? [
+                'name' => __(':name (copy)', ['name' => $source->name]),
+                'kind' => $source->kind === 'quick' ? 'bulk' : $source->kind,
+                'template_id' => $source->template_id,
+                'variants' => $source->variants,
+                'number_ids' => $source->number_ids,
+                'settings' => $source->settings,
+                'audience' => $source->audience,
+                'steps' => $source->steps()->get(['template_id', 'delay_minutes']),
+            ] : null,
+            'limit' => $this->monthlyLimit($current),
+        ]);
+    }
+
+    /** Live audience estimate for the wizard. */
+    public function estimate(Request $request): JsonResponse
+    {
+        $spec = $this->audienceSpec($request->all());
+        $q = match ($spec['type']) {
+            'segment' => isset($spec['segment_id']) ? Segment::findOrFail($spec['segment_id'])->contactsQuery() : null,
+            'tags' => ContactFilter::apply(Contact::query(), ['tags' => $spec['filters']['tags'] ?? []]),
+            'all' => Contact::query(),
+            default => null,
+        };
+
+        if ($spec['type'] === 'paste') {
+            $phones = array_unique(array_filter(array_map(fn ($p) => Phone::normalize($p), preg_split('/[\r\n,;\t]+/', (string) ($spec['phones'][0] ?? '')) ?: [])));
+            $out = $phones ? Contact::whereIn('phone', $phones)->whereNotNull('opted_out_at')->count() : 0;
+
+            return response()->json(['total' => count($phones), 'opted_out' => $out]);
+        }
+
+        return response()->json(['total' => $q ? (clone $q)->whereNull('opted_out_at')->count() : 0, 'opted_out' => $q ? (clone $q)->whereNotNull('opted_out_at')->count() : 0]);
+    }
+
+    public function store(Request $request, CurrentWorkspace $current, AudienceBuilder $audience, CampaignLifecycle $lifecycle): RedirectResponse
+    {
+        $this->authorize('update', $current->get());
+
+        if (($limit = $this->monthlyLimit($current)) && $limit['used'] >= $limit['max']) {
+            throw ValidationException::withMessages(['name' => __('Your plan allows :max campaigns a month. Upgrade to send more.', ['max' => $limit['max']])]);
+        }
+
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:150'],
+            'kind' => ['required', Rule::in(['bulk', 'drip'])],
+            'audience' => ['required', 'array'],
+            'audience.type' => ['required', Rule::in(['all', 'segment', 'tags', 'paste'])],
+            'template_id' => ['required', 'integer'],
+            'variant_template_id' => ['nullable', 'integer'],
+            'variant_split' => ['nullable', 'integer', 'between:10,90'],
+            'steps' => ['array', 'max:5'],
+            'steps.*.template_id' => ['required', 'integer'],
+            'steps.*.delay_minutes' => ['required', 'integer', 'min:5', 'max:43200'],
+            'number_ids' => ['required', 'array', 'min:1', 'max:20'],
+            'number_ids.*' => ['integer'],
+            'settings.min_delay' => ['required', 'integer', 'min:3', 'max:600'],
+            'settings.max_delay' => ['required', 'integer', 'gte:settings.min_delay', 'max:900'],
+            'settings.per_number_hourly' => ['nullable', 'integer', 'min:1', 'max:5000'],
+            'settings.per_number_daily' => ['nullable', 'integer', 'min:1', 'max:50000'],
+            'settings.batch_size' => ['nullable', 'integer', 'min:0', 'max:5000'],
+            'settings.batch_pause' => ['nullable', 'integer', 'min:0', 'max:240'],
+            'settings.window_start' => ['nullable', 'date_format:H:i', 'required_with:settings.window_end'],
+            'settings.window_end' => ['nullable', 'date_format:H:i', 'required_with:settings.window_start'],
+            'settings.timezone' => ['nullable', 'timezone:all'],
+            'settings.stop_on_reply' => ['boolean'],
+            'schedule_at' => ['nullable', 'date'],
+        ]);
+
+        $template = MessageTemplate::findOrFail($data['template_id']);
+        $numbers = WaNumber::whereIn('id', $data['number_ids'])->pluck('id');
+        if ($numbers->count() !== count(array_unique($data['number_ids']))) {
+            throw ValidationException::withMessages(['number_ids' => __('Choose numbers from this workspace.')]);
+        }
+
+        $variants = null;
+        if (! empty($data['variant_template_id'])) {
+            $b = MessageTemplate::findOrFail($data['variant_template_id']);
+            $split = (int) ($data['variant_split'] ?? 50);
+            $variants = [['key' => 'A', 'template_id' => $template->id, 'weight' => 100 - $split], ['key' => 'B', 'template_id' => $b->id, 'weight' => $split]];
+        }
+
+        $tz = $data['settings']['timezone'] ?? $current->get()->timezone;
+        $scheduleAt = ! empty($data['schedule_at']) ? Carbon::parse($data['schedule_at'], $tz)->utc() : null;
+        if ($scheduleAt && $scheduleAt->isPast() && $scheduleAt->diffInMinutes(now()) > 1) {
+            throw ValidationException::withMessages(['schedule_at' => __('Choose a time in the future.')]);
+        }
+
+        $spec = $this->audienceSpec($data['audience']);
+
+        $campaign = DB::transaction(function () use ($data, $template, $variants, $numbers, $tz, $scheduleAt, $spec, $request) {
+            $c = Campaign::create([
+                'name' => $data['name'],
+                'kind' => $data['kind'],
+                'status' => 'draft',
+                'template_id' => $template->id,
+                'variants' => $variants,
+                'number_ids' => $numbers->values()->all(),
+                'settings' => [...array_filter($data['settings'], fn ($v) => $v !== null && $v !== ''), 'timezone' => $tz],
+                'audience' => $spec,
+                'scheduled_at' => $scheduleAt,
+                'created_by' => $request->user()->id,
+            ]);
+
+            if ($data['kind'] === 'drip') {
+                foreach (array_values($data['steps'] ?? []) as $i => $s) {
+                    CampaignStep::create(['campaign_id' => $c->id, 'position' => $i + 1, 'template_id' => MessageTemplate::findOrFail($s['template_id'])->id, 'delay_minutes' => $s['delay_minutes']]);
+                }
+            }
+
+            return $c;
+        });
+
+        $result = $audience->build($campaign, $spec);
+
+        if ($result['total'] - $result['skipped'] <= 0) {
+            $campaign->recipients()->delete();
+            $campaign->steps()->delete();
+            $campaign->forceDelete();
+            throw ValidationException::withMessages(['audience' => __('This audience has nobody to message (empty or everyone opted out).')]);
+        }
+
+        $lifecycle->start($campaign);
+        Audit::log('campaign.launched', $campaign, ['recipients' => $result['total'], 'skipped' => $result['skipped'], 'numbers' => count($campaign->number_ids), 'scheduled' => $scheduleAt?->toIso8601String()]);
+
+        return redirect()->route('campaigns.show', $campaign->id)->with('success', $scheduleAt ? __('Campaign scheduled.') : __('Campaign started.'));
+    }
+
+    public function show(Request $request, CurrentWorkspace $current, int $campaign): Response
+    {
+        $c = Campaign::with(['template', 'creator:id,name'])->findOrFail($campaign);
+        $status = $request->query('status');
+        $recipients = CampaignRecipient::where('campaign_id', $c->id)->with(['contact:id,name', 'number:id,name,phone'])
+            ->when($status, fn ($q) => $q->where('status', $status))->orderBy('id')->paginate(50)->withQueryString();
+
+        $perNumber = CampaignRecipient::where('campaign_id', $c->id)->whereNotNull('wa_number_id')
+            ->selectRaw('wa_number_id, count(*) as sent, sum(delivered_at is not null) as delivered, sum(read_at is not null) as `read`, sum(replied_at is not null) as replied')
+            ->groupBy('wa_number_id')->get();
+        $numberNames = WaNumber::whereIn('id', $c->number_ids ?? [])->get()->keyBy('id');
+        $perVariant = $c->variants ? CampaignRecipient::where('campaign_id', $c->id)
+            ->selectRaw("variant, count(*) as total, sum(sent_at is not null) as sent, sum(delivered_at is not null) as delivered, sum(read_at is not null) as `read`, sum(replied_at is not null) as replied, sum(status = 'failed') as failed")
+            ->groupBy('variant')->get() : collect();
+        $templates = MessageTemplate::withTrashed()->whereIn('id', array_filter([$c->template_id, ...collect($c->variants ?? [])->pluck('template_id'), ...$c->steps()->pluck('template_id')]))->get(['id', 'name'])->keyBy('id');
+
+        return Inertia::render('campaigns/show', [
+            'campaign' => [
+                ...$c->toCard(),
+                'settings' => [...Campaign::DEFAULTS, ...($c->settings ?? [])],
+                'template' => $c->template ? ['id' => $c->template->id, 'name' => $c->template->name] : null,
+                'content' => $c->content,
+                'variants' => collect($c->variants ?? [])->map(fn ($v) => [...$v, 'template' => $templates[$v['template_id']]->name ?? '—']),
+                'steps' => $c->steps()->get()->map(fn (CampaignStep $s) => ['position' => $s->position, 'delay_minutes' => $s->delay_minutes, 'template' => $templates[$s->template_id]->name ?? '—']),
+                'numbers' => $numberNames->map(fn (WaNumber $n) => ['id' => $n->id, 'name' => $n->name, 'phone' => $n->phone, 'status' => $n->status])->values(),
+                'creator' => $c->creator?->name,
+            ],
+            'perNumber' => $perNumber->map(fn ($r) => ['id' => $r->wa_number_id, 'name' => $numberNames[$r->wa_number_id]->name ?? null, 'phone' => $numberNames[$r->wa_number_id]->phone ?? null, 'sent' => (int) $r->sent, 'delivered' => (int) $r->delivered, 'read' => (int) $r->read, 'replied' => (int) $r->replied]),
+            'perVariant' => $perVariant->map(fn ($r) => ['variant' => $r->variant, 'total' => (int) $r->total, 'sent' => (int) $r->sent, 'delivered' => (int) $r->delivered, 'read' => (int) $r->read, 'replied' => (int) $r->replied, 'failed' => (int) $r->failed]),
+            'recipients' => $recipients->through(fn (CampaignRecipient $r) => [
+                'id' => $r->id, 'phone' => $r->phone, 'name' => $r->contact?->name, 'contact_id' => $r->contact_id, 'variant' => $r->variant, 'status' => $r->status,
+                'error' => $r->error, 'step' => $r->step, 'number' => $r->number ? ($r->number->name ?: $r->number->phone) : null,
+                'sent_at' => $r->sent_at?->toIso8601String(), 'next_at' => $r->next_at?->toIso8601String(),
+            ]),
+            'statusCounts' => CampaignRecipient::where('campaign_id', $c->id)->selectRaw('status, count(*) as c')->groupBy('status')->pluck('c', 'status'),
+            'filter' => $status,
+            'canManage' => $request->user()->can('update', $current->get()),
+        ]);
+    }
+
+    public function action(Request $request, CurrentWorkspace $current, CampaignLifecycle $lifecycle, int $campaign, string $action): RedirectResponse
+    {
+        $c = Campaign::findOrFail($campaign);
+        // Quick sends can be controlled by their creator; campaigns need a manager.
+        abort_unless($request->user()->can('update', $current->get()) || ($c->kind === 'quick' && $c->created_by === $request->user()->id), 403);
+
+        $msg = match ($action) {
+            'pause' => $c->status === 'running' || $c->status === 'scheduled' ? tap(__('Campaign paused.'), fn () => $lifecycle->pause($c)) : null,
+            'resume' => $c->status === 'paused' ? tap(__('Campaign resumed.'), fn () => $lifecycle->resume($c)) : null,
+            'cancel' => $c->isActive() ? tap(__('Campaign cancelled. Messages already sent are not affected.'), fn () => $lifecycle->cancel($c)) : null,
+            'retry' => ($n = $lifecycle->retryFailed($c)) > 0 ? __('Retrying :count failed messages.', ['count' => $n]) : __('Nothing to retry.'),
+            default => abort(404),
+        };
+
+        if ($msg === null) {
+            return back()->withErrors(['campaign' => __('This campaign cannot be :action now.', ['action' => $action])]);
+        }
+
+        Audit::log('campaign.'.$action, $c);
+
+        return back()->with('success', $msg);
+    }
+
+    public function export(CurrentWorkspace $current, int $campaign): StreamedResponse
+    {
+        $this->authorize('update', $current->get());
+        $c = Campaign::findOrFail($campaign);
+        Audit::log('campaign.exported', $c);
+
+        return response()->streamDownload(function () use ($c) {
+            $out = fopen('php://output', 'w');
+            fwrite($out, "\xEF\xBB\xBF");
+            fputcsv($out, ['phone', 'name', 'variant', 'status', 'error', 'number', 'sent_at', 'delivered_at', 'read_at', 'replied_at'], escape: '');
+            $safe = fn ($v) => is_string($v) && preg_match('/^[=+\-@\t\r]/', $v) ? "'".$v : $v;
+            CampaignRecipient::where('campaign_id', $c->id)->with(['contact:id,name', 'number:id,name,phone'])->chunkById(1000, function ($rows) use ($out, $safe) {
+                foreach ($rows as $r) {
+                    fputcsv($out, array_map($safe, ['+'.$r->phone, $r->contact?->name, $r->variant, $r->status, $r->error, $r->number?->name ?: $r->number?->phone,
+                        $r->sent_at?->toDateTimeString(), $r->delivered_at?->toDateTimeString(), $r->read_at?->toDateTimeString(), $r->replied_at?->toDateTimeString()]), escape: '');
+                }
+            });
+            fclose($out);
+        }, 'campaign-'.$c->id.'-report.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    public function destroy(CurrentWorkspace $current, int $campaign): RedirectResponse
+    {
+        $this->authorize('update', $current->get());
+        $c = Campaign::findOrFail($campaign);
+
+        if ($c->isActive()) {
+            return back()->withErrors(['campaign' => __('Cancel the campaign before deleting it.')]);
+        }
+
+        $c->delete();
+        Audit::log('campaign.deleted', $c, ['name' => $c->name]);
+
+        return redirect()->route('campaigns.index')->with('success', __('Campaign deleted.'));
+    }
+
+    /** @return array<string, mixed> */
+    private function audienceSpec(array $a): array
+    {
+        $type = in_array($a['type'] ?? null, ['all', 'segment', 'tags', 'paste'], true) ? $a['type'] : 'all';
+
+        return match ($type) {
+            'segment' => ['type' => 'segment', 'segment_id' => (int) ($a['segment_id'] ?? 0) ?: throw ValidationException::withMessages(['audience' => __('Choose a segment.')])],
+            'tags' => ['type' => 'tags', 'filters' => ['tags' => array_values(array_filter(array_map('intval', (array) ($a['tags'] ?? []))))] + (empty($a['tags']) ? throw ValidationException::withMessages(['audience' => __('Choose at least one tag.')]) : [])],
+            'paste' => ['type' => 'paste', 'phones' => [mb_substr((string) ($a['phones'] ?? ''), 0, 500000)]],
+            default => ['type' => 'all', 'all' => true],
+        };
+    }
+
+    /** @return array{used: int, max: int}|null */
+    private function monthlyLimit(CurrentWorkspace $current): ?array
+    {
+        $max = $current->get()->plan?->max_campaigns_month;
+
+        return $max === null ? null : ['used' => Campaign::where('kind', '!=', 'quick')->where('created_at', '>=', now()->startOfMonth())->count(), 'max' => $max];
+    }
+}

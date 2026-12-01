@@ -1,0 +1,270 @@
+<?php
+
+use App\Enums\WorkspaceRole;
+use App\Jobs\CampaignTick;
+use App\Models\AuditLog;
+use App\Models\Campaign;
+use App\Models\CampaignRecipient;
+use App\Models\Contact;
+use App\Models\Message;
+use App\Models\MessageTemplate;
+use App\Models\Plan;
+use App\Models\User;
+use App\Models\WaNumber;
+use App\Services\Campaigns\CampaignRunner;
+use App\Support\Engine\Signature;
+use App\Support\Tenancy\CurrentWorkspace;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Http;
+use Inertia\Testing\AssertableInertia as Assert;
+
+beforeEach(function () {
+    // Ticks are driven by hand in these tests (the sync queue would run them inline).
+    Bus::fake([CampaignTick::class]);
+    $this->owner = User::factory()->withWorkspace('Owner Co')->create();
+    $this->workspace = $this->owner->fresh()->currentWorkspace;
+    $this->agent = User::factory()->create();
+    $this->workspace->users()->attach($this->agent->id, ['role' => WorkspaceRole::Agent->value]);
+    $this->agent->switchWorkspace($this->workspace);
+    $this->sent = [];
+    $this->engineReply = null;
+    Http::fake(function (Request $r) {
+        if ($this->engineReply) {
+            return $this->engineReply;
+        }
+        if (str_ends_with(parse_url($r->url(), PHP_URL_PATH), '/messages')) {
+            $this->sent[] = $r->data();
+
+            return Http::response(['wa_message_id' => 'WA'.count($this->sent)], 202);
+        }
+
+        return Http::response([], 200);
+    });
+    $this->ws = fn (callable $fn) => app(CurrentWorkspace::class)->runAs($this->workspace, $fn);
+    $this->number = ($this->ws)(fn () => WaNumber::factory()->create(['workspace_id' => $this->workspace->id, 'status' => 'connected', 'name' => 'Sales']));
+    $this->tpl = ($this->ws)(fn () => MessageTemplate::create(['name' => 'Hi', 'type' => 'text', 'body' => 'Hi {{first_name|there}}']));
+    $this->contacts = ($this->ws)(fn () => collect([
+        Contact::create(['phone' => '919800000001', 'name' => 'Asha Rao']),
+        Contact::create(['phone' => '919800000002', 'name' => 'Bala K']),
+        Contact::create(['phone' => '919800000003', 'name' => 'Opted Out', 'opted_out_at' => now()]),
+    ]));
+});
+
+function tickCampaign($test, ?Campaign $c = null): ?int
+{
+    $c ??= Campaign::withoutGlobalScopes()->latest('id')->first();
+
+    return app(CurrentWorkspace::class)->runAs($test->workspace, fn () => app(CampaignRunner::class)->tick($c->fresh()));
+}
+
+function launch($test, array $over = [])
+{
+    return $test->actingAs($test->owner)->post('/campaigns', array_replace_recursive([
+        'name' => 'Diwali blast',
+        'kind' => 'bulk',
+        'audience' => ['type' => 'all'],
+        'template_id' => $test->tpl->id,
+        'number_ids' => [$test->number->id],
+        'settings' => ['min_delay' => 3, 'max_delay' => 3, 'batch_size' => 0],
+    ], $over));
+}
+
+test('quick send: opt-outs skipped, personalised, paced, recorded', function () {
+    $this->actingAs($this->agent)->post('/quick-send', [
+        'number_id' => $this->number->id,
+        'contact_ids' => $this->contacts->pluck('id')->all(),
+        'phones' => "98000 00009\nnot-a-number",
+        'template_id' => $this->tpl->id,
+    ])->assertRedirect();
+
+    $c = Campaign::withoutGlobalScopes()->first();
+    expect($c)->kind->toBe('quick')->status->toBe('running')->total->toBe(4)->skipped->toBe(1);
+    expect(CampaignRecipient::withoutGlobalScopes()->where('status', 'skipped')->value('error'))->toBe('opted_out');
+
+    $wait = tickCampaign($this);
+    expect($this->sent)->toHaveCount(1)->and($this->sent[0])->toMatchArray(['to' => '919800000001', 'type' => 'text', 'text' => 'Hi Asha']);
+    expect($wait)->toBeGreaterThanOrEqual(5);
+
+    // The number is still in its random gap: nothing more is sent.
+    tickCampaign($this);
+    expect($this->sent)->toHaveCount(1);
+
+    $this->travel(20)->seconds();
+    tickCampaign($this);
+    $this->travel(20)->seconds();
+    tickCampaign($this);
+    $this->travel(20)->seconds();
+    expect(tickCampaign($this))->toBeNull();
+
+    expect(collect($this->sent)->pluck('to')->all())->toBe(['919800000001', '919800000002', '919800000009'])
+        ->and(collect($this->sent)->pluck('text')->last())->toBe('Hi there');
+    $c->refresh();
+    expect($c)->status->toBe('completed')->sent->toBe(3)->skipped->toBe(1);
+    expect(Message::withoutGlobalScopes()->where('campaign_id', $c->id)->where('source', 'quick_send')->count())->toBe(3);
+    expect(AuditLog::where('action', 'quick_send.created')->exists())->toBeTrue();
+});
+
+test('agents cannot launch campaigns; managers can; plan campaign limit applies', function () {
+    $this->actingAs($this->agent)->get('/campaigns/create')->assertForbidden();
+    $this->actingAs($this->agent)->post('/campaigns', [])->assertForbidden();
+
+    launch($this)->assertRedirect();
+    expect(Campaign::withoutGlobalScopes()->first())->status->toBe('running')->total->toBe(3)->skipped->toBe(1);
+
+    $plan = Plan::create(['name' => 'Tiny', 'price' => 0, 'max_campaigns_month' => 1, 'is_active' => true]);
+    $this->workspace->forceFill(['plan_id' => $plan->id])->save();
+    launch($this)->assertSessionHasErrors('name');
+});
+
+test('an opt-out after launch is honoured at send time', function () {
+    launch($this);
+    $this->contacts[0]->forceFill(['opted_out_at' => now()])->save();
+
+    tickCampaign($this);
+    expect($this->sent)->toHaveCount(1)->and($this->sent[0]['to'])->toBe('919800000002');
+    expect(CampaignRecipient::withoutGlobalScopes()->where('phone', '919800000001')->value('status'))->toBe('skipped');
+});
+
+test('hourly cap, send window and plan message limit hold sending back', function () {
+    $this->number->forceFill(['hourly_cap' => 1])->save();
+    launch($this);
+    tickCampaign($this);
+    $this->travel(10)->seconds();
+    expect(tickCampaign($this))->toBe(300);
+    expect($this->sent)->toHaveCount(1);
+
+    // Window closed now -> waits, sends nothing.
+    $this->number->forceFill(['hourly_cap' => null])->save();
+    $c = Campaign::withoutGlobalScopes()->first();
+    $now = now('Asia/Kolkata');
+    $c->forceFill(['settings' => [...$c->settings, 'window_start' => $now->copy()->addHours(2)->format('H:00'), 'window_end' => $now->copy()->addHours(3)->format('H:00')]])->save();
+    expect(tickCampaign($this))->toBeGreaterThan(60);
+    expect($c->fresh()->status_reason)->toBe('outside_window');
+
+    // Monthly plan message limit pauses the campaign.
+    $c->forceFill(['settings' => [...$c->settings, 'window_start' => null, 'window_end' => null]])->save();
+    $plan = Plan::create(['name' => 'Tiny', 'price' => 0, 'max_messages_month' => 1, 'is_active' => true]);
+    $this->workspace->forceFill(['plan_id' => $plan->id])->save();
+    expect(tickCampaign($this))->toBeNull();
+    expect($c->fresh())->status->toBe('paused')->status_reason->toBe('plan_limit');
+});
+
+test('failover: only connected numbers send; no number means waiting', function () {
+    $second = ($this->ws)(fn () => WaNumber::factory()->create(['workspace_id' => $this->workspace->id, 'status' => 'disconnected']));
+    launch($this, ['number_ids' => [$this->number->id, $second->id]]);
+
+    tickCampaign($this);
+    expect(Message::withoutGlobalScopes()->pluck('wa_number_id')->unique()->all())->toBe([$this->number->id]);
+
+    $this->number->forceFill(['status' => 'disconnected'])->save();
+    expect(tickCampaign($this))->toBe(60);
+    expect(Campaign::withoutGlobalScopes()->first()->status_reason)->toBe('waiting_for_number');
+
+    // Engine says not connected mid-send -> recipient goes back to the queue.
+    $second->forceFill(['status' => 'connected'])->save();
+    $this->engineReply = Http::response(['error' => 'not_connected'], 409);
+    tickCampaign($this);
+    expect(CampaignRecipient::withoutGlobalScopes()->where('status', 'pending')->count())->toBe(1);
+});
+
+test('pause, resume, cancel and retry; stale tick jobs do nothing', function () {
+    launch($this);
+    $c = Campaign::withoutGlobalScopes()->first();
+    $oldToken = $c->tick_token;
+
+    $this->actingAs($this->owner)->post("/campaigns/{$c->id}/pause")->assertSessionHas('success');
+    expect($c->fresh())->status->toBe('paused')->tick_token->toBeNull();
+    (new CampaignTick($c->id, $oldToken))->handle(app(CampaignRunner::class), app(CurrentWorkspace::class));
+    expect($this->sent)->toBeEmpty();
+
+    $this->actingAs($this->agent)->post("/campaigns/{$c->id}/resume")->assertForbidden();
+    $this->actingAs($this->owner)->post("/campaigns/{$c->id}/resume");
+    expect($c->fresh()->status)->toBe('running');
+    Bus::assertDispatched(CampaignTick::class, fn ($job) => $job->token === $c->fresh()->tick_token);
+    tickCampaign($this);
+    expect($this->sent)->toHaveCount(1);
+
+    $this->engineReply = Http::response(['error' => 'media_fetch_failed_404'], 422);
+    $this->travel(10)->seconds();
+    tickCampaign($this);
+    expect($c->fresh()->failed)->toBe(1);
+
+    $this->engineReply = null;
+    $this->actingAs($this->owner)->post("/campaigns/{$c->id}/retry")->assertSessionHas('success');
+    expect($c->fresh()->failed)->toBe(0);
+
+    $this->actingAs($this->owner)->post("/campaigns/{$c->id}/cancel");
+    expect($c->fresh()->status)->toBe('cancelled');
+    expect(CampaignRecipient::withoutGlobalScopes()->whereIn('status', ['pending', 'sending'])->count())->toBe(0);
+});
+
+test('receipts and replies roll up; drips step on and stop on reply', function () {
+    $followUp = ($this->ws)(fn () => MessageTemplate::create(['name' => 'Follow up', 'type' => 'text', 'body' => 'Still interested?']));
+    launch($this, ['kind' => 'drip', 'steps' => [['template_id' => $followUp->id, 'delay_minutes' => 60]]]);
+    $c = Campaign::withoutGlobalScopes()->first();
+    expect($c->total)->toBe(5); // 2 recipients x 2 steps + 1 skipped
+
+    tickCampaign($this);
+    $r = CampaignRecipient::withoutGlobalScopes()->where('phone', '919800000001')->first();
+    expect($r)->status->toBe('waiting')->step->toBe(1);
+
+    $event = function (string $event, array $data) {
+        $body = json_encode(['event' => $event, 'number_id' => $this->number->id, 'data' => $data]);
+        $h = Signature::headers('test-engine-secret', 'POST', '/internal/engine/events', $body);
+        $this->call('POST', '/internal/engine/events', [], [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_X_ENGINE_TIMESTAMP' => $h['X-Engine-Timestamp'], 'HTTP_X_ENGINE_SIGNATURE' => $h['X-Engine-Signature']], $body)->assertOk();
+    };
+    $event('message.status', ['wa_message_id' => 'WA1', 'status' => 'read']);
+    expect($c->fresh())->delivered->toBe(1)->read->toBe(1);
+
+    $event('message.incoming', ['wa_message_id' => 'IN1', 'from' => '919800000001', 'body' => 'Yes please', 'type' => 'text']);
+    expect($r->fresh())->status->toBe('replied')->replied_at->not->toBeNull();
+    expect($c->fresh())->replied->toBe(1)->total->toBe(4);
+
+    // Bala's follow-up goes out after the delay; Asha's does not (she replied).
+    $this->travel(10)->seconds();
+    tickCampaign($this);
+    $this->travel(61)->minutes();
+    tickCampaign($this);
+    $this->travel(30)->seconds();
+    tickCampaign($this);
+    expect(collect($this->sent)->where('to', '919800000001'))->toHaveCount(1)
+        ->and(collect($this->sent)->where('to', '919800000002')->pluck('text')->all())->toBe(['Hi Bala', 'Still interested?']);
+});
+
+test('A/B variants split the audience and report per variant', function () {
+    $b = ($this->ws)(fn () => MessageTemplate::create(['name' => 'B', 'type' => 'text', 'body' => 'Hello B']));
+    launch($this, ['variant_template_id' => $b->id, 'variant_split' => 50]);
+    $variants = CampaignRecipient::withoutGlobalScopes()->where('status', 'pending')->pluck('variant', 'phone');
+    expect($variants->unique()->diff(['A', 'B']))->toBeEmpty();
+
+    tickCampaign($this);
+    $first = CampaignRecipient::withoutGlobalScopes()->where('status', 'sent')->first();
+    expect($this->sent[0]['text'])->toBe($first->variant === 'B' ? 'Hello B' : 'Hi Asha');
+
+    $c = Campaign::withoutGlobalScopes()->first();
+    $this->actingAs($this->agent)->get("/campaigns/{$c->id}")->assertInertia(fn (Assert $p) => $p->component('campaigns/show')->has('perVariant')->has('perNumber', 1));
+});
+
+test('campaigns are isolated and exportable; the watchdog re-arms stalled runs', function () {
+    launch($this);
+    $c = Campaign::withoutGlobalScopes()->first();
+    $other = User::factory()->withWorkspace('Other')->create();
+    $this->actingAs($other)->get("/campaigns/{$c->id}")->assertNotFound();
+    $this->actingAs($other)->post("/campaigns/{$c->id}/pause")->assertNotFound();
+
+    $csv = $this->actingAs($this->owner)->get("/campaigns/{$c->id}/export")->assertOk()->streamedContent();
+    expect($csv)->toContain('+919800000003')->toContain('opted_out');
+    $this->actingAs($this->agent)->get("/campaigns/{$c->id}/export")->assertForbidden();
+
+    $c->forceFill(['last_tick_at' => now()->subMinutes(10)])->save();
+    $token = $c->tick_token;
+    $this->artisan('campaigns:watchdog')->assertSuccessful();
+    expect($c->fresh()->tick_token)->not->toBe($token);
+
+    foreach (['/campaigns', '/campaigns/'.$c->id, '/quick-send'] as $url) {
+        $this->actingAs($this->agent)->get($url)->assertOk();
+    }
+    $this->actingAs($this->owner)->get('/campaigns/create')->assertOk();
+    $this->actingAs($this->owner)->postJson('/campaigns/estimate', ['type' => 'all'])->assertJson(['total' => 2, 'opted_out' => 1]);
+});

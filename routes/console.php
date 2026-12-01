@@ -9,3 +9,4 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Schedule::command('numbers:expire-linking')->everyMinute()->withoutOverlapping();
+Schedule::command('campaigns:watchdog')->everyMinute()->withoutOverlapping();

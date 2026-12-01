@@ -3,6 +3,8 @@
 namespace App\Console\Commands;
 
 use App\Models\Announcement;
+use App\Models\Campaign;
+use App\Models\CampaignRecipient;
 use App\Models\Contact;
 use App\Models\ContactNote;
 use App\Models\ContactTask;
@@ -210,6 +212,26 @@ class DevSeed extends Command
             MessageTemplate::create(['name' => 'Order confirmation', 'type' => 'text', 'body' => "Thanks {{first_name|there}}! Your order is confirmed ✅\nWe will deliver after 6 pm.", 'created_by' => $owner->id]);
             MessageTemplate::create(['name' => 'Sweet of the week poll', 'type' => 'poll', 'payload' => ['question' => 'Which sweet should we make for Diwali?', 'options' => ['Kaju katli', 'Motichoor laddoo', 'Rasgulla', 'Soan papdi'], 'selectable' => 1], 'created_by' => $owner->id]);
             MessageTemplate::create(['name' => 'Shop location', 'type' => 'location', 'payload' => ['lat' => 19.1197, 'lng' => 72.8468, 'name' => 'Patel Sweets, Andheri', 'address' => 'SV Road, Andheri West, Mumbai'], 'created_by' => $owner->id]);
+
+            // A finished-looking demo campaign (rows only; nothing is sent in dev).
+            $offer = MessageTemplate::where('name', 'Diwali hamper offer')->first();
+            $confirm = MessageTemplate::where('name', 'Order confirmation')->first();
+            $camp = Campaign::create(['name' => 'Diwali hampers 2026', 'kind' => 'bulk', 'status' => 'running', 'template_id' => $offer->id,
+                'variants' => [['key' => 'A', 'template_id' => $offer->id, 'weight' => 50], ['key' => 'B', 'template_id' => $confirm->id, 'weight' => 50]],
+                'number_ids' => $number ? [$number->id] : [], 'settings' => ['min_delay' => 12, 'max_delay' => 30, 'batch_size' => 50, 'batch_pause' => 5, 'window_start' => '09:00', 'window_end' => '20:00', 'timezone' => 'Asia/Kolkata'],
+                'audience' => ['type' => 'all', 'all' => true], 'started_at' => now()->subHours(3), 'created_by' => $owner->id]);
+            $statuses = ['read', 'read', 'replied', 'delivered', 'sent', 'read', 'failed', 'pending', 'pending', 'read'];
+            foreach (Contact::orderBy('id')->get() as $i => $ct) {
+                $st = $ct->opted_out_at ? 'skipped' : $statuses[$i % 10];
+                $sentAt = in_array($st, ['pending', 'skipped', 'failed'], true) ? null : now()->subMinutes(180 - $i * 2);
+                CampaignRecipient::create(['campaign_id' => $camp->id, 'contact_id' => $ct->id, 'phone' => $ct->phone, 'variant' => $i % 2 ? 'B' : 'A', 'wa_number_id' => $sentAt ? $number?->id : null,
+                    'status' => $st, 'error' => $st === 'skipped' ? 'opted_out' : ($st === 'failed' ? 'invalid_message' : null), 'sent_at' => $sentAt,
+                    'delivered_at' => in_array($st, ['delivered', 'read', 'replied'], true) ? $sentAt : null, 'read_at' => in_array($st, ['read', 'replied'], true) ? $sentAt : null, 'replied_at' => $st === 'replied' ? $sentAt : null]);
+            }
+            $r = CampaignRecipient::where('campaign_id', $camp->id);
+            $camp->forceFill(['total' => (clone $r)->count(), 'sent' => (clone $r)->whereNotNull('sent_at')->count(), 'delivered' => (clone $r)->whereNotNull('delivered_at')->count(),
+                'read' => (clone $r)->whereNotNull('read_at')->count(), 'replied' => (clone $r)->whereNotNull('replied_at')->count(), 'failed' => (clone $r)->where('status', 'failed')->count(),
+                'skipped' => (clone $r)->where('status', 'skipped')->count(), 'last_tick_at' => now(), 'tick_token' => null])->save();
 
             Segment::create(['name' => 'Mumbai VIPs', 'type' => 'dynamic', 'filters' => ['tags' => [$tags[0]->id]]]);
             $list = Segment::create(['name' => 'Diwali hamper list', 'type' => 'static']);

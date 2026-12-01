@@ -19,7 +19,7 @@ class Message extends Model
     use BelongsToWorkspace;
 
     protected $fillable = [
-        'workspace_id', 'wa_number_id', 'contact_id', 'direction', 'type', 'body', 'media_id',
+        'workspace_id', 'wa_number_id', 'contact_id', 'campaign_id', 'direction', 'type', 'body', 'media_id',
         'wa_message_id', 'remote_phone', 'remote_name', 'status', 'source', 'sent_at', 'delivered_at', 'read_at',
     ];
 

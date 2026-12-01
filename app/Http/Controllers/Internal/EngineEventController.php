@@ -5,10 +5,13 @@ namespace App\Http\Controllers\Internal;
 use App\Enums\WorkspaceRole;
 use App\Events\NumberUpdated;
 use App\Http\Controllers\Controller;
+use App\Models\Campaign;
+use App\Models\CampaignRecipient;
 use App\Models\Contact;
 use App\Models\Message;
 use App\Models\WaNumber;
 use App\Notifications\NumberDisconnectedNotification;
+use App\Services\Campaigns\CampaignRunner;
 use App\Support\Audit;
 use App\Support\Settings\Settings;
 use App\Support\Tenancy\CurrentWorkspace;
@@ -17,6 +20,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
@@ -190,6 +194,10 @@ class EngineEventController extends Controller
             ],
         );
 
+        if ($phone && $message->wasRecentlyCreated) {
+            $this->campaignReply($phone);
+        }
+
         if ($contact) {
             $message->contact_id ??= $contact->id;
             $message->save();
@@ -237,10 +245,59 @@ class EngineEventController extends Controller
             return;
         }
 
+        $wasDelivered = $message->delivered_at !== null;
+        $wasRead = $message->read_at !== null;
         $message->forceFill([
             'status' => $status,
             'delivered_at' => in_array($status, ['delivered', 'read'], true) ? ($message->delivered_at ?? now()) : $message->delivered_at,
             'read_at' => $status === 'read' ? now() : $message->read_at,
         ])->save();
+
+        if ($message->campaign_id) {
+            $this->campaignReceipt($message, $status, ! $wasDelivered && $message->delivered_at !== null, ! $wasRead && $message->read_at !== null);
+        }
+    }
+
+    /** Roll delivery/read receipts up to the campaign recipient and counters. */
+    private function campaignReceipt(Message $message, string $status, bool $newlyDelivered, bool $newlyRead): void
+    {
+        $r = CampaignRecipient::where('message_id', $message->id)->first();
+
+        if (! $r) {
+            return;
+        }
+
+        $r->forceFill([
+            'delivered_at' => $r->delivered_at ?? $message->delivered_at,
+            'read_at' => $r->read_at ?? $message->read_at,
+            'status' => in_array($r->status, ['sent', 'delivered'], true) && in_array($status, ['delivered', 'read'], true) ? $status : $r->status,
+        ])->save();
+
+        $inc = array_filter(['delivered' => $newlyDelivered, 'read' => $newlyRead]);
+        if ($inc) {
+            Campaign::whereKey($message->campaign_id)->update(array_map(fn ($k) => DB::raw("`{$k}` + 1"), array_combine(array_keys($inc), array_keys($inc))));
+            app(CampaignRunner::class)->broadcast(Campaign::find($message->campaign_id));
+        }
+    }
+
+    /** A reply marks the most recent campaign message to this phone (last 7 days) as replied; drips stop. */
+    private function campaignReply(string $phone): void
+    {
+        $r = CampaignRecipient::where('phone', $phone)->whereNull('replied_at')->whereNotNull('sent_at')
+            ->where('sent_at', '>=', now()->subDays(7))->latest('sent_at')->first();
+
+        if (! $r) {
+            return;
+        }
+
+        $campaign = Campaign::find($r->campaign_id);
+        $stop = $r->status === 'waiting' && $campaign && $campaign->setting('stop_on_reply');
+        $r->forceFill(['replied_at' => now(), 'status' => $stop || $r->status !== 'waiting' ? 'replied' : 'waiting'])->save();
+
+        if ($campaign) {
+            $dropped = $stop ? max(0, 1 + $campaign->steps()->count() - $r->step) : 0;
+            Campaign::whereKey($campaign->id)->update(['replied' => DB::raw('replied + 1'), 'total' => DB::raw('total - '.$dropped)]);
+            app(CampaignRunner::class)->broadcast($campaign);
+        }
     }
 }

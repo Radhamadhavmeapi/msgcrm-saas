@@ -10,8 +10,8 @@ Legend: ✅ done & deployed · 🟡 partial · ⏳ next · ⬜ not started
 | 2 | Master admin panel (M2.5) | ✅ | Deployed bd9d11f; test number reconnected in 2 s; skbmeme009 verified |
 | 3 | Contacts CRM | ✅ | List (filters, server sort, bulk tag/stage/owner/list/opt-out/delete, "all matching"), profile (messages across numbers, notes, tasks, activity, consent), pipeline Kanban, CSV/XLSX import wizard (mapping, preview, E.164, dedupe modes, background job, error report), filtered export, custom fields, tags, stages, static + dynamic segments, merge duplicates, WhatsApp checker (queued, batched, engine /check), STOP keyword opt-out on incoming. "Campaigns received" counts campaign-sourced messages until §6 lands. |
 | 4 | Templates & media | ✅ | Builder for text, image, video, audio, document, location, contact card, poll; {{variables}} with fallbacks + custom fields, spintax, emoji picker, formatting, live WhatsApp preview; media library with folders, per-kind WhatsApp limits, plan storage (plans.max_storage_mb), thumbnails, private files + signed engine URLs; engine sends all types (media fetched only from the app origin, size-capped). |
-| 5 | Quick Send | ⬜ | |
-| 6 | Campaigns | ⬜ | |
+| 5 | Quick Send | ✅ | One number, contacts search + pasted numbers + segment (≤500), template or free text + attachment, live preview, send now or schedule (workspace time zone); runs through the campaign pipeline (5–15 s gaps, opt-out checks). |
+| 6 | Campaigns | ✅ | 6-step wizard (audience estimate, template + A/B split or drip follow-ups with stop-on-reply, multi-number rotation, min/max random gap, per-number hourly/daily caps, batch pauses, schedule + time zone + send window, review). Tick-based runner (token-guarded, watchdog), failover to connected numbers, plan message/campaign limits, live progress (Reverb + polling), pause/resume/cancel/retry failed, per-number and per-variant reports, recipients table, CSV export, duplicate. |
 | 7 | Live Chat | ⬜ | |
 | 8 | Automation | ⬜ | |
 | 9 | Chatbot & Flow Builder | ⬜ | |

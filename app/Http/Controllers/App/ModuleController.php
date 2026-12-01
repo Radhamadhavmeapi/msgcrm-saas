@@ -13,18 +13,6 @@ class ModuleController extends Controller
 {
     /** @var array<string, array{title: string, description: string, milestone: string, illustration: string, features: list<string>}> */
     public const MODULES = [
-        'campaigns' => [
-            'title' => 'Campaigns',
-            'description' => 'Send templates to an audience across several numbers with random delays, live progress and reports.',
-            'milestone' => 'M5',
-            'illustration' => 'campaigns',
-            'features' => [
-                'Send to an audience from several numbers at once',
-                'Random delays and per-number caps to protect your numbers',
-                'Live progress, pause, resume and retry failed',
-                'Delivery and read reports with CSV export',
-            ],
-        ],
         'live-chat' => [
             'title' => 'Live Chat',
             'description' => 'A shared inbox for your team: assign chats, add notes and labels, and reply with quick replies.',
