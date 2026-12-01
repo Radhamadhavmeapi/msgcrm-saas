@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Models\Workspace;
 use App\Models\WorkspaceInvitation;
 use App\Support\Branding\Brand;
+use App\Support\Settings\Settings;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
@@ -41,7 +42,11 @@ class CreateNewUser implements CreatesNewUsers
                 'password' => $input['password'],
                 'locale' => app()->getLocale(),
             ]);
-            $user->forceFill(['reseller_id' => $reseller?->id])->save();
+            $user->forceFill([
+                'reseller_id' => $reseller?->id,
+                // Verification can be switched off in Admin -> Settings -> Registration.
+                'email_verified_at' => Settings::get('registration.require_verification') ? null : now(),
+            ])->save();
 
             $invited = WorkspaceInvitation::withoutGlobalScope(WorkspaceScope::class)
                 ->where('email', $user->email)
@@ -56,7 +61,13 @@ class CreateNewUser implements CreatesNewUsers
             }
 
             if (! $invited) {
-                $user->switchWorkspace(Workspace::createFor($user, __(":name's workspace", ['name' => $user->name])));
+                $workspace = Workspace::createFor($user, __(":name's workspace", ['name' => $user->name]));
+                $trial = (int) Settings::get('registration.trial_days');
+                $workspace->forceFill([
+                    'plan_id' => $reseller ? null : Settings::get('registration.default_plan_id'),
+                    'plan_expires_at' => $trial > 0 ? now()->addDays($trial) : null,
+                ])->save();
+                $user->switchWorkspace($workspace);
             }
 
             return $user;

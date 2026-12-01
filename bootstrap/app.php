@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\AdminSecurity;
 use App\Http\Middleware\EnsureNotImpersonating;
 use App\Http\Middleware\EnsureReseller;
 use App\Http\Middleware\EnsureSuperAdmin;
@@ -7,6 +8,8 @@ use App\Http\Middleware\EnsureWorkspace;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\LogoutSuspendedUsers;
+use App\Http\Middleware\MaintenanceMode;
+use App\Http\Middleware\RegistrationGate;
 use App\Http\Middleware\ResolveBrand;
 use App\Http\Middleware\ResolveWorkspace;
 use App\Http\Middleware\SetLocale;
@@ -35,6 +38,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'reseller' => EnsureReseller::class,
             'super-admin' => EnsureSuperAdmin::class,
             'not-impersonating' => EnsureNotImpersonating::class,
+            'admin-security' => AdminSecurity::class,
         ]);
 
         // Brand first: unknown hosts are rejected before sessions or auth run.
@@ -47,6 +51,8 @@ return Application::configure(basePath: dirname(__DIR__))
             LogoutSuspendedUsers::class,
             SetLocale::class,
             ResolveWorkspace::class,
+            RegistrationGate::class,
+            MaintenanceMode::class,
             HandleAppearance::class,
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,

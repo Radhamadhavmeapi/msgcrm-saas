@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use App\Enums\WorkspaceRole;
+use App\Support\Settings\MailTemplates;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
@@ -26,15 +27,13 @@ class WorkspaceInvitationNotification extends Notification
 
     public function toMail(object $notifiable): MailMessage
     {
-        return (new MailMessage)
-            ->subject(__('You are invited to :workspace', ['workspace' => $this->workspaceName]))
-            ->line(__(':inviter invited you to join :workspace as :role.', [
-                'inviter' => $this->inviterName,
-                'workspace' => $this->workspaceName,
-                'role' => __('role.'.$this->role->value),
-            ]))
-            ->action(__('Accept invitation'), $this->url)
-            ->line(__('This invitation expires in :days days.', ['days' => config('msgsaas.invitation_ttl_days')]));
+        return MailTemplates::message('invite', [
+            'inviter' => $this->inviterName,
+            'workspace' => $this->workspaceName,
+            'role' => __('role.'.$this->role->value),
+            'action_url' => $this->url,
+            'expires_days' => config('msgsaas.invitation_ttl_days'),
+        ]);
     }
 
     /**

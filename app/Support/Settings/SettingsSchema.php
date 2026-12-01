@@ -1,0 +1,121 @@
+<?php
+
+namespace App\Support\Settings;
+
+/**
+ * Every platform setting: type, default (the .env / config fallback) and whether it is secret.
+ * Types: string, text, int, bool, secret, path (uploaded file on the branding disk), csv.
+ */
+class SettingsSchema
+{
+    /**
+     * @return array<string, array{type: string, default: mixed, tab: string}>
+     */
+    public static function fields(): array
+    {
+        $f = fn (string $tab, string $type, mixed $default = null) => ['tab' => $tab, 'type' => $type, 'default' => $default];
+
+        return [
+            // General
+            'general.platform_name' => $f('general', 'string', config('app.name')),
+            'general.logo_light' => $f('general', 'path'),
+            'general.logo_dark' => $f('general', 'path'),
+            'general.favicon' => $f('general', 'path'),
+            'general.support_email' => $f('general', 'string', config('msgsaas.brand.support_email')),
+            'general.support_phone' => $f('general', 'string', config('msgsaas.brand.support_phone')),
+            'general.support_whatsapp' => $f('general', 'string'),
+            'general.timezone' => $f('general', 'string', 'Asia/Kolkata'),
+            'general.default_locale' => $f('general', 'string', 'en'),
+            'general.footer_text' => $f('general', 'text'),
+            'general.terms_url' => $f('general', 'string'),
+            'general.privacy_url' => $f('general', 'string'),
+
+            // Email (SMTP). Empty host = fall back to .env MAIL_*.
+            'mail.host' => $f('email', 'string', env('MAIL_MAILER') === 'smtp' ? env('MAIL_HOST') : null),
+            'mail.port' => $f('email', 'int', (int) env('MAIL_PORT', 587)),
+            'mail.encryption' => $f('email', 'string', 'tls'), // none | ssl | tls
+            'mail.username' => $f('email', 'string', env('MAIL_USERNAME')),
+            'mail.password' => $f('email', 'secret', env('MAIL_PASSWORD')),
+            'mail.from_address' => $f('email', 'string', env('MAIL_FROM_ADDRESS', 'no-reply@msgcrm.in')),
+            'mail.from_name' => $f('email', 'string', env('MAIL_FROM_NAME', config('app.name'))),
+            'mail.reply_to' => $f('email', 'string'),
+
+            // Registration
+            'registration.enabled' => $f('registration', 'bool', true),
+            'registration.require_verification' => $f('registration', 'bool', true),
+            'registration.default_plan_id' => $f('registration', 'int'),
+            'registration.trial_days' => $f('registration', 'int', 0),
+
+            // WhatsApp defaults
+            'whatsapp.default_hourly_cap' => $f('whatsapp', 'int'),
+            'whatsapp.default_daily_cap' => $f('whatsapp', 'int'),
+            'whatsapp.default_max_numbers' => $f('whatsapp', 'int', (int) config('msgsaas.default_plan.max_numbers', 2)),
+            'whatsapp.default_max_messages' => $f('whatsapp', 'int', (int) config('msgsaas.default_plan.max_messages_month', 1000)),
+            'whatsapp.qr_expiry_seconds' => $f('whatsapp', 'int', 120),
+            'whatsapp.reconnect_attempts' => $f('whatsapp', 'int', 8),
+            'whatsapp.opt_out_keywords' => $f('whatsapp', 'csv', 'STOP,UNSUBSCRIBE'),
+
+            // Payments (stored now, used by checkout in M7)
+            'payments.razorpay.enabled' => $f('payments', 'bool', false),
+            'payments.razorpay.key_id' => $f('payments', 'string'),
+            'payments.razorpay.key_secret' => $f('payments', 'secret'),
+            'payments.razorpay.webhook_secret' => $f('payments', 'secret'),
+            'payments.upi.enabled' => $f('payments', 'bool', false),
+            'payments.upi.vpa' => $f('payments', 'string'),
+            'payments.upi.payee_name' => $f('payments', 'string'),
+            'payments.bank.enabled' => $f('payments', 'bool', false),
+            'payments.bank.account_name' => $f('payments', 'string'),
+            'payments.bank.account_number' => $f('payments', 'secret'),
+            'payments.bank.ifsc' => $f('payments', 'string'),
+            'payments.bank.bank_name' => $f('payments', 'string'),
+            'payments.bank.branch' => $f('payments', 'string'),
+            'payments.manual.enabled' => $f('payments', 'bool', true),
+            'payments.manual.instructions' => $f('payments', 'text'),
+
+            // AI provider (optional; AI features are plan-gated)
+            'ai.provider' => $f('ai', 'string', ''), // '' | openai | anthropic
+            'ai.api_key' => $f('ai', 'secret'),
+            'ai.model' => $f('ai', 'string'),
+
+            // Storage for media/branding: local disk or S3-compatible (S3, Cloudflare R2)
+            'storage.driver' => $f('storage', 'string', 'local'), // local | s3
+            'storage.s3_key' => $f('storage', 'string'),
+            'storage.s3_secret' => $f('storage', 'secret'),
+            'storage.s3_region' => $f('storage', 'string', 'auto'),
+            'storage.s3_bucket' => $f('storage', 'string'),
+            'storage.s3_endpoint' => $f('storage', 'string'),
+            'storage.s3_url' => $f('storage', 'string'),
+
+            // Security
+            'security.force_admin_2fa' => $f('security', 'bool', false),
+            'security.session_lifetime' => $f('security', 'int', (int) env('SESSION_LIFETIME', 120)),
+            'security.login_attempts_per_email' => $f('security', 'int', 5),
+            'security.login_attempts_per_ip' => $f('security', 'int', 20),
+            'security.admin_ip_allowlist' => $f('security', 'text', ''),
+
+            // Maintenance
+            'maintenance.enabled' => $f('maintenance', 'bool', false),
+            'maintenance.message' => $f('maintenance', 'text'),
+
+            // Email templates (subject/body/action per template)
+            ...collect(MailTemplates::TEMPLATES)->flatMap(fn ($t, $name) => [
+                "templates.{$name}.subject" => $f('templates', 'string', $t['subject']),
+                "templates.{$name}.body" => $f('templates', 'text', $t['body']),
+                "templates.{$name}.action" => $f('templates', 'string', $t['action'] ?? null),
+            ])->all(),
+        ];
+    }
+
+    /**
+     * @return list<string>
+     */
+    public static function keysForTab(string $tab): array
+    {
+        return array_keys(array_filter(self::fields(), fn ($f) => $f['tab'] === $tab));
+    }
+
+    public static function isSecret(string $key): bool
+    {
+        return (self::fields()[$key]['type'] ?? null) === 'secret';
+    }
+}

@@ -6,6 +6,7 @@ use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
 use App\Models\User;
 use App\Support\Branding\Brand;
+use App\Support\Settings\Settings;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -116,9 +117,10 @@ class FortifyServiceProvider extends ServiceProvider
         RateLimiter::for('login', function (Request $request) {
             $throttleKey = Str::transliterate(Str::lower($request->input(Fortify::username())).'|'.$request->ip());
 
+            // Limits are set in Admin -> Settings -> Security.
             return [
-                Limit::perMinute(5)->by($throttleKey),
-                Limit::perMinute(20)->by('login-ip|'.$request->ip()),
+                Limit::perMinute(max(1, (int) Settings::get('security.login_attempts_per_email')))->by($throttleKey),
+                Limit::perMinute(max(1, (int) Settings::get('security.login_attempts_per_ip')))->by('login-ip|'.$request->ip()),
             ];
         });
 

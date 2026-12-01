@@ -2,9 +2,11 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Announcement;
 use App\Models\User;
 use App\Support\Audit;
 use App\Support\Branding\Brand;
+use App\Support\Settings\Settings;
 use App\Support\Tenancy\CurrentWorkspace;
 use App\Support\Translations;
 use App\Support\Usage;
@@ -52,12 +54,34 @@ class HandleInertiaRequests extends Middleware
             'impersonating' => fn () => $request->hasSession() && $request->session()->has(Audit::IMPERSONATOR_SESSION_KEY)
                 ? ['name' => User::find($request->session()->get(Audit::IMPERSONATOR_SESSION_KEY))?->name ?? '']
                 : null,
+            // One-time values (never stored): generated passwords and test-email results.
+            'once' => fn () => array_filter([
+                'generatedPassword' => $request->hasSession() ? $request->session()->get('generatedPassword') : null,
+                'mailTest' => $request->hasSession() ? $request->session()->get('mailTest') : null,
+            ]),
+            'announcements' => fn () => $user ? $this->announcements() : [],
+            'registrationOpen' => fn () => (bool) Settings::get('registration.enabled'),
             'locale' => $locale,
             'locales' => config('msgsaas.locales'),
             'translations' => fn () => Translations::for($locale),
             'notificationsUnread' => fn () => $user ? $user->unreadNotifications()->count() : 0,
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
+    }
+
+    /**
+     * Live banner announcements for the current workspace's plan.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function announcements(): array
+    {
+        $workspace = app(CurrentWorkspace::class)->get();
+
+        return Announcement::live()->where('show_banner', true)->latest()->limit(3)->get()
+            ->filter(fn (Announcement $a) => $a->targets($workspace))
+            ->map(fn (Announcement $a) => $a->only(['id', 'title', 'body', 'level']) + ['updated' => $a->updated_at->timestamp])
+            ->values()->all();
     }
 
     /**

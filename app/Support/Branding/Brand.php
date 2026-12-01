@@ -3,6 +3,7 @@
 namespace App\Support\Branding;
 
 use App\Models\Reseller;
+use App\Support\Settings\Settings;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -19,6 +20,10 @@ final class Brand
         public readonly ?string $supportPhone = null,
         public readonly ?string $footerText = null,
         public readonly ?Reseller $reseller = null,
+        public readonly ?string $logoDarkPath = null,
+        public readonly ?string $supportWhatsapp = null,
+        public readonly ?string $termsUrl = null,
+        public readonly ?string $privacyUrl = null,
     ) {}
 
     public static function platform(): self
@@ -26,11 +31,17 @@ final class Brand
         $b = config('msgsaas.brand');
 
         return new self(
-            appName: $b['app_name'],
+            appName: Settings::get('general.platform_name') ?: $b['app_name'],
+            logoPath: Settings::get('general.logo_light'),
+            faviconPath: Settings::get('general.favicon'),
             primaryColor: $b['primary_color'],
-            supportEmail: $b['support_email'],
-            supportPhone: $b['support_phone'],
-            footerText: $b['footer_text'],
+            supportEmail: Settings::get('general.support_email') ?: $b['support_email'],
+            supportPhone: Settings::get('general.support_phone') ?: $b['support_phone'],
+            footerText: Settings::get('general.footer_text') ?: $b['footer_text'],
+            logoDarkPath: Settings::get('general.logo_dark'),
+            supportWhatsapp: Settings::get('general.support_whatsapp'),
+            termsUrl: Settings::get('general.terms_url'),
+            privacyUrl: Settings::get('general.privacy_url'),
         );
     }
 
@@ -103,11 +114,15 @@ final class Brand
         return [
             'app_name' => $this->appName,
             'logo_url' => self::assetUrl($this->logoPath),
+            'logo_dark_url' => self::assetUrl($this->logoDarkPath ?? $this->logoPath),
             'favicon_url' => self::assetUrl($this->faviconPath),
             'primary_color' => $this->primaryColor,
             'support_email' => $this->supportEmail,
             'support_phone' => $this->supportPhone,
             'footer_text' => $this->footerText,
+            'support_whatsapp' => $this->supportWhatsapp,
+            'terms_url' => $this->termsUrl,
+            'privacy_url' => $this->privacyUrl,
             'is_platform' => $this->isPlatform(),
         ];
     }

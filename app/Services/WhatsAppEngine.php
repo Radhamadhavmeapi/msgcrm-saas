@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\WaNumber;
 use App\Support\Engine\Signature;
+use App\Support\Settings\Settings;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
@@ -20,12 +21,31 @@ class WhatsAppEngine
 
     public function connect(WaNumber $number, string $method, ?string $phone = null): array
     {
-        return $this->call('POST', '/numbers', ['number_id' => $number->id, 'method' => $method, 'phone' => $phone]);
+        return $this->call('POST', '/numbers', ['number_id' => $number->id, 'method' => $method, 'phone' => $phone, ...self::options()]);
     }
 
     public function reconnect(WaNumber $number): array
     {
-        return $this->call('POST', "/numbers/{$number->id}/reconnect");
+        return $this->call('POST', "/numbers/{$number->id}/reconnect", self::options());
+    }
+
+    /**
+     * Per-connection limits from Admin -> Settings -> WhatsApp (QR codes refresh every ~20 s).
+     *
+     * @return array{qr_max_refreshes: int, max_attempts: int}
+     */
+    public static function options(): array
+    {
+        return [
+            'qr_max_refreshes' => max(1, (int) ceil(((int) Settings::get('whatsapp.qr_expiry_seconds')) / 20)),
+            'max_attempts' => max(1, (int) Settings::get('whatsapp.reconnect_attempts')),
+        ];
+    }
+
+    /** Admin force-disconnect: socket closed, session kept (not a logout). */
+    public function disconnect(WaNumber $number): array
+    {
+        return $this->call('POST', "/numbers/{$number->id}/disconnect");
     }
 
     public function logout(WaNumber $number): array

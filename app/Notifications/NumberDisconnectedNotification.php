@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use App\Models\WaNumber;
+use App\Support\Settings\MailTemplates;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
@@ -28,11 +29,12 @@ class NumberDisconnectedNotification extends Notification
 
     public function toMail(object $notifiable): MailMessage
     {
-        return (new MailMessage)
-            ->subject(__('WhatsApp number :number disconnected', ['number' => $this->label()]))
-            ->line(__('We could not keep :number connected and stopped retrying.', ['number' => $this->label()]))
-            ->line(__('Open Numbers and reconnect it. Campaigns using it are paused until then.'))
-            ->action(__('Open Numbers'), url('/numbers/'.$this->number->id));
+        return MailTemplates::message('number_disconnected', [
+            'number' => $this->label(),
+            'workspace' => $this->number->workspace?->name,
+            'reason' => $this->reason,
+            'action_url' => url('/numbers/'.$this->number->id),
+        ]);
     }
 
     /**

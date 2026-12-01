@@ -5,8 +5,14 @@ namespace App\Providers;
 use App\Listeners\AuditAuthEvents;
 use App\Services\WhatsAppEngine;
 use App\Support\Branding\Brand;
+use App\Support\Settings\MailTemplates;
+use App\Support\Settings\RuntimeConfig;
+use App\Support\Settings\Settings;
 use App\Support\Tenancy\CurrentWorkspace;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Auth\Notifications\VerifyEmail;
+use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -40,6 +46,23 @@ class AppServiceProvider extends ServiceProvider
         $this->configureDefaults();
 
         Event::subscribe(AuditAuthEvents::class);
+
+        // Platform settings (Admin -> Settings) override .env at runtime; queue workers re-apply
+        // them before a job when they changed, so queued mail uses the current SMTP settings.
+        Settings::forgetLocal(); // never reuse a copy from a previous app instance (tests, Octane)
+        RuntimeConfig::apply();
+        Event::listen(JobProcessing::class, fn () => RuntimeConfig::refreshIfChanged());
+
+        // Transactional emails use the editable templates.
+        VerifyEmail::toMailUsing(fn ($user, string $url) => MailTemplates::message('verification', [
+            'name' => $user->name,
+            'action_url' => $url,
+        ]));
+        ResetPassword::toMailUsing(fn ($user, string $token) => MailTemplates::message('password_reset', [
+            'name' => $user->name,
+            'action_url' => url(route('password.reset', ['token' => $token, 'email' => $user->getEmailForPasswordReset()], false)),
+            'expires_minutes' => config('auth.passwords.users.expire'),
+        ]));
     }
 
     /**
