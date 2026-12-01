@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\App\Automation\AutomationController;
+use App\Http\Controllers\App\Automation\FlowController;
 use App\Http\Controllers\App\Contacts\ContactActivityController;
 use App\Http\Controllers\App\Contacts\ContactController;
 use App\Http\Controllers\App\Contacts\ContactImportController;
@@ -172,6 +173,18 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('automation/greetings', [AutomationController::class, 'saveGreeting'])->name('automation.greetings.store');
         Route::put('automation/greetings/{greeting}', [AutomationController::class, 'saveGreeting'])->whereNumber('greeting')->name('automation.greetings.update');
         Route::delete('automation/greetings/{greeting}', [AutomationController::class, 'destroyGreeting'])->whereNumber('greeting')->name('automation.greetings.destroy');
+
+        // Chatbot & Flow Builder (work order §9)
+        Route::get('flows', [FlowController::class, 'index'])->name('flows.index');
+        Route::post('flows', [FlowController::class, 'store'])->name('flows.store');
+        Route::get('flows/{flow}', [FlowController::class, 'edit'])->whereNumber('flow')->name('flows.edit');
+        Route::patch('flows/{flow}', [FlowController::class, 'update'])->whereNumber('flow')->middleware('throttle:120,1')->name('flows.update');
+        Route::post('flows/{flow}/publish', [FlowController::class, 'publish'])->whereNumber('flow')->name('flows.publish');
+        Route::post('flows/{flow}/status', [FlowController::class, 'status'])->whereNumber('flow')->name('flows.status');
+        Route::post('flows/{flow}/versions/{version}', [FlowController::class, 'restore'])->whereNumber(['flow', 'version'])->name('flows.restore');
+        Route::post('flows/{flow}/simulate', [FlowController::class, 'simulate'])->whereNumber('flow')->middleware('throttle:120,1')->name('flows.simulate');
+        Route::post('flows/{flow}/duplicate', [FlowController::class, 'duplicate'])->whereNumber('flow')->name('flows.duplicate');
+        Route::delete('flows/{flow}', [FlowController::class, 'destroy'])->whereNumber('flow')->name('flows.destroy');
 
         Route::get('{module}', [ModuleController::class, 'show'])
             ->whereIn('module', array_keys(ModuleController::MODULES))

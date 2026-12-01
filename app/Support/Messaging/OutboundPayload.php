@@ -40,6 +40,14 @@ class OutboundPayload
         return ['type' => 'text', 'text' => $rendered];
     }
 
+    /** A media message with an already-rendered caption. @return array<string, mixed> */
+    public static function forMedia(Media $media, ?string $caption = null): array
+    {
+        return $media->kind === 'audio'
+            ? ['type' => 'audio', 'media' => self::media($media)]
+            : ['type' => $media->kind, 'media' => self::media($media), 'caption' => $caption ?: null];
+    }
+
     /** Short preview text stored on the message row. */
     public static function summary(array $payload): string
     {

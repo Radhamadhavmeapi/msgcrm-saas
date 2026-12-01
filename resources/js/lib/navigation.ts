@@ -10,6 +10,7 @@ import {
     Settings,
     Smartphone,
     Users,
+    Workflow,
     Zap,
 } from 'lucide-react';
 import type { NavGroup, NavItem } from '@/types';
@@ -34,7 +35,10 @@ export const navGroups: NavGroup[] = [
     },
     {
         label: 'AI & automation',
-        items: [{ title: 'Automation', href: '/automation', icon: Bot, tone: 'ai' }],
+        items: [
+            { title: 'Automation', href: '/automation', icon: Bot, tone: 'ai' },
+            { title: 'Chatbot flows', href: '/flows', icon: Workflow, tone: 'ai' },
+        ],
     },
     {
         label: 'Workspace',

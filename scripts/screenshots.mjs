@@ -140,6 +140,12 @@ if (accounts.demo_workspace && !process.env.SHOT_ADMIN_ONLY) {
     await shot(page, '83-campaign-wizard', '/campaigns/create');
     await shot(page, '84-live-chat', '/live-chat', { before: async (p) => { await p.locator('[role="option"] button').first().click(); await p.waitForTimeout(1200); } });
     await shot(page, '85-live-chat-team', '/live-chat/stats');
+    await shot(page, '86-flows', '/flows');
+    const firstFlow = await page.evaluate(() => document.querySelector('a[href^="/flows/"]')?.getAttribute('href'));
+    if (firstFlow) {
+        await shot(page, '87-flow-builder', firstFlow, { before: async (p) => { await p.locator('.react-flow__node-menu').first().click(); await p.waitForTimeout(500); } });
+        await shot(page, '88-flow-test-mode', firstFlow, { before: async (p) => { await p.getByRole('button', { name: /^Test$/ }).click(); await p.getByRole('button', { name: /Start test/ }).click(); await p.waitForTimeout(900); } });
+    }
     await shot(page, '15-settings-members', '/settings/members');
     await setLocale(page, 'hi');
     await shot(page, '16-dashboard-hindi', '/dashboard');

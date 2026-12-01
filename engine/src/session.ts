@@ -280,7 +280,16 @@ export class Session {
             const msg = m.message;
             const type = msg.conversation || msg.extendedTextMessage ? 'text' : (Object.keys(msg).find((k) => k.endsWith('Message'))?.replace('Message', '') ?? 'unknown');
             const body: string | null =
-                msg.conversation ?? msg.extendedTextMessage?.text ?? msg.imageMessage?.caption ?? msg.videoMessage?.caption ?? msg.documentMessage?.caption ?? null;
+                msg.conversation ??
+                msg.extendedTextMessage?.text ??
+                msg.imageMessage?.caption ??
+                msg.videoMessage?.caption ??
+                msg.documentMessage?.caption ??
+                msg.buttonsResponseMessage?.selectedDisplayText ??
+                msg.listResponseMessage?.title ??
+                msg.templateButtonReplyMessage?.selectedDisplayText ??
+                msg.pollUpdateMessage?.vote?.selectedOptions?.[0] ??
+                null;
 
             const media = ['image', 'video', 'audio', 'document', 'sticker', 'ptv'].includes(type) ? msg[`${type}Message`] : null;
 
