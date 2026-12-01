@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\WorkspaceRole;
+use App\Support\Settings\Settings;
 use Database\Factories\WorkspaceFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -27,7 +28,7 @@ class Workspace extends Model
 
     public const STATUS_SUSPENDED = 'suspended';
 
-    protected $fillable = ['reseller_id', 'owner_id', 'name', 'timezone', 'status'];
+    protected $fillable = ['reseller_id', 'owner_id', 'name', 'timezone', 'status', 'plan_id', 'plan_expires_at'];
 
     protected function casts(): array
     {
@@ -70,7 +71,22 @@ class Workspace extends Model
      */
     public function planLimits(): array
     {
-        return config('msgsaas.default_plan');
+        $plan = $this->plan_id ? $this->plan : null;
+
+        if ($plan) {
+            return ['name' => $plan->name, 'max_numbers' => $plan->max_numbers, 'max_messages_month' => $plan->max_messages_month];
+        }
+
+        return [
+            'name' => config('msgsaas.default_plan.name'),
+            'max_numbers' => Settings::get('whatsapp.default_max_numbers'),
+            'max_messages_month' => Settings::get('whatsapp.default_max_messages'),
+        ];
+    }
+
+    public function plan(): BelongsTo
+    {
+        return $this->belongsTo(Plan::class);
     }
 
     public function isSuspended(): bool
@@ -87,6 +103,7 @@ class Workspace extends Model
             'name' => $name,
             'owner_id' => $owner->id,
             'reseller_id' => $resellerId ?? $owner->reseller_id,
+            'timezone' => Settings::get('general.timezone') ?: 'Asia/Kolkata',
         ]);
 
         $workspace->users()->attach($owner->id, ['role' => WorkspaceRole::Owner->value]);
