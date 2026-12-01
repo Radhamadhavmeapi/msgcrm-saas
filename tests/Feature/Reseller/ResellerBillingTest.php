@@ -7,10 +7,13 @@ use App\Models\Reseller;
 use App\Models\ResellerDomain;
 use App\Models\User;
 use App\Models\Workspace;
+use App\Notifications\BillingNotification;
+use App\Support\Billing\Billing;
 use App\Support\Billing\PaymentConfig;
+use App\Support\Branding\BrandContext;
 use App\Support\Branding\DnsLookup;
 use App\Support\Settings\Settings;
-use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
@@ -55,7 +58,7 @@ test('with its own methods the reseller collects, reviews and invoices its custo
         'invoice' => ['company_name' => 'Acme Digital LLP', 'state_code' => '29', 'invoice_prefix' => 'ACME-'],
     ])->assertSessionHasNoErrors();
 
-    $raw = Illuminate\Support\Facades\DB::table('resellers')->where('id', $this->reseller->id)->value('payment_settings');
+    $raw = DB::table('resellers')->where('id', $this->reseller->id)->value('payment_settings');
     expect($raw)->not->toContain('acme-secret')->and($this->reseller->fresh()->payment_settings['razorpay']['key_secret'])->toBe('acme-secret');
     // Saving again with empty secrets keeps them.
     $this->actingAs($this->rOwner)->put('/reseller/payments/settings', ['upi' => ['enabled' => true, 'vpa' => 'acme@okhdfcbank'], 'razorpay' => ['enabled' => true, 'key_id' => 'rzp_test_acme', 'key_secret' => '']])->assertSessionHasNoErrors();
@@ -131,12 +134,13 @@ test('reseller customers get reseller-branded billing emails with links on the r
     Notification::fake();
     $this->reseller->branding()->updateOrCreate([], ['app_name' => 'Acme Chat', 'support_email' => 'help@acme.in']);
     ResellerDomain::create(['reseller_id' => $this->reseller->id, 'domain' => 'chat.acme.in', 'verified_at' => now(), 'ssl_status' => 'active']);
-    App\Support\Billing\Billing::notify($this->ws->load('owner'), 'plan_expiry', ['plan' => 'Starter', 'expires_at' => 'soon', 'days_left' => 3, 'workspace' => 'Kirana Store']);
+    Billing::notify($this->ws->load('owner'), 'plan_expiry', ['plan' => 'Starter', 'expires_at' => 'soon', 'days_left' => 3, 'workspace' => 'Kirana Store']);
 
-    Notification::assertSentTo($this->customer, App\Notifications\BillingNotification::class, function ($n) {
-        $mail = App\Support\Branding\BrandContext::forWorkspace($this->ws, fn () => $n->toMail($this->customer));
+    Notification::assertSentTo($this->customer, BillingNotification::class, function ($n) {
+        $mail = BrandContext::forWorkspace($this->ws, fn () => $n->toMail($this->customer));
 
-        return str_contains($mail->subject, 'Starter') && str_contains($mail->viewData['actionUrl'], '://chat.acme.in/billing') // scheme follows the request (https in production);
+        // The scheme follows the request (https in production).
+        return str_contains($mail->subject, 'Starter') && str_contains($mail->viewData['actionUrl'], '://chat.acme.in/billing');
     });
 
     $this->actingAs($this->rOwner)->get('/reseller')->assertInertia(fn (Assert $p) => $p->has('revenue.months', 6)->has('usage'));
