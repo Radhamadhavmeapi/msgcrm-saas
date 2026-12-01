@@ -18,7 +18,7 @@ class Plan extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['reseller_id', 'name', 'price', 'currency', 'interval', 'max_numbers', 'max_messages_month', 'max_contacts', 'max_storage_mb', 'max_agents', 'max_campaigns_month', 'max_flows', 'max_api_calls_month', 'features', 'is_public', 'is_active', 'sort'];
+    protected $fillable = ['reseller_id', 'name', 'price', 'currency', 'interval', 'max_numbers', 'max_messages_month', 'max_contacts', 'max_storage_mb', 'max_agents', 'max_campaigns_month', 'max_flows', 'max_api_calls_month', 'max_ai_tokens_month', 'features', 'is_public', 'is_active', 'sort'];
 
     protected function casts(): array
     {

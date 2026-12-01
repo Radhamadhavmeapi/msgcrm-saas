@@ -352,9 +352,10 @@ function SettingsForm({ tab, values, secretsSet, timezones, plans, locales, your
                             ['openai', 'OpenAI'],
                             ['anthropic', 'Anthropic'],
                         ])}
-                        {text('ai.model', t('Model'), { placeholder: v('ai.provider') === 'anthropic' ? 'claude-sonnet-5-5' : 'gpt-…' })}
+                        {text('ai.model', t('Model'), { placeholder: v('ai.provider') === 'anthropic' ? 'claude-opus-5-5' : 'gpt-4o-mini' })}
                     </div>
                     {secret('ai.api_key', t('API key'))}
+                    {text('ai.default_monthly_tokens', t('AI tokens per month without a plan'), { type: 'number', placeholder: t('No limit') })}
                 </Card>
             )}
 

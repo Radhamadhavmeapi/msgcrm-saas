@@ -27,6 +27,7 @@ type Plan = {
     max_messages_month: number | null;
     max_contacts: number | null;
     max_storage_mb: number | null;
+    max_ai_tokens_month: number | null;
     max_agents: number | null;
     max_campaigns_month: number | null;
     max_flows: number | null;
@@ -39,7 +40,7 @@ type Plan = {
     is_default: boolean;
 };
 
-const blank = { name: '', price: '0', interval: 'month', max_numbers: '', max_messages_month: '', max_contacts: '', max_storage_mb: '', max_agents: '', max_campaigns_month: '', max_flows: '', max_api_calls_month: '', features: [] as string[], is_public: true, is_active: true, sort: '0' };
+const blank = { name: '', price: '0', interval: 'month', max_numbers: '', max_messages_month: '', max_contacts: '', max_storage_mb: '', max_ai_tokens_month: '', max_agents: '', max_campaigns_month: '', max_flows: '', max_api_calls_month: '', features: [] as string[], is_public: true, is_active: true, sort: '0' };
 
 const featureLabels: Record<string, string> = { api: 'Developer API', webhooks: 'Webhooks', chatbot: 'Chatbot', flow_builder: 'Flow builder', ai: 'AI features', group_tools: 'Group tools', white_label: 'White-label' };
 
@@ -99,6 +100,7 @@ function PlanDialog({ plan, open, onOpenChange, featureList }: { plan: Plan | nu
                         {num('max_messages_month', t('Messages per month'))}
                         {num('max_contacts', t('Contacts'))}
                         {num('max_storage_mb', t('Media storage (MB)'))}
+                        {num('max_ai_tokens_month', t('AI tokens per month'))}
                         {num('max_agents', t('Team members'))}
                         {num('max_campaigns_month', t('Campaigns per month'))}
                         {num('max_flows', t('Chatbot flows'))}

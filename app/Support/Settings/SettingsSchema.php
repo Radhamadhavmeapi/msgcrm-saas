@@ -79,6 +79,7 @@ class SettingsSchema
             'ai.provider' => $f('ai', 'string', ''), // '' | openai | anthropic
             'ai.api_key' => $f('ai', 'secret'),
             'ai.model' => $f('ai', 'string'),
+            'ai.default_monthly_tokens' => $f('ai', 'int', 50000),
 
             // Storage for media/branding: local disk or S3-compatible (S3, Cloudflare R2)
             'storage.driver' => $f('storage', 'string', 'local'), // local | s3

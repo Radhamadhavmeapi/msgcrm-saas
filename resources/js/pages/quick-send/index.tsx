@@ -3,6 +3,7 @@ import { CalendarClock, ImageIcon, LayoutTemplate, Paperclip, Search, Send, Smar
 import type { FormEvent } from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { CampaignProgress, CampaignStatus } from '@/components/campaigns/campaign-status';
+import { AiAssistMenu } from '@/components/ai/ai-assist-menu';
 import { EmojiPicker } from '@/components/messaging/emoji-picker';
 import type { MediaItem } from '@/components/messaging/media-picker';
 import { MediaPicker } from '@/components/messaging/media-picker';
@@ -286,6 +287,7 @@ export default function QuickSend({ numbers, templates, segments, recent, prefil
                                         />
                                         <div className="flex items-center gap-1 border-t bg-surface-2/50 px-1.5 py-1">
                                             <EmojiPicker onPick={(e) => form.setData('text', form.data.text + e)} />
+                                            <AiAssistMenu text={form.data.text} onResult={(x) => form.setData('text', x)} onError={(m) => form.setError('text', m)} />
                                             <Button type="button" variant="ghost" size="sm" className="h-8" onClick={() => setPickMedia(true)}>
                                                 <Paperclip className="size-4" />
                                                 {t('Attach')}

@@ -21,6 +21,8 @@ class NumberAutomation extends Model
         'timezone' => 'Asia/Kolkata',
         'hours' => ['mon' => ['09:00', '19:00'], 'tue' => ['09:00', '19:00'], 'wed' => ['09:00', '19:00'], 'thu' => ['09:00', '19:00'], 'fri' => ['09:00', '19:00'], 'sat' => ['10:00', '17:00'], 'sun' => null],
         'holiday_enabled' => false, 'holiday_text' => "We're on holiday and will be back soon. Thank you for your patience! 🙏", 'holiday_until' => null,
+        'ai_enabled' => false, 'ai_name' => 'Assistant', 'ai_tone' => 'friendly and concise', 'ai_language' => '', 'ai_instructions' => '', 'ai_threshold' => 0.7,
+        'ai_handoff_text' => 'Let me get a team member to help you with that. 🙏',
         'missed_call_enabled' => false, 'missed_call_reject' => true, 'missed_call_text' => "Sorry we missed your call! 📞 Please send us a WhatsApp message and we'll help you here.",
     ];
 

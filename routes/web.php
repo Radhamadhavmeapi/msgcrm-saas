@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\App\Ai\AiController;
 use App\Http\Controllers\App\Automation\AutomationController;
 use App\Http\Controllers\App\Automation\FlowController;
 use App\Http\Controllers\App\Contacts\ContactActivityController;
@@ -185,6 +186,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('flows/{flow}/simulate', [FlowController::class, 'simulate'])->whereNumber('flow')->middleware('throttle:120,1')->name('flows.simulate');
         Route::post('flows/{flow}/duplicate', [FlowController::class, 'duplicate'])->whereNumber('flow')->name('flows.duplicate');
         Route::delete('flows/{flow}', [FlowController::class, 'destroy'])->whereNumber('flow')->name('flows.destroy');
+
+        // AI (work order §10)
+        Route::get('ai', [AiController::class, 'index'])->name('ai');
+        Route::post('ai/knowledge', [AiController::class, 'storeSource'])->middleware('throttle:30,1')->name('ai.knowledge.store');
+        Route::post('ai/knowledge/{source}/retry', [AiController::class, 'retrySource'])->whereNumber('source')->name('ai.knowledge.retry');
+        Route::delete('ai/knowledge/{source}', [AiController::class, 'destroySource'])->whereNumber('source')->name('ai.knowledge.destroy');
+        Route::post('ai/test', [AiController::class, 'test'])->middleware('throttle:20,1')->name('ai.test');
+        Route::post('ai/assist', [AiController::class, 'assist'])->middleware('throttle:30,1')->name('ai.assist');
+        Route::post('contacts/{contact}/ai-summary', [AiController::class, 'summary'])->whereNumber('contact')->middleware('throttle:20,1')->name('ai.summary');
 
         Route::get('{module}', [ModuleController::class, 'show'])
             ->whereIn('module', array_keys(ModuleController::MODULES))

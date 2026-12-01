@@ -1,5 +1,5 @@
-import { Head, Link, router, useForm } from '@inertiajs/react';
-import { ArrowLeft, Bell, BellOff, Building2, CalendarClock, Check, Copy, History, ListPlus, Mail, MessageSquare, MoreHorizontal, Pencil, ShieldCheck, StickyNote, Trash2, UserRound } from 'lucide-react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
+import { Loader2, Sparkles, ArrowLeft, Bell, BellOff, Building2, CalendarClock, Check, Copy, History, ListPlus, Mail, MessageSquare, MoreHorizontal, Pencil, ShieldCheck, StickyNote, Trash2, UserRound } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { useState } from 'react';
 import { ContactFormDialog } from '@/components/contacts/contact-form-dialog';
@@ -18,8 +18,10 @@ import { Textarea } from '@/components/ui/textarea';
 import { Timeline } from '@/components/ui/timeline';
 import { useClipboard } from '@/hooks/use-clipboard';
 import { useTrans } from '@/hooks/use-trans';
+import { firstError, postJson } from '@/lib/http';
 import { formatPhone } from '@/lib/phone';
 import { cn } from '@/lib/utils';
+import type { CurrentWorkspace } from '@/types';
 import type { ContactLookups, ContactRow } from '@/types/contacts';
 
 type Contact = ContactRow & {
@@ -96,6 +98,42 @@ function TaskComposer({ id, members }: { id: number; members: Props['members'] }
             </Button>
             <InputError message={form.errors.title || form.errors.user_id} />
         </form>
+    );
+}
+
+function AiSummary({ contactId }: { contactId: number }) {
+    const { t } = useTrans();
+    const ws = usePage().props.workspace as CurrentWorkspace | undefined;
+    const [summary, setSummary] = useState<string | null>(null);
+    const [error, setError] = useState<string | null>(null);
+    const [busy, setBusy] = useState(false);
+
+    if (!ws?.ai) {
+        return null;
+    }
+
+    const run = async () => {
+        setBusy(true);
+        setError(null);
+        const res = await postJson<{ summary: string }>(`/contacts/${contactId}/ai-summary`);
+        setBusy(false);
+        res.ok ? setSummary(res.data.summary) : setError(firstError(res.data, t('The AI could not help right now.')));
+    };
+
+    return (
+        <section className="grid gap-2 rounded-2xl border-gradient-ai p-5 text-sm shadow-soft">
+            <div className="flex items-center justify-between gap-2">
+                <h2 className="flex items-center gap-1.5 font-medium">
+                    <Sparkles className="size-4 text-ai" />
+                    {t('AI summary')}
+                </h2>
+                <Button size="sm" variant="ghost" onClick={run} disabled={busy}>
+                    {busy ? <Loader2 className="size-3.5 animate-spin" /> : summary ? t('Refresh') : t('Summarise chat')}
+                </Button>
+            </div>
+            {summary ? <p className="whitespace-pre-wrap text-muted-foreground">{summary}</p> : <p className="text-xs text-muted-foreground">{t('A quick recap of this customer\'s recent WhatsApp conversation.')}</p>}
+            {error && <p className="text-xs text-destructive-foreground">{error}</p>}
+        </section>
     );
 }
 
@@ -263,6 +301,8 @@ export default function ContactShow(props: Props) {
                                 </Button>
                             </div>
                         </section>
+
+                        <AiSummary contactId={contact.id} />
 
                         <section className="grid gap-2 rounded-2xl border bg-card/80 p-5 text-sm shadow-soft backdrop-blur-sm">
                             <h2 className="font-medium">{t('Consent')}</h2>

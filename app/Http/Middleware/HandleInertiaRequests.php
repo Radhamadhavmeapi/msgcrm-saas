@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Models\Announcement;
 use App\Models\User;
+use App\Support\Ai\Ai;
 use App\Support\Audit;
 use App\Support\Branding\Brand;
 use App\Support\Settings\Settings;
@@ -108,6 +109,7 @@ class HandleInertiaRequests extends Middleware
                 'manage_members' => $user->can('manageMembers', $workspace),
                 'billing' => $user->can('billing', $workspace),
             ],
+            'ai' => app(Ai::class)->configured() && app(Ai::class)->planAllows($workspace),
         ];
     }
 }

@@ -9,6 +9,7 @@ import {
     MessagesSquare,
     Settings,
     Smartphone,
+    Sparkles,
     Users,
     Workflow,
     Zap,
@@ -38,6 +39,7 @@ export const navGroups: NavGroup[] = [
         items: [
             { title: 'Automation', href: '/automation', icon: Bot, tone: 'ai' },
             { title: 'Chatbot flows', href: '/flows', icon: Workflow, tone: 'ai' },
+            { title: 'AI assistant', href: '/ai', icon: Sparkles, tone: 'ai' },
         ],
     },
     {

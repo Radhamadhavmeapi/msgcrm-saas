@@ -1,5 +1,5 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { Bot, CalendarClock, Cake, KeyRound, MessageCircleReply, Pause, Pencil, Play, Plus, Trash2 } from 'lucide-react';
+import { Bot, CalendarClock, Cake, KeyRound, MessageCircleReply, Pause, Pencil, Play, Plus, Sparkles, Trash2 } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { useState } from 'react';
 import { TagPill } from '@/components/contacts/tag-pill';
@@ -288,6 +288,48 @@ function NumberReplies({ n, p }: { n: Num; p: Props }) {
                         <Textarea rows={3} value={d.away_text ?? ''} onChange={(e) => form.setData('away_text', e.target.value)} aria-label={t('Away message')} />
                         <InputError message={errors.away_text} />
                     </>
+                )}
+            </section>
+
+            <section className="grid gap-3 rounded-2xl border-gradient-ai p-5 shadow-soft">
+                <label className="flex items-center justify-between gap-3 font-medium">
+                    <span className="flex items-center gap-2">
+                        <Sparkles className="size-4 text-ai" />
+                        {t('AI auto-reply')}
+                    </span>
+                    <Switch checked={!!d.ai_enabled} onCheckedChange={(v) => form.setData('ai_enabled', v)} disabled={!p.canManage} />
+                </label>
+                <p className="text-xs text-muted-foreground">
+                    {t('Answers customers from your knowledge base (replaces welcome and away messages). If it is not sure, the chat goes to your team. It stays quiet for 30 minutes after a person replies.')}{' '}
+                    <Link href="/ai" className="text-ai underline">
+                        {t('Knowledge base')}
+                    </Link>
+                </p>
+                {d.ai_enabled && (
+                    <div className="grid gap-3 sm:grid-cols-2">
+                        <Field label={t('Assistant name')}>
+                            <Input value={d.ai_name ?? ''} onChange={(e) => form.setData('ai_name', e.target.value)} />
+                        </Field>
+                        <Field label={t('Tone')}>
+                            <Input value={d.ai_tone ?? ''} onChange={(e) => form.setData('ai_tone', e.target.value)} placeholder={t('friendly and concise')} />
+                        </Field>
+                        <Field label={t('Language')} hint={t('Empty = reply in the customer\'s language')}>
+                            <Input value={d.ai_language ?? ''} onChange={(e) => form.setData('ai_language', e.target.value)} placeholder="Hinglish" />
+                        </Field>
+                        <Field label={t('Hand over when confidence is below')} hint={t(':n% — higher means fewer but safer AI replies', { n: Math.round(Number(d.ai_threshold ?? 0.7) * 100) })}>
+                            <input type="range" min={0.3} max={0.95} step={0.05} value={d.ai_threshold ?? 0.7} onChange={(e) => form.setData('ai_threshold', Number(e.target.value))} className="accent-[var(--ai-to)]" aria-label={t('Confidence threshold')} />
+                        </Field>
+                        <div className="sm:col-span-2">
+                            <Field label={t('Extra instructions')}>
+                                <Textarea rows={3} value={d.ai_instructions ?? ''} onChange={(e) => form.setData('ai_instructions', e.target.value)} placeholder={t('e.g. Always mention free delivery above ₹999. Never discuss competitors.')} />
+                            </Field>
+                        </div>
+                        <div className="sm:col-span-2">
+                            <Field label={t('Message when handing over (optional)')}>
+                                <Input value={d.ai_handoff_text ?? ''} onChange={(e) => form.setData('ai_handoff_text', e.target.value)} />
+                            </Field>
+                        </div>
+                    </div>
                 )}
             </section>
 

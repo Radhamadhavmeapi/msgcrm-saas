@@ -133,6 +133,8 @@ class AutomationController extends Controller
             'timezone' => ['required', 'timezone:all'],
             'hours' => ['array'], ...collect(self::DAYS)->flatMap(fn ($d) => ["hours.$d" => ['nullable', 'array', 'size:2'], "hours.$d.*" => $time])->all(),
             'holiday_enabled' => ['boolean'], 'holiday_text' => ['nullable', 'string', 'max:4096'], 'holiday_until' => ['nullable', 'date'],
+            'ai_enabled' => ['boolean'], 'ai_name' => ['nullable', 'string', 'max:60'], 'ai_tone' => ['nullable', 'string', 'max:120'], 'ai_language' => ['nullable', 'string', 'max:60'],
+            'ai_instructions' => ['nullable', 'string', 'max:3000'], 'ai_threshold' => ['nullable', 'numeric', 'between:0,1'], 'ai_handoff_text' => ['nullable', 'string', 'max:1000'],
             'missed_call_enabled' => ['boolean'], 'missed_call_reject' => ['boolean'], 'missed_call_text' => ['nullable', 'string', 'max:4096'],
         ]);
 

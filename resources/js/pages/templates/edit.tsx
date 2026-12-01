@@ -2,6 +2,7 @@ import { Head, Link, useForm } from '@inertiajs/react';
 import { ArrowLeft, BarChart3, Bold, Braces, FileText, ImageIcon, Italic, MapPin, Mic, MessageSquareText, Plus, Shuffle, Strikethrough, Trash2, UserRound, Video, X } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { useMemo, useRef, useState } from 'react';
+import { AiAssistMenu } from '@/components/ai/ai-assist-menu';
 import { EmojiPicker } from '@/components/messaging/emoji-picker';
 import type { MediaItem } from '@/components/messaging/media-picker';
 import { KIND_ICON, MediaPicker } from '@/components/messaging/media-picker';
@@ -199,6 +200,7 @@ export default function TemplateEdit({ template, type, types, fields }: Props) {
                                             <Strikethrough className="size-4" />
                                         </Button>
                                         <EmojiPicker onPick={(e) => insert(e)} />
+                                        <AiAssistMenu text={d.body} onResult={(x) => form.setData('body', x)} onError={(m) => form.setError('body', m)} />
                                         <DropdownMenu>
                                             <DropdownMenuTrigger asChild>
                                                 <Button type="button" variant="ghost" size="sm" className="h-8">

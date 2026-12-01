@@ -2,6 +2,7 @@
 
 namespace App\Support\Automation;
 
+use App\Jobs\AiAutoReply;
 use App\Jobs\SendAutoReply;
 use App\Models\Contact;
 use App\Models\Conversation;
@@ -63,6 +64,16 @@ class Automation
 
         $auto = NumberAutomation::where('wa_number_id', $number->id)->first();
         if (! $auto) {
+            return;
+        }
+
+        if ($auto->onHoliday() === false && $auto->get('ai_enabled') && $text !== '') {
+            // A person is handling this chat (replied in the last 30 minutes): the AI stays quiet.
+            $human = Message::where('wa_number_id', $number->id)->where('remote_phone', $phone)->where('source', 'inbox')->where('created_at', '>=', now()->subMinutes(30))->exists();
+            if (! $human) {
+                AiAutoReply::dispatch($number->workspace_id, $message->id);
+            }
+
             return;
         }
 

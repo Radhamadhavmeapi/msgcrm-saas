@@ -7,6 +7,7 @@ import { StageDot, TagPill, initials } from '@/components/contacts/tag-pill';
 import { EmptyState } from '@/components/empty-state';
 import type { ChatMessage } from '@/components/inbox/message-bubble';
 import { MessageBubble } from '@/components/inbox/message-bubble';
+import { AiAssistMenu } from '@/components/ai/ai-assist-menu';
 import { EmojiPicker } from '@/components/messaging/emoji-picker';
 import type { MediaItem } from '@/components/messaging/media-picker';
 import { MediaPicker } from '@/components/messaging/media-picker';
@@ -560,6 +561,7 @@ export default function InboxPage(props: Props) {
                                     </div>
                                     <div className="flex">
                                         <EmojiPicker onPick={(e) => setText((x) => x + e)} />
+                                        {mode === 'reply' && <AiAssistMenu text={text} onResult={setText} onError={setError} />}
                                         {mode === 'reply' && (
                                             <>
                                                 <Button type="button" variant="ghost" size="icon" className="size-8" onClick={() => setPicking(true)} aria-label={t('Attach')}>

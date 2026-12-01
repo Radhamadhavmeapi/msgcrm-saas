@@ -26,6 +26,7 @@ export type CurrentWorkspace = WorkspaceSummary & {
     plan: { name: string; max_numbers: number | null; max_messages_month: number | null; max_contacts?: number | null };
     usage: { numbers: number; messages: number };
     can: { manage: boolean; manage_members: boolean; billing: boolean };
+    ai?: boolean;
 };
 
 export type Flash = {
