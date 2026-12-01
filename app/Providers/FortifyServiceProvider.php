@@ -4,8 +4,11 @@ namespace App\Providers;
 
 use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
+use App\Models\User;
+use App\Support\Branding\Brand;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
@@ -41,6 +44,29 @@ class FortifyServiceProvider extends ServiceProvider
     {
         Fortify::resetUserPasswordsUsing(ResetUserPassword::class);
         Fortify::createUsersUsing(CreateNewUser::class);
+
+        // Who may sign in on this host: a reseller domain accepts only that reseller's accounts
+        // (white-label: customers never see another brand). The platform host accepts everyone
+        // until reseller custom domains go live (M7). Suspended users are refused everywhere.
+        Fortify::authenticateUsing(function (Request $request) {
+            $user = User::where('email', Str::lower((string) $request->input('email')))->first();
+
+            if (! $user || ! Hash::check((string) $request->input('password'), $user->password)) {
+                return null;
+            }
+
+            $brand = app(Brand::class);
+
+            if (! $brand->isPlatform() && $user->reseller_id !== $brand->resellerId()) {
+                return null;
+            }
+
+            if ($user->isSuspended()) {
+                return null;
+            }
+
+            return $user;
+        });
     }
 
     /**

@@ -23,6 +23,12 @@ class WorkspaceController extends Controller
             'name' => ['required', 'string', 'max:100'],
         ]);
 
+        $reseller = $request->user()->reseller;
+
+        if ($reseller && ! $reseller->canAddWorkspace()) {
+            return back()->withErrors(['name' => __('Your account has reached its workspace limit. Please contact support.')]);
+        }
+
         $workspace = Workspace::createFor($request->user(), $data['name']);
         $request->user()->switchWorkspace($workspace);
 

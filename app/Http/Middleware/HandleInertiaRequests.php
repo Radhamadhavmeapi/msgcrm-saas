@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\Branding\Brand;
 use App\Support\Tenancy\CurrentWorkspace;
 use App\Support\Translations;
 use Illuminate\Http\Request;
@@ -31,7 +32,12 @@ class HandleInertiaRequests extends Middleware
 
         return [
             ...parent::share($request),
-            'name' => config('app.name'),
+            'name' => app(Brand::class)->appName,
+            'brand' => fn () => app(Brand::class)->toArray(),
+            'access' => fn () => [
+                'admin' => (bool) $user?->is_super_admin,
+                'reseller' => $user ? $user->ownedReseller()->exists() : false,
+            ],
             'auth' => [
                 'user' => $user,
             ],

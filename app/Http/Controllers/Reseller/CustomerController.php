@@ -1,0 +1,124 @@
+<?php
+
+namespace App\Http\Controllers\Reseller;
+
+use App\Concerns\PasswordValidationRules;
+use App\Http\Controllers\Controller;
+use App\Models\Reseller;
+use App\Models\User;
+use App\Models\Workspace;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/**
+ * A reseller's customers are the workspaces carrying its reseller_id. Every query starts from
+ * $reseller->workspaces(), so another reseller's customers are never visible (404).
+ */
+class CustomerController extends Controller
+{
+    use PasswordValidationRules;
+
+    public function index(Request $request, Reseller $reseller): Response
+    {
+        $search = trim((string) $request->query('search'));
+
+        $customers = $reseller->workspaces()
+            ->with('owner:id,name,email')
+            ->withCount('users')
+            ->when($search !== '', fn ($q) => $q->where(fn ($q) => $q
+                ->where('name', 'like', "%{$search}%")
+                ->orWhereHas('owner', fn ($o) => $o->where('email', 'like', "%{$search}%")->orWhere('name', 'like', "%{$search}%"))))
+            ->latest()
+            ->paginate(20)
+            ->withQueryString()
+            ->through(fn (Workspace $w) => [
+                'id' => $w->id,
+                'name' => $w->name,
+                'owner' => $w->owner?->only(['name', 'email']),
+                'members' => $w->users_count,
+                'status' => $w->status,
+                'created_at' => $w->created_at->toIso8601String(),
+            ]);
+
+        return Inertia::render('reseller/customers/index', [
+            'customers' => $customers,
+            'filters' => ['search' => $search],
+            'canAdd' => $reseller->canAddWorkspace(),
+            'limit' => $reseller->max_workspaces,
+        ]);
+    }
+
+    public function create(Reseller $reseller): Response
+    {
+        return Inertia::render('reseller/customers/create', [
+            'canAdd' => $reseller->canAddWorkspace(),
+        ]);
+    }
+
+    public function store(Request $request, Reseller $reseller): RedirectResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'string', 'email', 'max:255', Rule::unique(User::class, 'email')],
+            'phone' => ['nullable', 'string', 'max:32'],
+            'workspace_name' => ['required', 'string', 'max:100'],
+            'password' => ['nullable', ...array_filter($this->passwordRules(), fn ($r) => $r !== 'required')],
+        ]);
+
+        if (! $reseller->canAddWorkspace()) {
+            return back()->withErrors(['workspace_name' => __('You have reached your customer limit (:limit).', ['limit' => $reseller->max_workspaces])]);
+        }
+
+        $sendLink = empty($data['password'] ?? null);
+
+        $user = DB::transaction(function () use ($data, $reseller) {
+            $user = User::create([
+                'name' => $data['name'],
+                'email' => Str::lower($data['email']),
+                'phone' => $data['phone'] ?? null,
+                'password' => ($data['password'] ?? null) ?: Str::password(32),
+            ]);
+            // The reseller vouches for the address; the customer sets a password from the emailed link.
+            $user->forceFill(['reseller_id' => $reseller->id, 'email_verified_at' => now()])->save();
+
+            $workspace = Workspace::createFor($user, $data['workspace_name'], $reseller->id);
+            $user->switchWorkspace($workspace);
+
+            return $user;
+        });
+
+        if ($sendLink) {
+            Password::broker()->sendResetLink(['email' => $user->email]);
+        }
+
+        $this->toast($sendLink
+            ? __('Customer created. We emailed :email a link to set their password.', ['email' => $user->email])
+            : __('Customer created.'));
+
+        return redirect()->route('reseller.customers.index');
+    }
+
+    public function suspend(Reseller $reseller, int $customer): RedirectResponse
+    {
+        $reseller->workspaces()->findOrFail($customer)->update(['status' => Workspace::STATUS_SUSPENDED]);
+
+        $this->toast(__('Customer suspended.'));
+
+        return back();
+    }
+
+    public function activate(Reseller $reseller, int $customer): RedirectResponse
+    {
+        $reseller->workspaces()->findOrFail($customer)->update(['status' => Workspace::STATUS_ACTIVE]);
+
+        $this->toast(__('Customer reactivated.'));
+
+        return back();
+    }
+}

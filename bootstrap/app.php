@@ -1,8 +1,10 @@
 <?php
 
+use App\Http\Middleware\EnsureReseller;
 use App\Http\Middleware\EnsureWorkspace;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\ResolveBrand;
 use App\Http\Middleware\ResolveWorkspace;
 use App\Http\Middleware\SetLocale;
 use App\Http\Middleware\ThrottleAuthForms;
@@ -24,6 +26,12 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'workspace' => EnsureWorkspace::class,
+            'reseller' => EnsureReseller::class,
+        ]);
+
+        // Brand first: unknown hosts are rejected before sessions or auth run.
+        $middleware->web(prepend: [
+            ResolveBrand::class,
         ]);
 
         $middleware->web(append: [

@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Support\Branding\Brand;
 use App\Support\Tenancy\CurrentWorkspace;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
@@ -18,6 +19,9 @@ class AppServiceProvider extends ServiceProvider
     {
         // One per request / job: the tenant every BelongsToWorkspace query is scoped to.
         $this->app->scoped(CurrentWorkspace::class);
+
+        // Replaced per request by ResolveBrand; console commands and jobs use the platform brand.
+        $this->app->scoped(Brand::class, fn () => Brand::platform());
     }
 
     /**

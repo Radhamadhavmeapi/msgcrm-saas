@@ -8,8 +8,10 @@ use App\Models\Scopes\WorkspaceScope;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Models\WorkspaceInvitation;
+use App\Support\Branding\Brand;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Contracts\CreatesNewUsers;
 
 class CreateNewUser implements CreatesNewUsers
@@ -29,19 +31,29 @@ class CreateNewUser implements CreatesNewUsers
             'password' => $this->passwordRules(),
         ])->validate();
 
-        return DB::transaction(function () use ($input) {
+        // Signing up on a reseller domain makes you that reseller's customer.
+        $reseller = app(Brand::class)->reseller;
+
+        return DB::transaction(function () use ($input, $reseller) {
             $user = User::create([
                 'name' => $input['name'],
                 'email' => $input['email'],
                 'password' => $input['password'],
                 'locale' => app()->getLocale(),
             ]);
+            $user->forceFill(['reseller_id' => $reseller?->id])->save();
 
             $invited = WorkspaceInvitation::withoutGlobalScope(WorkspaceScope::class)
                 ->where('email', $user->email)
                 ->whereNull('accepted_at')
                 ->where('expires_at', '>', now())
                 ->exists();
+
+            if (! $invited && $reseller && ! $reseller->canAddWorkspace()) {
+                throw ValidationException::withMessages([
+                    'email' => __('Sign-ups are closed at the moment. Please contact support.'),
+                ]);
+            }
 
             if (! $invited) {
                 $user->switchWorkspace(Workspace::createFor($user, __(":name's workspace", ['name' => $user->name])));

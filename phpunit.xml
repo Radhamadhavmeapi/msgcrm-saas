@@ -19,6 +19,11 @@
     </source>
     <php>
         <env name="APP_ENV" value="testing"/>
+        <env name="APP_URL" value="http://localhost"/>
+        <env name="PLATFORM_HOST" value="localhost"/>
+        <env name="API_HOST" value="api.localhost"/>
+        <env name="RESELLER_SUBDOMAIN_BASE" value="msgcrm.test"/>
+        <env name="SESSION_SECURE_COOKIE" value="false"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="BROADCAST_CONNECTION" value="null"/>

@@ -15,6 +15,9 @@ return [
 
     'reserved_subdomains' => ['www', 'login', 'loginapi', 'api', 'msg', 'admin', 'app', 'mail', 'smtp', 'ns1', 'ns2'],
 
+    // Resellers cannot claim these domains (or their subdomains) as custom domains.
+    'reserved_domain_suffixes' => array_filter(explode(',', (string) env('RESERVED_DOMAIN_SUFFIXES', 'msgcrm.in'))),
+
     // CNAME target shown to resellers when they add a custom domain.
     'custom_domain_cname_target' => env('CUSTOM_DOMAIN_CNAME_TARGET', env('PLATFORM_HOST', 'login.msgcrm.in')),
 
@@ -33,4 +36,7 @@ return [
     ],
 
     'invitation_ttl_days' => 7,
+
+    // Filesystem disk for reseller logos/favicons ("public" now; switch to s3/r2 by config).
+    'branding_disk' => env('BRANDING_DISK', 'public'),
 ];

@@ -4,6 +4,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { initializeTheme } from '@/hooks/use-appearance';
 import AppLayout from '@/layouts/app-layout';
 import AuthLayout from '@/layouts/auth-layout';
+import ResellerLayout from '@/layouts/reseller-layout';
 import SettingsLayout from '@/layouts/settings/layout';
 import { configureEcho } from '@laravel/echo-react';
 
@@ -26,6 +27,8 @@ void createInertiaApp({
             case name.startsWith('invitations/'):
             case name === 'workspace-suspended':
                 return AuthLayout;
+            case name.startsWith('reseller/'):
+                return ResellerLayout;
             case name.startsWith('settings/'):
                 return [AppLayout, SettingsLayout];
             default:

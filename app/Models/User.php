@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
@@ -55,6 +56,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             'password' => 'hashed',
             'two_factor_confirmed_at' => 'datetime',
             'is_super_admin' => 'boolean',
+            'suspended_at' => 'datetime',
         ];
     }
 
@@ -81,6 +83,22 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     public function roleIn(Workspace $workspace): ?WorkspaceRole
     {
         return $workspace->roleOf($this);
+    }
+
+    public function reseller(): BelongsTo
+    {
+        return $this->belongsTo(Reseller::class);
+    }
+
+    /** The reseller account this user runs (reseller panel access). */
+    public function ownedReseller(): HasOne
+    {
+        return $this->hasOne(Reseller::class, 'owner_user_id');
+    }
+
+    public function isSuspended(): bool
+    {
+        return $this->suspended_at !== null;
     }
 
     public function switchWorkspace(Workspace $workspace): void
