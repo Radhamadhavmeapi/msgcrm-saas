@@ -32,8 +32,9 @@ const factory: SocketFactory = async (numberId) => {
         logger: baileysLog as never,
         browser: Browsers.macOS('Chrome'),
         markOnlineOnConnect: false,
+        // Keep Baileys' default history policy (no FULL sync): the initial bootstrap carries the
+        // LID mappings Baileys 7 needs. History arrives as "append" upserts, which we ignore.
         syncFullHistory: false,
-        shouldSyncHistoryMessage: () => false,
         generateHighQualityLinkPreview: false,
         getMessage: async () => undefined,
     });
