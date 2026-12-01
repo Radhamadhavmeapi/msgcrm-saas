@@ -1,78 +1,83 @@
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
+import { Building2, Palette, ShieldCheck, UserCog, Users } from 'lucide-react';
 import type { PropsWithChildren } from 'react';
-import Heading from '@/components/heading';
-import { Button } from '@/components/ui/button';
-import { Separator } from '@/components/ui/separator';
+import { PageBody, PageHeader } from '@/components/page-header';
 import { useCurrentUrl } from '@/hooks/use-current-url';
-import { cn, toUrl } from '@/lib/utils';
-import { edit as editAppearance } from '@/routes/appearance';
-import { edit } from '@/routes/profile';
-import { edit as editSecurity } from '@/routes/security';
+import { useTrans } from '@/hooks/use-trans';
+import { cn } from '@/lib/utils';
 import type { NavItem } from '@/types';
-
-const sidebarNavItems: NavItem[] = [
-    {
-        title: 'Profile',
-        href: edit(),
-        icon: null,
-    },
-    {
-        title: 'Security',
-        href: editSecurity(),
-        icon: null,
-    },
-    {
-        title: 'Appearance',
-        href: editAppearance(),
-        icon: null,
-    },
-];
 
 export default function SettingsLayout({ children }: PropsWithChildren) {
     const { isCurrentOrParentUrl } = useCurrentUrl();
+    const { t } = useTrans();
+    const { workspace } = usePage().props;
+
+    const groups: { label: string; items: NavItem[] }[] = [
+        ...(workspace
+            ? [
+                  {
+                      label: 'Workspace',
+                      items: [
+                          { title: 'General', href: '/settings/workspace', icon: Building2 },
+                          { title: 'Members', href: '/settings/members', icon: Users },
+                      ],
+                  },
+              ]
+            : []),
+        {
+            label: 'Account',
+            items: [
+                { title: 'Profile', href: '/settings/profile', icon: UserCog },
+                { title: 'Security', href: '/settings/security', icon: ShieldCheck },
+                { title: 'Appearance', href: '/settings/appearance', icon: Palette },
+            ],
+        },
+    ];
 
     return (
-        <div className="px-4 py-6">
-            <Heading
-                title="Settings"
-                description="Manage your profile and account settings"
+        <PageBody>
+            <PageHeader
+                title={t('Settings')}
+                description={t('Manage your workspace, team and account.')}
             />
 
-            <div className="flex flex-col lg:flex-row lg:space-x-12">
-                <aside className="w-full max-w-xl lg:w-48">
+            <div className="flex flex-col gap-6 lg:flex-row lg:gap-10">
+                <aside className="lg:w-52 lg:shrink-0">
                     <nav
-                        className="flex flex-col space-y-1 space-x-0"
-                        aria-label="Settings"
+                        className="flex gap-4 overflow-x-auto pb-1 lg:flex-col lg:gap-5 lg:overflow-visible"
+                        aria-label={t('Settings')}
                     >
-                        {sidebarNavItems.map((item, index) => (
-                            <Button
-                                key={`${toUrl(item.href)}-${index}`}
-                                size="sm"
-                                variant="ghost"
-                                asChild
-                                className={cn('w-full justify-start', {
-                                    'bg-muted': isCurrentOrParentUrl(item.href),
-                                })}
-                            >
-                                <Link href={item.href}>
-                                    {item.icon && (
-                                        <item.icon className="h-4 w-4" />
-                                    )}
-                                    {item.title}
-                                </Link>
-                            </Button>
+                        {groups.map((group) => (
+                            <div key={group.label} className="flex shrink-0 flex-col gap-1">
+                                <p className="px-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                                    {t(group.label)}
+                                </p>
+                                <div className="flex gap-1 lg:flex-col">
+                                    {group.items.map((item) => (
+                                        <Link
+                                            key={item.title}
+                                            href={item.href}
+                                            prefetch
+                                            className={cn(
+                                                'flex items-center gap-2 rounded-md px-2 py-1.5 text-sm whitespace-nowrap transition-colors hover:bg-muted',
+                                                isCurrentOrParentUrl(item.href) &&
+                                                    'bg-muted font-medium text-foreground',
+                                            )}
+                                        >
+                                            {item.icon && <item.icon className="size-4 text-muted-foreground" />}
+                                            {t(item.title)}
+                                        </Link>
+                                    ))}
+                                </div>
+                            </div>
                         ))}
                     </nav>
                 </aside>
 
-                <Separator className="my-6 lg:hidden" />
-
-                <div className="flex-1 md:max-w-2xl">
-                    <section className="max-w-xl space-y-12">
-                        {children}
-                    </section>
+                <div className="min-w-0 flex-1 lg:max-w-2xl">
+                    <section className="space-y-10">{children}</section>
                 </div>
             </div>
-        </div>
+        </PageBody>
     );
 }

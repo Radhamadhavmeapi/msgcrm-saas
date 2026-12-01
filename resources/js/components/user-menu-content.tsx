@@ -1,15 +1,30 @@
-import { Link, router } from '@inertiajs/react';
-import { LogOut, Settings } from 'lucide-react';
+import { Link, router, usePage } from '@inertiajs/react';
+import {
+    Check,
+    Languages,
+    LogOut,
+    Monitor,
+    Moon,
+    Settings,
+    ShieldCheck,
+    Store,
+    Sun,
+    UserCog,
+} from 'lucide-react';
 import {
     DropdownMenuGroup,
     DropdownMenuItem,
     DropdownMenuLabel,
     DropdownMenuSeparator,
+    DropdownMenuSub,
+    DropdownMenuSubContent,
+    DropdownMenuSubTrigger,
 } from '@/components/ui/dropdown-menu';
 import { UserInfo } from '@/components/user-info';
+import { useAppearance } from '@/hooks/use-appearance';
+import type { Appearance } from '@/hooks/use-appearance';
 import { useMobileNavigation } from '@/hooks/use-mobile-navigation';
-import { logout } from '@/routes';
-import { edit } from '@/routes/profile';
+import { useTrans } from '@/hooks/use-trans';
 import type { User } from '@/types';
 
 type Props = {
@@ -18,11 +33,20 @@ type Props = {
 
 export function UserMenuContent({ user }: Props) {
     const cleanup = useMobileNavigation();
+    const { access, locales, locale } = usePage().props;
+    const { appearance, updateAppearance } = useAppearance();
+    const { t } = useTrans();
 
     const handleLogout = () => {
         cleanup();
         router.flushAll();
     };
+
+    const themes: { value: Appearance; label: string; icon: typeof Sun }[] = [
+        { value: 'light', label: 'Light', icon: Sun },
+        { value: 'dark', label: 'Dark', icon: Moon },
+        { value: 'system', label: 'System', icon: Monitor },
+    ];
 
     return (
         <>
@@ -34,28 +58,79 @@ export function UserMenuContent({ user }: Props) {
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
                 <DropdownMenuItem asChild>
-                    <Link
-                        className="block w-full cursor-pointer"
-                        href={edit()}
-                        prefetch
-                        onClick={cleanup}
-                    >
-                        <Settings className="mr-2" />
-                        Settings
+                    <Link className="block w-full cursor-pointer" href="/settings/profile" prefetch onClick={cleanup}>
+                        <UserCog className="mr-2" />
+                        {t('Profile')}
                     </Link>
                 </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                    <Link className="block w-full cursor-pointer" href="/settings" prefetch onClick={cleanup}>
+                        <Settings className="mr-2" />
+                        {t('Settings')}
+                    </Link>
+                </DropdownMenuItem>
+                {access?.reseller && (
+                    <DropdownMenuItem asChild>
+                        <Link className="block w-full cursor-pointer" href="/reseller" onClick={cleanup}>
+                            <Store className="mr-2" />
+                            {t('Reseller panel')}
+                        </Link>
+                    </DropdownMenuItem>
+                )}
+                {access?.admin && (
+                    <DropdownMenuItem asChild>
+                        <Link className="block w-full cursor-pointer" href="/admin" onClick={cleanup}>
+                            <ShieldCheck className="mr-2" />
+                            {t('Admin panel')}
+                        </Link>
+                    </DropdownMenuItem>
+                )}
             </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuSub>
+                <DropdownMenuSubTrigger>
+                    <Moon className="mr-2 size-4 text-muted-foreground" />
+                    {t('Theme')}
+                </DropdownMenuSubTrigger>
+                <DropdownMenuSubContent>
+                    {themes.map(({ value, label, icon: Icon }) => (
+                        <DropdownMenuItem key={value} onSelect={() => updateAppearance(value)}>
+                            <Icon className="mr-2" />
+                            {t(label)}
+                            {appearance === value && <Check className="ml-auto" />}
+                        </DropdownMenuItem>
+                    ))}
+                </DropdownMenuSubContent>
+            </DropdownMenuSub>
+            <DropdownMenuSub>
+                <DropdownMenuSubTrigger>
+                    <Languages className="mr-2 size-4 text-muted-foreground" />
+                    {t('Language')}
+                </DropdownMenuSubTrigger>
+                <DropdownMenuSubContent>
+                    {Object.entries(locales ?? {}).map(([code, label]) => (
+                        <DropdownMenuItem
+                            key={code}
+                            onSelect={() => router.post('/locale', { locale: code }, { preserveScroll: true })}
+                        >
+                            {label}
+                            {locale === code && <Check className="ml-auto" />}
+                        </DropdownMenuItem>
+                    ))}
+                </DropdownMenuSubContent>
+            </DropdownMenuSub>
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild>
                 <Link
                     className="block w-full cursor-pointer"
-                    href={logout()}
+                    href="/logout"
+                    method="post"
                     as="button"
                     onClick={handleLogout}
                     data-test="logout-button"
                 >
                     <LogOut className="mr-2" />
-                    Log out
+                    {t('Log out')}
                 </Link>
             </DropdownMenuItem>
         </>

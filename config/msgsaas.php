@@ -1,0 +1,36 @@
+<?php
+
+return [
+    /*
+    | Host that serves the platform brand (customers, resellers, super admin).
+    | Any other host is resolved as a reseller domain (see App\Http\Middleware\ResolveBrand).
+    */
+    'platform_host' => env('PLATFORM_HOST', parse_url((string) env('APP_URL', 'http://localhost'), PHP_URL_HOST)),
+
+    // Public API + WebSocket host (loginapi.msgcrm.in).
+    'api_host' => env('API_HOST'),
+
+    // Optional fallback for resellers without a custom domain: "<slug>.<base>" (needs wildcard DNS + cert).
+    'reseller_subdomain_base' => env('RESELLER_SUBDOMAIN_BASE'),
+
+    'reserved_subdomains' => ['www', 'login', 'loginapi', 'api', 'msg', 'admin', 'app', 'mail', 'smtp', 'ns1', 'ns2'],
+
+    // CNAME target shown to resellers when they add a custom domain.
+    'custom_domain_cname_target' => env('CUSTOM_DOMAIN_CNAME_TARGET', env('PLATFORM_HOST', 'login.msgcrm.in')),
+
+    'locales' => [
+        'en' => 'English',
+        'hi' => 'हिन्दी',
+    ],
+
+    // Platform brand (login.msgcrm.in).
+    'brand' => [
+        'app_name' => env('APP_NAME', 'MsgCrm'),
+        'primary_color' => null,
+        'support_email' => env('SUPPORT_EMAIL', 'support@msgcrm.in'),
+        'support_phone' => env('SUPPORT_PHONE'),
+        'footer_text' => null,
+    ],
+
+    'invitation_ttl_days' => 7,
+];

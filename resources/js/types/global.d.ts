@@ -1,3 +1,8 @@
+import type {
+    Brand,
+    CurrentWorkspace,
+    WorkspaceSummary,
+} from '@/types/app';
 import type { Auth } from '@/types/auth';
 
 declare module 'react' {
@@ -12,6 +17,15 @@ declare module '@inertiajs/core' {
             name: string;
             auth: Auth;
             sidebarOpen: boolean;
+            locale: string;
+            locales: Record<string, string>;
+            translations: Record<string, string>;
+            notificationsUnread: number;
+            brand: Brand;
+            workspace: CurrentWorkspace | null;
+            workspaces: WorkspaceSummary[];
+            access: { admin: boolean; reseller: boolean };
+            impersonating: { name: string } | null;
             [key: string]: unknown;
         };
     }

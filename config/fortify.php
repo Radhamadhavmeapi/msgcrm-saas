@@ -169,9 +169,9 @@ return [
             'confirmPassword' => true,
             // 'window' => 0
         ]),
-        Features::passkeys([
-            'confirmPassword' => true,
-        ]),
+        // Passkeys are off: their relying party is tied to one host and would break on
+        // reseller custom domains. TOTP 2FA covers the second factor.
+        // Features::passkeys(['confirmPassword' => true]),
     ],
 
 ];
