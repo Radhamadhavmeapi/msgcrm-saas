@@ -1,0 +1,150 @@
+#!/usr/bin/env node
+// UI screenshots -> docs/screenshots/*.jpg (Playwright, bundled Chromium).
+//
+//   npx playwright-core install chromium-headless-shell     # once
+//   node scripts/screenshots.mjs                             # uses demo logins from ~/.secrets
+//
+// Env: SHOT_BASE (default https://login.msgcrm.in), SHOT_RESOLVE_LOCAL=1 maps the host to 127.0.0.1,
+//      SHOT_SECRETS (default ~/.secrets), SHOT_ADMIN_EMAIL / SHOT_ADMIN_PASSWORD for admin pages.
+// Passwords are read from the secrets file and never printed.
+import { readFileSync, mkdirSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { chromium } from 'playwright-core';
+
+const BASE = process.env.SHOT_BASE ?? 'https://login.msgcrm.in';
+const OUT = join(import.meta.dirname, '..', 'docs', 'screenshots');
+const host = new URL(BASE).hostname;
+mkdirSync(OUT, { recursive: true });
+
+function logins() {
+    const file = process.env.SHOT_SECRETS ?? join(homedir(), '.secrets');
+    const out = {};
+    for (const line of readFileSync(file, 'utf8').split('\n')) {
+        const m = line.match(/^(\w+?)_(email|password)=(.*)$/);
+        if (m) (out[m[1]] ??= {})[m[2]] = m[3]; // later blocks win
+    }
+    if (process.env.SHOT_ADMIN_EMAIL) out.super_admin = { email: process.env.SHOT_ADMIN_EMAIL, password: process.env.SHOT_ADMIN_PASSWORD };
+    return out;
+}
+
+const browser = await chromium.launch({
+    args: ['--no-sandbox', ...(process.env.SHOT_RESOLVE_LOCAL ? [`--host-resolver-rules=MAP ${host} 127.0.0.1`] : [])],
+});
+
+const DESKTOP = { width: 1440, height: 900 };
+const MOBILE = { width: 390, height: 844 };
+
+async function context({ theme = 'dark', viewport = DESKTOP, mobile = false } = {}) {
+    const ctx = await browser.newContext({
+        viewport,
+        deviceScaleFactor: mobile ? 2 : 1,
+        isMobile: mobile,
+        hasTouch: mobile,
+        colorScheme: theme,
+        reducedMotion: 'no-preference',
+    });
+    await ctx.addCookies([{ name: 'appearance', value: theme, domain: host, path: '/' }]);
+    await ctx.addInitScript((t) => localStorage.setItem('appearance', t), theme);
+    return ctx;
+}
+
+async function login(page, creds) {
+    await page.goto(`${BASE}/login`);
+    await page.fill('#email', creds.email);
+    await page.fill('#password', creds.password);
+    await Promise.all([page.waitForURL((u) => !u.pathname.startsWith('/login'), { timeout: 20000 }), page.click('[data-test="login-button"]')]);
+}
+
+async function setLocale(page, locale) {
+    const xsrf = decodeURIComponent((await page.context().cookies()).find((c) => c.name === 'XSRF-TOKEN')?.value ?? '');
+    await page.request.post(`${BASE}/locale`, { form: { locale }, headers: { 'X-XSRF-TOKEN': xsrf, Referer: `${BASE}/dashboard` } });
+}
+
+async function shot(page, name, path, { before, fullPage = false } = {}) {
+    if (path) await page.goto(`${BASE}${path}`, { waitUntil: 'networkidle' });
+    await page.waitForTimeout(1400); // let entry animations and count-ups finish
+    if (before) await before(page);
+    await page.screenshot({ path: join(OUT, `${name}.jpg`), type: 'jpeg', quality: 82, fullPage });
+    console.log('saved', name);
+}
+
+const accounts = logins();
+const done = [];
+
+// ---- Guest pages
+{
+    const ctx = await context();
+    const page = await ctx.newPage();
+    await shot(page, '01-login-dark', '/login');
+    await shot(page, '02-register-dark', '/register');
+    await ctx.close();
+
+    const light = await context({ theme: 'light' });
+    await shot(await light.newPage(), '03-login-light', '/login');
+    await light.close();
+
+    const mobile = await context({ viewport: MOBILE, mobile: true });
+    await shot(await mobile.newPage(), '04-login-mobile', '/login');
+    await mobile.close();
+    done.push('guest');
+}
+
+// ---- Customer (demo workspace)
+if (accounts.demo_workspace) {
+    const ctx = await context();
+    const page = await ctx.newPage();
+    await login(page, accounts.demo_workspace);
+    await shot(page, '10-dashboard-dark', '/dashboard', { fullPage: true });
+    await shot(page, '11-command-palette', '/dashboard', { before: async (p) => { await p.keyboard.press('Control+k'); await p.waitForTimeout(400); } });
+    await shot(page, '12-notifications-drawer', '/dashboard', { before: async (p) => { await p.click('[data-test="notifications-trigger"]'); await p.waitForTimeout(600); } });
+    await shot(page, '13-numbers', '/numbers', { fullPage: true });
+    await shot(page, '14-automation-coming-soon', '/automation');
+    await shot(page, '15-settings-members', '/settings/members');
+    await setLocale(page, 'hi');
+    await shot(page, '16-dashboard-hindi', '/dashboard');
+    await setLocale(page, 'en');
+    await ctx.close();
+
+    const light = await context({ theme: 'light' });
+    const lp = await light.newPage();
+    await login(lp, accounts.demo_workspace);
+    await shot(lp, '17-dashboard-light', '/dashboard', { fullPage: true });
+    await light.close();
+
+    const mobile = await context({ viewport: MOBILE, mobile: true });
+    const mp = await mobile.newPage();
+    await login(mp, accounts.demo_workspace);
+    await shot(mp, '18-dashboard-mobile', '/dashboard');
+    await shot(mp, '19-sidebar-drawer-mobile', '/dashboard', { before: async (p) => { await p.click('[data-sidebar="trigger"]'); await p.waitForTimeout(500); } });
+    await mobile.close();
+    done.push('customer');
+}
+
+// ---- Reseller
+if (accounts.reseller) {
+    const ctx = await context();
+    const page = await ctx.newPage();
+    await login(page, accounts.reseller);
+    await shot(page, '20-reseller-overview', '/reseller');
+    await shot(page, '21-reseller-customers', '/reseller/customers');
+    await shot(page, '22-reseller-branding', '/reseller/branding', { fullPage: true });
+    await shot(page, '23-reseller-domains', '/reseller/domains');
+    await ctx.close();
+    done.push('reseller');
+}
+
+// ---- Super admin (only if credentials are given)
+if (accounts.super_admin?.password) {
+    const ctx = await context();
+    const page = await ctx.newPage();
+    await login(page, accounts.super_admin);
+    await shot(page, '30-admin-overview', '/admin');
+    await shot(page, '31-admin-users', '/admin/users');
+    await shot(page, '32-admin-audit-log', '/admin/audit-logs');
+    await ctx.close();
+    done.push('admin');
+}
+
+await browser.close();
+console.log('done:', done.join(', '));
