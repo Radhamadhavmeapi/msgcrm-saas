@@ -1,0 +1,40 @@
+# Progress (overnight work order)
+
+Source of truth: `docs/PLAN.md` + `docs/WORK_ORDER.md`. Updated after every module.
+Legend: ✅ done & deployed · 🟡 partial · ⏳ next · ⬜ not started
+
+| § | Module | Status | Notes |
+|---|---|---|---|
+| 0 | Ground rules | ✅ | Dev in `/home/msgsaas/dev` (msgsaas_dev, Redis 6); live only via deploy.sh |
+| 1 | Design system v2 | ⏳ | M1.5 system in place; v2 polish next |
+| 2 | Master admin panel (M2.5) | ✅ | See below |
+| 3 | Contacts CRM | ⬜ | |
+| 4 | Templates & media | ⬜ | |
+| 5 | Quick Send | ⬜ | |
+| 6 | Campaigns | ⬜ | |
+| 7 | Live Chat | ⬜ | |
+| 8 | Automation | ⬜ | |
+| 9 | Chatbot & Flow Builder | ⬜ | |
+| 10 | AI features | ⬜ | |
+| 11 | Group tools | ⬜ | |
+| 12 | Number & profile tools | ⬜ | |
+| 13 | Links, QR & widgets | ⬜ | |
+| 14 | Developer API & webhooks | ⬜ | |
+| 15 | Integrations | ⬜ | |
+| 16 | Billing & payments | ⬜ | Settings + plans + wallet ledger exist |
+| 17 | Reseller (full) | 🟡 | M1 panel exists |
+| 18 | Reports & analytics | ⬜ | |
+| 19 | Notifications & onboarding | 🟡 | Notification centre + checklist exist |
+
+## §2 Master admin panel
+Done: sidebar (Overview, Users, Workspaces, Resellers, Numbers, Plans, Payments, Coupons*, Invoices*,
+Settings, Email templates, Announcements, Audit logs, System); overview KPIs (MRR, workspaces,
+connected numbers, messages today/month, sign-ups, pending payments) + charts + alerts; users
+(filters, detail, verify single/bulk, suspend, set/generate password shown once, reset email, reset
+2FA, plan/expiry, wallet credit, impersonate, soft delete, create user); numbers platform-wide + force
+disconnect; plans CRUD with limits + feature toggles; settings tabs (general, SMTP + test email,
+templates + preview, registration, WhatsApp, payments, AI provider, storage S3/R2, security incl.
+force 2FA + IP allowlist, maintenance) stored in DB, secrets encrypted, runtime mail config incl.
+queued mail; announcements (banner + notification by plan); system (Horizon, queues, failed jobs
+retry, engine health, disk, DB, Redis, versions).
+*Coupons / Invoices: "Coming soon" (checkout & invoicing are §16).
