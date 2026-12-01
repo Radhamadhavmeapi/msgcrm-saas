@@ -137,6 +137,10 @@
     --chart-3: #14b8a6;
     --chart-4: #f59e0b;
     --chart-5: #ef4444;
+    /* Report series (validated: lightness band, CVD separation; light mode needs labels/tables) */
+    --viz-1: #10b981;
+    --viz-2: #6366f1;
+    --viz-3: #f59e0b;
 
     --sidebar: rgb(248 252 250 / 0.75);
     --sidebar-foreground: #334155;
@@ -192,6 +196,9 @@
     --chart-3: #2dd4bf;
     --chart-4: #fbbf24;
     --chart-5: #f87171;
+    --viz-1: #059669;
+    --viz-2: #6366f1;
+    --viz-3: #d97706;
 
     --sidebar: rgb(10 15 20 / 0.6);
     --sidebar-foreground: #b6c2cf;

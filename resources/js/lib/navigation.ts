@@ -9,6 +9,7 @@ import {
     Megaphone,
     MessagesSquare,
     Plug,
+    ChartNoAxesCombined,
     Settings,
     Smartphone,
     Sparkles,
@@ -50,6 +51,7 @@ export const navGroups: NavGroup[] = [
     {
         label: 'Workspace',
         items: [
+            { title: 'Reports', href: '/reports', icon: ChartNoAxesCombined },
             { title: 'Integrations', href: '/integrations', icon: Plug },
             { title: 'Developer', href: '/developer', icon: Code2 },
             { title: 'Billing', href: '/billing', icon: CreditCard },

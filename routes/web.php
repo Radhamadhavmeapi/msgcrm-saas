@@ -21,6 +21,7 @@ use App\Http\Controllers\App\Messaging\InboxController;
 use App\Http\Controllers\App\Messaging\QuickSendController;
 use App\Http\Controllers\App\NumberController;
 use App\Http\Controllers\App\NumberToolsController;
+use App\Http\Controllers\App\ReportController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\NotificationController;
@@ -256,6 +257,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('integrations', [IntegrationController::class, 'store'])->name('integrations.store');
         Route::put('integrations/{integration}', [IntegrationController::class, 'store'])->whereNumber('integration')->name('integrations.update');
         Route::delete('integrations/{integration}', [IntegrationController::class, 'destroy'])->whereNumber('integration')->name('integrations.destroy');
+
+        // Reports (work order §18)
+        Route::get('reports', [ReportController::class, 'index'])->name('reports');
+        Route::get('reports/export/pdf', [ReportController::class, 'pdf'])->middleware('throttle:10,1')->name('reports.pdf');
+        Route::get('reports/export/{section}', [ReportController::class, 'csv'])->middleware('throttle:30,1')->name('reports.csv');
 
         // Billing (work order §16)
         Route::get('billing', [BillingController::class, 'index'])->name('billing');
