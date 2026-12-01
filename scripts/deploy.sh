@@ -5,8 +5,8 @@
 #   SKIP_BACKUP=1 ~/app/scripts/deploy.sh   skip the pre-deploy backup (not recommended)
 #   NO_FETCH=1 ~/app/scripts/deploy.sh      deploy the local checkout as-is (no git fetch/pull)
 #
-# Steps: lock -> pre-deploy backup (DB + session store) -> git -> composer -> npm build ->
-#        migrate -> cache -> reload FPM pool "msgsaas" -> restart Horizon/Reverb -> health check.
+# Steps: lock -> pre-deploy backup (DB + session store) -> git -> composer -> npm build -> engine build ->
+#        migrate -> cache -> reload FPM pool "msgsaas" -> session backup -> restart engine/Horizon/Reverb -> health checks.
 # Needs no sudo: the FPM master, Horizon and Reverb all run as msgsaas.
 set -euo pipefail
 
@@ -59,6 +59,10 @@ log "Frontend build"
 npm ci --no-audit --no-fund --loglevel=error
 npm run build --silent >/dev/null
 
+log "Engine build"
+npm ci --prefix engine --no-audit --no-fund --loglevel=error
+npm run --prefix engine build --silent
+
 log "Migrations"
 "$PHP" artisan migrate --force
 
@@ -74,13 +78,22 @@ else
     fail "FPM master not running (systemctl status msgsaas-php-fpm)"
 fi
 
-log "Restarting Horizon and Reverb"
+log "Backing up WhatsApp auth state before the engine restarts"
+BACKUP_DIR="$HOME/backups" scripts/backup-sessions.sh
+
+log "Restarting engine, Horizon and Reverb"
 "$PHP" artisan horizon:terminate --quiet || true   # PM2 starts a fresh Horizon when it exits
 "$PHP" artisan reverb:restart --quiet || true
+# Engine: graceful SIGTERM (sockets closed, sessions kept), then staggered restore on boot.
 MSGSAAS_PHP="$PHP" pm2 startOrReload deploy/ecosystem.config.cjs --update-env >/dev/null
 pm2 save --force >/dev/null
 
 log "Health check"
+for i in 1 2 3 4 5 6; do
+    curl -fsS -o /dev/null --max-time 5 http://127.0.0.1:8090/health && break
+    [ "$i" = 6 ] && fail "engine health check failed (pm2 logs msgsaas-engine)"
+    sleep 2
+done
 HOST=$(grep -E '^PLATFORM_HOST=' .env | cut -d= -f2-)
 URL="${HEALTH_URL:-https://$HOST/up}"
 for i in 1 2 3 4 5; do

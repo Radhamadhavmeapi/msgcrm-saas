@@ -7,6 +7,20 @@ const PHP = process.env.MSGSAAS_PHP || 'php';
 module.exports = {
   apps: [
     {
+      // WhatsApp engine (engine/). Graceful stop: SIGTERM, sockets closed, sessions kept.
+      name: 'msgsaas-engine',
+      cwd: path.join(APP, 'engine'),
+      script: 'dist/index.js',
+      node_args: '--enable-source-maps',
+      autorestart: true,
+      max_memory_restart: process.env.ENGINE_MAX_MEMORY || '700M',
+      kill_timeout: 15000,
+      exp_backoff_restart_delay: 2000,
+      out_file: path.join(APP, 'storage/logs/engine.out.log'),
+      error_file: path.join(APP, 'storage/logs/engine.err.log'),
+      env: { NODE_ENV: 'production' },
+    },
+    {
       name: 'msgsaas-horizon',
       cwd: APP,
       script: 'artisan',

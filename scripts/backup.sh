@@ -21,6 +21,8 @@ mv "$OUT/db-$DB.sql.gz.part" "$OUT/db-$DB.sql.gz"
 
 tar -czf "$OUT/storage-app.tar.gz" -C "$APP_DIR/storage" app
 cp "$APP_DIR/.env" "$OUT/env"
+# The engine's auth-state key: without it archived WhatsApp sessions cannot be decrypted.
+[ -f "$APP_DIR/engine/.env" ] && cp "$APP_DIR/engine/.env" "$OUT/engine.env"
 [ -d "$HOME/engine/storage" ] && tar -czf "$OUT/engine-storage.tar.gz" -C "$HOME/engine" storage
 (cd "$OUT" && sha256sum * > SHA256SUMS)
 

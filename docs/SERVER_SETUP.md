@@ -16,6 +16,7 @@ services, only reload after a config test.
 | Database | MariaDB `msgsaas`, user `msgsaas@localhost` + `@127.0.0.1` |
 | Redis | shared server, DB index **5**, key prefix `msgsaas:` |
 | Queues / WebSocket | Horizon + Reverb under PM2 as `msgsaas` (`deploy/ecosystem.config.cjs`), boot unit `pm2-msgsaas` |
+| WhatsApp engine | `engine/` (Node 24 + TypeScript, Baileys 7.0.0), PM2 `msgsaas-engine`, `127.0.0.1:8090` only, secrets in `engine/.env` (600) |
 | Reverb | `127.0.0.1:8080`, public at `wss://loginapi.msgcrm.in/app/...` |
 | nginx | aaPanel vhosts `login.msgcrm.in.conf`, `loginapi.msgcrm.in.conf` (copies in `deploy/nginx/`) |
 | Logs | `/home/msgsaas/logs/php/`, `storage/logs/` (daily, 14 days), PM2 logs rotated by pm2-logrotate |
@@ -178,6 +179,34 @@ env PATH=/www/server/nvm/versions/node/v24.18.0/bin:$PATH /home/msgsaas/.local/b
 Check: `pm2 ls`, `php artisan horizon:status`. Reverb answers WebSocket upgrades at
 `wss://loginapi.msgcrm.in/app/<REVERB_APP_KEY>`.
 
+## 9b. WhatsApp engine
+
+```bash
+# as msgsaas
+cd ~/app
+SECRET=$(openssl rand -hex 32)
+echo "ENGINE_URL=http://127.0.0.1:8090" >> .env; echo "ENGINE_SECRET=$SECRET" >> .env
+cp engine/.env.example engine/.env && chmod 600 engine/.env
+# fill engine/.env: ENGINE_SECRET=$SECRET, ENGINE_AUTH_KEY=$(openssl rand -base64 32),
+# DB_* (same msgsaas DB user), REDIS_*, ENGINE_CALLBACK_URL=https://<platform host>/internal/engine/events
+npm ci --prefix engine && npm run --prefix engine build
+pm2 startOrReload deploy/ecosystem.config.cjs && pm2 save
+curl -s http://127.0.0.1:8090/health      # {"ok":true,...}
+```
+
+- **Back up `ENGINE_AUTH_KEY`** (it is copied into every backup folder as `engine.env`). Auth state
+  is AES-256-GCM encrypted with it; without the key every number must be linked again.
+- Auth state lives in `wa_sessions` / `wa_session_keys` (MariaDB). Logout or unlink archives the
+  session (`archived_at`); rows are never deleted. `deploy.sh` dumps both tables to
+  `~/backups/sessions/` right before restarting the engine.
+- On boot the engine restores linked sessions in batches (`ENGINE_RESTORE_BATCH`, default 5 every 3 s).
+- Logs: `storage/logs/engine.out.log` (JSON, phone numbers masked, no message content),
+  rotated by pm2-logrotate.
+- Engine <-> Laravel requests are HMAC-signed (`X-Engine-Timestamp`, `X-Engine-Signature`, 60 s window,
+  replays refused). The engine never listens on a public interface.
+- Moving the engine to its own VPS (~100 numbers): run it there with the same `engine/.env`, point
+  `ENGINE_URL` at it over a private network/WireGuard, and keep it off the public internet.
+
 ## 10. Cron (msgsaas crontab)
 
 ```cron
@@ -195,12 +224,13 @@ sudo -u msgsaas -H /home/msgsaas/app/scripts/deploy.sh v1.2.0   # a tag/branch/c
 ```
 
 The script: lock -> pre-deploy backup (`backups/predeploy/`) -> fast-forward pull -> composer
-(no dev) -> `npm ci` + build -> migrate -> `optimize` -> graceful FPM reload -> Horizon/Reverb restart
--> health check on `/up`. On failure it prints the previous commit; roll back with
+(no dev) -> `npm ci` + build -> engine build -> migrate -> `optimize` -> graceful FPM reload ->
+session-table backup -> engine/Horizon/Reverb restart -> engine health + `/up` checks. On failure it prints the previous commit; roll back with
 `scripts/deploy.sh <previous-commit>` (and restore the pre-deploy DB dump if a migration was the problem).
 
-Tests run in CI (GitHub Actions) or locally with dev dependencies: `composer install && php artisan test`.
-Do not install dev dependencies on the production checkout.
+Tests run in CI (GitHub Actions) or in a separate clone with dev dependencies:
+`composer install && php artisan test` and `npm test --prefix engine`. Tests refuse to run unless the
+database is in-memory SQLite, and never read the production config cache.
 
 ## 12. Backups and restore
 
