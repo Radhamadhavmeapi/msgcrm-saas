@@ -37,10 +37,10 @@ export default function ResellerOverview({ reseller, stats }: Props) {
                     }
                 />
                 <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                    <StatCard label={t('Customers')} value={nf.format(stats.customers)} sub={t('of :limit allowed', { limit: limit(reseller.max_workspaces) })} icon={Building2} />
-                    <StatCard label={t('Active')} value={nf.format(stats.active)} icon={CheckCircle2} />
-                    <StatCard label={t('Suspended')} value={nf.format(stats.suspended)} icon={Ban} />
-                    <StatCard label={t('Domains')} value={nf.format(stats.domains)} icon={Globe} />
+                    <StatCard label={t('Customers')} value={stats.customers} format={(n: number) => nf.format(Math.round(n))} sub={t('of :limit allowed', { limit: limit(reseller.max_workspaces) })} icon={Building2} />
+                    <StatCard label={t('Active')} value={stats.active} format={(n: number) => nf.format(Math.round(n))} icon={CheckCircle2} />
+                    <StatCard label={t('Suspended')} value={stats.suspended} format={(n: number) => nf.format(Math.round(n))} icon={Ban} />
+                    <StatCard label={t('Domains')} value={stats.domains} format={(n: number) => nf.format(Math.round(n))} icon={Globe} />
                 </div>
                 <Card>
                     <CardHeader>

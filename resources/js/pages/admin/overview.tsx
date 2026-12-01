@@ -39,11 +39,11 @@ export default function AdminOverview({ stats, recentAudit, twoFactorMissing }: 
                 )}
 
                 <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                    <StatCard label={t('Users')} value={nf.format(stats.users)} sub={t(':count new in 7 days', { count: nf.format(stats.users_new_7d) })} icon={Users} />
-                    <StatCard label={t('Workspaces')} value={nf.format(stats.workspaces)} sub={t(':count suspended', { count: nf.format(stats.workspaces_suspended) })} icon={Building2} />
-                    <StatCard label={t('Resellers')} value={nf.format(stats.resellers)} icon={Store} />
-                    <StatCard label={t('Suspended users')} value={nf.format(stats.users_suspended)} icon={Ban} />
-                    <StatCard label={t('Sign-ups this week')} value={nf.format(stats.users_new_7d)} icon={UserPlus} />
+                    <StatCard label={t('Users')} value={stats.users} format={(n: number) => nf.format(Math.round(n))} sub={t(':count new in 7 days', { count: nf.format(stats.users_new_7d) })} icon={Users} />
+                    <StatCard label={t('Workspaces')} value={stats.workspaces} format={(n: number) => nf.format(Math.round(n))} sub={t(':count suspended', { count: nf.format(stats.workspaces_suspended) })} icon={Building2} />
+                    <StatCard label={t('Resellers')} value={stats.resellers} format={(n: number) => nf.format(Math.round(n))} icon={Store} />
+                    <StatCard label={t('Suspended users')} value={stats.users_suspended} format={(n: number) => nf.format(Math.round(n))} icon={Ban} />
+                    <StatCard label={t('Sign-ups this week')} value={stats.users_new_7d} format={(n: number) => nf.format(Math.round(n))} icon={UserPlus} />
                 </div>
 
                 <Card>
