@@ -1,0 +1,83 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\WaNumber;
+use App\Support\Engine\Signature;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\Http;
+
+/**
+ * Client for the private engine API (engine/src/http.ts), HMAC-signed.
+ */
+class WhatsAppEngine
+{
+    public function __construct(
+        private readonly string $url,
+        private readonly string $secret,
+    ) {}
+
+    public function connect(WaNumber $number, string $method, ?string $phone = null): array
+    {
+        return $this->call('POST', '/numbers', ['number_id' => $number->id, 'method' => $method, 'phone' => $phone]);
+    }
+
+    public function reconnect(WaNumber $number): array
+    {
+        return $this->call('POST', "/numbers/{$number->id}/reconnect");
+    }
+
+    public function logout(WaNumber $number): array
+    {
+        return $this->call('POST', "/numbers/{$number->id}/logout");
+    }
+
+    public function status(WaNumber $number): array
+    {
+        return $this->call('GET', "/numbers/{$number->id}/status");
+    }
+
+    public function sendText(WaNumber $number, string $to, string $text): ?string
+    {
+        return $this->call('POST', "/numbers/{$number->id}/messages", ['to' => $to, 'text' => $text])['wa_message_id'] ?? null;
+    }
+
+    public function health(): array
+    {
+        return $this->call('GET', '/health');
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $payload
+     * @return array<string, mixed>
+     */
+    private function call(string $method, string $path, ?array $payload = null): array
+    {
+        $body = $payload === null ? '' : json_encode($payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
+
+        try {
+            $response = Http::withHeaders(Signature::headers($this->secret, $method, $path, $body))
+                ->acceptJson()
+                ->timeout(20)
+                ->withBody($body, 'application/json')
+                ->send($method, rtrim($this->url, '/').$path);
+        } catch (ConnectionException $e) {
+            throw new EngineException('engine_unreachable', 503, $e);
+        }
+
+        return $this->decode($response);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function decode(Response $response): array
+    {
+        if ($response->failed()) {
+            throw new EngineException((string) ($response->json('error') ?? 'engine_error'), $response->status());
+        }
+
+        return $response->json() ?? [];
+    }
+}

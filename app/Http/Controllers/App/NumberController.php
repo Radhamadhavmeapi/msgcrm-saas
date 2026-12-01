@@ -1,0 +1,274 @@
+<?php
+
+namespace App\Http\Controllers\App;
+
+use App\Http\Controllers\Controller;
+use App\Http\Controllers\Internal\EngineEventController;
+use App\Models\Message;
+use App\Models\WaNumber;
+use App\Services\EngineException;
+use App\Services\WhatsAppEngine;
+use App\Support\Audit;
+use App\Support\Tenancy\CurrentWorkspace;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/**
+ * Numbers section. Numbers are loaded through the workspace scope (never route-model bound
+ * before the workspace is known), so another workspace's number is always a 404.
+ */
+class NumberController extends Controller
+{
+    public function __construct(private readonly WhatsAppEngine $engine) {}
+
+    public function index(Request $request, CurrentWorkspace $current): Response
+    {
+        $workspace = $current->get();
+        $numbers = WaNumber::query()->latest()->get();
+        $limit = $workspace->planLimits()['max_numbers'];
+
+        $linkingId = (int) ($request->query('linking') ?: session('linking'));
+        $linking = $linkingId ? $numbers->firstWhere('id', $linkingId) : null;
+
+        return Inertia::render('numbers/index', [
+            'numbers' => $numbers->map->toCard(),
+            'linking' => $linking ? ['number' => $linking->toCard(), ...(Cache::get(EngineEventController::linkingKey($linking->id)) ?? [])] : null,
+            'limit' => $limit,
+            'canAdd' => $limit === null || $numbers->count() < $limit,
+            'canManage' => $request->user()->can('update', $workspace),
+            'workspaceId' => $workspace->id,
+        ]);
+    }
+
+    public function show(Request $request, CurrentWorkspace $current, int $number): Response
+    {
+        $row = WaNumber::findOrFail($number);
+
+        return Inertia::render('numbers/show', [
+            'number' => $row->toCard(),
+            'linking' => in_array($row->status, ['qr', 'pairing', 'connecting', 'pending'], true)
+                ? ['number' => $row->toCard(), ...(Cache::get(EngineEventController::linkingKey($row->id)) ?? [])]
+                : null,
+            'stats' => [
+                'received_today' => $row->messages()->where('direction', 'in')->where('created_at', '>=', now()->startOfDay())->count(),
+                'sent_today' => $row->messages()->where('direction', 'out')->where('created_at', '>=', now()->startOfDay())->count(),
+            ],
+            'recent' => $row->messages()->latest('id')->limit(15)->get()->map(fn (Message $m) => [
+                'id' => $m->id,
+                'direction' => $m->direction,
+                'type' => $m->type,
+                'body' => $m->body,
+                'remote_phone' => $m->remote_phone,
+                'remote_name' => $m->remote_name,
+                'status' => $m->status,
+                'created_at' => $m->created_at->toIso8601String(),
+            ]),
+            'canManage' => $request->user()->can('update', $current->get()),
+            'workspaceId' => $current->id(),
+        ]);
+    }
+
+    public function store(Request $request, CurrentWorkspace $current): RedirectResponse
+    {
+        $workspace = $current->get();
+        $this->authorize('update', $workspace);
+
+        $data = $this->validateConnect($request) + $request->validate(['name' => ['nullable', 'string', 'max:100']]);
+
+        $limit = $workspace->planLimits()['max_numbers'];
+
+        if ($limit !== null && WaNumber::count() >= $limit) {
+            return back()->withErrors(['method' => __('Your plan allows :limit numbers. Remove one or upgrade to add more.', ['limit' => $limit])]);
+        }
+
+        $number = WaNumber::create([
+            'name' => $data['name'] ?? null,
+            'connect_method' => $data['method'],
+            'phone' => $data['phone'] ?? null,
+            'status' => 'pending',
+        ]);
+        Audit::log('number.created', $number, ['method' => $data['method']]);
+
+        $this->startLinking($number, $data['method'], $data['phone'] ?? null);
+
+        return redirect()->route('numbers.index', ['linking' => $number->id]);
+    }
+
+    /** Re-link an existing number (new QR or pairing code), e.g. after a logout. */
+    public function connect(Request $request, CurrentWorkspace $current, int $number): RedirectResponse
+    {
+        $this->authorize('update', $current->get());
+        $row = WaNumber::findOrFail($number);
+        $data = $this->validateConnect($request);
+
+        $row->forceFill(['connect_method' => $data['method'], 'phone' => $data['phone'] ?? $row->phone])->save();
+        $this->startLinking($row, $data['method'], $data['phone'] ?? null);
+
+        return back()->with('linking', $row->id);
+    }
+
+    public function update(Request $request, CurrentWorkspace $current, int $number): RedirectResponse
+    {
+        $this->authorize('update', $current->get());
+        $row = WaNumber::findOrFail($number);
+
+        $data = $request->validate([
+            'name' => ['nullable', 'string', 'max:100'],
+            'hourly_cap' => ['nullable', 'integer', 'min:1', 'max:10000'],
+            'daily_cap' => ['nullable', 'integer', 'min:1', 'max:100000'],
+        ]);
+
+        $before = $row->only(array_keys($data));
+        $row->update($data);
+        Audit::log('number.updated', $row, ['before' => $before, 'after' => $row->only(array_keys($data))]);
+        $this->toast(__('Number saved.'));
+
+        return back();
+    }
+
+    public function reconnect(CurrentWorkspace $current, int $number): RedirectResponse
+    {
+        $this->authorize('update', $current->get());
+        $row = WaNumber::findOrFail($number);
+
+        try {
+            $this->engine->reconnect($row);
+            $row->forceFill(['status' => 'connecting', 'last_error' => null])->save();
+            $this->toast(__('Reconnecting…'));
+        } catch (EngineException $e) {
+            $this->toast($this->engineError($e), 'error');
+        }
+
+        return back();
+    }
+
+    public function logout(CurrentWorkspace $current, int $number): RedirectResponse
+    {
+        $this->authorize('update', $current->get());
+        $row = WaNumber::findOrFail($number);
+
+        try {
+            $this->engine->logout($row);
+        } catch (EngineException $e) {
+            if ($e->getCode() !== 503) {
+                $this->toast($this->engineError($e), 'error');
+
+                return back();
+            }
+        }
+
+        $row->forceFill(['status' => 'logged_out', 'connected_at' => null])->save();
+        Audit::log('number.logout', $row, ['phone' => $row->phone]);
+        $this->toast(__('Number logged out. Its session is archived; you can link it again any time.'));
+
+        return back();
+    }
+
+    public function destroy(CurrentWorkspace $current, int $number): RedirectResponse
+    {
+        $this->authorize('update', $current->get());
+        $row = WaNumber::findOrFail($number);
+
+        // Unlink from WhatsApp first (best effort); the auth state is archived, not deleted.
+        if ($row->status !== 'logged_out') {
+            try {
+                $this->engine->logout($row);
+            } catch (EngineException) {
+                // Engine down: the session stays archived-on-next-boot via deleted_at.
+            }
+        }
+
+        $row->delete();
+        Audit::log('number.deleted', $row, ['phone' => $row->phone, 'name' => $row->name]);
+        $this->toast(__('Number removed.'));
+
+        return redirect()->route('numbers.index');
+    }
+
+    /** Temporary (M2): send one text to check the number works. */
+    public function testMessage(Request $request, CurrentWorkspace $current, int $number): RedirectResponse
+    {
+        $this->authorize('update', $current->get());
+        $row = WaNumber::findOrFail($number);
+
+        $data = $request->validate([
+            'to' => ['required', 'string', 'regex:/^\+?[\d\s\-()]{8,20}$/'],
+            'text' => ['required', 'string', 'max:1000'],
+        ]);
+        $to = self::normalizePhone($data['to']);
+
+        if (! $row->isConnected()) {
+            return back()->withErrors(['to' => __('Connect the number first.')]);
+        }
+
+        try {
+            $waId = $this->engine->sendText($row, $to, $data['text']);
+        } catch (EngineException $e) {
+            return back()->withErrors(['to' => $this->engineError($e)]);
+        }
+
+        Message::create([
+            'wa_number_id' => $row->id,
+            'direction' => 'out',
+            'type' => 'text',
+            'body' => $data['text'],
+            'wa_message_id' => $waId,
+            'remote_phone' => $to,
+            'status' => 'sent',
+            'source' => 'test',
+            'sent_at' => now(),
+        ]);
+        $this->toast(__('Test message sent.'));
+
+        return back();
+    }
+
+    private function startLinking(WaNumber $number, string $method, ?string $phone): void
+    {
+        try {
+            $this->engine->connect($number, $method, $phone);
+            $number->forceFill(['status' => 'connecting', 'last_error' => null])->save();
+        } catch (EngineException $e) {
+            $number->forceFill(['status' => 'disconnected', 'last_error' => mb_substr($e->getMessage(), 0, 100)])->save();
+            $this->toast($this->engineError($e), 'error');
+        }
+    }
+
+    /**
+     * @return array{method: string, phone?: string|null}
+     */
+    private function validateConnect(Request $request): array
+    {
+        $data = $request->validate([
+            'method' => ['required', 'in:qr,pairing_code'],
+            'phone' => ['nullable', 'required_if:method,pairing_code', 'string', 'regex:/^\+?[\d\s\-()]{8,20}$/'],
+        ]);
+
+        if (! empty($data['phone'])) {
+            $data['phone'] = self::normalizePhone($data['phone']);
+        }
+
+        return $data;
+    }
+
+    /** Digits only; a bare 10-digit Indian mobile gets the 91 prefix. */
+    public static function normalizePhone(string $phone): string
+    {
+        $digits = preg_replace('/\D/', '', $phone);
+
+        return strlen($digits) === 10 && preg_match('/^[6-9]/', $digits) ? '91'.$digits : $digits;
+    }
+
+    private function engineError(EngineException $e): string
+    {
+        return match ($e->getMessage()) {
+            'engine_unreachable' => __('The WhatsApp engine is not reachable right now. Please try again in a minute.'),
+            'not_connected' => __('The number is not connected.'),
+            'phone_required_for_pairing' => __('Enter the phone number to link with a pairing code.'),
+            default => __('The WhatsApp engine could not do that (:error).', ['error' => $e->getMessage()]),
+        };
+    }
+}

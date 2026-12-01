@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Listeners\AuditAuthEvents;
+use App\Services\WhatsAppEngine;
 use App\Support\Branding\Brand;
 use App\Support\Tenancy\CurrentWorkspace;
 use Carbon\CarbonImmutable;
@@ -24,6 +25,11 @@ class AppServiceProvider extends ServiceProvider
 
         // Replaced per request by ResolveBrand; console commands and jobs use the platform brand.
         $this->app->scoped(Brand::class, fn () => Brand::platform());
+
+        $this->app->singleton(WhatsAppEngine::class, fn () => new WhatsAppEngine(
+            (string) config('msgsaas.engine.url'),
+            (string) config('msgsaas.engine.secret'),
+        ));
     }
 
     /**

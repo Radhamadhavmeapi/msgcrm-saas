@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use App\Models\Message;
+use App\Models\WaNumber;
 use App\Models\Workspace;
 
 /**
@@ -15,8 +17,12 @@ class Usage
     public static function for(Workspace $workspace): array
     {
         return [
-            'numbers' => 0,
-            'messages' => 0,
+            'numbers' => WaNumber::withoutGlobalScopes()->where('workspace_id', $workspace->id)->whereNull('deleted_at')->count(),
+            'messages' => Message::withoutGlobalScopes()
+                ->where('workspace_id', $workspace->id)
+                ->where('direction', 'out')
+                ->where('created_at', '>=', now()->startOfMonth())
+                ->count(),
         ];
     }
 }

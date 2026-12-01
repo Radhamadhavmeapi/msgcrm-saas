@@ -37,6 +37,12 @@ return [
 
     'invitation_ttl_days' => 7,
 
+    // Private WhatsApp engine (engine/). Same secret signs both directions.
+    'engine' => [
+        'url' => env('ENGINE_URL', 'http://127.0.0.1:8090'),
+        'secret' => env('ENGINE_SECRET'),
+    ],
+
     // Limits for workspaces without a plan (real plans arrive in M7).
     'default_plan' => [
         'name' => 'Free',

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\App\DashboardController;
 use App\Http\Controllers\App\ModuleController;
+use App\Http\Controllers\App\NumberController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\NotificationController;
@@ -41,6 +42,16 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('settings/invitations', [InvitationController::class, 'store'])
             ->middleware('throttle:20,1')->name('invitations.store');
         Route::delete('settings/invitations/{invitation}', [InvitationController::class, 'destroy'])->name('invitations.destroy');
+
+        Route::get('numbers', [NumberController::class, 'index'])->name('numbers.index');
+        Route::post('numbers', [NumberController::class, 'store'])->middleware('throttle:20,1')->name('numbers.store');
+        Route::get('numbers/{number}', [NumberController::class, 'show'])->whereNumber('number')->name('numbers.show');
+        Route::patch('numbers/{number}', [NumberController::class, 'update'])->whereNumber('number')->name('numbers.update');
+        Route::post('numbers/{number}/connect', [NumberController::class, 'connect'])->whereNumber('number')->middleware('throttle:20,1')->name('numbers.connect');
+        Route::post('numbers/{number}/reconnect', [NumberController::class, 'reconnect'])->whereNumber('number')->name('numbers.reconnect');
+        Route::post('numbers/{number}/logout', [NumberController::class, 'logout'])->whereNumber('number')->name('numbers.logout');
+        Route::delete('numbers/{number}', [NumberController::class, 'destroy'])->whereNumber('number')->name('numbers.destroy');
+        Route::post('numbers/{number}/test-message', [NumberController::class, 'testMessage'])->whereNumber('number')->middleware('throttle:10,1')->name('numbers.test-message');
 
         Route::get('{module}', [ModuleController::class, 'show'])
             ->whereIn('module', array_keys(ModuleController::MODULES))

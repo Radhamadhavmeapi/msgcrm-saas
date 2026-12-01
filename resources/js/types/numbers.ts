@@ -1,0 +1,23 @@
+export type NumberStatus = 'pending' | 'qr' | 'pairing' | 'connecting' | 'connected' | 'disconnected' | 'logged_out';
+
+export type WaNumberCard = {
+    id: number;
+    name: string | null;
+    phone: string | null;
+    status: NumberStatus;
+    connect_method: 'qr' | 'pairing_code';
+    last_error: string | null;
+    connected_at: string | null;
+    last_seen_at: string | null;
+    hourly_cap: number | null;
+    daily_cap: number | null;
+    health_score: number;
+};
+
+export type Linking = {
+    number: WaNumberCard;
+    qr?: string;
+    pairing_code?: string;
+    expires_in?: number;
+    expires_at?: string;
+};

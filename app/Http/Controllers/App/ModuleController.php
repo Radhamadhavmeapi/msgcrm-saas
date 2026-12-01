@@ -13,18 +13,6 @@ class ModuleController extends Controller
 {
     /** @var array<string, array{title: string, description: string, milestone: string, illustration: string, features: list<string>}> */
     public const MODULES = [
-        'numbers' => [
-            'title' => 'Numbers',
-            'description' => 'Connect WhatsApp numbers by QR code or pairing code, watch their status live and set sending limits.',
-            'milestone' => 'M2',
-            'illustration' => 'numbers',
-            'features' => [
-                'Connect by QR code or 8-character pairing code',
-                'Live status, last seen and connection health',
-                'Hourly and daily sending caps per number',
-                'Soft logout: sessions are archived, never lost',
-            ],
-        ],
         'contacts' => [
             'title' => 'Contacts',
             'description' => 'Import contacts from CSV or Excel, organise them with tags and segments, and manage opt-outs.',

@@ -1,6 +1,6 @@
 import { cn } from '@/lib/utils';
 
-export type LiveStatus = 'connected' | 'connecting' | 'qr' | 'pairing' | 'disconnected' | 'logged_out' | 'idle';
+export type LiveStatus = 'connected' | 'connecting' | 'qr' | 'pairing' | 'disconnected' | 'logged_out' | 'idle' | 'pending';
 
 const colors: Record<LiveStatus, string> = {
     connected: 'bg-success',
@@ -10,6 +10,7 @@ const colors: Record<LiveStatus, string> = {
     disconnected: 'bg-destructive',
     logged_out: 'bg-muted-foreground',
     idle: 'bg-muted-foreground',
+    pending: 'bg-muted-foreground',
 };
 
 /** Status dot; pulses while the status is live or changing. */
