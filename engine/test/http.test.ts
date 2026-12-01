@@ -1,0 +1,73 @@
+import type { AddressInfo } from 'node:net';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { signedHeaders } from '../src/hmac.js';
+import { createApi } from '../src/http.js';
+import { SessionManager } from '../src/manager.js';
+import { captureLogger, FakeSocket } from './helpers.js';
+
+const SECRET = 'api-secret';
+let base = '';
+let server: ReturnType<typeof createApi>;
+const sockets: FakeSocket[] = [];
+
+beforeAll(async () => {
+    const { log } = captureLogger();
+    const manager = new SessionManager(
+        async () => {
+            const socket = new FakeSocket();
+            sockets.push(socket);
+
+            return { socket, sessionId: 1, registered: false, archive: async () => undefined };
+        },
+        () => undefined,
+        log,
+        { reconnect: { baseMs: 10, maxMs: 100, maxAttempts: 1 }, qrMaxRefreshes: 3, pairingTimeoutMs: 1000 },
+    );
+    server = createApi(manager, SECRET, log);
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+});
+
+afterAll(() => server.close());
+
+async function call(method: string, path: string, body?: unknown, secret = SECRET) {
+    const raw = body === undefined ? '' : JSON.stringify(body);
+    const res = await fetch(base + path, { method, body: raw || undefined, headers: { 'Content-Type': 'application/json', ...signedHeaders(secret, method, path, raw) } });
+
+    return { status: res.status, json: await res.json() };
+}
+
+describe('internal API', () => {
+    it('health is open and returns counts only', async () => {
+        const res = await fetch(`${base}/health`);
+        expect(res.status).toBe(200);
+        expect(await res.json()).toMatchObject({ ok: true, sessions: expect.any(Number) });
+    });
+
+    it('rejects unsigned and wrongly signed requests', async () => {
+        expect((await fetch(`${base}/numbers/1/status`)).status).toBe(401);
+        expect((await call('GET', '/numbers/1/status', undefined, 'wrong')).status).toBe(401);
+    });
+
+    it('creates a QR session and reports status', async () => {
+        const created = await call('POST', '/numbers', { number_id: 5, method: 'qr' });
+        expect(created.status).toBe(202);
+        expect(created.json).toMatchObject({ number_id: 5, status: 'connecting' });
+        expect((await call('GET', '/numbers/5/status')).json.status).toBe('connecting');
+    });
+
+    it('validates pairing phone and message input', async () => {
+        expect((await call('POST', '/numbers', { number_id: 6, method: 'pairing_code' })).status).toBe(422);
+        expect((await call('POST', '/numbers', { method: 'qr' })).status).toBe(422);
+        expect((await call('POST', '/numbers/5/messages', { to: '12', text: 'hi' })).status).toBe(422);
+        expect((await call('POST', '/numbers/999/messages', { to: '919876543210', text: 'hi' })).status).toBe(409);
+    });
+
+    it('refuses to send when the number is not connected', async () => {
+        expect((await call('POST', '/numbers/5/messages', { to: '919876543210', text: 'hi' })).status).toBe(409);
+    });
+
+    it('unknown routes are 404 after auth', async () => {
+        expect((await call('GET', '/nope')).status).toBe(404);
+    });
+});

@@ -1,0 +1,341 @@
+import type { Logger } from 'pino';
+import { backoffDelay } from './backoff.js';
+import type { Notify } from './callbacks.js';
+
+export type ConnectMethod = 'qr' | 'pairing_code';
+export type SessionStatus = 'idle' | 'connecting' | 'qr' | 'pairing' | 'connected' | 'disconnected' | 'logged_out' | 'stopped';
+
+/** The parts of a Baileys socket this class uses (lets tests pass a fake). */
+export interface SocketLike {
+    ev: { on(event: string, listener: (arg: any) => void): void };
+    user?: { id?: string; name?: string; lid?: string } | undefined;
+    end(error?: Error): void;
+    logout(msg?: string): Promise<void>;
+    requestPairingCode(phone: string): Promise<string>;
+    sendMessage(jid: string, content: { text: string }): Promise<{ key?: { id?: string | null } } | undefined>;
+}
+
+export type SocketFactory = (numberId: number) => Promise<{ socket: SocketLike; sessionId: number; registered: boolean; archive: (reason: string) => Promise<void> }>;
+
+export type SessionOptions = {
+    reconnect: { baseMs: number; maxMs: number; maxAttempts: number };
+    qrMaxRefreshes: number;
+    pairingTimeoutMs: number;
+    random?: () => number;
+};
+
+// Baileys DisconnectReason codes
+const LOGGED_OUT = 401;
+const FORBIDDEN = 403;
+const BAD_SESSION = 500;
+const RESTART_REQUIRED = 515;
+const REPLACED = 440;
+
+const STATUS_MAP: Record<number, string> = { 0: 'failed', 2: 'sent', 3: 'delivered', 4: 'read', 5: 'read' };
+
+export function phoneFromJid(jid: string | undefined | null): string | null {
+    const m = jid?.match(/^(\d{6,15})(?::\d+)?@s\.whatsapp\.net$/);
+
+    return m ? (m[1] as string) : null;
+}
+
+/**
+ * One WhatsApp number: owns its Baileys socket, reconnects with backoff, reports everything to
+ * Laravel through `notify`. Never logs message content; phones are masked by the logger.
+ */
+export class Session {
+    status: SessionStatus = 'idle';
+    phone: string | null = null;
+    connectedAt: Date | null = null;
+    lastError: string | null = null;
+    private socket: SocketLike | null = null;
+    private attempts = 0;
+    private qrCount = 0;
+    private pairingRequested = false;
+    private timer: NodeJS.Timeout | null = null;
+    private stopping = false;
+    private generation = 0;
+
+    constructor(
+        readonly numberId: number,
+        private method: ConnectMethod,
+        private pairingPhone: string | null,
+        private readonly factory: SocketFactory,
+        private readonly notify: Notify,
+        private readonly log: Logger,
+        private readonly opts: SessionOptions,
+    ) {}
+
+    snapshot() {
+        return { number_id: this.numberId, status: this.status, phone: this.phone, connected_at: this.connectedAt?.toISOString() ?? null, last_error: this.lastError, method: this.method };
+    }
+
+    async start(): Promise<void> {
+        this.stopping = false;
+        this.clearTimer();
+        const gen = ++this.generation;
+        this.status = 'connecting';
+        this.qrCount = 0;
+        this.pairingRequested = false;
+
+        const { socket, registered, archive } = await this.factory(this.numberId);
+
+        if (gen !== this.generation) {
+            socket.end();
+
+            return;
+        }
+
+        this.socket = socket;
+        this.archive = archive;
+
+        if (registered) {
+            // Restoring a linked device: no QR / pairing code needed.
+            this.method = 'qr';
+            this.pairingPhone = null;
+        }
+
+        socket.ev.on('connection.update', (u) => void this.onConnectionUpdate(u, gen, registered));
+        socket.ev.on('messages.upsert', (u) => this.onMessages(u));
+        socket.ev.on('messages.update', (u) => this.onStatusUpdates(u));
+    }
+
+    private archive: (reason: string) => Promise<void> = async () => undefined;
+
+    private async onConnectionUpdate(u: { connection?: string; qr?: string; lastDisconnect?: { error?: any } }, gen: number, registered: boolean): Promise<void> {
+        if (gen !== this.generation) {
+            return;
+        }
+
+        if (u.qr && !registered) {
+            if (this.method === 'pairing_code') {
+                await this.requestPairingCode();
+            } else {
+                this.qrCount++;
+
+                if (this.qrCount > this.opts.qrMaxRefreshes) {
+                    this.log.info({ numberId: this.numberId }, 'qr not scanned in time');
+                    this.giveUp('qr_timeout');
+
+                    return;
+                }
+
+                this.status = 'qr';
+                this.notify(this.numberId, 'qr', { qr: u.qr, refresh: this.qrCount, expires_in: 20 });
+            }
+        }
+
+        if (u.connection === 'open') {
+            this.clearTimer();
+            this.attempts = 0;
+            this.status = 'connected';
+            this.connectedAt = new Date();
+            this.lastError = null;
+            this.phone = phoneFromJid(this.socket?.user?.id);
+            this.log.info({ numberId: this.numberId, phone: this.phone }, 'connected');
+            this.notify(this.numberId, 'connected', { phone: this.phone, name: this.socket?.user?.name ?? null });
+
+            return;
+        }
+
+        if (u.connection === 'close') {
+            const code = Number(u.lastDisconnect?.error?.output?.statusCode ?? u.lastDisconnect?.error?.statusCode ?? 0);
+            this.socket = null;
+
+            if (this.stopping) {
+                return;
+            }
+
+            await this.onClose(code);
+        }
+    }
+
+    private async onClose(code: number): Promise<void> {
+        if (code === LOGGED_OUT) {
+            // Unlinked from the phone (or we logged out): keep the auth state, archived.
+            await this.archive('logged_out');
+            this.status = 'logged_out';
+            this.log.info({ numberId: this.numberId }, 'logged out; auth state archived');
+            this.notify(this.numberId, 'logged_out', { reason: 'logged_out' });
+
+            return;
+        }
+
+        if (code === RESTART_REQUIRED) {
+            // Normal right after linking: reconnect at once with the new creds.
+            await this.start();
+
+            return;
+        }
+
+        if (code === REPLACED || code === FORBIDDEN || code === BAD_SESSION) {
+            const reason = code === REPLACED ? 'replaced' : code === FORBIDDEN ? 'forbidden' : 'bad_session';
+
+            if (code === BAD_SESSION) {
+                await this.archive('bad_session');
+            }
+
+            this.giveUp(reason);
+
+            return;
+        }
+
+        this.scheduleReconnect(code);
+    }
+
+    private scheduleReconnect(code: number): void {
+        if (this.attempts >= this.opts.reconnect.maxAttempts) {
+            this.giveUp('max_retries');
+
+            return;
+        }
+
+        const delay = backoffDelay(this.attempts, this.opts.reconnect.baseMs, this.opts.reconnect.maxMs, this.opts.random);
+        this.attempts++;
+        this.status = 'connecting';
+        this.lastError = `closed_${code || 'unknown'}`;
+        this.log.warn({ numberId: this.numberId, code, attempt: this.attempts, delayMs: delay }, 'connection closed, reconnecting');
+        this.notify(this.numberId, 'disconnected', { will_retry: true, attempt: this.attempts, retry_in_ms: delay, reason: this.lastError });
+        this.timer = setTimeout(() => void this.start().catch((err) => this.onStartError(err)), delay);
+    }
+
+    onStartError(err: unknown): void {
+        this.log.error({ numberId: this.numberId, err }, 'session start failed');
+        this.scheduleReconnect(0);
+    }
+
+    private giveUp(reason: string): void {
+        this.clearTimer();
+        this.stopping = true;
+        this.socket?.end();
+        this.socket = null;
+        this.status = 'disconnected';
+        this.lastError = reason;
+        this.log.warn({ numberId: this.numberId, reason }, 'giving up');
+        this.notify(this.numberId, 'disconnected', { will_retry: false, gave_up: true, reason });
+    }
+
+    private async requestPairingCode(): Promise<void> {
+        if (this.pairingRequested || !this.socket || !this.pairingPhone) {
+            return;
+        }
+
+        this.pairingRequested = true;
+
+        try {
+            const code = await this.socket.requestPairingCode(this.pairingPhone);
+            this.status = 'pairing';
+            this.notify(this.numberId, 'pairing_code', { code, expires_in: Math.round(this.opts.pairingTimeoutMs / 1000) });
+            this.timer = setTimeout(() => this.status === 'pairing' && this.giveUp('pairing_timeout'), this.opts.pairingTimeoutMs);
+        } catch (err) {
+            this.log.error({ numberId: this.numberId, err }, 'pairing code request failed');
+            this.giveUp('pairing_failed');
+        }
+    }
+
+    private onMessages(u: { type?: string; messages?: any[] }): void {
+        if (u.type !== 'notify') {
+            return;
+        }
+
+        for (const m of u.messages ?? []) {
+            const key = m.key ?? {};
+
+            if (key.fromMe || !m.message) {
+                continue;
+            }
+
+            // Direct chats only (no groups, status or newsletters). LID chats carry the phone in remoteJidAlt.
+            const jid: string = key.remoteJid ?? '';
+            const phone = phoneFromJid(jid) ?? phoneFromJid(key.remoteJidAlt);
+
+            if (!jid.endsWith('@s.whatsapp.net') && !jid.endsWith('@lid')) {
+                continue;
+            }
+
+            const msg = m.message;
+            const type = msg.conversation || msg.extendedTextMessage ? 'text' : (Object.keys(msg).find((k) => k.endsWith('Message'))?.replace('Message', '') ?? 'unknown');
+            const body: string | null =
+                msg.conversation ?? msg.extendedTextMessage?.text ?? msg.imageMessage?.caption ?? msg.videoMessage?.caption ?? msg.documentMessage?.caption ?? null;
+
+            this.notify(this.numberId, 'message.incoming', {
+                wa_message_id: key.id,
+                from: phone,
+                from_jid: jid,
+                push_name: m.pushName ?? null,
+                type,
+                body,
+                timestamp: Number(m.messageTimestamp ?? Math.floor(Date.now() / 1000)),
+            });
+        }
+    }
+
+    private onStatusUpdates(updates: any[]): void {
+        for (const u of updates ?? []) {
+            const status = STATUS_MAP[u.update?.status as number];
+
+            if (u.key?.fromMe && u.key?.id && status) {
+                this.notify(this.numberId, 'message.status', { wa_message_id: u.key.id, status });
+            }
+        }
+    }
+
+    async sendText(to: string, text: string): Promise<string | null> {
+        if (this.status !== 'connected' || !this.socket) {
+            throw new Error('not_connected');
+        }
+
+        const res = await this.socket.sendMessage(`${to.replace(/\D/g, '')}@s.whatsapp.net`, { text });
+
+        return res?.key?.id ?? null;
+    }
+
+    /** Resolve once connected (or after the timeout). */
+    async waitUntilConnected(timeoutMs: number): Promise<boolean> {
+        const until = Date.now() + timeoutMs;
+
+        while (Date.now() < until) {
+            if (this.status === 'connected') {
+                return true;
+            }
+
+            await new Promise((r) => setTimeout(r, 200));
+        }
+
+        return this.status === 'connected';
+    }
+
+    /** User-initiated logout: unlink from WhatsApp, archive the auth state (never deleted). */
+    async logout(): Promise<void> {
+        this.stopping = true;
+        this.clearTimer();
+        const socket = this.socket;
+        this.socket = null;
+
+        try {
+            await socket?.logout();
+        } catch (err) {
+            this.log.warn({ numberId: this.numberId, err }, 'logout call failed; archiving anyway');
+        }
+
+        await this.archive('user_logout');
+        this.status = 'logged_out';
+        this.notify(this.numberId, 'logged_out', { reason: 'user_logout' });
+    }
+
+    /** Graceful stop (shutdown): close the socket, keep the session for restore. */
+    stop(): void {
+        this.stopping = true;
+        this.clearTimer();
+        this.socket?.end();
+        this.socket = null;
+        this.status = 'stopped';
+    }
+
+    private clearTimer(): void {
+        if (this.timer) {
+            clearTimeout(this.timer);
+            this.timer = null;
+        }
+    }
+}

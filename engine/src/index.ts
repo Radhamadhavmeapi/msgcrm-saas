@@ -1,0 +1,91 @@
+import { Browsers, makeWASocket } from 'baileys';
+import { Redis } from 'ioredis';
+import { createPool } from 'mysql2/promise';
+import { CallbackClient } from './callbacks.js';
+import { loadConfig } from './config.js';
+import { Cipher } from './crypto.js';
+import { createApi } from './http.js';
+import { createLogger } from './logger.js';
+import { SessionManager } from './manager.js';
+import type { SocketFactory, SocketLike } from './session.js';
+import { useDbAuthState } from './store/auth-state.js';
+import { MariaDbAuthRepository } from './store/mariadb.js';
+
+const config = loadConfig();
+const log = createLogger(config.logLevel);
+const db = createPool({ ...config.db, connectionLimit: 10, charset: 'utf8mb4', timezone: 'Z' });
+const redis = new Redis({ ...config.redis, lazyConnect: false, maxRetriesPerRequest: 2 });
+const repo = new MariaDbAuthRepository(db, redis);
+const cipher = new Cipher(config.authKey);
+const callbacks = new CallbackClient(config.callbackUrl, config.secret, log.child({ mod: 'callbacks' }));
+
+// Baileys logs at warn+ only, through our scrubbing logger (phones masked, content dropped).
+const baileysLog = log.child({ mod: 'baileys' }, { level: 'warn' });
+
+const factory: SocketFactory = async (numberId) => {
+    const existing = await repo.activeSession(numberId);
+    const sessionId = existing?.id ?? (await repo.createSession(numberId));
+    const { state, saveCreds } = await useDbAuthState(repo, cipher, sessionId, existing?.creds ?? null);
+
+    const socket = makeWASocket({
+        auth: state,
+        logger: baileysLog as never,
+        browser: Browsers.macOS('Chrome'),
+        markOnlineOnConnect: false,
+        syncFullHistory: false,
+        shouldSyncHistoryMessage: () => false,
+        generateHighQualityLinkPreview: false,
+        getMessage: async () => undefined,
+    });
+
+    socket.ev.on('creds.update', () => {
+        saveCreds().catch((err) => log.error({ numberId, err }, 'saving creds failed'));
+    });
+
+    return {
+        socket: socket as unknown as SocketLike,
+        sessionId,
+        registered: Boolean(state.creds.me),
+        archive: (reason) => repo.archive(sessionId, reason),
+    };
+};
+
+const manager = new SessionManager(factory, callbacks.notify, log, {
+    reconnect: config.reconnect,
+    qrMaxRefreshes: config.qrMaxRefreshes,
+    pairingTimeoutMs: config.pairingTimeoutMs,
+});
+
+const server = createApi(manager, config.secret, log.child({ mod: 'api' }));
+
+server.listen(config.port, config.host, async () => {
+    log.info({ host: config.host, port: config.port }, 'engine listening');
+
+    try {
+        const restorable = await repo.restorable();
+        await manager.restore(restorable, config.restore.batchSize, config.restore.batchDelayMs);
+    } catch (err) {
+        log.error({ err }, 'session restore failed');
+    }
+});
+
+let shuttingDown = false;
+
+async function shutdown(signal: string): Promise<void> {
+    if (shuttingDown) {
+        return;
+    }
+
+    shuttingDown = true;
+    log.info({ signal }, 'shutting down: closing sockets (sessions kept for restore)');
+    server.close();
+    manager.stopAll();
+    await Promise.race([callbacks.flush(), new Promise((r) => setTimeout(r, 8000))]);
+    await db.end().catch(() => undefined);
+    redis.disconnect();
+    process.exit(0);
+}
+
+process.on('SIGTERM', () => void shutdown('SIGTERM'));
+process.on('SIGINT', () => void shutdown('SIGINT'));
+process.on('unhandledRejection', (err) => log.error({ err }, 'unhandled rejection'));

@@ -1,0 +1,188 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { EngineEvent } from '../src/callbacks.js';
+import { SessionManager } from '../src/manager.js';
+import { phoneFromJid } from '../src/session.js';
+import type { SocketFactory } from '../src/session.js';
+import { captureLogger, FakeSocket, tick } from './helpers.js';
+
+const closeWith = (code: number) => ({ connection: 'close', lastDisconnect: { error: { output: { statusCode: code } } } });
+
+function setup(registered = false) {
+    const sockets: FakeSocket[] = [];
+    const archived: string[] = [];
+    const events: { id: number; event: EngineEvent; data: any }[] = [];
+    const factory: SocketFactory = async () => {
+        const socket = new FakeSocket();
+        sockets.push(socket);
+
+        return { socket, sessionId: 1, registered, archive: async (r) => void archived.push(r) };
+    };
+    const { log, raw } = captureLogger();
+    const manager = new SessionManager(factory, (id, event, data) => events.push({ id, event, data }), log, {
+        reconnect: { baseMs: 1000, maxMs: 60000, maxAttempts: 3 },
+        qrMaxRefreshes: 2,
+        pairingTimeoutMs: 120000,
+        random: () => 0.5,
+    });
+
+    return { manager, sockets, archived, events, raw };
+}
+
+describe('Session lifecycle (Baileys mocked)', () => {
+    beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] }));
+    afterEach(() => vi.useRealTimers());
+
+    it('relays QR codes and stops after too many refreshes', async () => {
+        const { manager, sockets, events } = setup();
+        await manager.connect(10, 'qr', null);
+
+        sockets[0]!.emit('connection.update', { qr: 'QR-1' });
+        sockets[0]!.emit('connection.update', { qr: 'QR-2' });
+        await tick();
+        expect(events.filter((e) => e.event === 'qr').map((e) => e.data.qr)).toEqual(['QR-1', 'QR-2']);
+
+        sockets[0]!.emit('connection.update', { qr: 'QR-3' });
+        await tick();
+        expect(events.at(-1)).toMatchObject({ event: 'disconnected', data: { gave_up: true, reason: 'qr_timeout' } });
+        expect(sockets[0]!.ended).toBe(1);
+    });
+
+    it('requests a pairing code once for the given phone, without sending QR', async () => {
+        const { manager, sockets, events } = setup();
+        await manager.connect(11, 'pairing_code', '919876543210');
+
+        sockets[0]!.emit('connection.update', { qr: 'QR-1' });
+        sockets[0]!.emit('connection.update', { qr: 'QR-2' });
+        await tick();
+
+        expect(sockets[0]!.pairingRequests).toEqual(['919876543210']);
+        expect(events.map((e) => e.event)).toEqual(['pairing_code']);
+        expect(events[0]!.data.code).toBe('ABCD1234');
+    });
+
+    it('reports connected with the phone from the JID', async () => {
+        const { manager, sockets, events } = setup();
+        const s = await manager.connect(12, 'qr', null);
+        sockets[0]!.user = { id: '919876543210:5@s.whatsapp.net', name: 'Shop' };
+        sockets[0]!.emit('connection.update', { connection: 'open' });
+        await tick();
+
+        expect(s.status).toBe('connected');
+        expect(events.at(-1)).toMatchObject({ event: 'connected', data: { phone: '919876543210', name: 'Shop' } });
+    });
+
+    it('restarts at once on 515 (restart required after linking)', async () => {
+        const { manager, sockets } = setup();
+        await manager.connect(13, 'qr', null);
+        sockets[0]!.emit('connection.update', closeWith(515));
+        await tick();
+        await tick();
+        expect(sockets).toHaveLength(2);
+    });
+
+    it('reconnects with backoff and gives up after N attempts', async () => {
+        const { manager, sockets, events } = setup(true);
+        const s = await manager.connect(14, 'qr', null);
+
+        for (let i = 0; i < 3; i++) {
+            sockets.at(-1)!.emit('connection.update', closeWith(428));
+            await tick();
+            expect(events.at(-1)).toMatchObject({ event: 'disconnected', data: { will_retry: true, attempt: i + 1 } });
+            // delay = base * 2^i * (0.5 + 0.5)
+            await vi.advanceTimersByTimeAsync(1000 * 2 ** i);
+        }
+
+        expect(sockets).toHaveLength(4);
+        sockets.at(-1)!.emit('connection.update', closeWith(428));
+        await tick();
+
+        expect(s.status).toBe('disconnected');
+        expect(events.at(-1)).toMatchObject({ event: 'disconnected', data: { will_retry: false, gave_up: true, reason: 'max_retries' } });
+    });
+
+    it('a WhatsApp logout archives the auth state and does not reconnect', async () => {
+        const { manager, sockets, events, archived } = setup(true);
+        const s = await manager.connect(15, 'qr', null);
+        sockets[0]!.emit('connection.update', closeWith(401));
+        await tick();
+        await vi.advanceTimersByTimeAsync(600000);
+
+        expect(archived).toEqual(['logged_out']);
+        expect(s.status).toBe('logged_out');
+        expect(sockets).toHaveLength(1);
+        expect(events.at(-1)?.event).toBe('logged_out');
+    });
+
+    it('user logout unlinks and archives (soft logout)', async () => {
+        const { manager, sockets, archived, events } = setup(true);
+        await manager.connect(16, 'qr', null);
+        await manager.logout(16);
+
+        expect(sockets[0]!.loggedOut).toBe(1);
+        expect(archived).toEqual(['user_logout']);
+        expect(events.at(-1)).toMatchObject({ event: 'logged_out', data: { reason: 'user_logout' } });
+        expect(manager.get(16)).toBeUndefined();
+    });
+
+    it('forwards incoming direct messages, skips groups/own, never logs the body', async () => {
+        const { manager, sockets, events, raw } = setup(true);
+        await manager.connect(17, 'qr', null);
+        sockets[0]!.emit('messages.upsert', {
+            type: 'notify',
+            messages: [
+                { key: { id: 'A', remoteJid: '919876543210@s.whatsapp.net' }, pushName: 'Ravi', message: { conversation: 'secret order 42' }, messageTimestamp: 1700000000 },
+                { key: { id: 'B', remoteJid: '1203630@g.us' }, message: { conversation: 'group' } },
+                { key: { id: 'C', remoteJid: '919876543210@s.whatsapp.net', fromMe: true }, message: { conversation: 'mine' } },
+                { key: { id: 'D', remoteJid: '12345@lid', remoteJidAlt: '918888777766@s.whatsapp.net' }, message: { extendedTextMessage: { text: 'via lid' } } },
+            ],
+        });
+
+        const incoming = events.filter((e) => e.event === 'message.incoming');
+        expect(incoming.map((e) => e.data.wa_message_id)).toEqual(['A', 'D']);
+        expect(incoming[0]!.data).toMatchObject({ from: '919876543210', body: 'secret order 42', type: 'text', push_name: 'Ravi' });
+        expect(incoming[1]!.data.from).toBe('918888777766');
+        expect(raw.join('')).not.toContain('secret order 42');
+    });
+
+    it('maps delivery receipts to message.status', async () => {
+        const { manager, sockets, events } = setup(true);
+        await manager.connect(18, 'qr', null);
+        sockets[0]!.emit('messages.update', [
+            { key: { id: 'M1', fromMe: true }, update: { status: 3 } },
+            { key: { id: 'M1', fromMe: true }, update: { status: 4 } },
+            { key: { id: 'X', fromMe: false }, update: { status: 4 } },
+        ]);
+
+        expect(events.map((e) => e.data)).toEqual([
+            { wa_message_id: 'M1', status: 'delivered' },
+            { wa_message_id: 'M1', status: 'read' },
+        ]);
+    });
+
+    it('restores sessions in staggered batches', async () => {
+        const { manager, sockets } = setup(true);
+        const p = manager.restore([1, 2, 3, 4, 5].map((numberId) => ({ numberId })), 2, 3000);
+        await tick();
+        expect(sockets).toHaveLength(2);
+        await vi.advanceTimersByTimeAsync(3000);
+        expect(sockets).toHaveLength(4);
+        await vi.advanceTimersByTimeAsync(3000);
+        await p;
+        expect(sockets).toHaveLength(5);
+    });
+
+    it('stopAll closes sockets without logging out (graceful shutdown)', async () => {
+        const { manager, sockets } = setup(true);
+        await manager.connect(19, 'qr', null);
+        manager.stopAll();
+        expect(sockets[0]!.ended).toBe(1);
+        expect(sockets[0]!.loggedOut).toBe(0);
+        expect(manager.get(19)?.status).toBe('stopped');
+    });
+
+    it('parses phones only from user JIDs', () => {
+        expect(phoneFromJid('919876543210:3@s.whatsapp.net')).toBe('919876543210');
+        expect(phoneFromJid('1203630@g.us')).toBeNull();
+        expect(phoneFromJid(undefined)).toBeNull();
+    });
+});

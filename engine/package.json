@@ -1,0 +1,28 @@
+{
+  "name": "msgsaas-engine",
+  "private": true,
+  "version": "0.1.0",
+  "description": "WhatsApp engine (Baileys): QR / pairing-code sessions, signed internal API on 127.0.0.1",
+  "type": "module",
+  "main": "dist/index.js",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/index.js",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "baileys": "7.0.0",
+    "ioredis": "6.1.0",
+    "mysql2": "3.26.0",
+    "pino": "10.4.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  }
+}
