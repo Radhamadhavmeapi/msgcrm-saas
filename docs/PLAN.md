@@ -179,3 +179,7 @@ Each milestone ends with: tests passing, deployed to login.msgcrm.in, short demo
 - Read-only on msg.msgcrm.in and anything SMMstarz. Never restart shared services; reload only after `-t` config tests.
 - Back up before any destructive step. Ask before deleting data.
 - Secrets live only in `.env` files (chmod 600), never in git, never in logs.
+- **Dev vs live (permanent rule):** all development happens in `/home/msgsaas/dev` (own `.env`,
+  database `msgsaas_dev`, Redis DB 6, prefix `msgsaas_dev:`). The live checkout `/home/msgsaas/app`
+  only changes through `scripts/deploy.sh` from `origin/main`. Never run tests or migrations
+  against the live database (tests also refuse to run unless the DB is in-memory SQLite).
