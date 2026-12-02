@@ -110,7 +110,7 @@ test('global search finds users, workspaces, numbers and payments, filtered by t
     expect(collect($this->actingAs($this->admin)->getJson('/admin/search?q='.urlencode($this->customer->email))->json('results'))->pluck('type'))->toContain('user');
 
     $support = adminWith(['overview.view', 'workspaces.view']);
-    $types = collect($this->actingAs($support)->getJson('/admin/search?q='.urlencode($this->customer->email))->json('results'))->pluck('type')->unique()->all();
+    $types = collect($this->actingAs($support)->getJson('/admin/search?q='.urlencode($this->customer->email))->assertOk()->json('results'))->pluck('type')->unique()->all();
     expect($types)->not->toContain('user');
     $this->actingAs(adminWith(['users.view']))->getJson('/admin/search?q=acme')->assertForbidden(); // search needs overview
 });

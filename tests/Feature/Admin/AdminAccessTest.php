@@ -19,6 +19,7 @@ test('non-admins get 403 on every admin route', function () {
         'number' => WaNumber::withoutGlobalScopes()->create(['workspace_id' => $customer->current_workspace_id, 'connect_method' => 'qr', 'status' => 'pending'])->id,
         'session' => \App\Models\UserSession::create(['user_id' => $customer->id, 'session_id' => 'sess-'.uniqid()])->id,
         'note' => \App\Models\AdminNote::create(['notable_type' => 'user', 'notable_id' => $customer->id, 'body' => 'x'])->id,
+        'kind' => 'gst_summary',
         'tab' => 'general',
         'uuid' => 'abc',
     ];

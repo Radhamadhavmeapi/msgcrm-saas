@@ -2,6 +2,8 @@ import { Head, Link, router, useForm } from '@inertiajs/react';
 import { Check, CreditCard, FileImage, KeyRound, Landmark, Plus, Receipt, X } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { useState } from 'react';
+import { PaymentReview } from '@/components/admin/payment-review';
+import type { ReviewRow } from '@/components/admin/payment-review';
 import { EmptyState } from '@/components/empty-state';
 import InputError from '@/components/input-error';
 import { PageBody, PageHeader } from '@/components/page-header';
@@ -182,7 +184,9 @@ export default function AdminPayments(p: Props) {
                         </Link>
                     ))}
                 </nav>
-                {p.payments.data.length === 0 ? (
+                {p.filters.status === 'review' && p.payments.data.length > 0 ? (
+                    <PaymentReview rows={p.payments.data as unknown as ReviewRow[]} initial={Number(new URLSearchParams(typeof window !== 'undefined' ? window.location.search : '').get('open')) || null} />
+                ) : p.payments.data.length === 0 ? (
                     <EmptyState icon={Receipt} title={p.filters.status === 'review' ? t('Nothing to review') : t('No payments')} description={t('UPI and bank-transfer payments wait here until you approve them. Razorpay payments are approved automatically.')} />
                 ) : (
                     <div className="grid gap-2">

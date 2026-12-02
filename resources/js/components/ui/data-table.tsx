@@ -91,6 +91,9 @@ function DataTable<T extends { id: number }>({
     labels: labelOverrides,
     toolbar = true,
     className,
+    dense = false,
+    onRowOpen,
+    toolbarExtra,
 }: {
     id?: string;
     rows: T[];
@@ -108,6 +111,12 @@ function DataTable<T extends { id: number }>({
     labels?: Partial<Labels>;
     toolbar?: boolean;
     className?: string;
+    /** Compact rows for admin lists. */
+    dense?: boolean;
+    /** Enter / double-click on a row (keyboard: J/K or ↑/↓ to move, Enter to open, X to select). */
+    onRowOpen?: (row: T) => void;
+    /** Extra controls on the left of the toolbar (filters). */
+    toolbarExtra?: React.ReactNode;
 }) {
     const labels = { ...defaultLabels, ...labelOverrides };
     const [selected, setSelected] = React.useState<Set<number>>(new Set());
@@ -115,6 +124,8 @@ function DataTable<T extends { id: number }>({
     const [hidden, setHidden] = React.useState<string[]>(() => (id ? readStore(`dt:${id}:hidden`, []) : []));
     const [views, setViews] = React.useState<{ name: string; query: string }[]>(() => (id ? readStore(`dt:${id}:views`, []) : []));
     const activeSort = onSort ? (sort ?? null) : localSort;
+    const [cursor, setCursor] = React.useState(-1);
+    const bodyRef = React.useRef<HTMLTableSectionElement>(null);
 
     const visible = columns.filter((c) => !hidden.includes(c.key));
     const sorted = React.useMemo(() => {
@@ -190,6 +201,28 @@ function DataTable<T extends { id: number }>({
         URL.revokeObjectURL(a.href);
     };
 
+    const onKeyDown = (e: React.KeyboardEvent) => {
+        if ((e.target as HTMLElement).closest('input, textarea, select, button, a, [role=menuitem]') && e.target !== e.currentTarget) return;
+        const k = e.key.toLowerCase();
+        if (k === 'j' || k === 'arrowdown') {
+            e.preventDefault();
+            setCursor((c) => Math.min(sorted.length - 1, c + 1));
+        } else if (k === 'k' || k === 'arrowup') {
+            e.preventDefault();
+            setCursor((c) => Math.max(0, c - 1));
+        } else if (k === 'enter' && cursor >= 0 && onRowOpen) {
+            e.preventDefault();
+            onRowOpen(sorted[cursor]);
+        } else if (k === 'x' && cursor >= 0 && selectable) {
+            e.preventDefault();
+            toggle(sorted[cursor].id);
+        }
+    };
+
+    React.useEffect(() => {
+        if (cursor >= 0) bodyRef.current?.querySelectorAll('tr')[cursor]?.scrollIntoView({ block: 'nearest' });
+    }, [cursor]);
+
     const toggle = (rowId: number) =>
         setSelected((prev) => {
             const next = new Set(prev);
@@ -206,8 +239,9 @@ function DataTable<T extends { id: number }>({
 
     return (
         <div className={cn('grid gap-2', className)}>
-            {toolbar && (id || exportName) && (
-                <div className="flex flex-wrap justify-end gap-1.5">
+            {toolbar && (id || exportName || toolbarExtra) && (
+                <div className="flex flex-wrap items-center justify-end gap-1.5">
+                    {toolbarExtra && <div className="mr-auto flex flex-wrap items-center gap-1.5">{toolbarExtra}</div>}
                     {id && (
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>
@@ -266,7 +300,7 @@ function DataTable<T extends { id: number }>({
                 </div>
             )}
             <div className="relative overflow-hidden rounded-2xl border bg-card/70 shadow-soft backdrop-blur-sm">
-                <div className="max-h-[70vh] overflow-auto">
+                <div className="max-h-[70vh] overflow-auto focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none" tabIndex={0} onKeyDown={onKeyDown} aria-label={label}>
                     <table className="w-full caption-bottom text-sm" aria-label={label}>
                         <thead className="sticky top-0 z-10 bg-surface-2/95 backdrop-blur">
                             <tr className="border-b">
@@ -298,16 +332,23 @@ function DataTable<T extends { id: number }>({
                                 })}
                             </tr>
                         </thead>
-                        <tbody>
-                            {sorted.map((row) => (
-                                <tr key={row.id} data-state={selected.has(row.id) ? 'selected' : undefined} className="border-b transition-colors last:border-0 hover:bg-accent/60 data-[state=selected]:bg-[color-mix(in_oklab,var(--primary)_8%,transparent)]">
+                        <tbody ref={bodyRef}>
+                            {sorted.map((row, ri) => (
+                                <tr
+                                    key={row.id}
+                                    data-state={selected.has(row.id) ? 'selected' : undefined}
+                                    data-active={ri === cursor || undefined}
+                                    onDoubleClick={onRowOpen ? () => onRowOpen(row) : undefined}
+                                    onClick={() => setCursor(ri)}
+                                    className="border-b transition-colors last:border-0 hover:bg-accent/60 data-[active]:bg-accent/70 data-[active]:shadow-[inset_3px_0_0_var(--primary)] data-[state=selected]:bg-[color-mix(in_oklab,var(--primary)_8%,transparent)]"
+                                >
                                     {selectable && (
                                         <td className="w-10 px-3">
                                             <Checkbox checked={selected.has(row.id)} onCheckedChange={() => toggle(row.id)} aria-label={selectLabel} />
                                         </td>
                                     )}
                                     {visible.map((c) => (
-                                        <td key={c.key} className={cn('px-3 py-3 align-middle', c.className)}>
+                                        <td key={c.key} className={cn('px-3 align-middle', dense ? 'py-1.5' : 'py-3', c.className)}>
                                             {c.cell(row)}
                                         </td>
                                     ))}

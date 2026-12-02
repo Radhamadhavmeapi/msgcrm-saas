@@ -27,6 +27,8 @@ class Exports
         'campaign' => CampaignExport::class,
         'transcript' => TranscriptExport::class,
         'audit_logs' => AuditLogsExport::class,
+        'invoice_register' => InvoiceRegisterExport::class,
+        'gst_summary' => GstSummaryExport::class,
     ];
 
     /** @param array<string, mixed> $params */

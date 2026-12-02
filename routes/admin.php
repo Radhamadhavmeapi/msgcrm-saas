@@ -85,6 +85,10 @@ Route::middleware(['auth', 'verified', 'super-admin', 'not-impersonating', 'admi
     Route::post('payments/{payment}/approve', [PaymentController::class, 'approve'])->whereNumber('payment')->name('payments.approve');
     Route::post('payments/{payment}/reject', [PaymentController::class, 'reject'])->whereNumber('payment')->name('payments.reject');
     Route::get('payments/{payment}/proof', [PaymentController::class, 'proof'])->whereNumber('payment')->name('payments.proof');
+    Route::get('subscriptions', [\App\Http\Controllers\Admin\SubscriptionController::class, 'index'])->name('subscriptions.index');
+    Route::post('subscriptions/bulk', [\App\Http\Controllers\Admin\SubscriptionController::class, 'bulk'])->name('subscriptions.bulk');
+    Route::get('revenue', [\App\Http\Controllers\Admin\RevenueController::class, 'index'])->name('revenue.index');
+    Route::get('revenue/export/{kind}', [\App\Http\Controllers\Admin\RevenueController::class, 'export'])->where('kind', 'gst_summary|invoice_register')->middleware('throttle:10,1')->name('revenue.export');
     Route::get('coupons', [CouponController::class, 'index'])->name('coupons.index');
     Route::post('coupons', [CouponController::class, 'store'])->name('coupons.store');
     Route::put('coupons/{coupon}', [CouponController::class, 'store'])->whereNumber('coupon')->name('coupons.update');

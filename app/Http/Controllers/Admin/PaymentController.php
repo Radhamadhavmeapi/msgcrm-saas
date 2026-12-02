@@ -39,6 +39,16 @@ class PaymentController extends Controller
                 'workspace' => $names[$p->workspace_id] ?? '#'.$p->workspace_id,
                 'label' => $p->describe(),
                 'has_proof' => (bool) $p->proof_path,
+                'proof_type' => $p->proof_path ? (str_ends_with(strtolower($p->proof_path), '.pdf') ? 'pdf' : 'image') : null,
+                'plan' => $p->plan?->name,
+                'interval' => $p->interval,
+                // Review help: the same UTR / reference already used on another payment?
+                'duplicate_reference' => $p->reference && in_array($p->status, ['review', 'pending'], true)
+                    ? Payment::withoutGlobalScopes()->where('reference', $p->reference)->whereKeyNot($p->id)->whereIn('status', ['approved', 'review', 'pending'])->exists() : false,
+                'history' => in_array($p->status, ['review', 'pending'], true) ? [
+                    'approved' => Payment::withoutGlobalScopes()->where('workspace_id', $p->workspace_id)->where('status', 'approved')->count(),
+                    'rejected' => Payment::withoutGlobalScopes()->where('workspace_id', $p->workspace_id)->where('status', 'rejected')->count(),
+                ] : null,
                 'invoice' => $p->invoice?->only(['id', 'number']),
             ]),
             'counts' => Payment::withoutGlobalScopes()->selectRaw('status, count(*) c')->groupBy('status')->pluck('c', 'status'),
