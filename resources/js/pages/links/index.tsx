@@ -472,7 +472,7 @@ export default function Links(p: Props) {
                 />
                 <nav role="tablist" className="-mx-1 flex gap-1 overflow-x-auto px-1">
                     {tabs.map((x) => (
-                        <Link key={x.id} href={`/links/${x.id}`} role="tab" aria-selected={p.tab === x.id} preserveScroll className={cn('inline-flex h-9 shrink-0 items-center gap-2 rounded-xl px-3 text-sm', p.tab === x.id ? 'bg-[color-mix(in_oklab,var(--primary)_12%,transparent)] font-medium text-brand' : 'text-muted-foreground hover:bg-accent')}>
+                        <Link key={x.id} href={`/links/${x.id}`} role="tab" aria-selected={p.tab === x.id} preserveScroll className={'nav-item nav-tab inline-flex h-9 shrink-0 items-center gap-2 rounded-xl px-3 text-sm text-muted-foreground'}>
                             <x.icon className="size-4" />
                             {x.label}
                         </Link>

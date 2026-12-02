@@ -26,7 +26,8 @@ class SystemController extends Controller
             }
         };
 
-        $disk = fn (string $path) => $safe(fn () => ['path' => $path, 'free' => disk_free_space($path), 'total' => disk_total_space($path)]);
+        // Measured on app paths (open_basedir blocks "/" under PHP-FPM).
+        $disk = fn (string $path) => ($d = OverviewController::disk($path)) ? ['path' => $path, ...$d] : null;
 
         return Inertia::render('admin/system', [
             'horizon' => $safe(function () {
@@ -44,7 +45,7 @@ class SystemController extends Controller
                 'failed_at' => $j->failed_at,
             ])->all(), []),
             'engine' => $safe(fn () => $engine->health(), null),
-            'disks' => array_values(array_filter([$disk('/'), $disk(storage_path())])),
+            'disks' => array_values(array_filter([$disk(base_path()), $disk(storage_path())])),
             'database' => $safe(fn () => [
                 'driver' => DB::getDriverName(),
                 'size_mb' => DB::getDriverName() === 'sqlite' ? null : round((float) DB::selectOne('select sum(data_length + index_length) / 1048576 as mb from information_schema.tables where table_schema = database()')->mb, 1),

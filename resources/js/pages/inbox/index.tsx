@@ -19,6 +19,7 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { useFillHeight } from '@/hooks/use-fill-height';
+import { DetailList } from '@/components/ui/detail-list';
 import { useTrans } from '@/hooks/use-trans';
 import { firstError, postJson } from '@/lib/http';
 import { formatPhone } from '@/lib/phone';
@@ -311,7 +312,7 @@ export default function InboxPage(props: Props) {
                                     role="tab"
                                     aria-selected={(filters.view ?? 'all') === v.id}
                                     onClick={() => visit({ view: v.id === 'all' ? null : v.id, c: null }, ['conversations', 'filters', 'counts'])}
-                                    className={cn('inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-2.5 text-xs', (filters.view ?? 'all') === v.id ? 'bg-[color-mix(in_oklab,var(--primary)_14%,transparent)] font-medium text-brand' : 'text-muted-foreground hover:bg-accent')}
+                                    className="nav-item inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-2.5 text-xs text-muted-foreground"
                                 >
                                     {v.label}
                                     {v.count > 0 && <span className="tabular">{v.count}</span>}
@@ -552,10 +553,10 @@ export default function InboxPage(props: Props) {
                             <div className={cn('flex items-end gap-1.5 rounded-2xl border bg-background p-1.5', mode === 'note' && 'border-[color-mix(in_oklab,var(--tile-amber)_55%,transparent)] bg-[color-mix(in_oklab,var(--tile-amber)_8%,var(--background))]')}>
                                 <div className="flex shrink-0 flex-col items-center">
                                     <div role="tablist" className="mb-1 flex overflow-hidden rounded-lg border text-[11px]">
-                                        <button type="button" role="tab" aria-selected={mode === 'reply'} onClick={() => setMode('reply')} className={cn('px-2 py-0.5', mode === 'reply' && 'bg-accent font-medium')}>
+                                        <button type="button" role="tab" aria-selected={mode === 'reply'} onClick={() => setMode('reply')} className="nav-item px-2 py-0.5">
                                             {t('Reply')}
                                         </button>
-                                        <button type="button" role="tab" aria-selected={mode === 'note'} onClick={() => setMode('note')} className={cn('px-2 py-0.5', mode === 'note' && 'bg-accent font-medium')}>
+                                        <button type="button" role="tab" aria-selected={mode === 'note'} onClick={() => setMode('note')} data-tone="ai" className="nav-item px-2 py-0.5">
                                             {t('Note')}
                                         </button>
                                     </div>
@@ -644,24 +645,14 @@ export default function InboxPage(props: Props) {
                                         ))}
                                     </div>
                                 )}
-                                <dl className="grid gap-1.5 text-sm">
-                                    {active.contact.email && (
-                                        <div className="flex justify-between gap-2">
-                                            <dt className="text-muted-foreground">{t('Email')}</dt>
-                                            <dd className="truncate">{active.contact.email}</dd>
-                                        </div>
-                                    )}
-                                    {active.contact.company && (
-                                        <div className="flex justify-between gap-2">
-                                            <dt className="text-muted-foreground">{t('Company')}</dt>
-                                            <dd className="truncate">{active.contact.company}</dd>
-                                        </div>
-                                    )}
-                                    <div className="flex justify-between gap-2">
-                                        <dt className="text-muted-foreground">{t('Contact since')}</dt>
-                                        <dd>{active.contact.created_at ? relativeTime(active.contact.created_at, locale) : '—'}</dd>
-                                    </div>
-                                </dl>
+                                <DetailList
+                                    className="gap-1.5"
+                                    items={[
+                                        ...(active.contact.email ? [{ label: t('Email'), value: active.contact.email }] : []),
+                                        ...(active.contact.company ? [{ label: t('Company'), value: active.contact.company }] : []),
+                                        { label: t('Contact since'), value: (active.contact.created_at ? relativeTime(active.contact.created_at, locale) : null) ?? '—' },
+                                    ]}
+                                />
                                 <Button variant="outline" size="sm" asChild>
                                     <Link href={`/contacts/${active.contact.id}`}>{t('Open full profile')}</Link>
                                 </Button>

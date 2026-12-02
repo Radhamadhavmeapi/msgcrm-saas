@@ -4,7 +4,12 @@ import type { LucideIcon } from 'lucide-react';
 export type BreadcrumbItem = {
     title: string;
     href: NonNullable<InertiaLinkProps['href']>;
+    /** Data (a campaign or contact name): shown as is, not translated. */
+    raw?: boolean;
 };
+
+/** Detail pages set breadcrumbs from their props: `Page.layout = (props) => ({ breadcrumbs: [...] })` (parent trail + current page; the back link points at the last parent). */
+export type Crumbs = BreadcrumbItem[];
 
 export type NavItem = {
     title: string;

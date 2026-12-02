@@ -81,3 +81,17 @@ test('dev-seed refuses outside the local environment', function () {
     $this->artisan('msgsaas:dev-seed')->assertFailed();
     expect(User::count())->toBe(1);
 });
+
+test('disk space is measured on the app path and an unreadable disk raises no alert', function () {
+    $d = App\Http\Controllers\Admin\OverviewController::disk();
+    expect($d)->not->toBeNull()->and($d['free'])->toBeGreaterThan(0)->and($d['total'])->toBeGreaterThanOrEqual($d['free']);
+    expect(App\Http\Controllers\Admin\OverviewController::disk('/definitely/not/a/path'))->toBeNull();
+
+    $this->actingAs($this->admin)->get('/admin')->assertInertia(fn (Assert $p) => $p->where('alerts', fn ($alerts) => collect($alerts)->every(fn ($a) => ! str_contains($a['text'], '0 GB free'))));
+});
+
+test('pending payments KPI counts payments awaiting review', function () {
+    $ws = Workspace::factory()->create();
+    App\Models\Payment::withoutGlobalScopes()->forceCreate(['workspace_id' => $ws->id, 'purpose' => 'plan', 'subtotal' => 100, 'tax' => 18, 'total' => 118, 'method' => 'upi', 'status' => 'review']);
+    $this->actingAs($this->admin)->get('/admin')->assertInertia(fn (Assert $p) => $p->where('kpis.pending_payments', 1));
+});

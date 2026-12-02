@@ -94,7 +94,7 @@ export default function AdminOverview({ kpis, charts, alerts, recentAudit }: Pro
                         <StatCard label={t('Sign-ups (7 days)')} value={kpis.signups_7d} format={fmt} sub={t(':count resellers', { count: fmt(kpis.resellers) })} icon={UserPlus} />
                     </StaggerItem>
                     <StaggerItem>
-                        <StatCard label={t('Pending payments')} value={kpis.pending_payments} format={fmt} sub={t('Review queue arrives in M7')} icon={Users} />
+                        <StatCard label={t('Pending payments')} value={kpis.pending_payments} format={fmt} sub={t('UPI / bank proofs awaiting review')} icon={Users} />
                     </StaggerItem>
                 </Stagger>
 

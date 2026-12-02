@@ -367,4 +367,9 @@ export default function TemplateEdit({ template, type, types, fields }: Props) {
     );
 }
 
-TemplateEdit.layout = { breadcrumbs: [{ title: 'Templates', href: '/templates' }] };
+TemplateEdit.layout = ({ template }: Props) => ({
+    breadcrumbs: [
+        { title: 'Templates', href: '/templates' },
+        template ? { title: template.name, href: `/templates/${template.id}/edit`, raw: true } : { title: 'New template', href: '/templates/create' },
+    ],
+});

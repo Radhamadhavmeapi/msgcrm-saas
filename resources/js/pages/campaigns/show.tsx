@@ -11,6 +11,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { FilterChips } from '@/components/ui/filter-chips';
 import type { CampaignCard } from '@/hooks/use-campaign-live';
 import { useCampaignsLive } from '@/hooks/use-campaign-live';
+import { DetailList } from '@/components/ui/detail-list';
 import { useTrans } from '@/hooks/use-trans';
 import { formatPhone } from '@/lib/phone';
 import type { CurrentWorkspace, Paginated } from '@/types';
@@ -141,29 +142,24 @@ export default function CampaignShow({ campaign, perNumber, perVariant, recipien
                 </section>
 
                 <div className="grid gap-6 lg:grid-cols-3">
-                    <section className="grid content-start gap-3 rounded-2xl border bg-card/80 p-5 text-sm shadow-soft">
+                    <section className="grid min-w-0 content-start gap-3 rounded-2xl border bg-card/80 p-5 text-sm shadow-soft">
                         <h2 className="font-medium">{t('Setup')}</h2>
-                        <dl className="grid gap-2">
-                            {[
-                                [t('Message'), campaign.template?.name ?? (campaign.content?.text ? campaign.content.text.slice(0, 60) : '—')],
-                                [t('Numbers'), campaign.numbers.map((n) => n.name || (n.phone ? formatPhone(n.phone) : '#')).join(', ')],
-                                [t('Gap'), t(':min–:max seconds', { min: s.min_delay, max: s.max_delay })],
-                                [t('Batch pause'), s.batch_size ? t(':pause min after every :batch', { pause: s.batch_pause, batch: s.batch_size }) : t('None')],
-                                [t('Send window'), s.window_start ? `${s.window_start}–${s.window_end} (${s.timezone})` : t('Any time')],
-                                [t('Started'), c.started_at ? relativeTime(c.started_at, locale) : c.scheduled_at ? t('scheduled :when', { when: relativeTime(c.scheduled_at, locale) ?? '' }) : '—'],
-                                [t('Created by'), campaign.creator ?? '—'],
-                            ].map(([k, v]) => (
-                                <div key={k} className="flex justify-between gap-3">
-                                    <dt className="text-muted-foreground">{k}</dt>
-                                    <dd className="truncate text-right">{v}</dd>
-                                </div>
-                            ))}
-                        </dl>
+                        <DetailList
+                            items={[
+                                campaign.template ? { label: t('Template'), value: campaign.template.name } : { label: t('Message'), value: campaign.content?.text?.trim() || '—', wrap: true },
+                                { label: t('Numbers'), value: campaign.numbers.map((n) => n.name || (n.phone ? formatPhone(n.phone) : '#')).join(', ') || '—' },
+                                { label: t('Gap'), value: t(':min–:max seconds', { min: s.min_delay, max: s.max_delay }) },
+                                { label: t('Batch pause'), value: s.batch_size ? t(':pause min after every :batch', { pause: s.batch_pause, batch: s.batch_size }) : t('None') },
+                                { label: t('Send window'), value: s.window_start ? `${s.window_start}–${s.window_end} (${s.timezone})` : t('Any time') },
+                                { label: t('Started'), value: (c.started_at ? relativeTime(c.started_at, locale) : c.scheduled_at ? t('scheduled :when', { when: relativeTime(c.scheduled_at, locale) ?? '' }) : null) ?? '—' },
+                                { label: t('Created by'), value: campaign.creator ?? '—' },
+                            ]}
+                        />
                         {campaign.steps.length > 0 && (
                             <ol className="mt-2 grid gap-1.5 border-t pt-3">
                                 {campaign.steps.map((st) => (
-                                    <li key={st.position} className="flex justify-between gap-2 text-xs">
-                                        <span>{t('Step :n: :name', { n: st.position + 1, name: st.template })}</span>
+                                    <li key={st.position} className="flex min-w-0 justify-between gap-2 text-xs">
+                                        <span className="min-w-0 truncate" title={st.template}>{t('Step :n: :name', { n: st.position + 1, name: st.template })}</span>
                                         <span className="text-muted-foreground">{st.delay_minutes >= 1440 ? t('+:n days', { n: st.delay_minutes / 1440 }) : t('+:n hours', { n: Math.round((st.delay_minutes / 60) * 10) / 10 })}</span>
                                     </li>
                                 ))}
@@ -171,7 +167,7 @@ export default function CampaignShow({ campaign, perNumber, perVariant, recipien
                         )}
                     </section>
 
-                    <section className="grid content-start gap-3 rounded-2xl border bg-card/80 p-5 shadow-soft lg:col-span-2">
+                    <section className="grid min-w-0 content-start gap-3 overflow-x-auto rounded-2xl border bg-card/80 p-5 shadow-soft lg:col-span-2">
                         <h2 className="font-medium">{t('By number')}</h2>
                         {perNumber.length === 0 ? (
                             <p className="text-sm text-muted-foreground">{t('Nothing sent yet.')}</p>
@@ -289,4 +285,9 @@ export default function CampaignShow({ campaign, perNumber, perVariant, recipien
     );
 }
 
-CampaignShow.layout = { breadcrumbs: [{ title: 'Campaigns', href: '/campaigns' }] };
+CampaignShow.layout = ({ campaign }: Props) => ({
+    breadcrumbs: [
+        campaign.kind === 'quick' ? { title: 'Quick Send', href: '/quick-send' } : { title: 'Campaigns', href: '/campaigns' },
+        { title: campaign.name, href: `/campaigns/${campaign.id}`, raw: true },
+    ],
+});

@@ -286,15 +286,15 @@ export default function Dashboard({ kpis, series, numbers, campaigns, checklist,
                         <div className="mb-4 flex items-center justify-between">
                             <h2 className="flex items-center gap-2 text-sm font-semibold">
                                 <BrainCircuit className="size-4 text-ai" />
-                                <span className="text-gradient-ai">{t('AI insights')}</span>
+                                <span className="text-gradient-ai">{t('AI assistant')}</span>
                             </h2>
-                            <Badge variant="ai">{t('Coming soon')}</Badge>
+                            <Link href="/ai" className="text-xs font-medium text-ai hover:underline">{t('Open AI')}</Link>
                         </div>
                         <ul className="grid gap-3 text-sm">
                             {[
-                                { icon: Sparkles, text: 'Best time to send, learned from your read rates.' },
-                                { icon: MessageSquareReply, text: 'Reply suggestions and auto-tagging for incoming chats.' },
-                                { icon: ShieldCheck, text: 'Early warning when a number risks being restricted.' },
+                                { icon: MessageSquareReply, text: 'AI auto-reply per number, answering from your knowledge base and handing over to Live Chat when unsure.' },
+                                { icon: Sparkles, text: 'Writing assistant in Templates, Quick Send and Live Chat: improve, shorten, translate, Hinglish.' },
+                                { icon: ShieldCheck, text: 'Chat summaries on contact profiles, with monthly AI usage shown in Billing.' },
                             ].map((i) => (
                                 <li key={i.text} className="flex gap-3 rounded-xl border bg-surface/40 p-3">
                                     <i.icon className="mt-0.5 size-4 shrink-0 text-ai" />

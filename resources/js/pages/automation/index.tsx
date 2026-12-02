@@ -546,7 +546,7 @@ export default function AutomationPage(p: Props) {
                 <PageHeader icon={Bot} tone="violet" title={t('Automation')} description={t('Answer common questions instantly, greet new customers, cover your off-hours and send messages on a schedule.')} />
                 <nav role="tablist" aria-label={t('Automation')} className="-mx-1 flex gap-1 overflow-x-auto px-1">
                     {tabs.map((tab) => (
-                        <Link key={tab.id} href={`/automation/${tab.id}`} role="tab" aria-selected={p.tab === tab.id} preserveScroll className={cn('inline-flex h-9 shrink-0 items-center gap-2 rounded-xl px-3 text-sm', p.tab === tab.id ? 'bg-[color-mix(in_oklab,var(--ai-from)_14%,transparent)] font-medium text-ai' : 'text-muted-foreground hover:bg-accent')}>
+                        <Link key={tab.id} href={`/automation/${tab.id}`} role="tab" aria-selected={p.tab === tab.id} preserveScroll data-tone="ai" className={'nav-item nav-tab inline-flex h-9 shrink-0 items-center gap-2 rounded-xl px-3 text-sm text-muted-foreground'}>
                             <tab.icon className="size-4" />
                             {tab.label}
                         </Link>

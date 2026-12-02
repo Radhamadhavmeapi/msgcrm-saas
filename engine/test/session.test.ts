@@ -101,6 +101,41 @@ describe('Session lifecycle (Baileys mocked)', () => {
         expect(events.at(-1)).toMatchObject({ event: 'disconnected', data: { will_retry: false, gave_up: true, reason: 'max_retries' } });
     });
 
+    it('a transient 500 stream error reconnects with the same auth state', async () => {
+        const { manager, sockets, events, archived } = setup(true);
+        const s = await manager.connect(21, 'qr', null);
+        sockets[0]!.emit('connection.update', { connection: 'open' });
+        await tick();
+
+        sockets[0]!.emit('connection.update', closeWith(500));
+        await tick();
+        expect(events.at(-1)).toMatchObject({ event: 'disconnected', data: { will_retry: true } });
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(sockets).toHaveLength(2);
+        sockets[1]!.emit('connection.update', { connection: 'open' });
+        await tick();
+
+        expect(s.status).toBe('connected');
+        expect(archived).toHaveLength(0);
+    });
+
+    it('archives the session only after repeated 500s without opening', async () => {
+        const { manager, sockets, events, archived } = setup(true);
+        const s = await manager.connect(22, 'qr', null);
+
+        for (let i = 0; i < 2; i++) {
+            sockets.at(-1)!.emit('connection.update', closeWith(500));
+            await tick();
+            await vi.advanceTimersByTimeAsync(1000 * 2 ** i);
+        }
+        sockets.at(-1)!.emit('connection.update', closeWith(500));
+        await tick();
+
+        expect(s.status).toBe('disconnected');
+        expect(archived).toHaveLength(1);
+        expect(events.at(-1)).toMatchObject({ event: 'disconnected', data: { gave_up: true, reason: 'bad_session' } });
+    });
+
     it('a WhatsApp logout archives the auth state and does not reconnect', async () => {
         const { manager, sockets, events, archived } = setup(true);
         const s = await manager.connect(15, 'qr', null);

@@ -82,7 +82,7 @@ export default function NumberShow({ number: initial, linking: initialLinking, s
             <PageBody>
                 <Link href="/numbers" className="flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
                     <ArrowLeft className="size-4" />
-                    {t('All numbers')}
+                    {t('Numbers')}
                 </Link>
                 <PageHeader
                     title={number.name || t('New number')}
@@ -248,4 +248,8 @@ export default function NumberShow({ number: initial, linking: initialLinking, s
     );
 }
 
-NumberShow.layout = { breadcrumbs: [{ title: 'Numbers', href: '/numbers' }] };
+const numberLabel = (n: { name?: string | null; phone?: string | null }) => n.name || (n.phone ? `+${n.phone}` : 'Number');
+
+NumberShow.layout = ({ number }: Props) => ({
+    breadcrumbs: [{ title: 'Numbers', href: '/numbers' }, { title: numberLabel(number), href: `/numbers/${number.id}`, raw: true }],
+});

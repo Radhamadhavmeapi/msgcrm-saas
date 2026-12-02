@@ -265,7 +265,7 @@ export default function ContactSettings(props: Props) {
                             role="tab"
                             aria-selected={props.tab === tab.id}
                             preserveScroll
-                            className={cn('-mb-px border-b-2 px-3 py-2 text-sm', props.tab === tab.id ? 'border-[var(--primary)] font-medium text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground')}
+                            className="nav-item nav-tab -mb-px inline-flex h-9 items-center rounded-t-xl px-3 text-sm text-muted-foreground"
                         >
                             {tab.label}
                         </Link>

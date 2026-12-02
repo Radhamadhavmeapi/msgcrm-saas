@@ -134,6 +134,7 @@ class CampaignRunner
         $open = CampaignRecipient::where('campaign_id', $c->id)->whereIn('status', ['pending', 'sending', 'waiting']);
         if (! (clone $open)->exists()) {
             $c->forceFill(['status' => 'completed', 'completed_at' => now(), 'tick_token' => null, 'status_reason' => null])->save();
+            $c->recount();
             $this->broadcast($c, force: true);
             Webhooks::dispatch($c->workspace_id, 'campaign.completed', $c->fresh()->toCard());
             if (in_array($c->kind, ['bulk', 'quick'], true)) {

@@ -11,7 +11,7 @@ use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
-/** Platform plans (limits). Prices are stored now; checkout and renewals arrive in M7. */
+/** Platform plans: prices, limits and feature toggles used by checkout and renewals. */
 class PlanController extends Controller
 {
     public function index(): Response

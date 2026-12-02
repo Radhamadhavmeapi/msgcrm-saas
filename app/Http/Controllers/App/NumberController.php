@@ -193,7 +193,7 @@ class NumberController extends Controller
         return redirect()->route('numbers.index');
     }
 
-    /** Temporary (M2): send one text to check the number works. */
+    /** Send one test text to check the number works. */
     public function testMessage(Request $request, CurrentWorkspace $current, int $number): RedirectResponse
     {
         $this->authorize('update', $current->get());

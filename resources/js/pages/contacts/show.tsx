@@ -17,6 +17,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { Timeline } from '@/components/ui/timeline';
 import { useClipboard } from '@/hooks/use-clipboard';
+import { DetailList } from '@/components/ui/detail-list';
 import { useTrans } from '@/hooks/use-trans';
 import { firstError, postJson } from '@/lib/http';
 import { formatPhone } from '@/lib/phone';
@@ -277,18 +278,14 @@ export default function ContactShow(props: Props) {
                                 </div>
                             )}
                             {fields.length > 0 && (
-                                <dl className="grid gap-2 border-t pt-3">
-                                    {fields.map((f) => {
+                                <DetailList
+                                    className="border-t pt-3"
+                                    items={fields.map((f) => {
                                         const v = contact.custom_fields[f.key];
 
-                                        return (
-                                            <div key={f.key} className="flex justify-between gap-3">
-                                                <dt className="text-muted-foreground">{f.label}</dt>
-                                                <dd className="truncate text-right">{v === undefined || v === null ? '—' : typeof v === 'boolean' ? (v ? t('Yes') : t('No')) : String(v)}</dd>
-                                            </div>
-                                        );
+                                        return { key: f.key, label: f.label, value: v === undefined || v === null || v === '' ? '—' : typeof v === 'boolean' ? (v ? t('Yes') : t('No')) : String(v) };
                                     })}
-                                </dl>
+                                />
                             )}
                             <div className="grid grid-cols-2 gap-2">
                                 <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
@@ -470,4 +467,6 @@ export default function ContactShow(props: Props) {
     );
 }
 
-ContactShow.layout = { breadcrumbs: [{ title: 'Contacts', href: '/contacts' }] };
+ContactShow.layout = ({ contact }: Props) => ({
+    breadcrumbs: [{ title: 'Contacts', href: '/contacts' }, { title: contact.name || `+${contact.phone}`, href: `/contacts/${contact.id}`, raw: true }],
+});

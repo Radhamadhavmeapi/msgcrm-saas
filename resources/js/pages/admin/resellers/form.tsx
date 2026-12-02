@@ -100,4 +100,9 @@ export default function ResellerForm({ reseller }: { reseller: AdminReseller | n
     );
 }
 
-ResellerForm.layout = { breadcrumbs: [{ title: 'Resellers', href: '/admin/resellers' }] };
+ResellerForm.layout = ({ reseller }: { reseller: AdminReseller | null }) => ({
+    breadcrumbs: [
+        { title: 'Resellers', href: '/admin/resellers' },
+        reseller ? { title: reseller.name, href: `/admin/resellers/${reseller.id}/edit`, raw: true } : { title: 'New reseller', href: '/admin/resellers/create' },
+    ],
+});

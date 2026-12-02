@@ -4,7 +4,6 @@ import type { PropsWithChildren } from 'react';
 import { PageBody, PageHeader } from '@/components/page-header';
 import { useCurrentUrl } from '@/hooks/use-current-url';
 import { useTrans } from '@/hooks/use-trans';
-import { cn } from '@/lib/utils';
 import type { NavItem } from '@/types';
 
 export default function SettingsLayout({ children }: PropsWithChildren) {
@@ -59,13 +58,11 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
                                             key={item.title}
                                             href={item.href}
                                             prefetch
-                                            className={cn(
-                                                'flex items-center gap-2 rounded-md px-2 py-1.5 text-sm whitespace-nowrap transition-colors hover:bg-muted',
-                                                isCurrentOrParentUrl(item.href) &&
-                                                    'bg-muted font-medium text-foreground',
-                                            )}
+                                            data-active={isCurrentOrParentUrl(item.href)}
+                                            aria-current={isCurrentOrParentUrl(item.href) ? 'page' : undefined}
+                                            className="nav-item flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm whitespace-nowrap text-muted-foreground"
                                         >
-                                            {item.icon && <item.icon className="size-4 text-muted-foreground" />}
+                                            {item.icon && <item.icon className="size-4" />}
                                             {t(item.title)}
                                         </Link>
                                     ))}

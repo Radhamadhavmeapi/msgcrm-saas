@@ -305,4 +305,12 @@ export default function NumberTools(p: Props) {
     );
 }
 
-NumberTools.layout = { breadcrumbs: [{ title: 'Numbers', href: '/numbers' }] };
+const numberLabel = (n: { name?: string | null; phone?: string | null }) => n.name || (n.phone ? `+${n.phone}` : 'Number');
+
+NumberTools.layout = ({ number }: Props) => ({
+    breadcrumbs: [
+        { title: 'Numbers', href: '/numbers' },
+        { title: numberLabel(number), href: `/numbers/${number.id}`, raw: true },
+        { title: 'Profile & tools', href: `/numbers/${number.id}/tools` },
+    ],
+});

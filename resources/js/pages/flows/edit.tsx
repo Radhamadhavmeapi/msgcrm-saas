@@ -712,4 +712,6 @@ export default function FlowEdit(p: FlowProps) {
     );
 }
 
-FlowEdit.layout = { breadcrumbs: [{ title: 'Chatbot flows', href: '/flows' }] };
+FlowEdit.layout = ({ flow }: FlowProps) => ({
+    breadcrumbs: [{ title: 'Chatbot flows', href: '/flows' }, { title: flow.name, href: `/flows/${flow.id}`, raw: true }],
+});

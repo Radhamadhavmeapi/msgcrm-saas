@@ -35,7 +35,7 @@ class BillingController extends Controller
         $wallet = Wallet::for($ws);
 
         return Inertia::render('billing/index', [
-            'workspace' => ['plan_id' => $ws->plan_id, 'plan' => $ws->plan?->only(['id', 'name']), 'expires_at' => $ws->plan_expires_at?->toIso8601String(), 'state' => $ws->billingState(), 'grace_ends_at' => $ws->graceEndsAt()?->toIso8601String(), 'addons' => $ws->addons, 'profile' => $ws->billing_profile ?? (object) []],
+            'subscription' => ['plan_id' => $ws->plan_id, 'plan' => $ws->plan?->only(['id', 'name']), 'expires_at' => $ws->plan_expires_at?->toIso8601String(), 'state' => $ws->billingState(), 'grace_ends_at' => $ws->graceEndsAt()?->toIso8601String(), 'addons' => $ws->addons, 'profile' => $ws->billing_profile ?? (object) []],
             'limits' => $ws->planLimits(),
             'usage' => Usage::for($ws),
             'plans' => Pricing::plans($ws)->map(fn ($p) => $p->only(['id', 'name', 'price', 'price_yearly', 'max_numbers', 'max_messages_month', 'max_contacts', 'max_storage_mb', 'max_agents', 'max_flows', 'features'])),

@@ -106,12 +106,10 @@ export default function AdminSettings(props: Props) {
                                 href={`/admin/settings/${item.key}`}
                                 preserveScroll
                                 aria-current={tab === item.key ? 'page' : undefined}
-                                className={cn(
-                                    'flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-sm whitespace-nowrap transition-colors hover:bg-accent',
-                                    tab === item.key && 'bg-[linear-gradient(90deg,color-mix(in_oklab,var(--brand-from)_18%,transparent),transparent)] font-medium text-foreground shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--brand-to)_25%,transparent)]',
-                                )}
+                                data-active={tab === item.key}
+                                className="nav-item flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-sm whitespace-nowrap text-muted-foreground"
                             >
-                                <item.icon className={cn('size-4', tab === item.key ? 'text-brand' : 'text-muted-foreground')} />
+                                <item.icon className="size-4" />
                                 {t(item.label)}
                             </Link>
                         ))}

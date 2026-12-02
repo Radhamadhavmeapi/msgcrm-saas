@@ -357,6 +357,73 @@
     }
 }
 
+
+/*
+ * Navigation state (sidebar items, page tabs). One look everywhere, readable in light and dark:
+ * active = solid tinted pill + 3px coloured bar + bold label + coloured icon; hover = neutral tint.
+ * Tone: default brand (emerald / reseller colour), [data-tone=ai] violet.
+ */
+/* Unlayered on purpose: must win over the shadcn data-[active] utilities. */
+.nav-item {
+    --nav-tone: var(--brand-text);
+    --nav-fill: var(--primary);
+    position: relative;
+    transition: background-color 150ms ease, color 150ms ease;
+}
+.nav-item[data-tone='ai'] {
+    --nav-tone: var(--ai-text);
+    --nav-fill: var(--ai-from);
+}
+.nav-item:hover {
+    background-color: color-mix(in oklab, var(--foreground) 6%, transparent);
+    color: var(--foreground);
+}
+.nav-item[data-active='true'],
+.nav-item[aria-current='page'],
+.nav-item[aria-selected='true'] {
+    background-color: color-mix(in oklab, var(--nav-fill) 14%, transparent);
+    color: var(--foreground);
+    font-weight: 600;
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--nav-fill) 26%, transparent);
+}
+.dark .nav-item[data-active='true'],
+.dark .nav-item[aria-current='page'],
+.dark .nav-item[aria-selected='true'] {
+    background-color: color-mix(in oklab, var(--nav-fill) 22%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--nav-fill) 38%, transparent);
+}
+.nav-item[data-active='true'] > svg,
+.nav-item[aria-current='page'] > svg,
+.nav-item[aria-selected='true'] > svg {
+    color: var(--nav-tone);
+}
+/* Sidebar items: bar on the left. */
+.nav-item[data-active='true']::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 6px;
+    bottom: 6px;
+    width: 3px;
+    border-radius: 0 3px 3px 0;
+    background: var(--nav-fill);
+}
+/* Tabs: bar underneath. */
+.nav-tab[aria-selected='true']::after,
+.nav-tab[aria-current='page']::after {
+    content: '';
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    bottom: 0;
+    height: 3px;
+    border-radius: 3px 3px 0 0;
+    background: var(--nav-fill);
+}
+.nav-item:focus-visible {
+    outline: 2px solid var(--nav-fill);
+    outline-offset: 1px;
+}
 @media (prefers-reduced-motion: reduce) {
     *,
     *::before,

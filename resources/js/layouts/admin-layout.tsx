@@ -2,6 +2,7 @@ import { Activity, Building2, CreditCard, FileText, Gauge, Layers, Mail, Megapho
 import type { ReactNode } from 'react';
 import { PanelLayout } from '@/layouts/panel-layout';
 import type { BreadcrumbItem, NavItem } from '@/types';
+import type { Crumbs } from '@/types/navigation';
 
 const items: NavItem[] = [
     { title: 'Overview', href: '/admin', icon: Gauge, exact: true },
@@ -20,7 +21,7 @@ const items: NavItem[] = [
     { title: 'System', href: '/admin/system', icon: Activity },
 ];
 
-export default function AdminLayout({ children, breadcrumbs = [] }: { children: ReactNode; breadcrumbs?: BreadcrumbItem[] }) {
+export default function AdminLayout({ children, breadcrumbs = [] }: { children: ReactNode; breadcrumbs?: Crumbs }) {
     return (
         <PanelLayout title="Admin panel" items={items} breadcrumbs={breadcrumbs} badge={{ label: 'Admin', tone: 'ai' }}>
             {children}

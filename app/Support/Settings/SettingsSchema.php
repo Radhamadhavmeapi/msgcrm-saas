@@ -58,7 +58,7 @@ class SettingsSchema
             'whatsapp.opt_out_keywords' => $f('whatsapp', 'csv', 'STOP,UNSUBSCRIBE'),
             'whatsapp.opt_in_keywords' => $f('whatsapp', 'csv', 'START,SUBSCRIBE'),
 
-            // Payments (stored now, used by checkout in M7)
+            // Payments (checkout, UPI / bank details)
             'payments.razorpay.enabled' => $f('payments', 'bool', false),
             'payments.razorpay.key_id' => $f('payments', 'string'),
             'payments.razorpay.key_secret' => $f('payments', 'secret'),

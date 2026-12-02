@@ -48,7 +48,7 @@ class FortifyServiceProvider extends ServiceProvider
 
         // Who may sign in on this host: a reseller domain accepts only that reseller's accounts
         // (white-label: customers never see another brand). The platform host accepts everyone
-        // until reseller custom domains go live (M7). Suspended users are refused everywhere.
+        // (reseller customers may also sign in there). Suspended users are refused everywhere.
         Fortify::authenticateUsing(function (Request $request) {
             $user = User::where('email', Str::lower((string) $request->input('email')))->first();
 

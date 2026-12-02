@@ -23,6 +23,7 @@ import {
 } from '@/components/ui/sidebar';
 import { useTrans } from '@/hooks/use-trans';
 import type { BreadcrumbItem, NavItem } from '@/types';
+import type { Crumbs } from '@/types/navigation';
 
 /**
  * Shell for the reseller and super-admin panels: own sidebar, same top bar as the app.
@@ -36,7 +37,7 @@ export function PanelLayout({
 }: {
     title: string;
     items: NavItem[];
-    breadcrumbs?: BreadcrumbItem[];
+    breadcrumbs?: Crumbs;
     badge: PanelBadge;
     children: ReactNode;
 }) {

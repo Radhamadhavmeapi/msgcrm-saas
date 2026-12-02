@@ -224,14 +224,18 @@ class DevSeed extends Command
             foreach (Contact::orderBy('id')->get() as $i => $ct) {
                 $st = $ct->opted_out_at ? 'skipped' : $statuses[$i % 10];
                 $sentAt = in_array($st, ['pending', 'skipped', 'failed'], true) ? null : now()->subMinutes(180 - $i * 2);
+                $delivered = in_array($st, ['delivered', 'read', 'replied'], true) ? $sentAt : null;
+                $read = in_array($st, ['read', 'replied'], true) ? $sentAt : null;
+                // Sent recipients get their message row, like real sends (counters are derived from these).
+                $msg = $sentAt && $number ? Message::create(['wa_number_id' => $number->id, 'contact_id' => $ct->id, 'campaign_id' => $camp->id, 'direction' => 'out', 'type' => 'text',
+                    'body' => 'Diwali hamper offer', 'wa_message_id' => 'DEV'.$camp->id.'-'.$i, 'remote_phone' => $ct->phone, 'status' => $read ? 'read' : ($delivered ? 'delivered' : 'sent'),
+                    'source' => 'campaign', 'sent_at' => $sentAt, 'delivered_at' => $delivered, 'read_at' => $read, 'created_at' => $sentAt, 'updated_at' => $sentAt]) : null;
                 CampaignRecipient::create(['campaign_id' => $camp->id, 'contact_id' => $ct->id, 'phone' => $ct->phone, 'variant' => $i % 2 ? 'B' : 'A', 'wa_number_id' => $sentAt ? $number?->id : null,
-                    'status' => $st, 'error' => $st === 'skipped' ? 'opted_out' : ($st === 'failed' ? 'invalid_message' : null), 'sent_at' => $sentAt,
-                    'delivered_at' => in_array($st, ['delivered', 'read', 'replied'], true) ? $sentAt : null, 'read_at' => in_array($st, ['read', 'replied'], true) ? $sentAt : null, 'replied_at' => $st === 'replied' ? $sentAt : null]);
+                    'status' => $st, 'error' => $st === 'skipped' ? 'opted_out' : ($st === 'failed' ? 'invalid_message' : null), 'sent_at' => $sentAt, 'message_id' => $msg?->id,
+                    'delivered_at' => $delivered, 'read_at' => $read, 'replied_at' => $st === 'replied' ? $sentAt : null]);
             }
-            $r = CampaignRecipient::where('campaign_id', $camp->id);
-            $camp->forceFill(['total' => (clone $r)->count(), 'sent' => (clone $r)->whereNotNull('sent_at')->count(), 'delivered' => (clone $r)->whereNotNull('delivered_at')->count(),
-                'read' => (clone $r)->whereNotNull('read_at')->count(), 'replied' => (clone $r)->whereNotNull('replied_at')->count(), 'failed' => (clone $r)->where('status', 'failed')->count(),
-                'skipped' => (clone $r)->where('status', 'skipped')->count(), 'last_tick_at' => now(), 'tick_token' => null])->save();
+            $camp->forceFill(['total' => CampaignRecipient::where('campaign_id', $camp->id)->count(), 'last_tick_at' => now(), 'tick_token' => null])->save();
+            $camp->recount();
 
             Segment::create(['name' => 'Mumbai VIPs', 'type' => 'dynamic', 'filters' => ['tags' => [$tags[0]->id]]]);
             $list = Segment::create(['name' => 'Diwali hamper list', 'type' => 'static']);

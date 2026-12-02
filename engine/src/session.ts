@@ -37,6 +37,8 @@ const FORBIDDEN = 403;
 const BAD_SESSION = 500;
 const RESTART_REQUIRED = 515;
 const REPLACED = 440;
+/** Consecutive 500 closes (no successful open between them) before the session counts as bad. */
+const BAD_SESSION_LIMIT = 3;
 
 const STATUS_MAP: Record<number, string> = { 0: 'failed', 2: 'sent', 3: 'delivered', 4: 'read', 5: 'read' };
 
@@ -57,6 +59,8 @@ export class Session {
     lastError: string | null = null;
     private socket: SocketLike | null = null;
     private attempts = 0;
+    /** Consecutive 500 closes without a successful open in between. */
+    private badSessionCloses = 0;
     private qrCount = 0;
     private pairingRequested = false;
     private timer: NodeJS.Timeout | null = null;
@@ -136,6 +140,7 @@ export class Session {
         if (u.connection === 'open') {
             this.clearTimer();
             this.attempts = 0;
+            this.badSessionCloses = 0;
             this.status = 'connected';
             this.connectedAt = new Date();
             this.lastError = null;
@@ -177,14 +182,26 @@ export class Session {
             return;
         }
 
-        if (code === REPLACED || code === FORBIDDEN || code === BAD_SESSION) {
-            const reason = code === REPLACED ? 'replaced' : code === FORBIDDEN ? 'forbidden' : 'bad_session';
+        if (code === BAD_SESSION) {
+            // Baileys reports every unrecognised stream:error as 500, including transient ones
+            // (e.g. an ack for a status update). Retry like any other drop; only archive the auth
+            // state when the session cannot open again several times in a row.
+            this.badSessionCloses++;
 
-            if (code === BAD_SESSION) {
+            if (this.badSessionCloses >= BAD_SESSION_LIMIT) {
                 await this.archive('bad_session');
+                this.giveUp('bad_session');
+
+                return;
             }
 
-            this.giveUp(reason);
+            this.scheduleReconnect(code);
+
+            return;
+        }
+
+        if (code === REPLACED || code === FORBIDDEN) {
+            this.giveUp(code === REPLACED ? 'replaced' : 'forbidden');
 
             return;
         }

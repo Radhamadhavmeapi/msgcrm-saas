@@ -16,6 +16,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
+import { DetailList } from '@/components/ui/detail-list';
 import { useTrans } from '@/hooks/use-trans';
 
 type User = {
@@ -221,7 +222,7 @@ export default function AdminUserShow({ user, workspaces, activity, plans }: Pro
             <PageBody>
                 <Link href="/admin/users" className="flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
                     <ArrowLeft className="size-4" />
-                    {t('All users')}
+                    {t('Users')}
                 </Link>
                 <PageHeader
                     title={user.name}
@@ -309,19 +310,16 @@ export default function AdminUserShow({ user, workspaces, activity, plans }: Pro
 
                 <div className="grid gap-4 lg:grid-cols-3">
                     <Section title={t('Details')}>
-                        <dl className="grid gap-3 text-sm">
-                            {[
-                                [t('Phone'), user.phone ?? '—'],
-                                [t('Reseller'), user.reseller ?? t('Direct')],
-                                [t('Signed up'), fmt(user.created_at)],
-                                [t('Last login'), fmt(user.last_login_at)],
-                            ].map(([k, v]) => (
-                                <div key={k} className="flex justify-between gap-3 border-b pb-2 last:border-0">
-                                    <dt className="text-muted-foreground">{k}</dt>
-                                    <dd className="text-right font-medium">{v}</dd>
-                                </div>
-                            ))}
-                        </dl>
+                        <DetailList
+                            divided
+                            className="gap-3 [&_dd]:font-medium"
+                            items={[
+                                { label: t('Phone'), value: user.phone ?? '—' },
+                                { label: t('Reseller'), value: user.reseller ?? t('Direct') },
+                                { label: t('Signed up'), value: fmt(user.created_at) },
+                                { label: t('Last login'), value: fmt(user.last_login_at) },
+                            ]}
+                        />
                     </Section>
                     <div className="lg:col-span-2">
                         <Section title={t('Workspaces')}>
@@ -367,4 +365,6 @@ export default function AdminUserShow({ user, workspaces, activity, plans }: Pro
     );
 }
 
-AdminUserShow.layout = { breadcrumbs: [{ title: 'Users', href: '/admin/users' }] };
+AdminUserShow.layout = ({ user }: Props) => ({
+    breadcrumbs: [{ title: 'Users', href: '/admin/users' }, { title: user.name, href: `/admin/users/${user.id}`, raw: true }],
+});

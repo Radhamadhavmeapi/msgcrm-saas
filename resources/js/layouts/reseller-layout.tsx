@@ -2,6 +2,7 @@ import { CreditCard, Globe, LayoutDashboard, Layers, Palette, Users } from 'luci
 import type { ReactNode } from 'react';
 import { PanelLayout } from '@/layouts/panel-layout';
 import type { BreadcrumbItem, NavItem } from '@/types';
+import type { Crumbs } from '@/types/navigation';
 
 const items: NavItem[] = [
     { title: 'Overview', href: '/reseller', icon: LayoutDashboard, exact: true },
@@ -17,7 +18,7 @@ export default function ResellerLayout({
     breadcrumbs = [],
 }: {
     children: ReactNode;
-    breadcrumbs?: BreadcrumbItem[];
+    breadcrumbs?: Crumbs;
 }) {
     return (
         <PanelLayout title="Reseller panel" items={items} breadcrumbs={breadcrumbs} badge={{ label: 'Reseller', tone: 'warning' }}>

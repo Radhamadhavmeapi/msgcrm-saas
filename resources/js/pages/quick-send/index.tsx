@@ -177,7 +177,7 @@ export default function QuickSend({ numbers, templates, segments, recent, prefil
                                 <h2 className="font-medium">{t('Message')}</h2>
                                 <div role="tablist" className="inline-flex rounded-lg border p-0.5 text-sm">
                                     {(['text', 'template'] as const).map((m) => (
-                                        <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => setMode(m)} className={cn('rounded-md px-3 py-1', mode === m && 'bg-accent font-medium')}>
+                                        <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => setMode(m)} className="nav-item rounded-md px-3 py-1">
                                             {m === 'text' ? t('Write') : t('Template')}
                                         </button>
                                     ))}

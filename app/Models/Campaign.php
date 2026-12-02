@@ -69,6 +69,30 @@ class Campaign extends Model
         return $this->belongsTo(User::class, 'created_by');
     }
 
+    /**
+     * Recompute the delivery counters from the rows they summarise, so the header, the recipient
+     * table and the per-number report can never disagree: sent/delivered/read come from the
+     * campaign's messages, failed/skipped/replied from its recipients. `total` is the plan and is kept.
+     */
+    public function recount(): static
+    {
+        $m = Message::withoutGlobalScopes()->where('campaign_id', $this->id)->where('direction', 'out')
+            ->selectRaw("sum(status <> 'failed') as sent, sum(delivered_at is not null) as delivered, sum(read_at is not null) as `read`")->first();
+        $r = CampaignRecipient::withoutGlobalScopes()->where('campaign_id', $this->id)
+            ->selectRaw("sum(status = 'failed') as failed, sum(status = 'skipped') as skipped, sum(replied_at is not null) as replied")->first();
+        $counts = [
+            'sent' => (int) $m?->sent, 'delivered' => (int) $m?->delivered, 'read' => (int) $m?->read,
+            'failed' => (int) $r?->failed, 'skipped' => (int) $r?->skipped, 'replied' => (int) $r?->replied,
+        ];
+
+        if ($counts !== array_map('intval', $this->only(array_keys($counts)))) {
+            static::withoutGlobalScopes()->whereKey($this->id)->update($counts);
+            $this->forceFill($counts)->syncOriginalAttributes(array_keys($counts));
+        }
+
+        return $this;
+    }
+
     public function isActive(): bool
     {
         return in_array($this->status, ['scheduled', 'running', 'paused'], true);

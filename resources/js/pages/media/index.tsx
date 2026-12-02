@@ -84,7 +84,7 @@ export default function MediaLibrary({ media, folders, filters, usage, limits, c
                                         type="button"
                                         onClick={() => go({ folder: f.id || undefined })}
                                         aria-current={(filters.folder ?? '') === f.id ? 'page' : undefined}
-                                        className={cn('flex h-9 flex-1 items-center gap-2 rounded-lg px-2.5 text-left text-sm', (filters.folder ?? '') === f.id ? 'bg-accent font-medium' : 'text-muted-foreground hover:bg-accent/60')}
+                                        className="nav-item flex h-9 flex-1 items-center gap-2 rounded-lg px-2.5 text-left text-sm text-muted-foreground"
                                     >
                                         <Folder className="size-4" />
                                         <span className="flex-1 truncate">{f.name}</span>
@@ -242,7 +242,7 @@ export default function MediaLibrary({ media, folders, filters, usage, limits, c
                     <form
                         onSubmit={(e: FormEvent) => {
                             e.preventDefault();
-                            renameForm.patch(`/media/${renaming!.id}`, { preserveScroll: true, onSuccess: () => setRenaming(null) });
+                            renameForm.patch(`/media/${renaming?.id}`, { preserveScroll: true, onSuccess: () => setRenaming(null) });
                         }}
                         className="grid gap-4"
                     >

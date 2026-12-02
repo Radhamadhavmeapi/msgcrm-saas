@@ -7,6 +7,7 @@ use App\Models\Campaign;
 use App\Models\CampaignRecipient;
 use App\Models\CampaignStep;
 use App\Models\Contact;
+use App\Models\Message;
 use App\Models\MessageTemplate;
 use App\Models\Segment;
 use App\Models\Tag;
@@ -201,18 +202,28 @@ class CampaignController extends Controller
 
     public function show(Request $request, CurrentWorkspace $current, int $campaign): Response
     {
-        $c = Campaign::with(['template', 'creator:id,name'])->findOrFail($campaign);
+        $c = Campaign::with(['template', 'creator:id,name'])->findOrFail($campaign)->recount();
         $status = $request->query('status');
         $recipients = CampaignRecipient::where('campaign_id', $c->id)->with(['contact:id,name', 'number:id,name,phone'])
             ->when($status, fn ($q) => $q->where('status', $status))->orderBy('id')->paginate(50)->withQueryString();
 
-        $perNumber = CampaignRecipient::where('campaign_id', $c->id)->whereNotNull('wa_number_id')
-            ->selectRaw('wa_number_id, count(*) as sent, sum(delivered_at is not null) as delivered, sum(read_at is not null) as `read`, sum(replied_at is not null) as replied')
-            ->groupBy('wa_number_id')->get();
-        $numberNames = WaNumber::whereIn('id', $c->number_ids ?? [])->get()->keyBy('id');
+        // Per number from the same rows as the header counters: messages (sent/delivered/read) and recipients (replied).
+        $replied = CampaignRecipient::where('campaign_id', $c->id)->whereNotNull('replied_at')->whereNotNull('wa_number_id')
+            ->selectRaw('wa_number_id, count(*) as replied')->groupBy('wa_number_id')->pluck('replied', 'wa_number_id');
+        $perNumber = Message::where('campaign_id', $c->id)->where('direction', 'out')
+            ->selectRaw("wa_number_id, sum(status <> 'failed') as sent, sum(delivered_at is not null) as delivered, sum(read_at is not null) as `read`")
+            ->groupBy('wa_number_id')->get()->each(fn ($r) => $r->replied = (int) ($replied[$r->wa_number_id] ?? 0));
+        $numberNames = WaNumber::withTrashed()->whereIn('id', [...($c->number_ids ?? []), ...$perNumber->pluck('wa_number_id')])->get()->keyBy('id');
+        // Per variant: sent/delivered/read from the messages (same source as the header), the rest from recipients.
         $perVariant = $c->variants ? CampaignRecipient::where('campaign_id', $c->id)
-            ->selectRaw("variant, count(*) as total, sum(sent_at is not null) as sent, sum(delivered_at is not null) as delivered, sum(read_at is not null) as `read`, sum(replied_at is not null) as replied, sum(status = 'failed') as failed")
-            ->groupBy('variant')->get() : collect();
+            ->selectRaw("variant, count(*) as total, sum(replied_at is not null) as replied, sum(status = 'failed') as failed")
+            ->groupBy('variant')->get()->each(function ($row) use ($c) {
+                $m = Message::where('messages.campaign_id', $c->id)->where('messages.direction', 'out')
+                    ->join('campaign_recipients as r', fn ($j) => $j->on('r.campaign_id', '=', 'messages.campaign_id')->on('r.phone', '=', 'messages.remote_phone'))
+                    ->where('r.variant', $row->variant)
+                    ->selectRaw("sum(messages.status <> 'failed') as sent, sum(messages.delivered_at is not null) as delivered, sum(messages.read_at is not null) as `read`")->first();
+                [$row->sent, $row->delivered, $row->read] = [(int) $m?->sent, (int) $m?->delivered, (int) $m?->read];
+            }) : collect();
         $templates = MessageTemplate::withTrashed()->whereIn('id', array_filter([$c->template_id, ...collect($c->variants ?? [])->pluck('template_id'), ...$c->steps()->pluck('template_id')]))->get(['id', 'name'])->keyBy('id');
 
         return Inertia::render('campaigns/show', [
@@ -223,7 +234,7 @@ class CampaignController extends Controller
                 'content' => $c->content,
                 'variants' => collect($c->variants ?? [])->map(fn ($v) => [...$v, 'template' => $templates[$v['template_id']]->name ?? '—']),
                 'steps' => $c->steps()->get()->map(fn (CampaignStep $s) => ['position' => $s->position, 'delay_minutes' => $s->delay_minutes, 'template' => $templates[$s->template_id]->name ?? '—']),
-                'numbers' => $numberNames->map(fn (WaNumber $n) => ['id' => $n->id, 'name' => $n->name, 'phone' => $n->phone, 'status' => $n->status])->values(),
+                'numbers' => $numberNames->only($c->number_ids ?? [])->map(fn (WaNumber $n) => ['id' => $n->id, 'name' => $n->name, 'phone' => $n->phone, 'status' => $n->status])->values(),
                 'creator' => $c->creator?->name,
             ],
             'perNumber' => $perNumber->map(fn ($r) => ['id' => $r->wa_number_id, 'name' => $numberNames[$r->wa_number_id]->name ?? null, 'phone' => $numberNames[$r->wa_number_id]->phone ?? null, 'sent' => (int) $r->sent, 'delivered' => (int) $r->delivered, 'read' => (int) $r->read, 'replied' => (int) $r->replied]),

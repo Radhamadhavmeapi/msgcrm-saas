@@ -101,7 +101,7 @@ export default function AiPage({ status, usage, byPurpose, sources, canManage }:
                                         const Icon = I as typeof FileText;
 
                                         return (
-                                            <button key={k as string} type="button" role="tab" aria-selected={kind === k} onClick={() => setKind(k as 'file')} className={cn('inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm', kind === k ? 'bg-accent font-medium' : 'text-muted-foreground')}>
+                                            <button key={k as string} type="button" role="tab" aria-selected={kind === k} onClick={() => setKind(k as 'file')} data-tone="ai" className="nav-item inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm text-muted-foreground">
                                                 <Icon className="size-4" />
                                                 {l as string}
                                             </button>

@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/react';
 import { useEcho } from '@laravel/echo-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 export type CampaignCard = {
     id: number;
@@ -25,17 +25,30 @@ export type CampaignCard = {
 
 /**
  * Live campaign counters over Reverb (event campaign.updated on the workspace channel), with a
- * slow polling fallback while the campaign is active.
+ * slow polling fallback while the campaign is active. When `reloadProps` is given (detail page),
+ * every live event also reloads those props shortly after, so tables (recipients, per number)
+ * follow the counters instead of freezing when a campaign completes between two polls.
  */
 export function useCampaignsLive<T extends CampaignCard>(workspaceId: number | undefined, initial: T[], reloadProps: string[] = []) {
     const [items, setItems] = useState(initial);
+    const pending = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     useEffect(() => setItems(initial), [initial]);
+    useEffect(() => () => void (pending.current && clearTimeout(pending.current)), []);
 
     useEcho<{ campaign: CampaignCard }>(
         `workspace.${workspaceId ?? 0}`,
         '.campaign.updated',
-        (e) => setItems((list) => list.map((c) => (c.id === e.campaign.id ? { ...c, ...e.campaign } : c))),
+        (e) => {
+            setItems((list) => list.map((c) => (c.id === e.campaign.id ? { ...c, ...e.campaign } : c)));
+
+            if (reloadProps.length > 0 && initial.some((c) => c.id === e.campaign.id) && !pending.current) {
+                pending.current = setTimeout(() => {
+                    pending.current = null;
+                    router.reload({ only: reloadProps });
+                }, 1500);
+            }
+        },
         [workspaceId],
     );
 

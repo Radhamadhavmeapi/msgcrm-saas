@@ -193,7 +193,7 @@ export default function Developer(p: Props) {
                 {!p.usage.allowed && <p className="rounded-xl bg-[color-mix(in_oklab,var(--tile-amber)_12%,transparent)] px-4 py-3 text-sm">{t('Your plan does not include API access. Keys can be created but requests are refused until you upgrade.')}</p>}
                 <nav role="tablist" className="flex gap-1">
                     {tabs.map((x) => (
-                        <Link key={x.id} href={`/developer/${x.id}`} role="tab" aria-selected={p.tab === x.id} preserveScroll className={cn('inline-flex h-9 items-center gap-2 rounded-xl px-3 text-sm', p.tab === x.id ? 'bg-[color-mix(in_oklab,var(--primary)_12%,transparent)] font-medium text-brand' : 'text-muted-foreground hover:bg-accent')}>
+                        <Link key={x.id} href={`/developer/${x.id}`} role="tab" aria-selected={p.tab === x.id} preserveScroll className={'nav-item nav-tab inline-flex h-9 shrink-0 items-center gap-2 rounded-xl px-3 text-sm text-muted-foreground'}>
                             <x.icon className="size-4" />
                             {x.label}
                         </Link>

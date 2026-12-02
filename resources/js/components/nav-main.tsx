@@ -8,10 +8,9 @@ import {
 } from '@/components/ui/sidebar';
 import { useCurrentUrl } from '@/hooks/use-current-url';
 import { useTrans } from '@/hooks/use-trans';
-import { cn } from '@/lib/utils';
 import type { NavItem } from '@/types';
 
-/** One sidebar group. Active item = gradient pill (violet for AI/automation entries). */
+/** One sidebar group. Active item = tinted pill + left bar + bold label + coloured icon (.nav-item in app.css; violet for AI entries). */
 export function NavMain({ items, label }: { items: NavItem[]; label?: string }) {
     const { isCurrentUrl, isCurrentOrParentUrl } = useCurrentUrl();
     const { t } = useTrans();
@@ -34,13 +33,8 @@ export function NavMain({ items, label }: { items: NavItem[]; label?: string }) 
                                 asChild
                                 isActive={active}
                                 tooltip={{ children: t(item.title) }}
-                                className={cn(
-                                    'relative h-9 rounded-xl text-sidebar-foreground transition-colors hover:text-foreground [&>svg]:size-[18px]',
-                                    active &&
-                                        (ai
-                                            ? 'bg-[linear-gradient(90deg,color-mix(in_oklab,var(--ai-from)_22%,transparent),color-mix(in_oklab,var(--ai-to)_8%,transparent))] font-medium text-foreground shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--ai-to)_30%,transparent)] data-[active=true]:bg-[linear-gradient(90deg,color-mix(in_oklab,var(--ai-from)_22%,transparent),color-mix(in_oklab,var(--ai-to)_8%,transparent))] [&>svg]:text-ai'
-                                            : 'bg-[linear-gradient(90deg,color-mix(in_oklab,var(--brand-from)_20%,transparent),color-mix(in_oklab,var(--brand-teal)_6%,transparent))] font-medium text-foreground shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--brand-to)_28%,transparent)] data-[active=true]:bg-[linear-gradient(90deg,color-mix(in_oklab,var(--brand-from)_20%,transparent),color-mix(in_oklab,var(--brand-teal)_6%,transparent))] [&>svg]:text-brand'),
-                                )}
+                                data-tone={ai ? 'ai' : undefined}
+                                className="nav-item h-9 rounded-xl text-sidebar-foreground [&>svg]:size-[18px]"
                             >
                                 <Link href={item.href} prefetch aria-current={active ? 'page' : undefined}>
                                     {item.icon && <item.icon />}

@@ -25,7 +25,7 @@ type Payment = { id: number; purpose: string; total: string; method: string; sta
 type Quote = { lines: { label: string; amount: number }[]; subtotal: number; discount: number; coupon_error: string | null; cgst: number; sgst: number; igst: number; tax: number; total: number; gst_rate: number };
 type Purchase = { purpose: 'plan' | 'addon' | 'wallet'; plan_id?: number; interval?: 'month' | 'year'; addons?: { extra_numbers?: number; extra_messages?: number }; amount?: number; title: string };
 type Props = {
-    workspace: { plan_id: number | null; plan: { id: number; name: string } | null; expires_at: string | null; state: 'active' | 'grace' | 'paused'; grace_ends_at: string | null; addons: { extra_numbers?: number; extra_messages?: number; expires_at?: string } | null; profile: Record<string, string> };
+    subscription: { plan_id: number | null; plan: { id: number; name: string } | null; expires_at: string | null; state: 'active' | 'grace' | 'paused'; grace_ends_at: string | null; addons: { extra_numbers?: number; extra_messages?: number; expires_at?: string } | null; profile: Record<string, string> };
     limits: { name: string; max_numbers: number | null; max_messages_month: number | null; max_contacts: number | null };
     usage: { numbers: number; messages: number; contacts: number };
     plans: Plan[];
@@ -309,14 +309,14 @@ export default function Billing(p: Props) {
                     title={t('Billing')}
                     description={t('Your plan, usage, wallet and invoices.')}
                     stats={[
-                        { label: t('Plan'), value: p.workspace.plan?.name ?? p.limits.name },
-                        { label: t('Renews / expires'), value: date(p.workspace.expires_at) },
+                        { label: t('Plan'), value: p.subscription.plan?.name ?? p.limits.name },
+                        { label: t('Renews / expires'), value: date(p.subscription.expires_at) },
                         { label: t('Wallet'), value: inr(p.wallet.balance, locale) },
                     ]}
                 />
-                {p.workspace.state !== 'active' && (
-                    <p className={cn('rounded-xl px-4 py-3 text-sm', p.workspace.state === 'paused' ? 'bg-destructive/15' : 'bg-[color-mix(in_oklab,var(--warning)_15%,transparent)]')}>
-                        {p.workspace.state === 'paused' ? t('Your plan expired and sending is paused. Your data is safe — renew below to continue.') : t('Your plan expired. Sending continues until :date; renew to avoid a pause.', { date: date(p.workspace.grace_ends_at) })}
+                {p.subscription.state !== 'active' && (
+                    <p className={cn('rounded-xl px-4 py-3 text-sm', p.subscription.state === 'paused' ? 'bg-destructive/15' : 'bg-[color-mix(in_oklab,var(--warning)_15%,transparent)]')}>
+                        {p.subscription.state === 'paused' ? t('Your plan expired and sending is paused. Your data is safe — renew below to continue.') : t('Your plan expired. Sending continues until :date; renew to avoid a pause.', { date: date(p.subscription.grace_ends_at) })}
                     </p>
                 )}
 
@@ -346,7 +346,7 @@ export default function Billing(p: Props) {
                             {p.plans.map((plan) => {
                                 const y = yearly && plan.price_yearly !== null;
                                 const price = y ? Number(plan.price_yearly) : Number(plan.price);
-                                const current = plan.id === p.workspace.plan_id;
+                                const current = plan.id === p.subscription.plan_id;
 
                                 return (
                                     <div key={plan.id} className={cn('flex flex-col gap-3 rounded-2xl border bg-card/80 p-5 shadow-soft', current && 'border-[color-mix(in_oklab,var(--primary)_55%,transparent)]')}>
@@ -416,8 +416,8 @@ export default function Billing(p: Props) {
                             <p className="text-sm text-muted-foreground">{t('No add-ons are on sale right now.')}</p>
                         ) : (
                             <>
-                                {p.workspace.addons?.expires_at && new Date(p.workspace.addons.expires_at) > new Date() && (
-                                    <p className="text-xs text-muted-foreground">{t('Active: +:n numbers, +:m messages until :d', { n: p.workspace.addons.extra_numbers ?? 0, m: (p.workspace.addons.extra_messages ?? 0).toLocaleString(), d: date(p.workspace.addons.expires_at) })}</p>
+                                {p.subscription.addons?.expires_at && new Date(p.subscription.addons.expires_at) > new Date() && (
+                                    <p className="text-xs text-muted-foreground">{t('Active: +:n numbers, +:m messages until :d', { n: p.subscription.addons.extra_numbers ?? 0, m: (p.subscription.addons.extra_messages ?? 0).toLocaleString(), d: date(p.subscription.addons.expires_at) })}</p>
                                 )}
                                 {p.addonPrices.number > 0 && (
                                     <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -493,7 +493,7 @@ export default function Billing(p: Props) {
                     )}
                 </section>
 
-                <Profile profile={p.workspace.profile} />
+                <Profile profile={p.subscription.profile} />
             </PageBody>
             {buy && <Checkout key={JSON.stringify(buy)} purchase={buy} p={p} onClose={() => setBuy(null)} />}
         </>

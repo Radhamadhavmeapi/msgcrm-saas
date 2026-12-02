@@ -268,3 +268,52 @@ test('campaigns are isolated and exportable; the watchdog re-arms stalled runs',
     $this->actingAs($this->owner)->get('/campaigns/create')->assertOk();
     $this->actingAs($this->owner)->postJson('/campaigns/estimate', ['type' => 'all'])->assertJson(['total' => 2, 'opted_out' => 1]);
 });
+
+test('status callbacks update the recipient row and the detail page agrees with the header', function () {
+    launch($this);
+    $c = Campaign::withoutGlobalScopes()->latest('id')->first();
+    tickCampaign($this);
+    $this->travel(30)->seconds();
+    tickCampaign($this);
+
+    $event = function (array $data) {
+        $body = json_encode(['event' => 'message.status', 'number_id' => $this->number->id, 'data' => $data]);
+        $h = Signature::headers('test-engine-secret', 'POST', '/internal/engine/events', $body);
+        $this->call('POST', '/internal/engine/events', [], [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_X_ENGINE_TIMESTAMP' => $h['X-Engine-Timestamp'], 'HTTP_X_ENGINE_SIGNATURE' => $h['X-Engine-Signature']], $body)->assertOk();
+    };
+    $event(['wa_message_id' => 'WA1', 'status' => 'delivered']);
+    $event(['wa_message_id' => 'WA1', 'status' => 'read']);
+    $event(['wa_message_id' => 'WA2', 'status' => 'failed']);
+
+    $asha = CampaignRecipient::withoutGlobalScopes()->where('phone', '919800000001')->first();
+    expect($asha)->status->toBe('read')->wa_number_id->toBe($this->number->id)
+        ->and($asha->sent_at)->not->toBeNull()->and($asha->delivered_at)->not->toBeNull()->and($asha->read_at)->not->toBeNull();
+    expect(CampaignRecipient::withoutGlobalScopes()->where('phone', '919800000002')->first())->status->toBe('failed')->error->toBe('delivery_failed');
+    expect($c->fresh())->sent->toBe(1)->delivered->toBe(1)->read->toBe(1)->failed->toBe(1)->skipped->toBe(1);
+
+    $this->actingAs($this->owner)->get("/campaigns/{$c->id}")->assertInertia(fn (Assert $p) => $p
+        ->where('campaign.sent', 1)->where('campaign.read', 1)->where('campaign.failed', 1)
+        ->where('perNumber.0.id', $this->number->id)->where('perNumber.0.sent', 1)->where('perNumber.0.delivered', 1)->where('perNumber.0.read', 1)
+        ->where('recipients.data.0.status', 'read')->where('recipients.data.0.number', 'Sales')
+        ->where('statusCounts.read', 1)->where('statusCounts.failed', 1));
+});
+
+test('the detail page repairs drifted counters and the backfill fixes stale recipient rows', function () {
+    launch($this);
+    $c = Campaign::withoutGlobalScopes()->latest('id')->first();
+    tickCampaign($this);
+    $msg = Message::withoutGlobalScopes()->where('campaign_id', $c->id)->first();
+    // Old data: receipts reached the message but never the recipient row; header counters drifted.
+    $msg->forceFill(['status' => 'read', 'delivered_at' => now(), 'read_at' => now()])->save();
+    CampaignRecipient::withoutGlobalScopes()->where('message_id', $msg->id)->update(['status' => 'sending', 'wa_number_id' => null, 'sent_at' => null]);
+    Campaign::withoutGlobalScopes()->whereKey($c->id)->update(['sent' => 7, 'delivered' => 0, 'read' => 0]);
+
+    (require database_path('migrations/2026_12_03_000100_backfill_campaign_recipient_receipts.php'))->up();
+
+    expect(CampaignRecipient::withoutGlobalScopes()->where('message_id', $msg->id)->first())
+        ->status->toBe('read')->wa_number_id->toBe($this->number->id)->sent_at->not->toBeNull();
+    expect($c->fresh())->sent->toBe(1)->delivered->toBe(1)->read->toBe(1);
+
+    Campaign::withoutGlobalScopes()->whereKey($c->id)->update(['sent' => 9]);
+    $this->actingAs($this->owner)->get("/campaigns/{$c->id}")->assertInertia(fn (Assert $p) => $p->where('campaign.sent', 1));
+});

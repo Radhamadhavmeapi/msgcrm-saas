@@ -68,7 +68,7 @@ class Workspace extends Model
     }
 
     /**
-     * Effective plan limits. Until plans exist (M7) every workspace gets the default plan.
+     * Effective plan limits: the workspace plan, or the default plan (admin settings) when it has none.
      *
      * @return array{name: string, max_numbers: int|null, max_messages_month: int|null}
      */

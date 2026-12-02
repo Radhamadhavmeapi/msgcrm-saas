@@ -340,25 +340,39 @@ class EngineEventController extends Controller
         }
     }
 
-    /** Roll delivery/read receipts up to the campaign recipient and counters. */
+    /**
+     * Roll a message status up to its campaign recipient (status, number, sent/delivered/read times)
+     * and recount the campaign from those rows.
+     */
     private function campaignReceipt(Message $message, string $status, bool $newlyDelivered, bool $newlyRead): void
     {
-        $r = CampaignRecipient::where('message_id', $message->id)->first();
+        $r = CampaignRecipient::where('message_id', $message->id)->first()
+            ?? CampaignRecipient::where('campaign_id', $message->campaign_id)->where('phone', $message->remote_phone)->whereNull('message_id')->first();
 
         if (! $r) {
             return;
         }
 
+        $rank = ['pending' => 0, 'sending' => 0, 'sent' => 1, 'delivered' => 2, 'read' => 3];
+        $next = $r->status;
+        if ($status === 'failed' && in_array($r->status, ['pending', 'sending', 'sent'], true)) {
+            $next = 'failed';
+        } elseif (isset($rank[$r->status], $rank[$status]) && $rank[$status] > $rank[$r->status]) {
+            $next = $status; // waiting (drip), replied, skipped stay as they are
+        }
+
         $r->forceFill([
+            'message_id' => $r->message_id ?? $message->id,
+            'wa_number_id' => $r->wa_number_id ?? $message->wa_number_id,
+            'sent_at' => $r->sent_at ?? $message->sent_at ?? $message->created_at,
             'delivered_at' => $r->delivered_at ?? $message->delivered_at,
             'read_at' => $r->read_at ?? $message->read_at,
-            'status' => in_array($r->status, ['sent', 'delivered'], true) && in_array($status, ['delivered', 'read'], true) ? $status : $r->status,
+            'status' => $next,
+            'error' => $next === 'failed' ? 'delivery_failed' : $r->error,
         ])->save();
 
-        $inc = array_filter(['delivered' => $newlyDelivered, 'read' => $newlyRead]);
-        if ($inc) {
-            Campaign::whereKey($message->campaign_id)->update(array_map(fn ($k) => DB::raw("`{$k}` + 1"), array_combine(array_keys($inc), array_keys($inc))));
-            app(CampaignRunner::class)->broadcast(Campaign::find($message->campaign_id));
+        if ($c = Campaign::find($message->campaign_id)) {
+            app(CampaignRunner::class)->broadcast($c->recount(), force: $newlyDelivered || $newlyRead || $next === 'failed');
         }
     }
 
@@ -378,8 +392,8 @@ class EngineEventController extends Controller
 
         if ($campaign) {
             $dropped = $stop ? max(0, 1 + $campaign->steps()->count() - $r->step) : 0;
-            Campaign::whereKey($campaign->id)->update(['replied' => DB::raw('replied + 1'), 'total' => DB::raw('total - '.$dropped)]);
-            app(CampaignRunner::class)->broadcast($campaign);
+            $dropped && Campaign::whereKey($campaign->id)->update(['total' => DB::raw('total - '.$dropped)]);
+            app(CampaignRunner::class)->broadcast($campaign->refresh()->recount(), force: true);
         }
     }
 }
