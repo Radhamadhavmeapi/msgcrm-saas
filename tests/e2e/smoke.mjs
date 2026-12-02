@@ -23,7 +23,7 @@ const MAX_PAGES = Number(process.env.SMOKE_MAX_PAGES ?? 250);
 
 // Not pages: files, JSON endpoints, auth flows, third-party UIs, public visitor endpoints.
 const SKIP = [
-    /\/(export|file|proof|sample|errors|picker|messages|pdf|quotation)(\/|$|\?)/, /^\/live-chat\/contact\//,
+    /\/(export|file|proof|sample|errors|picker|messages|pdf|quotation)(\/|$|\?)/, /^\/live-chat\/contact\//, /^\/messaging\//,
     /\/invoices\/[^/]+$/, /^\/quick-send\/contacts/, /^\/admin\/horizon/, /^\/(api|hooks|internal|broadcasting|storage|user|email|up|c|w|f|invitations|reset-password|two-factor-challenge|login|register|forgot-password)(\/|$)/,
     /logout|impersonat/, /\.(csv|pdf|png|svg|js|json|xlsx)$/, /export-all|\/transcript(\/|$|\?)|^\/exports\/\d+\/download/,
 ];

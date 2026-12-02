@@ -197,7 +197,7 @@ class CampaignRunner
         }
 
         try {
-            $payload = $this->payload($c, $r, $contact);
+            $payload = $this->payload($c, $r, $contact, $number);
             $waId = $this->engine->send($number, $r->phone, $payload);
         } catch (EngineException $e) {
             if (in_array($e->getCode(), [409, 503], true)) {
@@ -249,19 +249,25 @@ class CampaignRunner
     }
 
     /** @return array<string, mixed> */
-    private function payload(Campaign $c, CampaignRecipient $r, ?Contact $contact): array
+    private function payload(Campaign $c, CampaignRecipient $r, ?Contact $contact, ?WaNumber $number = null): array
     {
-        $templateId = $c->kind === 'drip' && $r->step > 0
-            ? $c->steps()->where('position', $r->step)->value('template_id')
+        // Campaign-level variables ({{coupon_code}}, {{offer_end_date}}) and the sending number.
+        $context = ['number' => $number, 'campaign' => array_intersect_key($c->settings ?? [], array_flip(['coupon_code', 'offer_end_date']))];
+        $step = $c->kind === 'drip' && $r->step > 0 ? $c->steps()->where('position', $r->step)->first(['template_id', 'text']) : null;
+        if ($step && ! $step->template_id && filled($step->text)) {
+            return OutboundPayload::text((string) $step->text, $contact, null, $context);
+        }
+        $templateId = $step
+            ? $step->template_id
             : (collect($c->variants ?? [])->firstWhere('key', $r->variant)['template_id'] ?? $c->template_id);
 
         if ($templateId) {
-            return OutboundPayload::fromTemplate(MessageTemplate::withTrashed()->with('media')->findOrFail($templateId), $contact);
+            return OutboundPayload::fromTemplate(MessageTemplate::withTrashed()->with('media')->findOrFail($templateId), $contact, [], $context);
         }
 
         $media = ! empty($c->content['media_id']) ? Media::find($c->content['media_id']) : null;
 
-        return OutboundPayload::text((string) ($c->content['text'] ?? ''), $contact, $media);
+        return OutboundPayload::text((string) ($c->content['text'] ?? ''), $contact, $media, $context);
     }
 
     private function fail(Campaign $c, CampaignRecipient $r, string $error): void

@@ -1,23 +1,21 @@
 import { Head, Link, useForm } from '@inertiajs/react';
-import { AlertTriangle, ArrowLeft, BarChart3, Bold, Braces, ExternalLink, FileText, ImageIcon, Italic, List, MapPin, Mic, MessageSquareText, Plus, Reply, Shuffle, Strikethrough, Trash2, UserRound, Video, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, BarChart3, ExternalLink, FileText, ImageIcon, List, MapPin, Mic, MessageSquareText, Plus, Reply, Shuffle, Trash2, UserRound, Video, X } from 'lucide-react';
 import type { FormEvent } from 'react';
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { AiAssistMenu } from '@/components/ai/ai-assist-menu';
-import { EmojiPicker } from '@/components/messaging/emoji-picker';
 import type { MediaItem } from '@/components/messaging/media-picker';
+import { MessageEditor } from '@/components/messaging/message-editor';
 import { KIND_ICON, MediaPicker } from '@/components/messaging/media-picker';
 import { WhatsAppPreview } from '@/components/messaging/whatsapp-preview';
 import InputError from '@/components/input-error';
 import { PageBody } from '@/components/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
-import { Textarea } from '@/components/ui/textarea';
 import { useTrans } from '@/hooks/use-trans';
 import { formatBytes, INTERACTIVE_TYPES, renderTemplate, SAMPLE_VARS } from '@/lib/template';
 import type { InteractivePayload } from '@/lib/template';
@@ -39,7 +37,6 @@ export default function TemplateEdit({ template, type, types, fields, prefill = 
     const [picking, setPicking] = useState(false);
     const [media, setMedia] = useState<MediaItem | null>(src?.media ?? null);
     const [seed, setSeed] = useState(0);
-    const area = useRef<HTMLTextAreaElement>(null);
     const p = src?.payload ?? {};
     const form = useForm({
         name: src?.name ?? '',
@@ -75,18 +72,6 @@ export default function TemplateEdit({ template, type, types, fields, prefill = 
         ...(x.type === 'list' ? { button_text: x.list_button.trim(), sections: x.sections.map((sec) => ({ title: sec.title.trim(), rows: sec.rows.filter((r) => r.title.trim()).map((r) => ({ title: r.title.trim(), description: r.description.trim() })) })).filter((sec) => sec.rows.length) } : {}),
     });
     const vars = useMemo(() => ({ ...SAMPLE_VARS, ...Object.fromEntries(fields.map((f) => [`custom.${f.key}`, f.label])) }), [fields]);
-
-    const insert = (before: string, after = '') => {
-        const el = area.current;
-        const start = el?.selectionStart ?? d.body.length;
-        const end = el?.selectionEnd ?? d.body.length;
-        const next = d.body.slice(0, start) + before + d.body.slice(start, end) + after + d.body.slice(end);
-        form.setData('body', next);
-        requestAnimationFrame(() => {
-            el?.focus();
-            el?.setSelectionRange(start + before.length, end + before.length);
-        });
-    };
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
@@ -265,71 +250,17 @@ export default function TemplateEdit({ template, type, types, fields, prefill = 
                                         {d.body.length}/{d.type === 'text' ? 4096 : 1024}
                                     </span>
                                 </div>
-                                <div className="overflow-hidden rounded-xl border bg-card/80 focus-within:ring-2 focus-within:ring-ring">
-                                    <div className="flex flex-wrap items-center gap-0.5 border-b bg-surface-2/60 px-1.5 py-1">
-                                        <Button type="button" variant="ghost" size="icon" className="size-8" aria-label={t('Bold')} onClick={() => insert('*', '*')}>
-                                            <Bold className="size-4" />
-                                        </Button>
-                                        <Button type="button" variant="ghost" size="icon" className="size-8" aria-label={t('Italic')} onClick={() => insert('_', '_')}>
-                                            <Italic className="size-4" />
-                                        </Button>
-                                        <Button type="button" variant="ghost" size="icon" className="size-8" aria-label={t('Strikethrough')} onClick={() => insert('~', '~')}>
-                                            <Strikethrough className="size-4" />
-                                        </Button>
-                                        <EmojiPicker onPick={(e) => insert(e)} />
-                                        <AiAssistMenu text={d.body} onResult={(x) => form.setData('body', x)} onError={(m) => form.setError('body', m)} />
-                                        <DropdownMenu>
-                                            <DropdownMenuTrigger asChild>
-                                                <Button type="button" variant="ghost" size="sm" className="h-8">
-                                                    <Braces className="size-4" />
-                                                    {t('Variable')}
-                                                </Button>
-                                            </DropdownMenuTrigger>
-                                            <DropdownMenuContent align="start">
-                                                {[
-                                                    ['name', t('Full name')],
-                                                    ['first_name', t('First name')],
-                                                    ['phone', t('Phone')],
-                                                    ['email', t('Email')],
-                                                    ['company', t('Company')],
-                                                    ['date', t("Today's date")],
-                                                ].map(([k, l]) => (
-                                                    <DropdownMenuItem key={k} onSelect={() => insert(`{{${k}|${k === 'first_name' || k === 'name' ? t('there') : ''}}}`.replace('|}}', '}}'))}>
-                                                        {l}
-                                                        <code className="ml-auto pl-3 text-[11px] text-muted-foreground">{`{{${k}}}`}</code>
-                                                    </DropdownMenuItem>
-                                                ))}
-                                                {fields.length > 0 && (
-                                                    <>
-                                                        <DropdownMenuSeparator />
-                                                        <DropdownMenuLabel className="text-xs text-muted-foreground">{t('Custom fields')}</DropdownMenuLabel>
-                                                        {fields.map((f) => (
-                                                            <DropdownMenuItem key={f.key} onSelect={() => insert(`{{custom.${f.key}}}`)}>
-                                                                {f.label}
-                                                            </DropdownMenuItem>
-                                                        ))}
-                                                    </>
-                                                )}
-                                            </DropdownMenuContent>
-                                        </DropdownMenu>
-                                        <Button type="button" variant="ghost" size="sm" className="h-8" onClick={() => insert('{Hi|Hello|Namaste}')} title={t('Spintax: one option is picked at random for each recipient')}>
-                                            <Shuffle className="size-4" />
-                                            {t('Spintax')}
-                                        </Button>
-                                    </div>
-                                    <Textarea
-                                        ref={area}
-                                        id="tpl-body"
-                                        value={d.body}
-                                        onChange={(e) => form.setData('body', e.target.value)}
-                                        rows={8}
-                                        className="resize-y rounded-none border-0 bg-transparent shadow-none focus-visible:ring-0"
-                                        placeholder={t('{Hi|Hello} {{first_name|there}}, our Diwali offer is live! 🎉')}
-                                    />
+                                <MessageEditor
+                                    id="tpl-body"
+                                    value={d.body}
+                                    onChange={(v) => form.setData('body', v)}
+                                    rows={8}
+                                    hint={t('e.g. {Hi|Hello} {{first_name|there}}, our Diwali offer is live! 🎉')}
+                                />
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <AiAssistMenu text={d.body} onResult={(x) => form.setData('body', x)} onError={(m) => form.setError('body', m)} />
+                                    <p className="text-xs text-muted-foreground">{t('Templates can also use variables sent through the API or a store integration.')}</p>
                                 </div>
-                                <p className="text-xs text-muted-foreground">
-                                    {t('Use {{name|fallback}} for personal details and {option one|option two} so each message reads a little differently.')}
-                                </p>
                                 <InputError message={errors.body} />
                             </div>
                         )}

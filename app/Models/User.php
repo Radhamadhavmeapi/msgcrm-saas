@@ -73,7 +73,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     public function wantsNotification(string $kind, string $channel): bool
     {
         // Email on by default, except task reminders (in-app + push; they can be frequent).
-        return (bool) ($this->notification_prefs[$kind][$channel] ?? ($channel === 'email' && ! in_array($kind, ['task', 'export_ready'], true)));
+        return (bool) ($this->notification_prefs[$kind][$channel] ?? ($channel === 'email' && ! in_array($kind, ['task', 'export_ready', 'automation'], true)));
     }
 
     public function workspaces(): BelongsToMany

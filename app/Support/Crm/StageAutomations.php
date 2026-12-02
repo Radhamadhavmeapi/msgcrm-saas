@@ -3,7 +3,6 @@
 namespace App\Support\Crm;
 
 use App\Jobs\DealSequenceStep;
-use App\Models\Contact;
 use App\Models\ContactTask;
 use App\Models\Deal;
 use App\Models\MessageTemplate;
@@ -26,7 +25,7 @@ use Throwable;
  */
 class StageAutomations
 {
-    public const TYPES = ['send_template', 'assign_owner', 'create_task', 'add_tag', 'sequence', 'webhook'];
+    public const TYPES = ['send_template', 'send_message', 'assign_owner', 'create_task', 'add_tag', 'sequence', 'webhook'];
 
     /** @return array<string, mixed> */
     public static function rules(): array
@@ -35,6 +34,7 @@ class StageAutomations
             'automations' => ['nullable', 'array', 'max:10'],
             'automations.*.type' => ['required', Rule::in(self::TYPES)],
             'automations.*.template_id' => ['nullable', 'integer'],
+            'automations.*.text' => ['nullable', 'string', 'max:4096'],
             'automations.*.number_id' => ['nullable', 'integer'],
             'automations.*.user_id' => ['nullable'],
             'automations.*.title' => ['nullable', 'string', 'max:200'],
@@ -66,6 +66,7 @@ class StageAutomations
 
         return match ($a['type'] ?? null) {
             'send_template' => self::sendTemplate($deal, (int) ($a['template_id'] ?? 0), $a['number_id'] ?? null),
+            'send_message' => self::sendMessage($deal, (string) ($a['text'] ?? ''), $a['number_id'] ?? null),
             'assign_owner' => self::assign($deal, $a['user_id'] ?? null),
             'create_task' => tap('created', fn () => ContactTask::create([
                 'workspace_id' => $deal->workspace_id, 'contact_id' => $contact?->id, 'deal_id' => $deal->id,
@@ -95,12 +96,32 @@ class StageAutomations
             return 'no connected number';
         }
         try {
-            app(DirectSender::class)->send($number, $contact->phone, OutboundPayload::fromTemplate($template, $contact, ['deal' => $deal->title]), 'pipeline');
+            app(DirectSender::class)->send($number, $contact->phone, OutboundPayload::fromTemplate($template, $contact, ['deal' => $deal->title], ['deal' => $deal, 'number' => $number]), 'pipeline');
         } catch (SendRefused $e) {
             return 'not sent: '.$e->getMessage();
         }
 
         return 'sent '.$template->name;
+    }
+
+    /** A written message with deal variables ({{deal_title}}, {{deal_value}}, …). */
+    public static function sendMessage(Deal $deal, string $text, mixed $numberId = null): string
+    {
+        $contact = $deal->contact;
+        if (! $contact || trim($text) === '') {
+            return $contact ? 'no message' : 'no contact';
+        }
+        $number = ($numberId ? WaNumber::find((int) $numberId) : null) ?? WaNumber::where('status', 'connected')->orderBy('id')->first();
+        if (! $number) {
+            return 'no connected number';
+        }
+        try {
+            app(DirectSender::class)->send($number, $contact->phone, OutboundPayload::text($text, $contact, null, ['deal' => $deal, 'number' => $number]), 'pipeline');
+        } catch (SendRefused $e) {
+            return 'not sent: '.$e->getMessage();
+        }
+
+        return 'sent message';
     }
 
     private static function assign(Deal $deal, mixed $user): string

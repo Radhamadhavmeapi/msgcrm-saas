@@ -14,9 +14,19 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
-import { Textarea } from '@/components/ui/textarea';
 import { useClipboard } from '@/hooks/use-clipboard';
+import { MessageEditor } from '@/components/messaging/message-editor';
 import { useTrans } from '@/hooks/use-trans';
+
+const storeVars = (t: (k: string) => string) => [
+    { key: 'customer_name', label: t('Customer name'), description: t('Name on the order.'), example: 'Priya Sharma' },
+    { key: 'order_id', label: t('Order number'), description: t('The store order number.'), example: '#1042' },
+    { key: 'order_total', label: t('Order total'), description: t('Total with currency.'), example: '₹1,250' },
+    { key: 'order_status', label: t('Order status'), description: t('e.g. shipped, delivered.'), example: 'shipped' },
+    { key: 'tracking_url', label: t('Tracking link'), description: t('Shipment tracking link.'), example: 'https://track.example/123' },
+    { key: 'checkout_url', label: t('Checkout link'), description: t('Abandoned cart: link back to the cart.'), example: 'https://shop.example/cart/abc' },
+    { key: 'items', label: t('Items'), description: t('Items in the order.'), example: 'Kaju katli × 2' },
+];
 
 type Rule = { enabled?: boolean; template_id?: number | null; text?: string | null; delay_minutes?: number };
 type Row = { id: number; type: string; name: string; wa_number_id: number | null; settings: { rules?: Record<string, Rule>; tag_id?: number | null; create_contacts?: boolean } | null; is_active: boolean; events_count: number; last_event_at: string | null; url: string; has_secret: boolean; log: { event: string; status: string; summary: string | null; created_at: string }[] };
@@ -189,7 +199,7 @@ function IntegrationDialog({ row, type, open, onOpenChange, p }: { row: Row | nu
                                                     ))}
                                                 </SelectContent>
                                             </Select>
-                                            {!r.template_id && <Textarea rows={2} value={r.text ?? ''} onChange={(e) => setRule(ev, { text: e.target.value })} placeholder={t('Hi {{customer_name}}, order {{order_id}} ({{order_total}}) is confirmed!')} aria-label={t('Message')} />}
+                                            {!r.template_id && <MessageEditor compact rows={2} value={r.text ?? ''} onChange={(v) => setRule(ev, { text: v })} aria-label={t('Message')} extraGroupLabel={t('Store order')} extraVariables={storeVars(t)} hint={t('e.g. Hi {{customer_name}}, order {{order_id}} ({{order_total}}) is confirmed!')} />}
                                             {ev === 'abandoned_cart' && (
                                                 <label className="flex items-center gap-2 text-xs">
                                                     {t('Send after')}

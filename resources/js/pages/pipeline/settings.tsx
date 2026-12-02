@@ -14,9 +14,10 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
+import { MessageEditor } from '@/components/messaging/message-editor';
 import { useTrans } from '@/hooks/use-trans';
 
-type Action = { type: string; template_id?: number | null; number_id?: number | null; user_id?: string | number | null; title?: string; due_days?: number; tag_id?: number | null; url?: string; steps?: { template_id: number; delay_hours: number }[] };
+type Action = { type: string; text?: string; template_id?: number | null; number_id?: number | null; user_id?: string | number | null; title?: string; due_days?: number; tag_id?: number | null; url?: string; steps?: { template_id: number; delay_hours: number }[] };
 type Stage = { id?: number; name: string; color: string; probability: number; type: 'open' | 'won' | 'lost'; automations: Action[]; deals?: number };
 type Pipeline = { id: number; name: string; is_default: boolean; deals: number; stages: Stage[] };
 type Settings = {
@@ -58,6 +59,12 @@ function ActionEditor({ a, onChange, onRemove, p }: { a: Action; onChange: (a: A
                     <span>{t('Send WhatsApp template')}</span>
                     {tplSelect(a.template_id, (v) => onChange({ ...a, template_id: v }))}
                 </>
+            )}
+            {a.type === 'send_message' && (
+                <div className="grid w-full gap-1.5">
+                    <span>{t('Send WhatsApp message')}</span>
+                    <MessageEditor compact rows={3} value={a.text ?? ''} onChange={(v) => onChange({ ...a, text: v })} aria-label={t('Message')} hint={t('e.g. Hi {{first_name|there}}, your quote for {{deal_title}} is {{deal_value}}. Pay here: {{payment_link}}')} />
+                </div>
             )}
             {a.type === 'assign_owner' && (
                 <>
@@ -124,7 +131,7 @@ function PipelineEditor({ pipeline, p }: { pipeline: Pipeline; p: Props }) {
     const set = (i: number, patch: Partial<Stage>) => setStages((s) => s.map((x, j) => (j === i ? { ...x, ...patch } : x)));
     const swap = (i: number, j: number) => setStages((s) => { const n = [...s]; [n[i], n[j]] = [n[j], n[i]]; return n; });
     const dirty = name !== pipeline.name || isDefault !== pipeline.is_default || JSON.stringify(stages) !== JSON.stringify(pipeline.stages);
-    const ACTIONS: [string, string][] = [['send_template', t('Send WhatsApp template')], ['assign_owner', t('Assign owner')], ['create_task', t('Create task')], ['add_tag', t('Add tag')], ['sequence', t('Start sequence')], ['webhook', t('Webhook out')]];
+    const ACTIONS: [string, string][] = [['send_template', t('Send WhatsApp template')], ['send_message', t('Send WhatsApp message')], ['assign_owner', t('Assign owner')], ['create_task', t('Create task')], ['add_tag', t('Add tag')], ['sequence', t('Start sequence')], ['webhook', t('Webhook out')]];
 
     return (
         <Card
@@ -261,8 +268,8 @@ export default function PipelineSettings(p: Props) {
                     <label className="flex items-center gap-2 text-sm"><Switch checked={s.csat.enabled} onCheckedChange={(v) => setS({ ...s, csat: { ...s.csat, enabled: v } })} disabled={!p.canManage} />{t('Ask for a rating (CSAT) after a chat is resolved')}</label>
                     {s.csat.enabled && (
                         <div className="grid gap-3 sm:grid-cols-2">
-                            <div className="grid gap-1.5"><Label htmlFor="csat-msg">{t('Rating question')}</Label><Textarea id="csat-msg" rows={3} value={s.csat.message} onChange={(e) => setS({ ...s, csat: { ...s.csat, message: e.target.value } })} /></div>
-                            <div className="grid gap-1.5"><Label htmlFor="csat-thx">{t('Thank-you reply')}</Label><Textarea id="csat-thx" rows={3} value={s.csat.thanks} onChange={(e) => setS({ ...s, csat: { ...s.csat, thanks: e.target.value } })} /></div>
+                            <div className="grid gap-1.5"><Label htmlFor="csat-msg">{t('Rating question')}</Label><MessageEditor id="csat-msg" compact rows={3} value={s.csat.message} onChange={(v) => setS({ ...s, csat: { ...s.csat, message: v } })} /></div>
+                            <div className="grid gap-1.5"><Label htmlFor="csat-thx">{t('Thank-you reply')}</Label><MessageEditor id="csat-thx" compact rows={3} value={s.csat.thanks} onChange={(v) => setS({ ...s, csat: { ...s.csat, thanks: v } })} /></div>
                         </div>
                     )}
                 </Card>

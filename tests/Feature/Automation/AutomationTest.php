@@ -169,9 +169,12 @@ test('birthday greetings go out once a day to matching contacts', function () {
 });
 
 test('automation pages render; other workspaces cannot edit', function () {
-    foreach (['/automation', '/automation/replies', '/automation/scheduled', '/automation/greetings'] as $url) {
+    foreach (['/automation', '/automation/keywords', '/automation/welcome', '/automation/schedules', '/automation/flows', '/automation/recipes'] as $url) {
         $this->actingAs($this->agent)->get($url)->assertOk();
     }
+    // Old tab names still work.
+    $this->actingAs($this->agent)->get('/automation/replies')->assertRedirect('/automation/welcome');
+    $this->actingAs($this->agent)->get('/automation/greetings')->assertRedirect('/automation/schedules');
     $rule = ($this->ws)(fn () => KeywordRule::create(['name' => 'R', 'match_type' => 'exact', 'keywords' => ['x'], 'reply_type' => 'none']));
     $other = User::factory()->withWorkspace('Other')->create();
     $this->actingAs($other)->delete("/automation/rules/{$rule->id}")->assertNotFound();

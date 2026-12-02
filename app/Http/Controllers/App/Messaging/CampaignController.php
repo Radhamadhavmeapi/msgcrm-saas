@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\App\Messaging;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\ExportController;
 use App\Models\Campaign;
 use App\Models\CampaignRecipient;
 use App\Models\CampaignStep;
@@ -16,6 +17,7 @@ use App\Services\Campaigns\AudienceBuilder;
 use App\Services\Campaigns\CampaignLifecycle;
 use App\Support\Audit;
 use App\Support\Contacts\ContactFilter;
+use App\Support\Messaging\VariableCheck;
 use App\Support\Phone;
 use App\Support\Tenancy\CurrentWorkspace;
 use Illuminate\Http\JsonResponse;
@@ -27,7 +29,6 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
-use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Bulk and drip campaigns. Creating, launching and controlling campaigns needs owner/admin
@@ -76,11 +77,12 @@ class CampaignController extends Controller
                 'name' => __(':name (copy)', ['name' => $source->name]),
                 'kind' => in_array($source->kind, ['bulk', 'drip'], true) ? $source->kind : 'bulk',
                 'template_id' => $source->template_id,
+                'text' => $source->template_id ? null : ($source->content['text'] ?? null),
                 'variants' => $source->variants,
                 'number_ids' => $source->number_ids,
                 'settings' => $source->settings,
                 'audience' => $source->audience,
-                'steps' => $source->steps()->get(['template_id', 'delay_minutes']),
+                'steps' => $source->steps()->get(['template_id', 'text', 'delay_minutes']),
             ] : null,
             'limit' => $this->monthlyLimit($current),
         ]);
@@ -120,12 +122,16 @@ class CampaignController extends Controller
             'kind' => ['required', Rule::in(['bulk', 'drip'])],
             'audience' => ['required', 'array'],
             'audience.type' => ['required', Rule::in(['all', 'segment', 'tags', 'paste'])],
-            'template_id' => ['required', 'integer'],
+            'template_id' => ['nullable', 'required_without:text', 'integer'],
+            'text' => ['nullable', 'required_without:template_id', 'string', 'max:4096'],
             'variant_template_id' => ['nullable', 'integer'],
             'variant_split' => ['nullable', 'integer', 'between:10,90'],
             'steps' => ['array', 'max:5'],
-            'steps.*.template_id' => ['required', 'integer'],
+            'steps.*.template_id' => ['nullable', 'required_without:steps.*.text', 'integer'],
+            'steps.*.text' => ['nullable', 'required_without:steps.*.template_id', 'string', 'max:4096'],
             'steps.*.delay_minutes' => ['required', 'integer', 'min:5', 'max:43200'],
+            'settings.coupon_code' => ['nullable', 'string', 'max:60'],
+            'settings.offer_end_date' => ['nullable', 'date'],
             'number_ids' => ['required', 'array', 'min:1', 'max:20'],
             'number_ids.*' => ['integer'],
             'settings.min_delay' => ['required', 'integer', 'min:3', 'max:600'],
@@ -141,14 +147,15 @@ class CampaignController extends Controller
             'schedule_at' => ['nullable', 'date'],
         ]);
 
-        $template = MessageTemplate::findOrFail($data['template_id']);
+        $template = ! empty($data['template_id']) ? MessageTemplate::findOrFail($data['template_id']) : null;
+        VariableCheck::assert(['text' => $data['text'] ?? null, ...collect($data['steps'] ?? [])->mapWithKeys(fn ($s, $i) => ["steps.$i.text" => $s['text'] ?? null])->all()]);
         $numbers = WaNumber::whereIn('id', $data['number_ids'])->pluck('id');
         if ($numbers->count() !== count(array_unique($data['number_ids']))) {
             throw ValidationException::withMessages(['number_ids' => __('Choose numbers from this workspace.')]);
         }
 
         $variants = null;
-        if (! empty($data['variant_template_id'])) {
+        if ($template && ! empty($data['variant_template_id'])) {
             $b = MessageTemplate::findOrFail($data['variant_template_id']);
             $split = (int) ($data['variant_split'] ?? 50);
             $variants = [['key' => 'A', 'template_id' => $template->id, 'weight' => 100 - $split], ['key' => 'B', 'template_id' => $b->id, 'weight' => $split]];
@@ -167,7 +174,8 @@ class CampaignController extends Controller
                 'name' => $data['name'],
                 'kind' => $data['kind'],
                 'status' => 'draft',
-                'template_id' => $template->id,
+                'template_id' => $template?->id,
+                'content' => $template ? null : ['text' => $data['text']],
                 'variants' => $variants,
                 'number_ids' => $numbers->values()->all(),
                 'settings' => [...array_filter($data['settings'], fn ($v) => $v !== null && $v !== ''), 'timezone' => $tz],
@@ -177,8 +185,11 @@ class CampaignController extends Controller
             ]);
 
             if ($data['kind'] === 'drip') {
-                foreach (array_values($data['steps'] ?? []) as $i => $s) {
-                    CampaignStep::create(['campaign_id' => $c->id, 'position' => $i + 1, 'template_id' => MessageTemplate::findOrFail($s['template_id'])->id, 'delay_minutes' => $s['delay_minutes']]);
+                // validated() can rebuild the array in rule order: keep the order the user gave.
+                $steps = $data['steps'] ?? [];
+                ksort($steps);
+                foreach (array_values($steps) as $i => $s) {
+                    CampaignStep::create(['campaign_id' => $c->id, 'position' => $i + 1, 'template_id' => ! empty($s['template_id']) ? MessageTemplate::findOrFail($s['template_id'])->id : null, 'text' => empty($s['template_id']) ? $s['text'] : null, 'delay_minutes' => $s['delay_minutes']]);
                 }
             }
 
@@ -233,7 +244,7 @@ class CampaignController extends Controller
                 'template' => $c->template ? ['id' => $c->template->id, 'name' => $c->template->name] : null,
                 'content' => $c->content,
                 'variants' => collect($c->variants ?? [])->map(fn ($v) => [...$v, 'template' => $templates[$v['template_id']]->name ?? '—']),
-                'steps' => $c->steps()->get()->map(fn (CampaignStep $s) => ['position' => $s->position, 'delay_minutes' => $s->delay_minutes, 'template' => $templates[$s->template_id]->name ?? '—']),
+                'steps' => $c->steps()->get()->map(fn (CampaignStep $s) => ['position' => $s->position, 'delay_minutes' => $s->delay_minutes, 'template' => $s->template_id ? ($templates[$s->template_id]->name ?? '—') : mb_strimwidth((string) $s->text, 0, 60, '…')]),
                 'numbers' => $numberNames->only($c->number_ids ?? [])->map(fn (WaNumber $n) => ['id' => $n->id, 'name' => $n->name, 'phone' => $n->phone, 'status' => $n->status])->values(),
                 'creator' => $c->creator?->name,
             ],
@@ -281,7 +292,7 @@ class CampaignController extends Controller
         $c = Campaign::findOrFail($campaign);
         Audit::log('campaign.exported', $c, ['format' => $request->query('format', 'csv')]);
 
-        return \App\Http\Controllers\ExportController::respond($request, 'campaign', ['campaign_id' => $c->id]);
+        return ExportController::respond($request, 'campaign', ['campaign_id' => $c->id]);
     }
 
     public function destroy(CurrentWorkspace $current, int $campaign): RedirectResponse

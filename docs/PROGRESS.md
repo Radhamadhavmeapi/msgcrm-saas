@@ -263,3 +263,26 @@ Admin uses the MeAPI-family green/ink theme everywhere, with violet only on the 
   - Reverb restarts at 256M.
 - Documented in `docs/SERVER_SETUP.md` ("Memory limits").
 - SMMstarz and msg.msgcrm.in: errors only between 12:24:05 and 12:24:07 (12 and 8 entries); none since; no 5xx since.
+
+## UX batch: variables helper + simpler automation (2026-12-02)
+
+- ✅ **One message box everywhere** (`components/messaging/message-editor.tsx`): Quick Send, campaign composer (+ drip steps), templates, keyword/auto replies, welcome / away / holiday / missed call, chatbot flow nodes, group posts + group welcome, channel posts, pipeline stage automations (new "Send WhatsApp message" action), scheduled / recurring and birthday messages, Live Chat quick replies, CSAT messages, store-integration messages.
+  - Toolbar: bold, italic, strike, monospace, emoji, **All variables**, **Spin**, **Preview**.
+  - Chips row under the box (most-used first, learned per browser); click inserts at the cursor, copy icon copies.
+  - "All variables" panel: searchable, grouped Contact (incl. every custom field) / Business / Date & time / Deals & billing / Campaign / Links, each with description + example; explains `{{first_name|there}}` fallbacks and spintax.
+  - Typing `{{` opens autocomplete (arrows / Enter / Tab / Esc; prefix matches first).
+  - Spin helper inserts `{a|b|c}` and previews variants (server-rendered, with "up to N different messages").
+  - Live preview with a real contact picked from a dropdown; placeholders moved to a hint line under the box.
+  - Unknown-variable warning in the box; on save the server refuses unknown variables for Quick Send, campaigns (text + drip steps), rules, welcome/away/holiday/missed-call and schedules. Templates only warn (API / store integrations can fill their own variables).
+- ✅ **One renderer server-side**: `Variables` (catalog + lazy values: a value is only queried if the text uses it) behind `TemplateRenderer`. New: last/full name, city, stage, tags, owner, business name/WhatsApp/website/support email/address, today/tomorrow/day/time/greeting (workspace time zone), deal title/value/due date, invoice amount, payment link, coupon code + offer end date (campaign fields), click-to-chat link, form link, opt-out text. Phone mocks in Quick Send / campaigns now use the server preview too. Endpoints: `GET /messaging/variables`, `POST /messaging/preview`, `GET /messaging/sample-contacts` (Contacts permission; never send).
+- ✅ **Settings → Business details** (`workspaces.business`), audit-logged, owners/admins only.
+- ✅ **Automation redesign**: tabs Keyword replies · Welcome & away · Schedules · Flows · Recipes (old URLs redirect).
+  - Rule builder WHEN (keywords / any message / new contact's first message / chat resolved, numbers) → IF (has tag / doesn't have tag / stage is / during or outside business hours) → THEN (several actions: reply text, reply template, start flow, add tag, move stage, assign agent, notify me, webhook, opt out / in), with a live plain-English summary and help tooltips on every field.
+  - "Reply only once every [always / 1 h / 6 h / 1 day / custom]", "Don't run other rules after this one", drag-to-reorder (priority stored behind the scenes; Move up/down in the menu too).
+  - Rule cards: on/off, fired count (7 days, `keyword_rules.daily_hits`), last triggered, edit / duplicate / delete.
+  - **Test it**: sample message + contact (+ event) → which flow/rule fires, rendered replies, skipped actions (cooldown/opt-out) and the welcome/away fallback. Nothing is sent or counted.
+  - Recipes: price questions, welcome new contacts, away after hours, catalog on "menu", tag hot leads, human hand-off, opt-out words, review request after resolve, birthday wish.
+  - Migration converts existing rules to steps (legacy columns kept and mirrored, so an older build still replies).
+- Fixes found on the way: campaign drip steps could be saved out of order when templates and text were mixed (`validated()` rebuilds arrays in rule order).
+- Hindi: 339 new strings. Tests: PHP 564 (new `VariablesTest`, `RuleBuilderTest`, campaign/quick-send/stage cases).
+- Screenshots: `docs/screenshots/batch-e/` (light + dark).

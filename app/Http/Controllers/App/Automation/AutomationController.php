@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\App\Automation;
 
 use App\Http\Controllers\Controller;
+use App\Models\Contact;
 use App\Models\CustomField;
 use App\Models\DateGreeting;
+use App\Models\Flow;
 use App\Models\KeywordRule;
 use App\Models\LifecycleStage;
 use App\Models\MessageTemplate;
@@ -14,10 +16,15 @@ use App\Models\Segment;
 use App\Models\Tag;
 use App\Models\WaNumber;
 use App\Support\Audit;
+use App\Support\Automation\RuleTester;
+use App\Support\Flows\SafeHttp;
+use App\Support\Messaging\VariableCheck;
 use App\Support\Tenancy\CurrentWorkspace;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -28,20 +35,34 @@ class AutomationController extends Controller
 {
     private const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 
-    public function index(Request $request, CurrentWorkspace $current, string $tab = 'keywords'): Response
+    public const TABS = ['keywords', 'welcome', 'schedules', 'flows', 'recipes'];
+
+    public function index(Request $request, CurrentWorkspace $current, string $tab = 'keywords'): Response|RedirectResponse
     {
-        abort_unless(in_array($tab, ['keywords', 'replies', 'scheduled', 'greetings'], true), 404);
+        // Old tab names (bookmarks, help links).
+        $old = ['replies' => 'welcome', 'scheduled' => 'schedules', 'greetings' => 'schedules'];
+        if (isset($old[$tab])) {
+            return redirect('/automation/'.$old[$tab]);
+        }
+        abort_unless(in_array($tab, self::TABS, true), 404);
         $numbers = WaNumber::orderBy('id')->get();
 
         return Inertia::render('automation/index', [
             'tab' => $tab,
-            'rules' => KeywordRule::orderByDesc('priority')->orderBy('id')->get(),
+            'rules' => KeywordRule::orderByDesc('priority')->orderBy('id')->get()->map(fn (KeywordRule $r) => [
+                ...$r->only(['id', 'name', 'trigger', 'match_type', 'keywords', 'number_ids', 'conditions', 'cooldown_minutes', 'stop_processing', 'is_active', 'hits', 'priority']),
+                'trigger' => $r->trigger ?: 'keyword',
+                'steps' => $r->actionSteps(),
+                'fired_7d' => $r->firedLast7Days(),
+                'last_hit_at' => $r->last_hit_at?->toIso8601String(),
+            ]),
             'numbers' => $numbers->map(fn (WaNumber $n) => [
                 'id' => $n->id, 'name' => $n->name, 'phone' => $n->phone, 'status' => $n->status,
                 'settings' => NumberAutomation::for($n)->merged(),
             ]),
             'scheduled' => ScheduledMessage::latest('id')->get()->map(fn (ScheduledMessage $s) => [...$s->toArray(), 'start_date' => $s->start_date?->toDateString(), 'end_date' => $s->end_date?->toDateString(), 'next_run_at' => $s->next_run_at?->toIso8601String(), 'last_run_at' => $s->last_run_at?->toIso8601String()]),
             'greetings' => DateGreeting::latest('id')->get(),
+            'flows' => Flow::latest('updated_at')->get()->map(fn (Flow $f) => ['id' => $f->id, 'name' => $f->name, 'status' => $f->status, 'trigger' => $f->trigger, 'entries' => (int) $f->entries, 'published' => $f->published_graph !== null, 'updated_at' => $f->updated_at?->toIso8601String()]),
             'templates' => MessageTemplate::orderBy('name')->get(['id', 'name', 'type']),
             'tags' => Tag::orderBy('name')->get(['id', 'name', 'color']),
             'stages' => LifecycleStage::ordered()->map->only(['id', 'name', 'color']),
@@ -56,14 +77,32 @@ class AutomationController extends Controller
     public function saveRule(Request $request, CurrentWorkspace $current, ?int $rule = null): RedirectResponse
     {
         $this->authorize('update', $current->get());
+        $request->merge(['trigger' => $request->input('trigger', 'keyword')]);
         $data = $request->validate([
             'name' => ['required', 'string', 'max:100'],
-            'match_type' => ['required', Rule::in(KeywordRule::MATCH)],
-            'keywords' => ['required', 'array', 'min:1', 'max:50'],
+            'trigger' => ['required', Rule::in(KeywordRule::TRIGGERS)],
+            'match_type' => ['nullable', 'required_if:trigger,keyword', Rule::in(KeywordRule::MATCH)],
+            'keywords' => ['nullable', 'required_if:trigger,keyword', 'array', 'max:50'],
             'keywords.*' => ['required', 'string', 'max:200'],
             'number_ids' => ['nullable', 'array'],
             'number_ids.*' => ['integer'],
-            'reply_type' => ['required', Rule::in(['none', 'text', 'template'])],
+            'conditions' => ['nullable', 'array', 'max:10'],
+            'conditions.*.type' => ['required', Rule::in(KeywordRule::CONDITIONS)],
+            'conditions.*.ids' => ['nullable', 'array'],
+            'conditions.*.ids.*' => ['integer'],
+            'conditions.*.value' => ['nullable', Rule::in(['open', 'closed'])],
+            'steps' => ['nullable', 'array', 'max:10'],
+            'steps.*.type' => ['required', Rule::in(KeywordRule::STEPS)],
+            'steps.*.text' => ['nullable', 'string', 'max:4096'],
+            'steps.*.template_id' => ['nullable', 'integer'],
+            'steps.*.flow_id' => ['nullable', 'integer'],
+            'steps.*.tag_ids' => ['nullable', 'array'],
+            'steps.*.tag_ids.*' => ['integer'],
+            'steps.*.stage_id' => ['nullable', 'integer'],
+            'steps.*.user_id' => ['nullable', 'integer'],
+            'steps.*.url' => ['nullable', 'url:https,http', 'max:500'],
+            // Older clients (and the API of this page before the builder).
+            'reply_type' => ['nullable', Rule::in(['none', 'text', 'template'])],
             'reply_text' => ['nullable', 'required_if:reply_type,text', 'string', 'max:4096'],
             'template_id' => ['nullable', 'required_if:reply_type,template', 'integer'],
             'actions' => ['nullable', 'array'],
@@ -72,13 +111,15 @@ class AutomationController extends Controller
             'actions.stage_id' => ['nullable', 'integer'],
             'actions.assign_to' => ['nullable', 'integer'],
             'actions.opt' => ['nullable', Rule::in(['in', 'out'])],
-            'priority' => ['integer', 'between:-100,100'],
-            'cooldown_minutes' => ['integer', 'min:0', 'max:10080'],
+            'priority' => ['nullable', 'integer', 'between:-1000000,1000000'],
+            'cooldown_minutes' => ['integer', 'min:0', 'max:43200'],
             'stop_processing' => ['boolean'],
             'is_active' => ['boolean'],
+        ], [
+            'keywords.required_if' => __('Add at least one keyword.'),
         ]);
 
-        if ($data['match_type'] === 'regex') {
+        if ($data['trigger'] === 'keyword' && ($data['match_type'] ?? null) === 'regex') {
             foreach ($data['keywords'] as $i => $kw) {
                 if (! KeywordRule::validRegex($kw)) {
                     throw ValidationException::withMessages(["keywords.$i" => __('":kw" is not a valid pattern.', ['kw' => $kw])]);
@@ -86,21 +127,129 @@ class AutomationController extends Controller
             }
         }
 
-        $data['template_id'] = $data['reply_type'] === 'template' ? MessageTemplate::findOrFail($data['template_id'])->id : null;
-        $data['number_ids'] = ! empty($data['number_ids']) ? WaNumber::whereIn('id', $data['number_ids'])->pluck('id')->all() : null;
-        $a = $data['actions'] ?? [];
-        $data['actions'] = array_filter([
-            'tag_ids' => Tag::whereIn('id', $a['tag_ids'] ?? [])->pluck('id')->all() ?: null,
-            'stage_id' => ! empty($a['stage_id']) ? LifecycleStage::findOrFail($a['stage_id'])->id : null,
-            'assign_to' => ! empty($a['assign_to']) && $current->get()->users()->whereKey($a['assign_to'])->exists() ? (int) $a['assign_to'] : null,
-            'opt' => $a['opt'] ?? null,
-        ]) ?: null;
+        if (isset($data['steps'])) {
+            ksort($data['steps']); // validated() may rebuild arrays in rule order
+        }
+        $steps = array_key_exists('steps', $data) && $data['steps'] !== null ? array_values($data['steps']) : (new KeywordRule([
+            'reply_type' => $data['reply_type'] ?? 'none', 'reply_text' => $data['reply_text'] ?? null, 'template_id' => $data['template_id'] ?? null, 'actions' => $data['actions'] ?? null,
+        ]))->actionSteps();
+        $steps = $this->cleanSteps($steps, $current);
+        if ($steps === []) {
+            throw ValidationException::withMessages(['steps' => __('Add at least one action under THEN.')]);
+        }
+        VariableCheck::assert(collect($steps)->mapWithKeys(fn ($s, $i) => ["steps.$i.text" => $s['text'] ?? null])->all(), $current->get());
+
+        $conditions = collect($data['conditions'] ?? [])->map(fn ($c) => match ($c['type']) {
+            'has_tag', 'not_tag' => ['type' => $c['type'], 'ids' => Tag::whereIn('id', $c['ids'] ?? [])->pluck('id')->all()],
+            'stage_is' => ['type' => 'stage_is', 'ids' => LifecycleStage::whereIn('id', $c['ids'] ?? [])->pluck('id')->all()],
+            default => ['type' => 'hours', 'value' => $c['value'] ?? 'open'],
+        })->filter(fn ($c) => $c['type'] === 'hours' || $c['ids'] !== [])->values()->all();
 
         $row = $rule ? KeywordRule::findOrFail($rule) : new KeywordRule;
-        $row->fill($data)->save();
+        $first = collect($steps)->first(fn ($s) => in_array($s['type'], ['reply_text', 'reply_template'], true));
+        $row->fill([
+            'name' => $data['name'],
+            'trigger' => $data['trigger'],
+            'match_type' => $data['trigger'] === 'keyword' ? $data['match_type'] : ($row->match_type ?: 'contains'),
+            'keywords' => $data['trigger'] === 'keyword' ? array_values($data['keywords']) : [],
+            'number_ids' => ! empty($data['number_ids']) ? WaNumber::whereIn('id', $data['number_ids'])->pluck('id')->all() : null,
+            'conditions' => $conditions ?: null,
+            'steps' => $steps,
+            // Legacy columns mirror the first reply, so an older build still answers.
+            'reply_type' => $first ? ($first['type'] === 'reply_text' ? 'text' : 'template') : 'none',
+            'reply_text' => $first['text'] ?? null,
+            'template_id' => $first['template_id'] ?? null,
+            'actions' => null,
+            'cooldown_minutes' => $data['cooldown_minutes'] ?? 0,
+            'stop_processing' => $data['stop_processing'] ?? true,
+            'is_active' => $data['is_active'] ?? true,
+        ]);
+        if (isset($data['priority'])) {
+            $row->priority = $data['priority'];
+        } elseif (! $row->exists) {
+            // New rules go to the bottom of the list.
+            $row->priority = ((int) KeywordRule::min('priority')) - 1;
+        }
+        $row->save();
         Audit::log($rule ? 'automation.rule_updated' : 'automation.rule_created', $row, ['name' => $row->name]);
 
         return back()->with('success', __('Rule saved.'));
+    }
+
+    /**
+     * Keeps only well-formed actions whose records belong to this workspace.
+     *
+     * @param  list<array<string, mixed>>  $steps
+     * @return list<array<string, mixed>>
+     */
+    private function cleanSteps(array $steps, CurrentWorkspace $current): array
+    {
+        $out = [];
+        foreach ($steps as $i => $s) {
+            $err = fn (string $m) => throw ValidationException::withMessages(["steps.$i" => $m]);
+            $out[] = match ($s['type']) {
+                'reply_text' => filled($s['text'] ?? null) ? ['type' => 'reply_text', 'text' => (string) $s['text']] : $err(__('Write the reply.')),
+                'reply_template' => ($t = MessageTemplate::find($s['template_id'] ?? 0)) ? ['type' => 'reply_template', 'template_id' => $t->id] : $err(__('Choose a template.')),
+                'start_flow' => ($f = Flow::find($s['flow_id'] ?? 0)) ? ['type' => 'start_flow', 'flow_id' => $f->id] : $err(__('Choose a flow.')),
+                'add_tag' => ($ids = Tag::whereIn('id', $s['tag_ids'] ?? [])->pluck('id')->all()) ? ['type' => 'add_tag', 'tag_ids' => $ids] : $err(__('Choose at least one tag.')),
+                'move_stage' => ($st = LifecycleStage::find($s['stage_id'] ?? 0)) ? ['type' => 'move_stage', 'stage_id' => $st->id] : $err(__('Choose a stage.')),
+                'assign_agent' => ! empty($s['user_id']) && $current->get()->users()->whereKey($s['user_id'])->exists() ? ['type' => 'assign_agent', 'user_id' => (int) $s['user_id']] : $err(__('Choose a team member.')),
+                'notify_me' => ['type' => 'notify_me', 'user_id' => ! empty($s['user_id']) && $current->get()->users()->whereKey($s['user_id'])->exists() ? (int) $s['user_id'] : null],
+                'webhook' => filled($s['url'] ?? null) && SafeHttp::allowed((string) $s['url']) ? ['type' => 'webhook', 'url' => (string) $s['url']] : $err(__('Enter a public https:// address.')),
+                'opt_out', 'opt_in' => ['type' => $s['type']],
+            };
+        }
+
+        return $out;
+    }
+
+    public function duplicateRule(CurrentWorkspace $current, int $rule): RedirectResponse
+    {
+        $this->authorize('update', $current->get());
+        $src = KeywordRule::findOrFail($rule);
+        $copy = $src->replicate(['hits', 'last_hit_at', 'daily_hits']);
+        $copy->fill(['name' => mb_substr(__(':name (copy)', ['name' => $src->name]), 0, 100), 'is_active' => false, 'hits' => 0, 'steps' => $src->actionSteps()]);
+        // Right below the original.
+        KeywordRule::where('priority', '<', $src->priority)->decrement('priority');
+        $copy->priority = $src->priority - 1;
+        $copy->save();
+        Audit::log('automation.rule_created', $copy, ['name' => $copy->name, 'from' => $src->id]);
+
+        return back()->with('success', __('Rule copied. It starts switched off.'));
+    }
+
+    /** Drag-to-reorder: the list order becomes the priority (top runs first). */
+    public function reorderRules(Request $request, CurrentWorkspace $current): RedirectResponse
+    {
+        $this->authorize('update', $current->get());
+        $ids = $request->validate(['ids' => ['required', 'array', 'max:500'], 'ids.*' => ['integer']])['ids'];
+        $own = KeywordRule::whereIn('id', $ids)->pluck('id')->all();
+        $ids = array_values(array_filter($ids, fn ($id) => in_array($id, $own, true)));
+        DB::transaction(function () use ($ids) {
+            foreach ($ids as $i => $id) {
+                KeywordRule::whereKey($id)->update(['priority' => count($ids) - $i]);
+            }
+        });
+        Audit::log('automation.rules_reordered', null, ['ids' => $ids]);
+
+        return back();
+    }
+
+    /** "Test it": which rule would fire and what it would reply. Never sends anything. */
+    public function test(Request $request, CurrentWorkspace $current): JsonResponse
+    {
+        $data = $request->validate([
+            'message' => ['nullable', 'string', 'max:2000'],
+            'contact_id' => ['nullable', 'integer'],
+            'number_id' => ['nullable', 'integer'],
+            'event' => ['nullable', Rule::in(['message', 'first_message', 'resolved'])],
+        ]);
+        $number = ! empty($data['number_id']) ? WaNumber::findOrFail($data['number_id']) : WaNumber::orderByRaw("status = 'connected' desc")->orderBy('id')->first();
+        if (! $number) {
+            throw ValidationException::withMessages(['number_id' => __('Connect a WhatsApp number first.')]);
+        }
+
+        return response()->json(app(RuleTester::class)->run($number, (string) ($data['message'] ?? ''), ! empty($data['contact_id']) ? Contact::find($data['contact_id']) : null, $data['event'] ?? 'message'));
     }
 
     public function toggleRule(CurrentWorkspace $current, int $rule): RedirectResponse
@@ -108,6 +257,7 @@ class AutomationController extends Controller
         $this->authorize('update', $current->get());
         $row = KeywordRule::findOrFail($rule);
         $row->update(['is_active' => ! $row->is_active]);
+        Audit::log($row->is_active ? 'automation.rule_enabled' : 'automation.rule_disabled', $row, ['name' => $row->name]);
 
         return back();
     }
@@ -143,6 +293,7 @@ class AutomationController extends Controller
                 throw ValidationException::withMessages([$field => __('Write the message to send.')]);
             }
         }
+        VariableCheck::assert(array_intersect_key($data, array_flip(['welcome_text', 'away_text', 'holiday_text', 'missed_call_text', 'ai_handoff_text'])), $current->get());
         if (! empty($data['welcome_template_id'])) {
             $data['welcome_template_id'] = MessageTemplate::findOrFail($data['welcome_template_id'])->id;
         }
@@ -180,6 +331,7 @@ class AutomationController extends Controller
         if (empty($data['template_id']) && blank($data['text'] ?? null)) {
             throw ValidationException::withMessages(['text' => __('Write a message or choose a template.')]);
         }
+        VariableCheck::assert(['text' => empty($data['template_id']) ? ($data['text'] ?? null) : null], $current->get());
 
         $data['template_id'] = ! empty($data['template_id']) ? MessageTemplate::findOrFail($data['template_id'])->id : null;
         $data['wa_number_id'] = ! empty($data['wa_number_id']) ? WaNumber::findOrFail($data['wa_number_id'])->id : null;
@@ -238,6 +390,7 @@ class AutomationController extends Controller
         if (empty($data['template_id']) && blank($data['text'] ?? null)) {
             throw ValidationException::withMessages(['text' => __('Write a message or choose a template.')]);
         }
+        VariableCheck::assert(['text' => empty($data['template_id']) ? ($data['text'] ?? null) : null], $current->get());
         $data['template_id'] = ! empty($data['template_id']) ? MessageTemplate::findOrFail($data['template_id'])->id : null;
         $data['wa_number_id'] = ! empty($data['wa_number_id']) ? WaNumber::findOrFail($data['wa_number_id'])->id : null;
 

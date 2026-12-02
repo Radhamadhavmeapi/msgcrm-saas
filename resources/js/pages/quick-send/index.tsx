@@ -6,7 +6,7 @@ import { CampaignProgress, CampaignStatus } from '@/components/campaigns/campaig
 import { ContactSearch } from '@/components/contacts/contact-search';
 import type { Picked } from '@/components/contacts/contact-search';
 import { AiAssistMenu } from '@/components/ai/ai-assist-menu';
-import { EmojiPicker } from '@/components/messaging/emoji-picker';
+import { MessageEditor, useServerPreview } from '@/components/messaging/message-editor';
 import type { MediaItem } from '@/components/messaging/media-picker';
 import { MediaPicker } from '@/components/messaging/media-picker';
 import { WhatsAppPreview } from '@/components/messaging/whatsapp-preview';
@@ -24,7 +24,6 @@ import type { CampaignCard } from '@/hooks/use-campaign-live';
 import { useCampaignsLive } from '@/hooks/use-campaign-live';
 import { useTrans } from '@/hooks/use-trans';
 import { formatPhone } from '@/lib/phone';
-import { renderTemplate, SAMPLE_VARS } from '@/lib/template';
 import { cn } from '@/lib/utils';
 import type { CurrentWorkspace } from '@/types';
 
@@ -65,13 +64,14 @@ export default function QuickSend({ numbers, templates, segments, recent, prefil
     const pastedCount = form.data.phones.split(/[\r\n,;\t]+/).filter((p) => p.replace(/\D/g, '').length >= 8).length;
     const count = picked.length + pastedCount;
 
+    const rendered = useServerPreview(mode === 'template' && tpl ? (tpl.body ?? '') : form.data.text, { number_id: form.data.number_id ? Number(form.data.number_id) : null });
     const preview = useMemo(() => {
         if (mode === 'template' && tpl) {
-            return { type: tpl.type, text: renderTemplate(tpl.body, SAMPLE_VARS, () => 0), media: tpl.media, location: tpl.payload, contact: tpl.payload, poll: { question: tpl.payload.question, options: tpl.payload.options, selectable: tpl.payload.selectable }, interactive: tpl.payload };
+            return { type: tpl.type, text: rendered, media: tpl.media, location: tpl.payload, contact: tpl.payload, poll: { question: tpl.payload.question, options: tpl.payload.options, selectable: tpl.payload.selectable }, interactive: tpl.payload };
         }
 
-        return { type: media ? media.kind : 'text', text: renderTemplate(form.data.text, SAMPLE_VARS, () => 0), media };
-    }, [mode, tpl, media, form.data.text]);
+        return { type: media ? media.kind : 'text', text: rendered, media };
+    }, [mode, tpl, media, rendered]);
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
@@ -208,35 +208,32 @@ export default function QuickSend({ numbers, templates, segments, recent, prefil
                                 )
                             ) : (
                                 <>
-                                    <div className="overflow-hidden rounded-xl border focus-within:ring-2 focus-within:ring-ring">
-                                        <Textarea
-                                            value={form.data.text}
-                                            onChange={(e) => form.setData('text', e.target.value)}
-                                            rows={5}
-                                            className="rounded-none border-0 shadow-none focus-visible:ring-0"
-                                            placeholder={t('Hi {{first_name|there}}, …')}
-                                            aria-label={t('Message')}
-                                        />
-                                        <div className="flex items-center gap-1 border-t bg-surface-2/50 px-1.5 py-1">
-                                            <EmojiPicker onPick={(e) => form.setData('text', form.data.text + e)} />
-                                            <AiAssistMenu text={form.data.text} onResult={(x) => form.setData('text', x)} onError={(m) => form.setError('text', m)} />
-                                            <Button type="button" variant="ghost" size="sm" className="h-8" onClick={() => setPickMedia(true)}>
-                                                <Paperclip className="size-4" />
-                                                {t('Attach')}
-                                            </Button>
-                                            {media && (
-                                                <span className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs">
-                                                    <ImageIcon className="size-3" />
-                                                    <span className="max-w-40 truncate">{media.name}</span>
-                                                    <button type="button" onClick={() => setMedia(null)} aria-label={t('Remove')}>
-                                                        <X className="size-3" />
-                                                    </button>
-                                                </span>
-                                            )}
-                                            <span className="ml-auto text-xs text-muted-foreground tabular">{form.data.text.length}/4096</span>
-                                        </div>
+                                    <MessageEditor
+                                        value={form.data.text}
+                                        onChange={(v) => form.setData('text', v)}
+                                        rows={5}
+                                        maxLength={4096}
+                                        aria-label={t('Message')}
+                                        numberId={form.data.number_id ? Number(form.data.number_id) : null}
+                                        hint={t('e.g. {Hi|Hello} {{first_name|there}}, your order is ready 🎉')}
+                                    />
+                                    <div className="flex flex-wrap items-center gap-1">
+                                        <AiAssistMenu text={form.data.text} onResult={(x) => form.setData('text', x)} onError={(m) => form.setError('text', m)} />
+                                        <Button type="button" variant="ghost" size="sm" className="h-8" onClick={() => setPickMedia(true)}>
+                                            <Paperclip className="size-4" />
+                                            {t('Attach')}
+                                        </Button>
+                                        {media && (
+                                            <span className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs">
+                                                <ImageIcon className="size-3" />
+                                                <span className="max-w-40 truncate">{media.name}</span>
+                                                <button type="button" onClick={() => setMedia(null)} aria-label={t('Remove')}>
+                                                    <X className="size-3" />
+                                                </button>
+                                            </span>
+                                        )}
+                                        <span className="ml-auto text-xs text-muted-foreground tabular">{form.data.text.length}/4096</span>
                                     </div>
-                                    <p className="text-xs text-muted-foreground">{t('Variables like {{first_name|there}} and spintax {Hi|Hello} work here too.')}</p>
                                 </>
                             )}
                             <InputError message={errors.text ?? errors.template_id} />

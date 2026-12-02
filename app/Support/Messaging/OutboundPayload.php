@@ -10,9 +10,9 @@ use App\Models\MessageTemplate;
 class OutboundPayload
 {
     /** @return array<string, mixed> */
-    public static function fromTemplate(MessageTemplate $template, ?Contact $contact = null, array $extra = []): array
+    public static function fromTemplate(MessageTemplate $template, ?Contact $contact = null, array $extra = [], array $context = []): array
     {
-        $vars = TemplateRenderer::variables($contact, $extra);
+        $vars = TemplateRenderer::variables($contact, $extra, $context);
         $text = TemplateRenderer::render($template->body, $vars);
         $p = $template->payload ?? [];
 
@@ -28,9 +28,9 @@ class OutboundPayload
     }
 
     /** @return array<string, mixed> */
-    public static function text(string $text, ?Contact $contact = null, ?Media $media = null): array
+    public static function text(string $text, ?Contact $contact = null, ?Media $media = null, array $context = []): array
     {
-        $rendered = TemplateRenderer::render($text, TemplateRenderer::variables($contact));
+        $rendered = TemplateRenderer::render($text, TemplateRenderer::variables($contact, [], $context));
 
         if ($media) {
             return $media->kind === 'audio'

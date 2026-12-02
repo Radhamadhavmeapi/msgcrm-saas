@@ -190,7 +190,7 @@ export default function AiPage({ status, usage, byPurpose, sources, canManage }:
                             <h2 className="font-medium">{t('Where AI works')}</h2>
                             <ul className="grid gap-1.5 text-muted-foreground">
                                 <li>
-                                    • <Link href="/automation/replies" className="text-ai underline">{t('Auto-reply per number')}</Link> {t('(persona, tone, language, handoff threshold)')}
+                                    • <Link href="/automation/welcome" className="text-ai underline">{t('Auto-reply per number')}</Link> {t('(persona, tone, language, handoff threshold)')}
                                 </li>
                                 <li>• {t('AI button in Templates, Quick Send and Live Chat (rewrite, shorten, translate, Hinglish)')}</li>
                                 <li>• {t('Chat summary on each contact profile')}</li>

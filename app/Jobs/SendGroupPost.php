@@ -87,7 +87,7 @@ class SendGroupPost implements ShouldQueue
         } else {
             try {
                 $tpl = $post->template_id ? MessageTemplate::withTrashed()->with('media')->find($post->template_id) : null;
-                $payload = $tpl ? OutboundPayload::fromTemplate($tpl) : OutboundPayload::text((string) $post->text, null, $post->media_id ? Media::find($post->media_id) : null);
+                $payload = $tpl ? OutboundPayload::fromTemplate($tpl, null, [], ['number' => $number]) : OutboundPayload::text((string) $post->text, null, $post->media_id ? Media::find($post->media_id) : null, ['number' => $number]);
                 $waId = $engine->sendToGroup($number, $jid, $payload);
                 Message::create(['wa_number_id' => $number->id, 'direction' => 'out', 'type' => $payload['type'], 'body' => mb_substr(OutboundPayload::summary($payload), 0, 4096), 'wa_message_id' => $waId,
                     'remote_phone' => mb_substr(preg_replace('/\D/', '', $jid), 0, 20), 'status' => 'sent', 'source' => 'group', 'sent_at' => now()]);

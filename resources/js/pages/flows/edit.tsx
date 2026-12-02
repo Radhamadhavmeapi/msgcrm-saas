@@ -15,6 +15,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { MessageEditor } from '@/components/messaging/message-editor';
 import { Textarea } from '@/components/ui/textarea';
 import { useAppearance } from '@/hooks/use-appearance';
 import { useFillHeight } from '@/hooks/use-fill-height';
@@ -82,6 +83,8 @@ function Inspector({ node, update, remove, p }: { node: Node<FlowNodeData>; upda
     ];
     const saveValue = (v: string | undefined) => (!v ? 'none' : v.startsWith('var.') ? 'var' : v);
     const textHint = t('Use {{first_name}}, {{custom.city}} or {{var.answer}} for saved answers.');
+    const flowVars = [{ key: 'var.answer', label: t('Saved answer'), description: t('An answer saved by a question in this flow (use your own name after var.).'), example: 'Pune' }];
+    const editor = (rows: number) => <MessageEditor compact rows={rows} value={d.text ?? ''} onChange={(v) => set('text', v)} extraVariables={flowVars} extraGroupLabel={t('This flow')} knownPrefixes={['var.']} />;
 
     return (
         <div className="grid gap-4">
@@ -106,7 +109,7 @@ function Inspector({ node, update, remove, p }: { node: Node<FlowNodeData>; upda
 
             {['message', 'end', 'handoff'].includes(node.type ?? '') && (
                 <F label={node.type === 'message' ? t('Message') : t('Message (optional)')} hint={textHint}>
-                    <Textarea rows={5} value={d.text ?? ''} onChange={(e) => set('text', e.target.value)} />
+                    {editor(5)}
                 </F>
             )}
             {node.type === 'message' && (
@@ -123,7 +126,7 @@ function Inspector({ node, update, remove, p }: { node: Node<FlowNodeData>; upda
             {node.type === 'menu' && (
                 <>
                     <F label={t('Question')} hint={t('Options are sent as a numbered list; customers reply with the number or the text.')}>
-                        <Textarea rows={3} value={d.text ?? ''} onChange={(e) => set('text', e.target.value)} />
+                        {editor(3)}
                     </F>
                     <F label={t('Options')}>
                         {(d.options ?? []).map((o: { id: string; label: string }, i: number) => (
@@ -152,7 +155,7 @@ function Inspector({ node, update, remove, p }: { node: Node<FlowNodeData>; upda
             {node.type === 'question' && (
                 <>
                     <F label={t('Question')} hint={textHint}>
-                        <Textarea rows={3} value={d.text ?? ''} onChange={(e) => set('text', e.target.value)} />
+                        {editor(3)}
                     </F>
                     <F label={t('Expect')}>
                         <Pick label={t('Expect')} value={d.validation ?? 'text'} onChange={(v) => set('validation', v)} options={[{ value: 'text', label: t('Any text') }, { value: 'number', label: t('A number') }, { value: 'email', label: t('An email') }, { value: 'phone', label: t('A phone number') }, { value: 'date', label: t('A date') }]} />

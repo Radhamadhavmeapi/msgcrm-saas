@@ -18,6 +18,7 @@ import { Label } from '@/components/ui/label';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { MessageEditor } from '@/components/messaging/message-editor';
 import { Textarea } from '@/components/ui/textarea';
 import { useClipboard } from '@/hooks/use-clipboard';
 import { useTrans } from '@/hooks/use-trans';
@@ -224,8 +225,20 @@ function AutomationTab({ group, canManage }: { group: Group; canManage: boolean 
                 </label>
                 {d.welcome_enabled && (
                     <>
-                        <Textarea rows={3} value={d.welcome_text} onChange={(e) => form.setData('welcome_text', e.target.value)} placeholder={'Welcome {{members}} 👋\nPlease read the group description and keep it friendly.'} aria-label={t('Welcome message')} />
-                        <p className="text-xs text-muted-foreground">{t('Use {{members}} for the @mentions and {{group}} for the group name.')}</p>
+                        <MessageEditor
+                            compact
+                            rows={3}
+                            value={d.welcome_text}
+                            onChange={(v) => form.setData('welcome_text', v)}
+                            aria-label={t('Welcome message')}
+                            extraGroupLabel={t('Group')}
+                            extraVariables={[
+                                { key: 'members', label: t('New members'), description: t('@mentions of the people who joined.'), example: '@Priya @Rahul' },
+                                { key: 'group', label: t('Group name'), description: t('The group\'s name.'), example: 'Pune Sweets Lovers' },
+                                { key: 'count', label: t('How many joined'), description: t('Number of people in this welcome.'), example: '2' },
+                            ]}
+                            hint={t('e.g. Welcome {{members}} 👋 Please read the group description and keep it friendly.')}
+                        />
                     </>
                 )}
             </fieldset>

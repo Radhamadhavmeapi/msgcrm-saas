@@ -39,13 +39,14 @@ class Workspace extends Model
             'addons' => 'array',
             'role_permissions' => 'array',
             'crm_settings' => 'array',
+            'business' => 'array',
             'feature_overrides' => 'array',
             'sending_suspended_at' => 'datetime',
             'abuse_reviewed_until' => 'datetime',
         ];
     }
 
-    public function numbers(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function numbers(): HasMany
     {
         return $this->hasMany(WaNumber::class);
     }

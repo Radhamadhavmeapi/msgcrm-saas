@@ -16,6 +16,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Sparkline } from '@/components/ui/sparkline';
+import { MessageEditor } from '@/components/messaging/message-editor';
 import { Textarea } from '@/components/ui/textarea';
 import { useTrans } from '@/hooks/use-trans';
 import { formatPhone } from '@/lib/phone';
@@ -169,7 +170,7 @@ function PostDialog({ open, onOpenChange, channels, timezone, preset }: { open: 
                     )}
                     <div className="grid gap-2">
                         <Label htmlFor="cp-text">{['image', 'video'].includes(d.type) ? t('Caption') : t('Text')}</Label>
-                        <Textarea id="cp-text" rows={4} value={d.text} onChange={(e) => form.setData('text', e.target.value)} placeholder={d.type === 'link' ? t('New arrivals are live 👉 https://yourshop.in/new') : t('What is new?')} />
+                        <MessageEditor id="cp-text" rows={4} value={d.text} onChange={(v) => form.setData('text', v)} hint={d.type === 'link' ? t('e.g. New arrivals are live 👉 {{business_website}}') : t('e.g. {{greeting}} everyone! What\'s new at {{business_name}} today…')} />
                         <InputError message={err.text} />
                     </div>
                     <div className="grid gap-4 sm:grid-cols-2">

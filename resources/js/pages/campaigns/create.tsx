@@ -18,7 +18,7 @@ import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { useTrans } from '@/hooks/use-trans';
 import { formatPhone } from '@/lib/phone';
-import { renderTemplate, SAMPLE_VARS } from '@/lib/template';
+import { MessageEditor, useServerPreview } from '@/components/messaging/message-editor';
 import { cn } from '@/lib/utils';
 
 type Num = { id: number; name: string | null; phone: string | null; status: string; hourly_cap: number | null; daily_cap: number | null };
@@ -68,10 +68,12 @@ export default function CampaignCreate({ numbers, templates, segments, tags, cou
         kind: (s.kind as string) ?? 'bulk',
         audience: { type: (s.audience?.type as string) ?? 'all', segment_id: String(s.audience?.segment_id ?? ''), tags: (s.audience?.filters?.tags as number[]) ?? [], phones: (s.audience?.phones?.[0] as string) ?? '' },
         template_id: String(s.template_id ?? ''),
+        mode: (s.text && !s.template_id ? 'text' : 'template') as 'text' | 'template',
+        text: (s.text as string) ?? '',
         ab: Boolean(variants),
         variant_template_id: String(variants?.[1]?.template_id ?? ''),
         variant_split: variants?.[1]?.weight ?? 50,
-        steps: ((s.steps as { template_id: number; delay_minutes: number }[]) ?? []).map((x) => ({ template_id: String(x.template_id), delay: x.delay_minutes >= 1440 ? x.delay_minutes / 1440 : x.delay_minutes / 60, unit: x.delay_minutes >= 1440 ? 'days' : 'hours' })),
+        steps: ((s.steps as { template_id: number | null; text?: string | null; delay_minutes: number }[]) ?? []).map((x) => ({ template_id: x.template_id ? String(x.template_id) : '', text: x.text ?? '', delay: x.delay_minutes >= 1440 ? x.delay_minutes / 1440 : x.delay_minutes / 60, unit: x.delay_minutes >= 1440 ? 'days' : 'hours' })),
         number_ids: ((s.number_ids as number[]) ?? numbers.filter((n) => n.status === 'connected').slice(0, 1).map((n) => n.id)) as number[],
         settings: { ...defaults, ...(s.settings ?? {}), timezone: s.settings?.timezone ?? timezone } as Record<string, any>,
         window: Boolean(s.settings?.window_start),
@@ -106,7 +108,7 @@ export default function CampaignCreate({ numbers, templates, segments, tags, cou
 
     const valid = [
         d.name.trim() !== '' && recipients > 0,
-        d.template_id !== '' && (!d.ab || d.variant_template_id !== '') && d.steps.every((x) => x.template_id),
+        (d.mode === 'text' ? d.text.trim() !== '' : d.template_id !== '' && (!d.ab || d.variant_template_id !== '')) && d.steps.every((x) => x.template_id || x.text.trim()),
         d.number_ids.length > 0,
         Number(d.settings.min_delay) >= 3 && Number(d.settings.max_delay) >= Number(d.settings.min_delay),
         !d.later || d.schedule_at !== '',
@@ -118,10 +120,11 @@ export default function CampaignCreate({ numbers, templates, segments, tags, cou
             name: x.name,
             kind: x.kind,
             audience: { type: x.audience.type, segment_id: x.audience.segment_id || null, tags: x.audience.tags, phones: x.audience.phones },
-            template_id: x.template_id,
-            variant_template_id: x.ab ? x.variant_template_id || null : null,
-            variant_split: x.ab ? x.variant_split : null,
-            steps: x.kind === 'drip' ? x.steps.map((st) => ({ template_id: st.template_id, delay_minutes: Math.round(Number(st.delay) * (st.unit === 'days' ? 1440 : 60)) })) : [],
+            template_id: x.mode === 'template' ? x.template_id : null,
+            text: x.mode === 'text' ? x.text : null,
+            variant_template_id: x.mode === 'template' && x.ab ? x.variant_template_id || null : null,
+            variant_split: x.mode === 'template' && x.ab ? x.variant_split : null,
+            steps: x.kind === 'drip' ? x.steps.map((st) => ({ template_id: st.template_id || null, text: st.template_id ? null : st.text, delay_minutes: Math.round(Number(st.delay) * (st.unit === 'days' ? 1440 : 60)) })) : [],
             number_ids: x.number_ids,
             settings: { ...x.settings, window_start: x.window ? x.settings.window_start || '09:00' : null, window_end: x.window ? x.settings.window_end || '20:00' : null },
             schedule_at: x.later ? x.schedule_at : null,
@@ -129,9 +132,11 @@ export default function CampaignCreate({ numbers, templates, segments, tags, cou
         form.post('/campaigns');
     };
 
+    const campaignVars = { coupon_code: d.settings.coupon_code || undefined, offer_end_date: d.settings.offer_end_date || undefined };
+    const rendered = useServerPreview(d.mode === 'text' ? d.text : (tpl?.body ?? ''), { campaign: campaignVars });
     const preview = useMemo(
-        () => (tpl ? { type: tpl.type, text: renderTemplate(tpl.body, SAMPLE_VARS, () => 0), media: tpl.media, location: tpl.payload, contact: tpl.payload, poll: { question: tpl.payload.question, options: tpl.payload.options, selectable: tpl.payload.selectable }, interactive: tpl.payload } : { type: 'text', text: '' }),
-        [tpl],
+        () => (d.mode === 'text' ? { type: 'text', text: rendered } : tpl ? { type: tpl.type, text: rendered, media: tpl.media, location: tpl.payload, contact: tpl.payload, poll: { question: tpl.payload.question, options: tpl.payload.options, selectable: tpl.payload.selectable }, interactive: tpl.payload } : { type: 'text', text: '' }),
+        [tpl, d.mode, rendered],
     );
     const steps = [t('Audience'), t('Message'), t('Numbers'), t('Speed'), t('Schedule'), t('Review')];
     const tplSelect = (value: string, onChange: (v: string) => void, label: string) => (
@@ -222,17 +227,45 @@ export default function CampaignCreate({ numbers, templates, segments, tags, cou
                                     <Choice icon={Megaphone} on={d.kind === 'bulk'} onClick={() => form.setData('kind', 'bulk')} title={t('One message')} desc={t('Everyone gets one message (optionally A/B tested)')} />
                                     <Choice icon={Clock} on={d.kind === 'drip'} onClick={() => form.setData('kind', 'drip')} title={t('Drip sequence')} desc={t('Follow-ups after a delay; stops when they reply')} />
                                 </div>
-                                <div className="grid gap-2">
-                                    <Label>{d.ab ? t('Variant A') : t('Template')}</Label>
-                                    {tplSelect(d.template_id, (v) => form.setData('template_id', v), t('Template'))}
-                                    {templates.length === 0 && (
-                                        <Link href="/templates/create" className="text-sm text-brand underline">
-                                            {t('Create a template first')}
-                                        </Link>
-                                    )}
-                                    <InputError message={errors.template_id} />
+                                <div role="radiogroup" aria-label={t('Message')} className="inline-flex w-fit rounded-xl border p-1 text-sm">
+                                    {(['template', 'text'] as const).map((m) => (
+                                        <button key={m} type="button" role="radio" aria-checked={d.mode === m} onClick={() => form.setData('mode', m)} className={cn('rounded-lg px-3 py-1.5', d.mode === m ? 'bg-accent font-medium' : 'text-muted-foreground')}>
+                                            {m === 'template' ? t('Use a template') : t('Write a message')}
+                                        </button>
+                                    ))}
                                 </div>
-                                {d.kind === 'bulk' && (
+                                {d.mode === 'text' ? (
+                                    <div className="grid gap-2">
+                                        <Label>{t('Message')}</Label>
+                                        <MessageEditor value={d.text} onChange={(v) => form.setData('text', v)} rows={6} maxLength={4096} aria-label={t('Message')} preview campaign={{ coupon_code: d.settings.coupon_code || undefined, offer_end_date: d.settings.offer_end_date || undefined }} hint={t('e.g. {Hi|Hello} {{first_name|there}}! Use code {{coupon_code}} before {{offer_end_date}} 🎉')} />
+                                        <InputError message={errors.text} />
+                                    </div>
+                                ) : (
+                                    <div className="grid gap-2">
+                                        <Label>{d.ab ? t('Variant A') : t('Template')}</Label>
+                                        {tplSelect(d.template_id, (v) => form.setData('template_id', v), t('Template'))}
+                                        {templates.length === 0 && (
+                                            <Link href="/templates/create" className="text-sm text-brand underline">
+                                                {t('Create a template first')}
+                                            </Link>
+                                        )}
+                                        <InputError message={errors.template_id} />
+                                    </div>
+                                )}
+                                <div className="grid gap-3 rounded-xl border p-4 sm:grid-cols-2">
+                                    <p className="text-sm text-muted-foreground sm:col-span-2">{t('Campaign fields: fill {{coupon_code}} and {{offer_end_date}} in this campaign\'s messages.')}</p>
+                                    <div className="grid gap-1.5">
+                                        <Label htmlFor="c-coupon">{t('Coupon code')}</Label>
+                                        <Input id="c-coupon" value={d.settings.coupon_code ?? ''} onChange={(e) => setSetting('coupon_code', e.target.value.toUpperCase())} placeholder="DIWALI20" maxLength={60} />
+                                        <InputError message={errors['settings.coupon_code']} />
+                                    </div>
+                                    <div className="grid gap-1.5">
+                                        <Label htmlFor="c-offer-end">{t('Offer end date')}</Label>
+                                        <Input id="c-offer-end" type="date" value={d.settings.offer_end_date ?? ''} onChange={(e) => setSetting('offer_end_date', e.target.value)} />
+                                        <InputError message={errors['settings.offer_end_date']} />
+                                    </div>
+                                </div>
+                                {d.kind === 'bulk' && d.mode === 'template' && (
                                     <div className="grid gap-3 rounded-xl border p-4">
                                         <label className="flex items-center justify-between gap-2 text-sm font-medium">
                                             {t('A/B test with a second template')}
@@ -254,7 +287,7 @@ export default function CampaignCreate({ numbers, templates, segments, tags, cou
                                 {d.kind === 'drip' && (
                                     <div className="grid gap-3">
                                         {d.steps.map((st, i) => (
-                                            <div key={i} className="grid gap-2 rounded-xl border p-3 sm:grid-cols-[auto_90px_110px_1fr_auto] sm:items-center">
+                                            <div key={i} className="grid gap-2 rounded-xl border p-3 sm:grid-cols-[auto_90px_110px_1fr_auto] sm:items-start">
                                                 <Badge variant="outline">{t('Step :n', { n: i + 2 })}</Badge>
                                                 <Input type="number" min={1} value={st.delay} onChange={(e) => form.setData('steps', d.steps.map((x, j) => (j === i ? { ...x, delay: Number(e.target.value) } : x)))} aria-label={t('Wait')} />
                                                 <Select value={st.unit} onValueChange={(v) => form.setData('steps', d.steps.map((x, j) => (j === i ? { ...x, unit: v } : x)))}>
@@ -266,14 +299,32 @@ export default function CampaignCreate({ numbers, templates, segments, tags, cou
                                                         <SelectItem value="days">{t('days later')}</SelectItem>
                                                     </SelectContent>
                                                 </Select>
-                                                {tplSelect(st.template_id, (v) => form.setData('steps', d.steps.map((x, j) => (j === i ? { ...x, template_id: v } : x))), t('Template'))}
+                                                <div className="grid gap-2">
+                                                    <Select value={st.template_id || 'text'} onValueChange={(v) => form.setData('steps', d.steps.map((x, j) => (j === i ? { ...x, template_id: v === 'text' ? '' : v } : x)))}>
+                                                        <SelectTrigger aria-label={t('Template')}>
+                                                            <SelectValue />
+                                                        </SelectTrigger>
+                                                        <SelectContent>
+                                                            <SelectItem value="text">{t('Write a message')}</SelectItem>
+                                                            {templates.map((x) => (
+                                                                <SelectItem key={x.id} value={String(x.id)}>
+                                                                    {t('Template: :name', { name: x.name })}
+                                                                </SelectItem>
+                                                            ))}
+                                                        </SelectContent>
+                                                    </Select>
+                                                    {!st.template_id && (
+                                                        <MessageEditor value={st.text} onChange={(v) => form.setData('steps', d.steps.map((x, j) => (j === i ? { ...x, text: v } : x)))} rows={3} compact aria-label={t('Follow-up message')} campaign={{ coupon_code: d.settings.coupon_code || undefined, offer_end_date: d.settings.offer_end_date || undefined }} hint={t('e.g. Hi {{first_name|there}}, just checking in — any questions?')} />
+                                                    )}
+                                                    <InputError message={errors[`steps.${i}.text`] ?? errors[`steps.${i}.template_id`]} />
+                                                </div>
                                                 <Button type="button" variant="ghost" size="icon" onClick={() => form.setData('steps', d.steps.filter((_, j) => j !== i))} aria-label={t('Remove')}>
                                                     <Trash2 className="size-4" />
                                                 </Button>
                                             </div>
                                         ))}
                                         {d.steps.length < 5 && (
-                                            <Button type="button" variant="outline" size="sm" className="w-fit" onClick={() => form.setData('steps', [...d.steps, { template_id: '', delay: 1, unit: 'days' }])}>
+                                            <Button type="button" variant="outline" size="sm" className="w-fit" onClick={() => form.setData('steps', [...d.steps, { template_id: '', text: '', delay: 1, unit: 'days' }])}>
                                                 <Plus className="size-3.5" />
                                                 {t('Add follow-up')}
                                             </Button>
@@ -396,7 +447,7 @@ export default function CampaignCreate({ numbers, templates, segments, tags, cou
                                 {[
                                     [t('Name'), d.name],
                                     [t('Audience'), t(':count people', { count: recipients })],
-                                    [t('Message'), `${tpl?.name ?? '—'}${d.ab ? ` + ${templates.find((x) => String(x.id) === d.variant_template_id)?.name ?? '—'} (A/B ${100 - d.variant_split}/${d.variant_split})` : ''}${d.kind === 'drip' ? ` + ${t(':n follow-ups', { n: d.steps.length })}` : ''}`],
+                                    [t('Message'), `${d.mode === 'text' ? t('Written message') : (tpl?.name ?? '—')}${d.mode === 'template' && d.ab ? ` + ${templates.find((x) => String(x.id) === d.variant_template_id)?.name ?? '—'} (A/B ${100 - d.variant_split}/${d.variant_split})` : ''}${d.kind === 'drip' ? ` + ${t(':n follow-ups', { n: d.steps.length })}` : ''}`],
                                     [t('Numbers'), numbersChosen.map((n) => n.name || n.phone).join(', ')],
                                     [t('Speed'), t(':min–:max s gap, pause :pause min after every :batch', { min: d.settings.min_delay, max: d.settings.max_delay, pause: d.settings.batch_pause ?? 0, batch: d.settings.batch_size ?? 0 })],
                                     [t('When'), d.later ? `${d.schedule_at.replace('T', ' ')} (${d.settings.timezone})` : t('Now')],

@@ -17,7 +17,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Textarea } from '@/components/ui/textarea';
+import { MessageEditor } from '@/components/messaging/message-editor';
 import { useTrans } from '@/hooks/use-trans';
 import { formatPhone } from '@/lib/phone';
 
@@ -93,7 +93,7 @@ function PostDialog({ open, onOpenChange, p }: { open: boolean; onOpenChange: (o
                         </Select>
                         {!d.template_id && (
                             <>
-                                <Textarea rows={4} value={d.text} onChange={(e) => form.setData('text', e.target.value)} placeholder={t('{Good morning|Hello} everyone! Today\'s offer…')} aria-label={t('Message')} />
+                                <MessageEditor rows={4} value={d.text} onChange={(v) => form.setData('text', v)} aria-label={t('Message')} hint={t('e.g. {Good morning|Hello} everyone! Today\'s offer… Group posts have no contact, so use business and date variables.')} />
                                 <div className="flex items-center gap-2 text-xs">
                                     <Button type="button" size="sm" variant="outline" onClick={() => setPicking(true)}>
                                         {media ? t('Change attachment') : t('Attach')}

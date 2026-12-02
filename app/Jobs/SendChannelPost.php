@@ -48,7 +48,7 @@ class SendChannelPost implements ShouldQueue
             $error = 'number_not_connected';
         } else {
             // Link posts are text: WhatsApp builds the preview from the URL.
-            $payload = OutboundPayload::text((string) $post->text, null, in_array($post->type, ['image', 'video'], true) ? $post->media : null);
+            $payload = OutboundPayload::text((string) $post->text, null, in_array($post->type, ['image', 'video'], true) ? $post->media : null, ['number' => $channel->number]);
             try {
                 $id = $engine->sendToChannel($channel->number, $channel->jid, $payload);
             } catch (EngineException $e) {

@@ -40,11 +40,11 @@ class WorkspacePermissions
         'links' => 'links', 'chat-links' => 'links', 'chat-widgets' => 'links', 'chat-forms' => 'links', 'automation' => 'automation',
         'flows' => 'flows', 'ai' => 'ai', 'reports' => 'reports', 'developer' => 'developer', 'integrations' => 'integrations',
         'billing' => 'billing', 'pipeline' => 'pipeline', 'deals' => 'pipeline', 'products' => 'pipeline', 'pipelines' => 'pipeline', 'crm' => 'pipeline',
-        'companies' => 'contacts', 'tasks' => 'contacts', 'workspace' => 'settings', 'members' => 'settings', 'invitations' => 'settings', 'roles' => 'settings',
+        'companies' => 'contacts', 'tasks' => 'contacts', 'messaging' => 'contacts', 'workspace' => 'settings', 'business' => 'settings', 'members' => 'settings', 'invitations' => 'settings', 'roles' => 'settings',
     ];
 
     /** Requests that only read although they are not GET (previews, calculations). */
-    public const READS = ['billing.quote', 'campaigns.estimate', 'flows.simulate', 'inbox.ai-suggest', 'inbox.translate'];
+    public const READS = ['billing.quote', 'campaigns.estimate', 'flows.simulate', 'inbox.ai-suggest', 'inbox.translate', 'automation.test', 'messaging.preview'];
 
     /** @return array<string, 'manage'|'view'|null> module => level for a role in a workspace. */
     public static function matrix(Workspace $workspace, WorkspaceRole|string $role): array

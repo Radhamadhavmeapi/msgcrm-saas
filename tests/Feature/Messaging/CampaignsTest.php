@@ -5,13 +5,17 @@ use App\Jobs\CampaignTick;
 use App\Models\AuditLog;
 use App\Models\Campaign;
 use App\Models\CampaignRecipient;
+use App\Models\CampaignStep;
 use App\Models\Contact;
+use App\Models\Deal;
 use App\Models\Message;
 use App\Models\MessageTemplate;
+use App\Models\Pipeline;
 use App\Models\Plan;
 use App\Models\User;
 use App\Models\WaNumber;
 use App\Services\Campaigns\CampaignRunner;
+use App\Support\Crm\StageAutomations;
 use App\Support\Engine\Signature;
 use App\Support\Messaging\Interactive;
 use App\Support\Tenancy\CurrentWorkspace;
@@ -360,4 +364,38 @@ test('a number with sending paused is skipped; the campaign uses the other numbe
     expect(tickCampaign($this))->toBe(60);
     expect(Campaign::withoutGlobalScopes()->latest('id')->first()->status_reason)->toBe('waiting_for_number');
     expect($this->sent)->toHaveCount(1);
+});
+
+test('written campaigns fill campaign-level {{coupon_code}} / {{offer_end_date}}; unknown variables are refused', function () {
+    launch($this, ['template_id' => null, 'text' => 'Hi {{frist_name}}'])->assertSessionHasErrors('text');
+    launch($this, ['template_id' => null, 'text' => 'Hi {{first_name}}, use {{coupon_code}} by {{offer_end_date}}', 'settings' => ['coupon_code' => 'DIWALI20', 'offer_end_date' => '2026-12-15']])->assertRedirect();
+
+    $c = Campaign::withoutGlobalScopes()->latest('id')->first();
+    expect($c->template_id)->toBeNull()->and($c->content['text'])->toContain('{{coupon_code}}')->and($c->settings['coupon_code'])->toBe('DIWALI20');
+    tickCampaign($this);
+    expect($this->sent[0]['text'])->toBe('Hi Asha, use DIWALI20 by 15 Dec 2026');
+});
+
+test('drip follow-ups can be written messages', function () {
+    launch($this, ['kind' => 'drip', 'steps' => [['text' => 'Still interested, {{first_name|there}}?', 'delay_minutes' => 60], ['template_id' => $this->tpl->id, 'delay_minutes' => 120]]])->assertRedirect();
+    $steps = CampaignStep::orderBy('position')->get();
+    expect($steps[0]->template_id)->toBeNull()->and($steps[0]->text)->toBe('Still interested, {{first_name|there}}?')
+        ->and($steps[1]->template_id)->toBe($this->tpl->id)->and($steps[1]->text)->toBeNull();
+    launch($this, ['kind' => 'drip', 'steps' => [['text' => 'Hi {{nope}}', 'delay_minutes' => 60]]])->assertSessionHasErrors('steps.0.text');
+});
+
+test('quick send refuses unknown variables before sending', function () {
+    $this->actingAs($this->agent)->post('/quick-send', ['number_id' => $this->number->id, 'contact_ids' => [$this->contacts[0]->id], 'text' => 'Hi {{firstname}}'])->assertSessionHasErrors('text');
+    expect(Campaign::withoutGlobalScopes()->count())->toBe(0)->and($this->sent)->toBe([]);
+});
+
+test('pipeline stage "send WhatsApp message" fills deal variables', function () {
+    $deal = ($this->ws)(function () {
+        $p = Pipeline::create(['name' => 'Sales']);
+        $st = $p->stages()->create(['name' => 'Quoted', 'sort' => 1, 'workspace_id' => $this->workspace->id]);
+
+        return Deal::create(['pipeline_id' => $p->id, 'stage_id' => $st->id, 'contact_id' => $this->contacts[0]->id, 'title' => 'Wedding order', 'value' => 12500, 'currency' => 'INR', 'status' => 'open']);
+    });
+    $result = ($this->ws)(fn () => StageAutomations::sendMessage($deal, 'Hi {{first_name}}, {{deal_title}} is {{deal_value}}', $this->number->id));
+    expect($result)->toBe('sent message')->and($this->sent[0]['text'])->toBe('Hi Asha, Wedding order is ₹12,500');
 });

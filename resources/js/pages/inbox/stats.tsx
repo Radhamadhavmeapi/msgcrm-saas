@@ -12,7 +12,7 @@ import { PageBody, PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
+import { MessageEditor } from '@/components/messaging/message-editor';
 import { useTrans } from '@/hooks/use-trans';
 
 type Agent = { id: number; name: string; sent: number; avg_response: number | null; resolved: number; open: number; handled: number; frt: number | null; resolution: number | null; csat: number | null; ratings: number; sla_pct: number | null; available: boolean; working_hours: Record<string, [string, string]> | null };
@@ -104,7 +104,7 @@ function ServiceSettings({ value, canManage }: { value: Svc; canManage: boolean 
             </div>
             <label className="flex items-center gap-2 text-sm"><Switch checked={s.round_robin.enabled} onCheckedChange={(v) => setS({ ...s, round_robin: { enabled: v } })} disabled={!canManage} />{t('Round robin: assign new chats to available agents in working hours')}</label>
             <label className="flex items-center gap-2 text-sm"><Switch checked={s.csat.enabled} onCheckedChange={(v) => setS({ ...s, csat: { ...s.csat, enabled: v } })} disabled={!canManage} />{t('Ask for a 1–5 rating after a chat is resolved (CSAT)')}</label>
-            {s.csat.enabled && <Textarea rows={3} value={s.csat.message} onChange={(e) => setS({ ...s, csat: { ...s.csat, message: e.target.value } })} aria-label={t('Rating question')} disabled={!canManage} />}
+            {s.csat.enabled && <MessageEditor compact rows={3} value={s.csat.message} onChange={(v) => setS({ ...s, csat: { ...s.csat, message: v } })} aria-label={t('Rating question')} disabled={!canManage} />}
             {canManage && <Button size="sm" variant="gradient" className="w-fit" disabled={JSON.stringify(s) !== JSON.stringify(value) ? false : true} onClick={() => router.put('/live-chat/settings', s as never, { preserveScroll: true })}>{t('Save')}</Button>}
         </section>
     );
@@ -279,7 +279,7 @@ export default function InboxStats({ agents, totals, labels, quickReplies, canMa
                                         <Input id="qr-title" value={reply.data.title} onChange={(e) => reply.setData('title', e.target.value)} placeholder={t('Price list')} required />
                                     </div>
                                 </div>
-                                <Textarea value={reply.data.body} onChange={(e) => reply.setData('body', e.target.value)} rows={3} placeholder={t('Hi {{first_name|there}}, here is our price list…')} aria-label={t('Message')} required />
+                                <MessageEditor compact value={reply.data.body} onChange={(v) => reply.setData('body', v)} rows={3} aria-label={t('Message')} required hint={t('e.g. Hi {{first_name|there}}, here is our price list…')} />
                                 <InputError message={reply.errors.shortcut ?? reply.errors.body} />
                                 <Button type="submit" size="sm" className="w-fit" disabled={reply.processing}>
                                     <Plus className="size-3.5" />

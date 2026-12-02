@@ -28,6 +28,7 @@ use App\Http\Controllers\App\Library\TemplateController;
 use App\Http\Controllers\App\Links\LinkController;
 use App\Http\Controllers\App\Messaging\CampaignController;
 use App\Http\Controllers\App\Messaging\InboxController;
+use App\Http\Controllers\App\Messaging\MessageHelperController;
 use App\Http\Controllers\App\Messaging\QuickSendController;
 use App\Http\Controllers\App\NumberController;
 use App\Http\Controllers\App\NumberToolsController;
@@ -40,6 +41,7 @@ use App\Http\Controllers\ManifestController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PublicDocsController;
 use App\Http\Controllers\PublicLinkController;
+use App\Http\Controllers\Settings\BusinessDetailsController;
 use App\Http\Controllers\Settings\MemberController;
 use App\Http\Controllers\Settings\WorkspaceSettingsController;
 use App\Http\Controllers\WhatsNewController;
@@ -91,6 +93,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
         Route::get('settings/workspace', [WorkspaceSettingsController::class, 'edit'])->name('workspace.edit');
         Route::patch('settings/workspace', [WorkspaceSettingsController::class, 'update'])->name('workspace.update');
+
+        Route::get('settings/business', [BusinessDetailsController::class, 'edit'])->name('business.edit');
+        Route::patch('settings/business', [BusinessDetailsController::class, 'update'])->name('business.update');
+
+        // Shared message box: variables, preview, sample contacts (never sends).
+        Route::get('messaging/variables', [MessageHelperController::class, 'catalog'])->name('messaging.variables');
+        Route::post('messaging/preview', [MessageHelperController::class, 'preview'])->middleware('throttle:120,1')->name('messaging.preview');
+        Route::get('messaging/sample-contacts', [MessageHelperController::class, 'contacts'])->name('messaging.sample-contacts');
 
         Route::get('settings/members', [MemberController::class, 'index'])->name('members.index');
         Route::patch('settings/members/{member}', [MemberController::class, 'update'])->name('members.update');
@@ -276,7 +286,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::delete('live-chat/quick-replies/{reply}', [InboxController::class, 'destroyQuickReply'])->whereNumber('reply')->name('inbox.quick-replies.destroy');
 
         // Automation (work order §8)
-        Route::get('automation/{tab?}', [AutomationController::class, 'index'])->whereIn('tab', ['keywords', 'replies', 'scheduled', 'greetings'])->name('automation');
+        Route::get('automation/{tab?}', [AutomationController::class, 'index'])->whereIn('tab', ['keywords', 'welcome', 'schedules', 'flows', 'recipes', 'replies', 'scheduled', 'greetings'])->name('automation');
+        Route::post('automation/rules/reorder', [AutomationController::class, 'reorderRules'])->name('automation.rules.reorder');
+        Route::post('automation/rules/{rule}/duplicate', [AutomationController::class, 'duplicateRule'])->whereNumber('rule')->name('automation.rules.duplicate');
+        Route::post('automation/test', [AutomationController::class, 'test'])->middleware('throttle:60,1')->name('automation.test');
         Route::post('automation/rules', [AutomationController::class, 'saveRule'])->name('automation.rules.store');
         Route::put('automation/rules/{rule}', [AutomationController::class, 'saveRule'])->whereNumber('rule')->name('automation.rules.update');
         Route::post('automation/rules/{rule}/toggle', [AutomationController::class, 'toggleRule'])->whereNumber('rule')->name('automation.rules.toggle');

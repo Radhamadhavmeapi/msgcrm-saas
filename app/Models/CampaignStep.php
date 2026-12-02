@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /** A follow-up step of a drip campaign (step 0 is the campaign's own template). */
 class CampaignStep extends Model
 {
-    protected $fillable = ['campaign_id', 'position', 'template_id', 'delay_minutes'];
+    protected $fillable = ['campaign_id', 'position', 'template_id', 'text', 'delay_minutes'];
 
     public function template(): BelongsTo
     {

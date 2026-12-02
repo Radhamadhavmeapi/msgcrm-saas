@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use App\Jobs\RunResolvedRules;
 use App\Models\Concerns\BelongsToWorkspace;
+use App\Support\Crm\CrmSettings;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -22,6 +24,18 @@ class Conversation extends Model
     public const STATUSES = ['open', 'pending', 'snoozed', 'resolved'];
 
     protected $fillable = ['workspace_id', 'wa_number_id', 'contact_id', 'phone', 'name', 'status', 'assigned_to', 'unread_count', 'last_message_at', 'last_message_preview', 'last_direction', 'awaiting_since', 'resolved_at', 'resolved_by', 'starred', 'snoozed_until', 'opened_at', 'first_response_at', 'first_response_seconds', 'resolution_seconds', 'assigned_at', 'csat_requested_at', 'csat_score', 'csat_at'];
+
+    protected static function booted(): void
+    {
+        // "When a chat is resolved" automation rules, for any way a person resolves it (chat, bulk).
+        static::updated(function (Conversation $c) {
+            if ($c->wasChanged('status') && $c->status === 'resolved' && $c->resolved_by
+                && KeywordRule::withoutGlobalScopes()->where('workspace_id', $c->workspace_id)->where('is_active', true)->where('trigger', 'resolved')->exists()
+                && $c->messages()->where('direction', 'in')->exists()) {
+                RunResolvedRules::dispatch($c->id)->delay(now()->addSeconds(5));
+            }
+        });
+    }
 
     protected function casts(): array
     {
@@ -98,7 +112,7 @@ class Conversation extends Model
             return null;
         }
         $ws = $this->relationLoaded('workspace') ? $this->workspace : Workspace::find($this->workspace_id);
-        $t = \App\Support\Crm\CrmSettings::get($ws, 'sla');
+        $t = CrmSettings::get($ws, 'sla');
         $first = $this->first_response_at ? null : $this->opened_at->copy()->addMinutes((int) $t['first_response_minutes']);
         $resolve = $this->opened_at->copy()->addHours((int) $t['resolution_hours']);
 

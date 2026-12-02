@@ -7,6 +7,12 @@ export const SAMPLE_VARS: Vars = {
     phone: '+91 98765 43210',
     email: 'asha@example.com',
     company: 'Sharma Traders',
+    full_name: 'Asha Sharma',
+    last_name: 'Sharma',
+    city: 'Pune',
+    greeting: new Date().getHours() < 12 ? 'Good morning' : new Date().getHours() < 17 ? 'Good afternoon' : 'Good evening',
+    business_name: 'Your Business',
+    coupon_code: 'DIWALI20',
     date: new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date()),
 };
 

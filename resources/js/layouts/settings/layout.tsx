@@ -1,5 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
-import { Building2, Palette, ShieldCheck, UserCog, Users, Bell } from 'lucide-react';
+import { Building2, Palette, ShieldCheck, Store, UserCog, Users, Bell } from 'lucide-react';
 import type { PropsWithChildren } from 'react';
 import { PageBody, PageHeader } from '@/components/page-header';
 import { useCurrentUrl } from '@/hooks/use-current-url';
@@ -18,6 +18,7 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
                       label: 'Workspace',
                       items: [
                           { title: 'General', href: '/settings/workspace', icon: Building2 },
+                          { title: 'Business details', href: '/settings/business', icon: Store },
                           { title: 'Members', href: '/settings/members', icon: Users },
                       ],
                   },

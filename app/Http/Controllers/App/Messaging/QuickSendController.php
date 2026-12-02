@@ -12,6 +12,7 @@ use App\Models\WaNumber;
 use App\Services\Campaigns\AudienceBuilder;
 use App\Services\Campaigns\CampaignLifecycle;
 use App\Support\Audit;
+use App\Support\Messaging\VariableCheck;
 use App\Support\Tenancy\CurrentWorkspace;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -76,6 +77,7 @@ class QuickSendController extends Controller
         if (! $template && blank($data['text'] ?? null) && ! $media) {
             throw ValidationException::withMessages(['text' => __('Write a message or choose a template.')]);
         }
+        VariableCheck::assert(['text' => $template ? null : ($data['text'] ?? null)]);
         if (empty($data['contact_ids']) && blank($data['phones'] ?? null) && empty($data['segment_id'])) {
             throw ValidationException::withMessages(['recipients' => __('Add at least one recipient.')]);
         }
