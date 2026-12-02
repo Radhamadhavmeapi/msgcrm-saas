@@ -79,9 +79,10 @@ test('connected stores phone and time and clears the cached code', function () {
 test('incoming messages are stored in the number\'s workspace, once', function () {
     $payload = ['wa_message_id' => 'IN-1', 'from' => '919800000001', 'push_name' => 'Ravi', 'type' => 'text', 'body' => 'Price?', 'timestamp' => 1764590000];
 
-    engineEvent($this, 'message.incoming', $payload)->assertOk();
+    $now = time(); // pinned: two calls straddling a second boundary must not share a timestamp
+    engineEvent($this, 'message.incoming', $payload, ts: $now)->assertOk();
     // An engine retry is re-signed (new timestamp), so it is not a replay; the message is still stored once.
-    engineEvent($this, 'message.incoming', $payload, ts: time() - 1)->assertOk();
+    engineEvent($this, 'message.incoming', $payload, ts: $now - 1)->assertOk();
 
     $msgs = Message::withoutGlobalScopes()->get();
     expect($msgs)->toHaveCount(1)
