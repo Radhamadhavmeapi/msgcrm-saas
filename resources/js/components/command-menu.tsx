@@ -2,6 +2,9 @@ import { router, usePage } from '@inertiajs/react';
 import {
     Building2,
     Check,
+    CreditCard,
+    FileText,
+    LifeBuoy,
     FolderPlus,
     Languages,
     LogOut,
@@ -31,8 +34,12 @@ import {
 } from '@/components/ui/command';
 import { useAppearance } from '@/hooks/use-appearance';
 import { useTrans } from '@/hooks/use-trans';
+import { visibleAdminGroups } from '@/lib/admin-navigation';
 import { mainNavItems } from '@/lib/navigation';
 import { toUrl } from '@/lib/utils';
+
+const SEARCH_ICONS: Record<string, typeof Search> = { user: UserCog, workspace: Building2, number: QrCode, payment: CreditCard, invoice: FileText, reseller: Store, ticket: LifeBuoy };
+const SEARCH_LABELS: Record<string, string> = { user: 'User', workspace: 'Workspace', number: 'Number', payment: 'Payment', invoice: 'Invoice', reseller: 'Reseller', ticket: 'Ticket' };
 
 export function CommandMenu() {
     const [open, setOpen] = useState(false);
@@ -40,6 +47,29 @@ export function CommandMenu() {
     const { resolvedAppearance, updateAppearance } = useAppearance();
     const { t } = useTrans();
     const { panels, current } = usePanels();
+    const inAdmin = current === 'admin' && !!access?.admin;
+    const [query, setQuery] = useState('');
+    const [found, setFound] = useState<{ type: string; id: number; title: string; subtitle: string | null; href: string; download?: boolean }[]>([]);
+
+    // Admin: live search across users, workspaces, numbers, payments, invoices, resellers, tickets.
+    useEffect(() => {
+        if (!inAdmin || query.trim().length < 2) {
+            setFound([]);
+
+            return;
+        }
+        const ctl = new AbortController();
+        const timer = setTimeout(() => {
+            fetch(`/admin/search?q=${encodeURIComponent(query.trim())}`, { headers: { Accept: 'application/json' }, signal: ctl.signal })
+                .then(async (r) => (r.ok ? setFound(((await r.json()) as { results: typeof found }).results) : setFound([])))
+                .catch(() => undefined);
+        }, 180);
+
+        return () => {
+            clearTimeout(timer);
+            ctl.abort();
+        };
+    }, [query, inAdmin]);
 
     useEffect(() => {
         const onKeyDown = (e: KeyboardEvent) => {
@@ -86,9 +116,34 @@ export function CommandMenu() {
                 title={t('Search')}
                 description={t('Search pages and actions')}
             >
-                <CommandInput placeholder={t('Type a command or search...')} />
+                <CommandInput placeholder={inAdmin ? t('Search users, workspaces, numbers, payments, invoices…') : t('Type a command or search...')} value={query} onValueChange={setQuery} />
                 <CommandList>
                     <CommandEmpty>{t('No results found.')}</CommandEmpty>
+                    {inAdmin && found.length > 0 && (
+                        <CommandGroup heading={t('Results')} data-test="admin-search-results">
+                            {found.map((r) => {
+                                const Icon = SEARCH_ICONS[r.type] ?? Search;
+
+                                return (
+                                    <CommandItem key={`${r.type}-${r.id}`} value={`${query} ${r.type} ${r.title} ${r.subtitle ?? ''} ${r.id}`} onSelect={() => run(() => (r.download ? window.location.assign(r.href) : router.visit(r.href)))}>
+                                        <Icon />
+                                        <span className="min-w-0 flex-1 truncate">{r.title}{r.subtitle && <span className="ml-2 text-xs text-muted-foreground">{r.subtitle}</span>}</span>
+                                        <CommandShortcut>{t(SEARCH_LABELS[r.type] ?? r.type)}</CommandShortcut>
+                                    </CommandItem>
+                                );
+                            })}
+                        </CommandGroup>
+                    )}
+                    {inAdmin && (
+                        <CommandGroup heading={t('Admin')}>
+                            {visibleAdminGroups(access as unknown as { superAdmin: boolean; adminModules: Record<string, string> }).flatMap((g) => g.items).map((item) => (
+                                <CommandItem key={item.href as string} value={`admin ${item.title} ${t(item.title)}`} onSelect={() => run(() => router.visit(item.href as string))}>
+                                    {item.icon && <item.icon />}
+                                    {t(item.title)}
+                                </CommandItem>
+                            ))}
+                        </CommandGroup>
+                    )}
                     {workspace && (
                         <CommandGroup heading={t('Actions')}>
                             {[

@@ -15,6 +15,7 @@ import { Stagger, StaggerItem } from '@/components/ui/motion';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import { useTrans } from '@/hooks/use-trans';
+import { useAsk } from '@/components/admin/confirm-dialog';
 import { cn } from '@/lib/utils';
 
 type Plan = {
@@ -149,6 +150,7 @@ function PlanDialog({ plan, open, onOpenChange, featureList }: { plan: Plan | nu
 }
 
 export default function AdminPlans({ plans, fallback, featureList }: { plans: Plan[]; fallback: { max_numbers: number | null; max_messages_month: number | null }; featureList: string[] }) {
+    const ask = useAsk();
     const { t, locale } = useTrans();
     const [editing, setEditing] = useState<Plan | null | 'new'>(null);
     const money = (p: Plan) => new Intl.NumberFormat(locale === 'hi' ? 'hi-IN' : 'en-IN', { style: 'currency', currency: p.currency, maximumFractionDigits: 0 }).format(Number(p.price));
@@ -228,7 +230,7 @@ export default function AdminPlans({ plans, fallback, featureList }: { plans: Pl
                                                 variant="ghost"
                                                 className="size-8 text-destructive-foreground"
                                                 aria-label={t('Delete plan')}
-                                                onClick={() => confirm(t('Delete :name?', { name: p.name })) && router.delete(`/admin/plans/${p.id}`, { preserveScroll: true })}
+                                                onClick={() => ask(t('Delete :name?', { name: p.name }), () => router.delete(`/admin/plans/${p.id}`, { preserveScroll: true }))}
                                             >
                                                 <Trash2 className="size-4" />
                                             </Button>

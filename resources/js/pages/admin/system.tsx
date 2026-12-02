@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { LiveDot } from '@/components/ui/live-dot';
 import { Meter } from '@/components/ui/meter';
 import { Stagger, StaggerItem } from '@/components/ui/motion';
+import { useAsk } from '@/components/admin/confirm-dialog';
 import { useTrans } from '@/hooks/use-trans';
 
 type Props = {
@@ -42,6 +43,7 @@ const gb = (b: number) => (b / 1024 ** 3).toFixed(1);
 const uptime = (s: number) => (s > 86400 ? `${Math.floor(s / 86400)}d ${Math.floor((s % 86400) / 3600)}h` : s > 3600 ? `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m` : `${Math.floor(s / 60)}m`);
 
 export default function AdminSystem({ horizon, queues, failedJobs, failedList, engine, disks, database, redis, versions }: Props) {
+    const ask = useAsk();
     const { t } = useTrans();
 
     return (
@@ -151,7 +153,7 @@ export default function AdminSystem({ horizon, queues, failedJobs, failedList, e
                                 <Button size="sm" variant="outline" onClick={() => router.post('/admin/system/failed-jobs/retry-all', {}, { preserveScroll: true })}>
                                     {t('Retry all')}
                                 </Button>
-                                <Button size="sm" variant="ghost" onClick={() => confirm(t('Remove all failed jobs?')) && router.delete('/admin/system/failed-jobs', { preserveScroll: true })}>
+                                <Button size="sm" variant="ghost" onClick={() => ask(t('Remove all failed jobs?'), () => router.delete('/admin/system/failed-jobs', { preserveScroll: true }))}>
                                     {t('Clear all')}
                                 </Button>
                             </>

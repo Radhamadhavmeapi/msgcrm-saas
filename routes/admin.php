@@ -22,6 +22,7 @@ use Illuminate\Support\Facades\Route;
 // Admin panel: super admins, and sub-admins per module (EnsureSuperAdmin). AdminSecurity applies the IP allowlist and "force 2FA for admins".
 Route::middleware(['auth', 'verified', 'super-admin', 'not-impersonating', 'admin-security'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/', OverviewController::class)->name('overview');
+    Route::get('search', \App\Http\Controllers\Admin\SearchController::class)->middleware('throttle:120,1')->name('search');
 
     Route::get('users', [UserController::class, 'index'])->name('users.index');
     Route::post('users', [UserController::class, 'store'])->name('users.store');
@@ -35,6 +36,11 @@ Route::middleware(['auth', 'verified', 'super-admin', 'not-impersonating', 'admi
     Route::post('users/{user}/suspend', [UserController::class, 'suspend'])->name('users.suspend');
     Route::post('users/{user}/unsuspend', [UserController::class, 'unsuspend'])->name('users.unsuspend');
     Route::post('users/{user}/impersonate', [ImpersonationController::class, 'start'])->name('users.impersonate');
+    Route::post('users/{user}/sessions/{session}/revoke', [UserController::class, 'revokeSession'])->whereNumber(['user', 'session'])->name('users.sessions.revoke');
+    Route::post('users/{user}/sessions/revoke-all', [UserController::class, 'revokeAllSessions'])->whereNumber('user')->name('users.sessions.revoke-all');
+    Route::post('users/{user}/notes', [UserController::class, 'storeNote'])->whereNumber('user')->name('users.notes.store');
+    Route::delete('users/{user}/notes/{note}', [UserController::class, 'destroyNote'])->whereNumber(['user', 'note'])->name('users.notes.destroy');
+    Route::put('users/{user}/tags', [UserController::class, 'tags'])->whereNumber('user')->name('users.tags');
     // Super admin only (see AdminPermissions::SUPER_ONLY / ROUTES).
     Route::post('users/{user}/platform-role', [RoleController::class, 'platformRole'])->whereNumber('user')->name('users.platform-role');
     Route::post('users/{user}/reseller', [RoleController::class, 'makeReseller'])->whereNumber('user')->name('users.reseller');
@@ -46,6 +52,13 @@ Route::middleware(['auth', 'verified', 'super-admin', 'not-impersonating', 'admi
 
     Route::get('workspaces', [WorkspaceController::class, 'index'])->name('workspaces.index');
     Route::post('workspaces/bulk', [WorkspaceController::class, 'bulk'])->name('workspaces.bulk');
+    Route::get('workspaces/{workspace}', [WorkspaceController::class, 'show'])->whereNumber('workspace')->name('workspaces.show');
+    Route::put('workspaces/{workspace}/overrides', [WorkspaceController::class, 'overrides'])->whereNumber('workspace')->name('workspaces.overrides');
+    Route::post('workspaces/{workspace}/sending', [WorkspaceController::class, 'sending'])->whereNumber('workspace')->name('workspaces.sending');
+    Route::post('workspaces/{workspace}/throttle', [WorkspaceController::class, 'throttle'])->whereNumber('workspace')->name('workspaces.throttle');
+    Route::post('workspaces/{workspace}/wallet', [WorkspaceController::class, 'wallet'])->whereNumber('workspace')->name('workspaces.wallet');
+    Route::post('workspaces/{workspace}/notes', [WorkspaceController::class, 'storeNote'])->whereNumber('workspace')->name('workspaces.notes.store');
+    Route::delete('workspaces/{workspace}/notes/{note}', [WorkspaceController::class, 'destroyNote'])->whereNumber(['workspace', 'note'])->name('workspaces.notes.destroy');
     Route::patch('workspaces/{workspace}/plan', [WorkspaceController::class, 'updatePlan'])->name('workspaces.plan');
     Route::post('workspaces/{workspace}/suspend', [WorkspaceController::class, 'suspend'])->name('workspaces.suspend');
     Route::post('workspaces/{workspace}/activate', [WorkspaceController::class, 'activate'])->name('workspaces.activate');

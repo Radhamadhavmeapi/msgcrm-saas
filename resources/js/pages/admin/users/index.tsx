@@ -2,6 +2,7 @@ import { Head, Link, router, useForm } from '@inertiajs/react';
 import { BadgeCheck, Ban, MoreHorizontal, ShieldCheck, UserCheck, UserPlus, Users } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { useState } from 'react';
+import { useConfirm } from '@/components/admin/confirm-dialog';
 import { EmptyState } from '@/components/empty-state';
 import InputError from '@/components/input-error';
 import { ListToolbar } from '@/components/list-toolbar';
@@ -21,6 +22,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Spinner } from '@/components/ui/spinner';
 import { useTableLabels } from '@/hooks/use-table-labels';
 import { useTrans } from '@/hooks/use-trans';
+import { useAsk } from '@/components/admin/confirm-dialog';
 import type { Paginated } from '@/types';
 
 type Row = {
@@ -140,6 +142,8 @@ function CreateUserDialog({ open, onOpenChange, plans }: { open: boolean; onOpen
 }
 
 export default function AdminUsers({ users, filters, counts, resellers, plans }: Props) {
+    const ask = useAsk();
+    const askConfirm = useConfirm();
     const tableLabels = useTableLabels();
     const { t, locale } = useTrans();
     const [creating, setCreating] = useState(false);
@@ -242,7 +246,7 @@ export default function AdminUsers({ users, filters, counts, resellers, plans }:
                                 <UserCheck className="size-3.5" />
                                 {t('Unsuspend')}
                             </Button>
-                            <Button size="sm" variant="destructive" onClick={() => confirm(t('Suspend :count users? They will be signed out.', { count: ids.length })) && bulk(ids, 'suspend', clear)}>
+                            <Button size="sm" variant="destructive" onClick={() => ask(t('Suspend :count users? They will be signed out.', { count: ids.length }), () => bulk(ids, 'suspend', clear))}>
                                 <Ban className="size-3.5" />
                                 {t('Suspend')}
                             </Button>
@@ -294,7 +298,12 @@ export default function AdminUsers({ users, filters, counts, resellers, plans }:
                                             <Link href={`/admin/users/${u.id}`}>{t('Open')}</Link>
                                         </DropdownMenuItem>
                                         {!u.verified && <DropdownMenuItem onSelect={() => router.post(`/admin/users/${u.id}/verify-email`, {}, { preserveScroll: true })}>{t('Mark email verified')}</DropdownMenuItem>}
-                                        {u.can_act && !u.suspended && <DropdownMenuItem onSelect={() => router.post(`/admin/users/${u.id}/impersonate`)}>{t('Impersonate')}</DropdownMenuItem>}
+                                        {u.can_act && !u.suspended && (
+                                            <DropdownMenuItem onSelect={async () => {
+                                                const r = await askConfirm({ title: t('Sign in as :name?', { name: u.name }), description: t('You will see the app exactly as they do. Everything you do is logged with your name. A banner lets you stop at any time.'), confirmLabel: t('Impersonate'), reason: { label: t('Reason (required, saved in the audit log)'), required: true } });
+                                                if (r.ok) router.post(`/admin/users/${u.id}/impersonate`, { reason: r.reason });
+                                            }}>{t('Impersonate')}</DropdownMenuItem>
+                                        )}
                                         {u.can_act && (
                                             <>
                                                 <DropdownMenuSeparator />
@@ -303,7 +312,7 @@ export default function AdminUsers({ users, filters, counts, resellers, plans }:
                                                 ) : (
                                                     <DropdownMenuItem
                                                         className="text-destructive-foreground"
-                                                        onSelect={() => confirm(t('Suspend :name? They will be signed out.', { name: u.name })) && router.post(`/admin/users/${u.id}/suspend`, {}, { preserveScroll: true })}
+                                                        onSelect={() => ask(t('Suspend :name? They will be signed out.', { name: u.name }), () => router.post(`/admin/users/${u.id}/suspend`, {}, { preserveScroll: true }))}
                                                     >
                                                         {t('Suspend')}
                                                     </DropdownMenuItem>

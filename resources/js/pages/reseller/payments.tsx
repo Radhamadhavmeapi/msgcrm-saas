@@ -17,6 +17,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useClipboard } from '@/hooks/use-clipboard';
 import { useTrans } from '@/hooks/use-trans';
 import { cn } from '@/lib/utils';
+import { useAsk } from '@/components/admin/confirm-dialog';
 import type { Paginated } from '@/types';
 
 type Row = { id: number; workspace: string; label: string; total: string; method: string; status: string; reference: string | null; notes: string | null; reject_reason: string | null; created_at: string; has_proof: boolean; invoice: { id: number; number: string } | null };
@@ -201,6 +202,7 @@ function ManualDialog({ p, onClose }: { p: Props; onClose: () => void }) {
 }
 
 export default function ResellerPayments(p: Props) {
+    const ask = useAsk();
     const { t } = useTrans();
     const [settings, setSettings] = useState(false);
     const [manual, setManual] = useState(false);
@@ -278,7 +280,7 @@ export default function ResellerPayments(p: Props) {
                                 )}
                                 {(x.status === 'review' || x.status === 'pending') && (
                                     <>
-                                        <Button size="sm" variant="gradient" onClick={() => confirm(t('Approve :amount from :ws? The purchase is applied right away.', { amount: inr(x.total), ws: x.workspace })) && router.post(`/reseller/payments/${x.id}/approve`, {}, { preserveScroll: true })}>
+                                        <Button size="sm" variant="gradient" onClick={() => ask(t('Approve :amount from :ws? The purchase is applied right away.', { amount: inr(x.total), ws: x.workspace }), () => router.post(`/reseller/payments/${x.id}/approve`, {}, { preserveScroll: true }))}>
                                             <Check className="size-3.5" />
                                             {t('Approve')}
                                         </Button>

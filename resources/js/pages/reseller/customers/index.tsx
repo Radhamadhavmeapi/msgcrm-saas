@@ -16,6 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { DataTable } from '@/components/ui/data-table';
 import { useTableLabels } from '@/hooks/use-table-labels';
 import { useTrans } from '@/hooks/use-trans';
+import { useAsk } from '@/components/admin/confirm-dialog';
 import type { Paginated } from '@/types';
 
 type Customer = {
@@ -83,6 +84,7 @@ type Props = {
 };
 
 export default function Customers({ customers, filters, counts, canAdd, limit, plans }: Props) {
+    const ask = useAsk();
     const [planFor, setPlanFor] = useState<Customer | null>(null);
     const tableLabels = useTableLabels();
     const { t, locale } = useTrans();
@@ -143,7 +145,7 @@ export default function Customers({ customers, filters, counts, canAdd, limit, p
                                 <Play className="size-3.5" />
                                 {t('Reactivate')}
                             </Button>
-                            <Button size="sm" variant="destructive" onClick={() => confirm(t('Suspend :count customers?', { count: ids.length })) && bulk(ids, 'suspend', clear)}>
+                            <Button size="sm" variant="destructive" onClick={() => ask(t('Suspend :count customers?', { count: ids.length }), () => bulk(ids, 'suspend', clear))}>
                                 <Ban className="size-3.5" />
                                 {t('Suspend')}
                             </Button>

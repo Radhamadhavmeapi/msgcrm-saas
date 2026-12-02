@@ -12,6 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
+import { useAsk } from '@/components/admin/confirm-dialog';
 import { useTrans } from '@/hooks/use-trans';
 
 type Plan = { id: number; name: string; price: string; price_yearly: string | null; max_numbers: number | null; max_messages_month: number | null; max_contacts: number | null; max_storage_mb: number | null; max_agents: number | null; max_flows: number | null; max_campaigns_month: number | null; max_api_calls_month: number | null; max_ai_tokens_month: number | null; features: string[] | null; is_public: boolean; is_active: boolean; sort: number; customers: number };
@@ -109,6 +110,7 @@ function PlanDialog({ plan, p, onClose }: { plan: Plan | null; p: Props; onClose
 }
 
 export default function ResellerPlans(p: Props) {
+    const ask = useAsk();
     const { t } = useTrans();
     const [open, setOpen] = useState<Plan | null | false>(false);
     const lim = (n: number | null) => (n === null ? t('Unlimited') : n.toLocaleString());
@@ -151,7 +153,7 @@ export default function ResellerPlans(p: Props) {
                                     <Button size="sm" variant="outline" onClick={() => setOpen(pl)}>
                                         {t('Edit')}
                                     </Button>
-                                    <Button size="icon" variant="ghost" className="size-8" disabled={pl.customers > 0} onClick={() => confirm(t('Delete plan :name?', { name: pl.name })) && router.delete(`/reseller/plans/${pl.id}`, { preserveScroll: true })} aria-label={t('Delete')}>
+                                    <Button size="icon" variant="ghost" className="size-8" disabled={pl.customers > 0} onClick={() => ask(t('Delete plan :name?', { name: pl.name }), () => router.delete(`/reseller/plans/${pl.id}`, { preserveScroll: true }))} aria-label={t('Delete')}>
                                         <Trash2 className="size-4" />
                                     </Button>
                                 </div>

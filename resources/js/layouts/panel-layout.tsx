@@ -23,7 +23,7 @@ import {
 } from '@/components/ui/sidebar';
 import { useTrans } from '@/hooks/use-trans';
 import type { BreadcrumbItem, NavItem } from '@/types';
-import type { Crumbs } from '@/types/navigation';
+import type { Crumbs, NavGroup } from '@/types/navigation';
 
 /**
  * Shell for the reseller and super-admin panels: own sidebar, same top bar as the app.
@@ -34,9 +34,11 @@ export function PanelLayout({
     breadcrumbs = [],
     badge,
     children,
+    groups,
 }: {
     title: string;
     items: NavItem[];
+    groups?: NavGroup[];
     breadcrumbs?: Crumbs;
     badge: PanelBadge;
     children: ReactNode;
@@ -80,7 +82,7 @@ export function PanelLayout({
                         </SidebarMenu>
                     </SidebarHeader>
                     <SidebarContent className="pt-2">
-                        <NavMain items={items} />
+                        {groups ? groups.map((g) => <NavMain key={g.label} items={g.items} label={g.label} />) : <NavMain items={items} />}
                     </SidebarContent>
                 </Sidebar>
                 <AppContent variant="sidebar" className="min-w-0 overflow-x-clip" id="main" tabIndex={-1}>

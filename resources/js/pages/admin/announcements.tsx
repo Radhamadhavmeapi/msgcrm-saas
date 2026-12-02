@@ -14,6 +14,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
+import { useAsk } from '@/components/admin/confirm-dialog';
 import { useTrans } from '@/hooks/use-trans';
 
 type Item = { id: number; title: string; body: string | null; level: 'info' | 'success' | 'warning'; plan_ids: number[] | null; show_banner: boolean; is_active: boolean; starts_at: string | null; ends_at: string | null; notified_at: string | null; live: boolean };
@@ -125,6 +126,7 @@ function Editor({ item, plans, onClose }: { item: Item | null; plans: Plan[]; on
 }
 
 export default function Announcements({ announcements, plans }: { announcements: Item[]; plans: Plan[] }) {
+    const ask = useAsk();
     const { t } = useTrans();
     const [editing, setEditing] = useState<Item | 'new' | null>(null);
     const planName = (ids: number[] | null) => (ids?.length ? ids.map((id) => plans.find((p) => p.id === id)?.name ?? `#${id}`).join(', ') : t('Everyone'));
@@ -170,7 +172,7 @@ export default function Announcements({ announcements, plans }: { announcements:
                                     <Button size="icon" variant="ghost" className="size-8" aria-label={t('Edit')} onClick={() => setEditing(a)}>
                                         <Pencil className="size-4" />
                                     </Button>
-                                    <Button size="icon" variant="ghost" className="size-8 text-destructive-foreground" aria-label={t('Delete')} onClick={() => confirm(t('Delete :name?', { name: a.title })) && router.delete(`/admin/announcements/${a.id}`, { preserveScroll: true })}>
+                                    <Button size="icon" variant="ghost" className="size-8 text-destructive-foreground" aria-label={t('Delete')} onClick={() => ask(t('Delete :name?', { name: a.title }), () => router.delete(`/admin/announcements/${a.id}`, { preserveScroll: true }))}>
                                         <Trash2 className="size-4" />
                                     </Button>
                                 </div>

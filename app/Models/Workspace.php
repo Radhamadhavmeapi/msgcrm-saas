@@ -45,6 +45,11 @@ class Workspace extends Model
         ];
     }
 
+    public function numbers(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(WaNumber::class);
+    }
+
     public function reseller(): BelongsTo
     {
         return $this->belongsTo(Reseller::class);

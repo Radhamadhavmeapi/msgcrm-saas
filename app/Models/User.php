@@ -59,6 +59,8 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             'is_super_admin' => 'boolean',
             'suspended_at' => 'datetime',
             'notification_prefs' => 'array',
+            'admin_tags' => 'array',
+            'changelog_seen_at' => 'datetime',
             'onboarding' => 'array',
             'chat_alerts' => 'array',
         ];

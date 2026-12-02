@@ -45,7 +45,7 @@ test('sub-admin manage permission allows changes, never on admins, never super-o
     expect($customer->fresh()->suspended_at)->not->toBeNull();
     $this->actingAs($ops)->post("/admin/users/{$otherAdmin->id}/suspend")->assertForbidden();
     $this->actingAs($ops)->post("/admin/users/{$this->super->id}/suspend")->assertForbidden();
-    $this->actingAs($ops)->post("/admin/users/{$customer->id}/impersonate")->assertForbidden();
+    $this->actingAs($ops)->post("/admin/users/{$customer->id}/impersonate", ["reason" => "Support request"])->assertForbidden();
     $this->actingAs($ops)->post("/admin/users/{$customer->id}/platform-role", ['role' => 'super_admin'])->assertForbidden();
     $this->actingAs($ops)->post("/admin/users/{$customer->id}/reseller", ['name' => 'X'])->assertForbidden();
     $this->actingAs($ops)->get('/admin')->assertForbidden(); // overview not granted

@@ -1,5 +1,6 @@
-import { Head, router } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import { Ban, Building2, Play } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
 import { EmptyState } from '@/components/empty-state';
 import { ListToolbar } from '@/components/list-toolbar';
 import { PageBody, PageHeader } from '@/components/page-header';
@@ -10,9 +11,15 @@ import { Button } from '@/components/ui/button';
 import { DataTable } from '@/components/ui/data-table';
 import { useTableLabels } from '@/hooks/use-table-labels';
 import { useTrans } from '@/hooks/use-trans';
+import { useAsk } from '@/components/admin/confirm-dialog';
 import type { Paginated } from '@/types';
 
 type Row = {
+    plan: string | null;
+    plan_expires_at: string | null;
+    numbers: number;
+    billing: string;
+    sending: string | null;
     id: number;
     name: string;
     owner: { id: number; name: string; email: string } | null;
@@ -25,6 +32,7 @@ type Row = {
 type Props = { workspaces: Paginated<Row>; filters: { search: string; status: string | null }; counts: Record<string, number> };
 
 export default function AdminWorkspaces({ workspaces, filters, counts }: Props) {
+    const ask = useAsk();
     const tableLabels = useTableLabels();
     const { t, locale } = useTrans();
     const date = (iso: string) => new Intl.DateTimeFormat(locale === 'hi' ? 'hi-IN' : 'en-IN', { dateStyle: 'medium' }).format(new Date(iso));
@@ -63,7 +71,7 @@ export default function AdminWorkspaces({ workspaces, filters, counts }: Props) 
                                 <Play className="size-3.5" />
                                 {t('Reactivate')}
                             </Button>
-                            <Button size="sm" variant="destructive" onClick={() => confirm(t('Suspend :count workspaces?', { count: ids.length })) && bulk(ids, 'suspend', clear)}>
+                            <Button size="sm" variant="destructive" onClick={() => ask(t('Suspend :count workspaces?', { count: ids.length }), () => bulk(ids, 'suspend', clear))}>
                                 <Ban className="size-3.5" />
                                 {t('Suspend')}
                             </Button>
@@ -74,13 +82,18 @@ export default function AdminWorkspaces({ workspaces, filters, counts }: Props) 
                             key: 'name', value: (w) => w.name, label: t('Workspace'), sortable: true,
                             header: t('Workspace'),
                             cell: (w) => (
-                                <span className="font-medium">
+                                <Link href={`/admin/workspaces/${w.id}`} className="font-medium hover:underline">
                                     {w.name} <span className="text-xs text-muted-foreground tabular">#{w.id}</span>
-                                </span>
+                                </Link>
                             ),
                         },
                         { key: 'owner', value: (w) => w.owner?.email ?? '', label: t('Owner'), header: t('Owner'), cell: (w) => <UserCell name={w.owner?.name} email={w.owner?.email} /> },
                         { key: 'reseller', value: (w) => w.reseller ?? '', label: t('Reseller'), header: t('Reseller'), className: 'hidden md:table-cell', cell: (w) => w.reseller ?? <span className="text-muted-foreground">{t('Direct')}</span> },
+                        { key: 'plan', value: (w) => w.plan ?? '', label: t('Plan'), sortable: true, header: t('Plan'), className: 'hidden md:table-cell', cell: (w) => (
+                            <span className="grid"><span>{w.plan ?? '—'}</span>{w.plan_expires_at && <span className="text-xs text-muted-foreground">{date(w.plan_expires_at)}</span>}</span>
+                        ) },
+                        { key: 'numbers', value: (w) => w.numbers, label: t('Numbers'), sortable: true, header: t('Numbers'), className: 'hidden lg:table-cell tabular', cell: (w) => w.numbers },
+                        { key: 'sending', value: (w) => w.sending ?? w.billing, label: t('Sending'), header: t('Sending'), className: 'hidden lg:table-cell', cell: (w) => (w.sending === 'admin' ? <Badge variant="danger">{t('suspended')}</Badge> : w.billing !== 'active' ? <Badge variant="warning">{t(w.billing)}</Badge> : <span className="text-xs text-muted-foreground">{t('OK')}</span>) },
                         { key: 'members', value: (w) => w.members, label: t('Members'), sortable: true, header: t('Members'), className: 'hidden md:table-cell tabular', cell: (w) => w.members },
                         { key: 'status', value: (w) => w.status, label: t('Status'), sortable: true, header: t('Status'), cell: (w) => <StatusBadge status={w.status} /> },
                         { key: 'created', value: (w) => w.created_at, label: t('Created'), sortable: true, header: t('Created'), className: 'hidden lg:table-cell text-muted-foreground', cell: (w) => date(w.created_at) },

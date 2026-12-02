@@ -48,3 +48,11 @@ function something()
 {
     // ..
 }
+
+/** A sub-admin with the given admin permissions (e.g. ['users.view', 'payments.manage']). */
+function adminWith(array $permissions): \App\Models\User
+{
+    $role = \App\Models\AdminRole::create(['name' => 'Role '.uniqid(), 'permissions' => $permissions]);
+
+    return \App\Models\User::factory()->create(['admin_role_id' => $role->id]);
+}

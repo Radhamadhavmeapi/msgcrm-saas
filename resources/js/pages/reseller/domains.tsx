@@ -10,6 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { useClipboard } from '@/hooks/use-clipboard';
+import { useAsk } from '@/components/admin/confirm-dialog';
 import { useTrans } from '@/hooks/use-trans';
 
 type Domain = {
@@ -38,6 +39,7 @@ function CopyValue({ value }: { value: string }) {
 }
 
 export default function Domains({ domains, cnameTarget, fallbackHost }: { domains: Domain[]; cnameTarget: string; fallbackHost: string | null }) {
+    const ask = useAsk();
     const { t } = useTrans();
 
     return (
@@ -99,7 +101,7 @@ export default function Domains({ domains, cnameTarget, fallbackHost }: { domain
                                     size="icon"
                                     aria-label={t('Remove')}
                                     className="text-muted-foreground hover:text-destructive"
-                                    onClick={() => confirm(t('Remove :domain?', { domain: d.domain })) && router.delete(`/reseller/domains/${d.id}`, { preserveScroll: true })}
+                                    onClick={() => ask(t('Remove :domain?', { domain: d.domain }), () => router.delete(`/reseller/domains/${d.id}`, { preserveScroll: true }))}
                                 >
                                     <Trash2 className="size-4" />
                                 </Button>

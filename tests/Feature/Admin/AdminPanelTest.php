@@ -92,12 +92,12 @@ test('super admins cannot be suspended or impersonated, nor can you act on yours
 
     $this->actingAs($this->admin)->post("/admin/users/{$otherAdmin->id}/suspend")->assertForbidden();
     $this->actingAs($this->admin)->post("/admin/users/{$this->admin->id}/suspend")->assertForbidden();
-    $this->actingAs($this->admin)->post("/admin/users/{$otherAdmin->id}/impersonate")->assertForbidden();
+    $this->actingAs($this->admin)->post("/admin/users/{$otherAdmin->id}/impersonate", ["reason" => "x test"])->assertForbidden();
 });
 
 test('impersonation switches the user, is audited both ways, and restores the admin', function () {
     $this->actingAs($this->admin)
-        ->post("/admin/users/{$this->customer->id}/impersonate")
+        ->post("/admin/users/{$this->customer->id}/impersonate", ["reason" => "Support request"])
         ->assertRedirect('/dashboard');
 
     $this->assertAuthenticatedAs($this->customer);
@@ -110,7 +110,7 @@ test('impersonation switches the user, is audited both ways, and restores the ad
     $this->get('/settings/security')->assertForbidden();
     $this->delete('/settings/profile', ['password' => 'password'])->assertForbidden();
 
-    $this->post('/impersonation/stop')->assertRedirect('/admin/users');
+    $this->post('/impersonation/stop')->assertRedirect("/admin/users/{$this->customer->id}");
     $this->assertAuthenticatedAs($this->admin);
 
     $started = AuditLog::where('action', 'impersonation.started')->first();

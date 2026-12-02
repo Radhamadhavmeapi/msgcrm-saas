@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
+import { useAsk } from '@/components/admin/confirm-dialog';
 import { useTrans } from '@/hooks/use-trans';
 
 type Coupon = { id: number; code: string; type: 'percent' | 'fixed'; value: string; plan_ids: number[] | null; max_uses: number | null; used: number; valid_until: string | null; is_active: boolean };
@@ -89,6 +90,7 @@ function CouponDialog({ row, plans, onClose }: { row: Coupon | null; plans: { id
 }
 
 export default function Coupons({ coupons, plans }: { coupons: Coupon[]; plans: { id: number; name: string }[] }) {
+    const ask = useAsk();
     const { t } = useTrans();
     const [open, setOpen] = useState<Coupon | null | false>(false);
 
@@ -125,7 +127,7 @@ export default function Coupons({ coupons, plans }: { coupons: Coupon[]; plans: 
                                 <Button size="sm" variant="outline" onClick={() => setOpen(c)}>
                                     {t('Edit')}
                                 </Button>
-                                <Button size="icon" variant="ghost" className="size-8" onClick={() => confirm(t('Delete coupon :code?', { code: c.code })) && router.delete(`/admin/coupons/${c.id}`, { preserveScroll: true })} aria-label={t('Delete')}>
+                                <Button size="icon" variant="ghost" className="size-8" onClick={() => ask(t('Delete coupon :code?', { code: c.code }), () => router.delete(`/admin/coupons/${c.id}`, { preserveScroll: true }))} aria-label={t('Delete')}>
                                     <Trash2 className="size-4" />
                                 </Button>
                             </div>

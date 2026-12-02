@@ -14,6 +14,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useTrans } from '@/hooks/use-trans';
 import { cn } from '@/lib/utils';
+import { useAsk } from '@/components/admin/confirm-dialog';
 import type { Paginated } from '@/types';
 
 const meta = {
@@ -122,6 +123,7 @@ function Manual({ p, onClose }: { p: Props; onClose: () => void }) {
 }
 
 export default function AdminPayments(p: Props) {
+    const ask = useAsk();
     const { t } = useTrans();
     const [manual, setManual] = useState(false);
     const [rejecting, setRejecting] = useState<Row | null>(null);
@@ -222,7 +224,7 @@ export default function AdminPayments(p: Props) {
                                 )}
                                 {(x.status === 'review' || x.status === 'pending') && (
                                     <>
-                                        <Button size="sm" variant="gradient" onClick={() => confirm(t('Approve :amount from :ws? The purchase is applied right away.', { amount: inr(x.total), ws: x.workspace })) && router.post(`/admin/payments/${x.id}/approve`, {}, { preserveScroll: true })}>
+                                        <Button size="sm" variant="gradient" onClick={() => ask(t('Approve :amount from :ws? The purchase is applied right away.', { amount: inr(x.total), ws: x.workspace }), () => router.post(`/admin/payments/${x.id}/approve`, {}, { preserveScroll: true }))}>
                                             <Check className="size-3.5" />
                                             {t('Approve')}
                                         </Button>

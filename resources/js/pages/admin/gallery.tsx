@@ -14,6 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
 import { useTrans } from '@/hooks/use-trans';
+import { useAsk } from '@/components/admin/confirm-dialog';
 import { cn } from '@/lib/utils';
 
 type Lang = 'en' | 'hi' | 'hinglish';
@@ -149,6 +150,7 @@ function Editor({ item, kind, industries, categories, languages, onClose }: { it
 }
 
 export default function AdminGallery({ kind, items, counts, industries, categories, languages }: Props) {
+    const ask = useAsk();
     const { t } = useTrans();
     const [editing, setEditing] = useState<Item | null | 'new'>(null);
     const [q, setQ] = useState('');
@@ -234,7 +236,7 @@ export default function AdminGallery({ kind, items, counts, industries, categori
                                             <Pencil />
                                         </Button>
                                         {!i.is_builtin && (
-                                            <Button size="icon" variant="ghost" aria-label={t('Delete')} onClick={() => confirm(t('Delete this gallery template?')) && router.delete(`/admin/gallery/${i.id}`, opts)}>
+                                            <Button size="icon" variant="ghost" aria-label={t('Delete')} onClick={() => ask(t('Delete this gallery template?'), () => router.delete(`/admin/gallery/${i.id}`, opts))}>
                                                 <Trash2 />
                                             </Button>
                                         )}

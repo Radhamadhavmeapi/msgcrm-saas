@@ -84,3 +84,18 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
 export function useConfirm() {
     return useContext(Ctx);
 }
+
+/**
+ * Shorthand for destructive one-liners: `ask(t('Delete X?'), () => router.delete(...))`. The
+ * dialog says the action is audit-logged; pass `description` to explain consequences.
+ */
+export function useAsk() {
+    const confirm = useContext(Ctx);
+    const { t } = useTrans();
+
+    return (title: string, run: () => void, opts: Partial<ConfirmOptions> = {}) => {
+        void confirm({ title, description: t('This is recorded in the audit log.'), destructive: true, confirmLabel: t('Yes, continue'), ...opts }).then((r) => {
+            if (r.ok) run();
+        });
+    };
+}

@@ -4,7 +4,11 @@ namespace App\Http\Controllers\Admin;
 
 use App\Concerns\PasswordValidationRules;
 use App\Http\Controllers\Controller;
+use App\Models\AdminNote;
 use App\Models\AdminRole;
+use App\Models\LoginEvent;
+use App\Models\UserSession;
+use App\Support\Admin\Admin360;
 use App\Models\AuditLog;
 use App\Models\Plan;
 use App\Models\Reseller;
@@ -109,6 +113,7 @@ class UserController extends Controller
             'suspended' => $u->isSuspended(),
             'created_at' => $u->created_at->toIso8601String(),
             'can_act' => $this->canAct($u, $me),
+            'tags' => $u->admin_tags ?? [],
         ];
     }
 
@@ -144,6 +149,21 @@ class UserController extends Controller
                 ->latest('id')->limit(20)->get()->map(fn (AuditLog $l) => AuditLogController::present($l)),
             'plans' => Plan::whereNull('reseller_id')->orderBy('sort')->get(['id', 'name']),
             'adminRoles' => $request->user()->is_super_admin ? AdminRole::orderBy('name')->get(['id', 'name']) : [],
+            // 360°: billing, numbers, usage, security, notes, tags.
+            'payments' => Admin360::payments($user->workspaces->pluck('id')),
+            'invoices' => Admin360::invoices($user->workspaces->pluck('id')),
+            'numbers' => Admin360::numbers($user->workspaces->pluck('id')),
+            'usage' => $user->workspaces->mapWithKeys(fn (Workspace $w) => [$w->id => Admin360::usage($w)]),
+            'logins' => LoginEvent::where('user_id', $user->id)->latest('id')->limit(30)->get()->map(fn (LoginEvent $l) => [
+                ...$l->only(['id', 'ip', 'device', 'location', 'success']), 'impersonated' => $l->impersonated_by !== null, 'created_at' => $l->created_at?->toIso8601String(),
+            ]),
+            'sessions' => UserSession::where('user_id', $user->id)->whereNull('revoked_at')->latest('last_activity')->limit(20)->get()->map(fn (UserSession $s) => [
+                ...$s->only(['id', 'ip', 'device', 'location']), 'last_activity' => $s->last_activity?->toIso8601String(), 'created_at' => $s->created_at?->toIso8601String(),
+                'current' => $request->hasSession() && $s->session_id === $request->session()->getId(),
+            ]),
+            'notes' => Admin360::notes($user),
+            'tags' => $user->admin_tags ?? [],
+            'tagOptions' => Admin360::USER_TAGS,
             'isLastSuperAdmin' => $user->is_super_admin && User::where('is_super_admin', true)->whereNull('suspended_at')->count() <= 1,
         ]);
     }
@@ -277,6 +297,60 @@ class UserController extends Controller
     }
 
     /** Add wallet credit to one of the user's owned workspaces. */
+    /** Sign one browser out (and rotate remember-me so it cannot sign back in). */
+    public function revokeSession(Request $request, User $user, UserSession $session): RedirectResponse
+    {
+        abort_unless($session->user_id === $user->id, 404);
+        abort_if($user->is_super_admin && ! $request->user()->is_super_admin, 403);
+        Admin360::revokeSession($session);
+        Audit::log('admin.session_revoked', $user, ['device' => $session->device, 'ip' => $session->ip]);
+        $this->toast(__('Signed out of :device.', ['device' => $session->device]));
+
+        return back();
+    }
+
+    public function revokeAllSessions(Request $request, User $user): RedirectResponse
+    {
+        abort_if($user->is_super_admin && ! $request->user()->is_super_admin, 403);
+        $n = 0;
+        foreach (UserSession::where('user_id', $user->id)->whereNull('revoked_at')->get() as $s) {
+            Admin360::revokeSession($s);
+            $n++;
+        }
+        Audit::log('admin.sessions_revoked', $user, ['count' => $n]);
+        $this->toast(trans_choice('Signed out of :count device.|Signed out of :count devices.', $n, ['count' => $n]));
+
+        return back();
+    }
+
+    public function storeNote(Request $request, User $user): RedirectResponse
+    {
+        $data = $request->validate(['body' => ['required', 'string', 'max:5000'], 'pinned' => ['boolean']]);
+        Admin360::addNote($user, $request->user(), $data['body'], (bool) ($data['pinned'] ?? false));
+        Audit::log('admin.note_added', $user);
+
+        return back();
+    }
+
+    public function destroyNote(User $user, AdminNote $note): RedirectResponse
+    {
+        abort_unless($note->notable_type === $user->getMorphClass() && (int) $note->notable_id === $user->id, 404);
+        $note->delete();
+        Audit::log('admin.note_deleted', $user, ['excerpt' => Str::limit($note->body, 60)]);
+
+        return back();
+    }
+
+    public function tags(Request $request, User $user): RedirectResponse
+    {
+        $data = $request->validate(['tags' => ['array', 'max:12'], 'tags.*' => ['string', 'max:30']]);
+        $tags = collect($data['tags'] ?? [])->map(fn ($t) => trim($t))->filter()->unique()->values()->all();
+        $user->forceFill(['admin_tags' => $tags ?: null])->save();
+        Audit::log('admin.user_tagged', $user, ['tags' => $tags]);
+
+        return back();
+    }
+
     public function walletCredit(Request $request, User $user): RedirectResponse
     {
         $data = $request->validate([

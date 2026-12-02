@@ -65,7 +65,7 @@ class HandleInertiaRequests extends Middleware
                     ->map(fn ($w) => ['id' => $w->id, 'name' => $w->name, 'role' => $w->pivot->role])
                 : [],
             'impersonating' => fn () => $request->hasSession() && $request->session()->has(Audit::IMPERSONATOR_SESSION_KEY)
-                ? ['name' => User::find($request->session()->get(Audit::IMPERSONATOR_SESSION_KEY))?->name ?? '']
+                ? ['name' => User::find($request->session()->get(Audit::IMPERSONATOR_SESSION_KEY))?->name ?? '', 'since' => $request->session()->get('impersonation.since'), 'reason' => $request->session()->get('impersonation.reason')]
                 : null,
             // One-time values (never stored): generated passwords and test-email results.
             'once' => fn () => array_filter([

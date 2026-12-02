@@ -77,7 +77,7 @@ test('actions taken while impersonating record the impersonator', function () {
     $admin = User::factory()->superAdmin()->create();
     $customer = User::factory()->withWorkspace()->create();
 
-    $this->actingAs($admin)->post("/admin/users/{$customer->id}/impersonate");
+    $this->actingAs($admin)->post("/admin/users/{$customer->id}/impersonate", ["reason" => "Support request"]);
     $this->post('/settings/invitations', ['email' => 'new@example.com', 'role' => 'agent']);
 
     $invite = AuditLog::where('action', 'member.invited')->first();

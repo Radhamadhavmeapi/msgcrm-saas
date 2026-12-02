@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
+import { useAsk } from '@/components/admin/confirm-dialog';
 import { useTrans } from '@/hooks/use-trans';
 import { cn } from '@/lib/utils';
 
@@ -126,6 +127,7 @@ export default function AdminSettings(props: Props) {
 
 function SettingsForm({ tab, values, secretsSet, timezones, plans, locales, yourIp, mailUsesSettings }: Props) {
     const { t } = useTrans();
+    const ask = useAsk();
     const initial: Record<string, unknown> = Object.fromEntries(Object.entries(values).map(([k, v]) => [f(k), v ?? (typeof v === 'boolean' ? false : '')]));
     const form = useForm<Record<string, any>>(initial);
     const v = (key: string) => form.data[f(key)];
@@ -364,7 +366,7 @@ function SettingsForm({ tab, values, secretsSet, timezones, plans, locales, your
                 <Card title={t('Web Push (Live Chat notifications)')} description={t('VAPID keys let browsers and the installed app show new-message notifications even when the tab is closed.')} icon={BellRing} footer={save}>
                     <div className="flex flex-wrap items-center gap-3 rounded-xl bg-muted/60 px-4 py-3 text-sm">
                         <span className="flex-1">{v('push.vapid_public') ? t('Keys are set. Users can turn on push notifications.') : t('No keys yet: generate a pair to turn push notifications on.')}</span>
-                        <Button type="button" variant="outline" size="sm" onClick={() => (!v('push.vapid_public') || confirm(t('Generate new keys? Every browser must subscribe again.'))) && router.post('/admin/settings/push/generate', {}, { preserveScroll: true })}>
+                        <Button type="button" variant="outline" size="sm" onClick={() => (v('push.vapid_public') ? ask(t('Generate new keys? Every browser must subscribe again.'), () => router.post('/admin/settings/push/generate', {}, { preserveScroll: true })) : router.post('/admin/settings/push/generate', {}, { preserveScroll: true }))}>
                             {t('Generate keys')}
                         </Button>
                     </div>

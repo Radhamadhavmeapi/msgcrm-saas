@@ -11,11 +11,13 @@ import { DataTable } from '@/components/ui/data-table';
 import { useTableLabels } from '@/hooks/use-table-labels';
 import { useTrans } from '@/hooks/use-trans';
 import { formatPhone } from '@/lib/phone';
+import { useAsk } from '@/components/admin/confirm-dialog';
 import type { Paginated, WaNumberCard } from '@/types';
 
 type Row = WaNumberCard & { workspace: { id: number; name: string } | null };
 
 export default function AdminNumbers({ numbers, filters, counts }: { numbers: Paginated<Row>; filters: { search: string; status: string | null }; counts: Record<string, number> }) {
+    const ask = useAsk();
     const tableLabels = useTableLabels();
     const { t, locale } = useTrans();
 
@@ -70,7 +72,7 @@ export default function AdminNumbers({ numbers, filters, counts }: { numbers: Pa
                                         size="sm"
                                         variant="ghost"
                                         className="text-destructive-foreground"
-                                        onClick={() => confirm(t('Disconnect this number? The session is kept and the owner can reconnect.')) && router.post(`/admin/numbers/${n.id}/disconnect`, {}, { preserveScroll: true })}
+                                        onClick={() => ask(t('Disconnect this number? The session is kept and the owner can reconnect.'), () => router.post(`/admin/numbers/${n.id}/disconnect`, {}, { preserveScroll: true }))}
                                     >
                                         <PlugZap className="size-3.5" />
                                         {t('Force disconnect')}
