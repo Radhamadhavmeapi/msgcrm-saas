@@ -6,72 +6,145 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Message;
 use App\Models\Payment;
-use App\Models\Reseller;
+use App\Models\SupportTicket;
 use App\Models\User;
 use App\Models\WaNumber;
 use App\Models\Workspace;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
+use App\Services\WhatsAppEngine;
+use App\Support\Admin\AbuseSignals;
+use App\Support\Admin\DeployInfo;
+use App\Support\Admin\PlatformStats;
+use App\Support\Admin\ServerMetrics;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
+use Laravel\Horizon\Contracts\MasterSupervisorRepository;
 use Inertia\Inertia;
 use Inertia\Response;
 
-/** Platform KPIs, 14-day charts and alerts for super admins. */
+/**
+ * The admin command centre: KPIs with sparklines and change vs the previous period, revenue and
+ * growth charts, live platform health and the lists that need action. One date range for the page.
+ */
 class OverviewController extends Controller
 {
-    public function __invoke(Request $request): Response
+    public function __invoke(Request $request, WhatsAppEngine $engine): Response
     {
+        $r = PlatformStats::range($request->query('from'), $request->query('to'));
+        $p = $r->previous();
         $today = CarbonImmutable::today();
-        $from = $today->subDays(13);
-        $messages = Message::withoutGlobalScopes();
         $numbers = WaNumber::withoutGlobalScopes()->whereNull('deleted_at');
+        $messages = Message::withoutGlobalScopes()->where('direction', 'out');
+        $mrr = PlatformStats::mrrAt(now());
+        $mrrPrev = PlatformStats::mrrAt($p->to);
+        $trend = PlatformStats::mrrTrend();
+        $revenue = $r->revenue();
+        $revenuePrev = $p->revenue();
+        $paying = PlatformStats::payingQuery()->count();
+        $trials = PlatformStats::trialQuery()->count();
+        $churned = $r->churned();
+        $msgs = $r->messages();
+        $signups = $r->signups();
 
-        // MRR = active paid workspaces' plan price normalised to a month.
-        $mrr = (float) Workspace::query()
-            ->join('plans', 'plans.id', '=', 'workspaces.plan_id')
-            ->where('workspaces.status', Workspace::STATUS_ACTIVE)
-            ->where(fn ($q) => $q->whereNull('workspaces.plan_expires_at')->orWhere('workspaces.plan_expires_at', '>', now()))
-            ->selectRaw("sum(case plans.interval when 'year' then plans.price / 12 when 'month' then plans.price else 0 end) as mrr")
-            ->value('mrr');
+        $kpi = fn (string $key, float|int $value, float|int|null $before, array $spark = [], array $extra = []) => [
+            'key' => $key, 'value' => $value, 'change' => $before === null ? null : PlatformStats::change($value, $before), 'spark' => $spark, ...$extra,
+        ];
 
-        $daily = fn ($query, string $col = 'created_at') => collect(range(0, 13))->map(function ($i) use ($from, $query, $col) {
-            $d = $from->addDays($i);
+        return Inertia::render('admin/overview', [
+            'range' => ['from' => $r->from->toDateString(), 'to' => $r->to->toDateString(), 'days' => count($r->days())],
+            'kpis' => [
+                $kpi('mrr', $mrr, $mrrPrev, array_column($trend, 'mrr')),
+                $kpi('arr', round($mrr * 12, 2), round($mrrPrev * 12, 2), array_map(fn ($m) => $m['mrr'] * 12, $trend)),
+                $kpi('revenue', $revenue, $revenuePrev, $r->revenueSeries()),
+                $kpi('paying', $paying, null, [], ['hint' => Workspace::where('status', Workspace::STATUS_ACTIVE)->count()]),
+                $kpi('trials', $trials, null, [], ['hint' => PlatformStats::trialQuery()->where('plan_expires_at', '<=', now()->addDays(3))->count()]),
+                $kpi('churned', $churned, $p->churned()),
+                $kpi('numbers', (clone $numbers)->where('status', 'connected')->count(), null, [], ['hint' => (clone $numbers)->count()]),
+                $kpi('messages_today', (clone $messages)->where('created_at', '>=', $today)->count(), (clone $messages)->whereBetween('created_at', [$today->subDay(), $today->subSecond()])->count(), [], ['hint' => (clone $messages)->where('created_at', '>=', $today->startOfMonth())->count()]),
+                $kpi('messages', $msgs, $p->messages(), $r->messageSeries()),
+                $kpi('signups', $signups, $p->signups(), $r->signupSeries()),
+                $kpi('proofs', Payment::withoutGlobalScopes()->where('status', 'review')->count(), null),
+            ],
+            'charts' => [
+                'mrr' => $trend,
+                'revenueByMethod' => $r->revenueByMethod(),
+                'planMix' => PlatformStats::planMix(),
+                'messagesBySource' => $r->messagesBySource(),
+                'funnel' => $r->funnel(),
+                'trialConversion' => $r->trialConversion(),
+            ],
+            'live' => Inertia::defer(fn () => $this->live($engine), 'live'),
+            'lists' => Inertia::defer(fn () => $this->lists($r), 'lists'),
+            'alerts' => $this->alerts($request),
+        ]);
+    }
 
-            return ['date' => $d->toDateString(), 'value' => (clone $query)->whereBetween($col, [$d, $d->endOfDay()])->count()];
-        })->all();
+    /** Engine, numbers, queues, server, deploy. */
+    private function live(WhatsAppEngine $engine): array
+    {
+        $numbers = WaNumber::withoutGlobalScopes()->whereNull('deleted_at')->with('workspace:id,name')
+            ->orderByRaw("case status when 'disconnected' then 0 when 'connecting' then 1 when 'qr' then 1 when 'pairing' then 1 else 2 end")->orderByDesc('last_seen_at')->limit(12)
+            ->get(['id', 'workspace_id', 'name', 'phone', 'status', 'last_seen_at', 'last_error', 'health_score']);
+        $failed = rescue(fn () => DB::table('failed_jobs')->count(), null, false);
 
+        return [
+            'engine' => rescue(fn () => $engine->health(), null, false),
+            'numbers' => $numbers->map(fn (WaNumber $n) => [...$n->only(['id', 'name', 'phone', 'status', 'last_error', 'health_score']), 'last_seen_at' => $n->last_seen_at?->toIso8601String(), 'workspace' => $n->workspace?->only(['id', 'name'])]),
+            'numberCounts' => WaNumber::withoutGlobalScopes()->whereNull('deleted_at')->selectRaw('status, count(*) as c')->groupBy('status')->pluck('c', 'status'),
+            'queue' => ['size' => rescue(fn () => Queue::size('default'), null, false), 'failed' => $failed, 'horizon' => rescue(function () {
+                $masters = app(MasterSupervisorRepository::class)->all();
+
+                return $masters === [] ? 'inactive' : (collect($masters)->every(fn ($m) => $m->status === 'paused') ? 'paused' : 'running');
+            }, 'unknown', false)],
+            'server' => ServerMetrics::read(),
+            'disk' => self::disk(),
+            'deploy' => DeployInfo::read(),
+        ];
+    }
+
+    private function lists(PlatformStats $r): array
+    {
+        $byMessages = Message::withoutGlobalScopes()->where('direction', 'out')->whereBetween('created_at', [$r->from, $r->to])
+            ->selectRaw('workspace_id, count(*) as c')->groupBy('workspace_id')->orderByDesc('c')->limit(8)->pluck('c', 'workspace_id');
+        $byRevenue = Payment::withoutGlobalScopes()->where('status', 'approved')->where('method', '!=', 'wallet')->whereRaw(PlatformStats::paidAt().' between ? and ?', [$r->from, $r->to])
+            ->selectRaw('workspace_id, sum(total) as t')->groupBy('workspace_id')->orderByDesc('t')->limit(8)->pluck('t', 'workspace_id');
+        $names = Workspace::whereIn('id', $byMessages->keys()->merge($byRevenue->keys()))->pluck('name', 'id');
+
+        return [
+            'topMessages' => $byMessages->map(fn ($c, $id) => ['id' => $id, 'name' => $names[$id] ?? '#'.$id, 'value' => (int) $c])->values(),
+            'topRevenue' => $byRevenue->map(fn ($t, $id) => ['id' => $id, 'name' => $names[$id] ?? '#'.$id, 'value' => round((float) $t, 2)])->values(),
+            'expiringTrials' => PlatformStats::trialQuery()->where('plan_expires_at', '<=', now()->addDays(3))->with('owner:id,name,email', 'plan:id,name')->orderBy('plan_expires_at')->limit(10)->get()
+                ->map(fn (Workspace $w) => ['id' => $w->id, 'name' => $w->name, 'owner' => $w->owner?->email, 'plan' => $w->plan?->name, 'expires_at' => $w->plan_expires_at?->toIso8601String()]),
+            'toReview' => Payment::withoutGlobalScopes()->whereIn('status', ['review'])->with('workspace:id,name')->latest('id')->limit(8)->get()
+                ->map(fn (Payment $p) => ['id' => $p->id, 'workspace' => $p->workspace?->name, 'total' => (float) $p->total, 'method' => $p->method, 'created_at' => $p->created_at?->toIso8601String()]),
+            'signups' => User::latest('id')->limit(8)->get(['id', 'name', 'email', 'created_at', 'email_verified_at'])
+                ->map(fn (User $u) => [...$u->only(['id', 'name', 'email']), 'created_at' => $u->created_at?->toIso8601String(), 'verified' => $u->email_verified_at !== null]),
+            'recentAudit' => AuditLog::with(['actor:id,name,email', 'impersonator:id,name,email'])->latest('id')->limit(8)->get()->map(fn (AuditLog $l) => AuditLogController::present($l)),
+        ];
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function alerts(Request $request): array
+    {
         $disk = self::disk();
         $failed = rescue(fn () => DB::table('failed_jobs')->count(), 0, false);
         $lastFailed = $failed ? rescue(fn () => DB::table('failed_jobs')->latest('failed_at')->first(['payload', 'exception']), null, false) : null;
         $failedDetail = $lastFailed ? class_basename(json_decode($lastFailed->payload, true)['displayName'] ?? 'Job').': '.\Illuminate\Support\Str::limit(strtok((string) $lastFailed->exception, "\n"), 160) : null;
-        $disconnected = (clone $numbers)->where('status', 'disconnected')->count();
+        $disconnected = WaNumber::withoutGlobalScopes()->whereNull('deleted_at')->where('status', 'disconnected')->count();
+        $abuse = count(AbuseSignals::flagged());
+        $overdue = SupportTicket::query()->whereIn('status', ['open'])->whereNull('reseller_id')->where('sla_due_at', '<', now())->count();
+        $metrics = ServerMetrics::read()['latest'];
 
-        return Inertia::render('admin/overview', [
-            'kpis' => [
-                'mrr' => round($mrr, 2),
-                'active_workspaces' => Workspace::where('status', Workspace::STATUS_ACTIVE)->count(),
-                'connected_numbers' => (clone $numbers)->where('status', 'connected')->count(),
-                'numbers_total' => (clone $numbers)->count(),
-                'messages_today' => (clone $messages)->where('created_at', '>=', $today)->count(),
-                'messages_month' => (clone $messages)->where('created_at', '>=', $today->startOfMonth())->count(),
-                'signups_7d' => User::where('created_at', '>=', $today->subDays(6))->count(),
-                'users' => User::count(),
-                'resellers' => Reseller::count(),
-                'pending_payments' => Payment::withoutGlobalScopes()->where('status', 'review')->count(), // awaiting review (UPI/bank proofs)
-            ],
-            'charts' => [
-                'messages' => $daily(clone $messages),
-                'signups' => $daily(User::query()),
-            ],
-            'alerts' => array_values(array_filter([
-                $disconnected > 0 ? ['level' => 'warning', 'text' => trans_choice(':count number is disconnected.|:count numbers are disconnected.', $disconnected, ['count' => $disconnected]), 'href' => '/admin/numbers?status=disconnected'] : null,
-                $failed > 0 ? ['level' => 'danger', 'text' => trans_choice(':count queued job failed.|:count queued jobs failed.', $failed, ['count' => $failed]), 'detail' => $failedDetail, 'action' => __('Review and retry'), 'href' => '/admin/system#failed-jobs'] : null,
-                $disk && $disk['free'] / $disk['total'] < 0.1 ? ['level' => 'danger', 'text' => __('Low disk space: :gb GB free.', ['gb' => round($disk['free'] / 1024 ** 3, 1)]), 'href' => '/admin/system'] : null,
-                $request->user()->two_factor_confirmed_at === null ? ['level' => 'warning', 'text' => __('Your admin account has no two-factor authentication.'), 'action' => __('Enable 2FA'), 'href' => '/settings/security?setup=2fa#two-factor'] : null,
-            ])),
-            'recentAudit' => AuditLog::with(['actor:id,name,email', 'impersonator:id,name,email'])->latest('id')->limit(8)->get()
-                ->map(fn (AuditLog $l) => AuditLogController::present($l)),
-        ]);
+        return array_values(array_filter([
+            $disconnected > 0 ? ['level' => 'warning', 'text' => trans_choice(':count number is disconnected.|:count numbers are disconnected.', $disconnected, ['count' => $disconnected]), 'href' => '/admin/numbers?status=disconnected'] : null,
+            $failed > 0 ? ['level' => 'danger', 'text' => trans_choice(':count queued job failed.|:count queued jobs failed.', $failed, ['count' => $failed]), 'detail' => $failedDetail, 'action' => __('Review and retry'), 'href' => '/admin/system#failed-jobs'] : null,
+            $abuse > 0 ? ['level' => 'danger', 'text' => trans_choice(':count workspace shows abuse signals.|:count workspaces show abuse signals.', $abuse, ['count' => $abuse]), 'action' => __('Review'), 'href' => '/admin/abuse'] : null,
+            $overdue > 0 ? ['level' => 'warning', 'text' => trans_choice(':count support ticket is past its SLA.|:count support tickets are past their SLA.', $overdue, ['count' => $overdue]), 'href' => '/admin/tickets?view=overdue'] : null,
+            $disk && $disk['free'] / $disk['total'] < 0.1 ? ['level' => 'danger', 'text' => __('Low disk space: :gb GB free.', ['gb' => round($disk['free'] / 1024 ** 3, 1)]), 'href' => '/admin/system'] : null,
+            $metrics && ($metrics['mem_pct'] ?? 0) >= 90 ? ['level' => 'warning', 'text' => __('Memory use is high (:pct%).', ['pct' => $metrics['mem_pct']]), 'href' => '/admin/system'] : null,
+            $request->user()->two_factor_confirmed_at === null ? ['level' => 'warning', 'text' => __('Your admin account has no two-factor authentication.'), 'action' => __('Enable 2FA'), 'href' => '/settings/security?setup=2fa#two-factor'] : null,
+        ]));
     }
 
     /**

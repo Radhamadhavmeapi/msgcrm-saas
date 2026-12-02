@@ -62,10 +62,17 @@ class CampaignRunner
         }
 
         if ($c->workspace->sendingPaused()) {
-            $c->forceFill(['status' => 'paused', 'status_reason' => 'plan_expired', 'tick_token' => null])->save();
+            $c->forceFill(['status' => 'paused', 'status_reason' => $c->workspace->sendingBlock() === 'admin' ? 'sending_suspended' : 'plan_expired', 'tick_token' => null])->save();
             $this->broadcast($c, force: true);
 
             return null;
+        }
+
+        // Platform throttle (abuse protection): wait for the next hour instead of failing.
+        if ($c->workspace->throttled()) {
+            $this->reason($c, 'throttled');
+
+            return 300;
         }
 
         $limit = $c->workspace->planLimits()['max_messages_month'] ?? null;

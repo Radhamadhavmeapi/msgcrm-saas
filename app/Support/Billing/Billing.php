@@ -50,6 +50,13 @@ class Billing
                 self::invoice($ws, $p);
             }
 
+            // Reseller commission on payments the platform collected from the reseller's customers.
+            if ($ws->reseller_id && ! $p->collected_by_reseller && $p->purpose !== 'wallet' && $p->method !== 'wallet' && (float) $p->total > 0
+                && ($reseller = \App\Models\Reseller::find($ws->reseller_id)) && (float) $reseller->commission_rate > 0) {
+                \App\Models\ResellerLedgerEntry::record($reseller, 'commission', (float) $p->total * (float) $reseller->commission_rate / 100,
+                    __('Commission :rate% on payment #:id (:workspace)', ['rate' => (float) $reseller->commission_rate, 'id' => $p->id, 'workspace' => $ws->name]), $p->id, $reviewer?->id);
+            }
+
             Audit::log('billing.payment_approved', $p, ['total' => (string) $p->total, 'method' => $p->method, 'purpose' => $p->purpose], actor: $reviewer, workspaceId: $ws->id);
 
             return true;

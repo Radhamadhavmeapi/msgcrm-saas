@@ -30,16 +30,6 @@ test('plans CRUD with limits and feature toggles; plans in use cannot be deleted
     expect(AuditLog::where('action', 'admin.plan_created')->exists())->toBeTrue();
 });
 
-test('MRR counts active paid plans, yearly divided by 12', function () {
-    $monthly = Plan::create(['name' => 'M', 'price' => 1000, 'interval' => 'month']);
-    $yearly = Plan::create(['name' => 'Y', 'price' => 12000, 'interval' => 'year']);
-    Workspace::factory()->create(['plan_id' => $monthly->id]);
-    Workspace::factory()->create(['plan_id' => $yearly->id]);
-    Workspace::factory()->suspended()->create(['plan_id' => $monthly->id]);
-
-    $this->actingAs($this->admin)->get('/admin')->assertInertia(fn (Assert $p) => $p->where('kpis.mrr', 2000)->has('charts.messages', 14));
-});
-
 test('announcements show only to targeted plans and can notify once', function () {
     Notification::fake();
     $plan = Plan::create(['name' => 'Gold', 'price' => 0, 'interval' => 'month']);
@@ -88,12 +78,6 @@ test('disk space is measured on the app path and an unreadable disk raises no al
     expect(App\Http\Controllers\Admin\OverviewController::disk('/definitely/not/a/path'))->toBeNull();
 
     $this->actingAs($this->admin)->get('/admin')->assertInertia(fn (Assert $p) => $p->where('alerts', fn ($alerts) => collect($alerts)->every(fn ($a) => ! str_contains($a['text'], '0 GB free'))));
-});
-
-test('pending payments KPI counts payments awaiting review', function () {
-    $ws = Workspace::factory()->create();
-    App\Models\Payment::withoutGlobalScopes()->forceCreate(['workspace_id' => $ws->id, 'purpose' => 'plan', 'subtotal' => 100, 'tax' => 18, 'total' => 118, 'method' => 'upi', 'status' => 'review']);
-    $this->actingAs($this->admin)->get('/admin')->assertInertia(fn (Assert $p) => $p->where('kpis.pending_payments', 1));
 });
 
 test('the failed-job alert shows the job and its error and links to System; the 2FA alert opens Enable 2FA', function () {

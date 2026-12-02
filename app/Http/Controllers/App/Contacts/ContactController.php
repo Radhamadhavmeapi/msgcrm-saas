@@ -198,7 +198,7 @@ class ContactController extends Controller
         $ws = $current->get();
         $crm = CrmSettings::for($ws);
         $deals = Deal::where('contact_id', $row->id)->with(['stage', 'owner:id,name', 'tags', 'contact'])->latest('id')->get();
-        $pipelineOn = (! $ws->plan || $ws->plan->hasFeature('crm_pipeline')) && WorkspacePermissions::can($request->user(), $ws, 'pipeline');
+        $pipelineOn = $ws->hasFeature('crm_pipeline') && WorkspacePermissions::can($request->user(), $ws, 'pipeline');
         $pipeline = $pipelineOn ? Pipeline::ensureDefault()->load('stages') : null;
         $campaigns = CampaignRecipient::where('contact_id', $row->id)->with('campaign:id,name,kind,status')->latest('id')->limit(50)->get();
         $media = Media::whereIn('id', Message::where('contact_id', $row->id)->whereNotNull('media_id')->pluck('media_id'))

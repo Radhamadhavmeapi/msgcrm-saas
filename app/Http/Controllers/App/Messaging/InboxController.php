@@ -98,7 +98,7 @@ class InboxController extends Controller
     private function pipelineFor(Request $request, CurrentWorkspace $current): ?array
     {
         $ws = $current->get();
-        if (($ws->plan && ! $ws->plan->hasFeature('crm_pipeline')) || ! WorkspacePermissions::can($request->user(), $ws, 'pipeline')) {
+        if (! $ws->hasFeature('crm_pipeline') || ! WorkspacePermissions::can($request->user(), $ws, 'pipeline')) {
             return null;
         }
         $p = Pipeline::ensureDefault()->load('stages');

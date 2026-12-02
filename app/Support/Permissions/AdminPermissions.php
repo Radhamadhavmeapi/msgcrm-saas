@@ -15,6 +15,7 @@ class AdminPermissions
         'overview' => 'Overview', 'users' => 'Users', 'workspaces' => 'Workspaces', 'resellers' => 'Resellers', 'numbers' => 'Numbers',
         'plans' => 'Plans', 'payments' => 'Payments & invoices', 'coupons' => 'Coupons', 'announcements' => 'Announcements',
         'gallery' => 'Template gallery', 'settings' => 'Settings', 'audit' => 'Audit logs', 'system' => 'System',
+        'revenue' => 'Revenue reports', 'support' => 'Support tickets', 'safety' => 'Abuse & safety',
     ];
 
     /** Route name (after "admin.") prefix => module; null = super admin only. */
@@ -25,7 +26,7 @@ class AdminPermissions
     ];
 
     /** Routes that are super-admin only even inside a grantable module. */
-    public const SUPER_ONLY = ['admin.users.impersonate', 'admin.users.platform-role', 'admin.users.reseller', 'admin.users.reseller.revoke'];
+    public const SUPER_ONLY = ['admin.users.impersonate', 'admin.users.platform-role', 'admin.users.reseller', 'admin.users.reseller.revoke', 'admin.resellers.ledger'];
 
     /** @return list<string> every grantable permission, e.g. users.view, users.manage */
     public static function all(): array

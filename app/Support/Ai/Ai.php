@@ -42,16 +42,14 @@ class Ai
 
     public function planAllows(Workspace $ws): bool
     {
-        $plan = $ws->plan;
-
-        return ! $plan || $plan->hasFeature('ai');
+        return $ws->hasFeature('ai');
     }
 
     /** @return array{used: int, limit: int|null} tokens this calendar month */
     public function usage(Workspace $ws): array
     {
         $used = (int) DB::table('ai_usage')->where('workspace_id', $ws->id)->where('created_at', '>=', now()->startOfMonth())->sum(DB::raw('input_tokens + output_tokens'));
-        $limit = $ws->plan ? $ws->plan->max_ai_tokens_month : Settings::get('ai.default_monthly_tokens');
+        $limit = $ws->plan || array_key_exists('max_ai_tokens_month', $ws->feature_overrides['limits'] ?? []) ? $ws->limit('max_ai_tokens_month') : Settings::get('ai.default_monthly_tokens');
 
         return ['used' => $used, 'limit' => $limit === null ? null : (int) $limit];
     }

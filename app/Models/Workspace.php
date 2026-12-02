@@ -39,6 +39,9 @@ class Workspace extends Model
             'addons' => 'array',
             'role_permissions' => 'array',
             'crm_settings' => 'array',
+            'feature_overrides' => 'array',
+            'sending_suspended_at' => 'datetime',
+            'abuse_reviewed_until' => 'datetime',
         ];
     }
 
@@ -98,7 +101,43 @@ class Workspace extends Model
             }
         }
 
+        // Admin overrides for this workspace only (raise or lower a limit; null = unlimited).
+        foreach (($this->feature_overrides['limits'] ?? []) as $key => $value) {
+            if (array_key_exists($key, $limits) || in_array($key, self::OVERRIDABLE_LIMITS, true)) {
+                $limits[$key] = $value === null ? null : (int) $value;
+            }
+        }
+
         return $limits;
+    }
+
+    /** Limits an admin can override per workspace (plan columns). */
+    public const OVERRIDABLE_LIMITS = ['max_numbers', 'max_messages_month', 'max_contacts', 'max_storage_mb', 'max_agents', 'max_campaigns_month', 'max_flows', 'max_api_calls_month', 'max_ai_tokens_month'];
+
+    /** A plan limit with the workspace override applied (null = unlimited / no plan). */
+    public function limit(string $key): ?int
+    {
+        $o = $this->feature_overrides['limits'] ?? [];
+        if (array_key_exists($key, $o)) {
+            return $o[$key] === null ? null : (int) $o[$key];
+        }
+        if (in_array($key, ['max_numbers', 'max_messages_month', 'max_contacts', 'max_storage_mb'], true)) {
+            return $this->planLimits()[$key] ?? null;
+        }
+        $v = $this->plan?->{$key};
+
+        return $v === null ? null : (int) $v;
+    }
+
+    /** Plan feature with the admin override (enable or disable for this workspace only). No plan = everything on. */
+    public function hasFeature(string $feature): bool
+    {
+        $o = $this->feature_overrides['features'] ?? [];
+        if (array_key_exists($feature, $o)) {
+            return (bool) $o[$feature];
+        }
+
+        return ! $this->plan || $this->plan->hasFeature($feature);
     }
 
     /** active | grace (expired, still sending for the grace days) | paused (sending stopped, data kept) */
@@ -118,7 +157,20 @@ class Workspace extends Model
 
     public function sendingPaused(): bool
     {
-        return $this->billingState() === 'paused';
+        return $this->sending_suspended_at !== null || $this->billingState() === 'paused';
+    }
+
+    /** Why sending is blocked: admin (suspended by the platform) | plan_expired | null. */
+    public function sendingBlock(): ?string
+    {
+        return $this->sending_suspended_at !== null ? 'admin' : ($this->billingState() === 'paused' ? 'plan_expired' : null);
+    }
+
+    /** Messages sent in the last hour reached the admin throttle. */
+    public function throttled(): bool
+    {
+        return $this->throttle_per_hour !== null
+            && Message::withoutGlobalScopes()->where('workspace_id', $this->id)->where('direction', 'out')->where('created_at', '>=', now()->subHour())->count() >= $this->throttle_per_hour;
     }
 
     public function plan(): BelongsTo

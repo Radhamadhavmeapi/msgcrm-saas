@@ -69,12 +69,12 @@ class AuthenticateApiKey
             return self::error('workspace_suspended', 'This workspace is suspended.', 403);
         }
 
-        if ($ws->plan && ! $ws->plan->hasFeature('api')) {
+        if (! $ws->hasFeature('api')) {
             return self::error('plan_feature_missing', 'Your plan does not include API access.', 403);
         }
 
         $monthKey = 'api-calls:'.$ws->id.':'.now()->format('Ym');
-        $limit = $ws->plan?->max_api_calls_month;
+        $limit = $ws->limit('max_api_calls_month');
         $used = (int) Cache::get($monthKey, 0);
         if ($limit !== null && $used >= $limit) {
             return self::error('monthly_limit_reached', 'Monthly API call allowance used up.', 429);

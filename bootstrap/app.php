@@ -71,6 +71,7 @@ return Application::configure(basePath: dirname(__DIR__))
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,
             \App\Http\Middleware\RememberPanel::class,
+            \App\Http\Middleware\TrackSession::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

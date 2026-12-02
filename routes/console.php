@@ -22,3 +22,10 @@ Schedule::command('domains:verify')->everyTenMinutes()->withoutOverlapping();
 Schedule::call(fn () => \App\Support\Exports\Exports::prune())->name('exports:prune')->hourly()->withoutOverlapping();
 // Groups: re-send the moderation / keyword-reply watch list to the engine (it forgets on restart).
 Schedule::call(fn () => \App\Support\Groups\GroupWatch::pushAll())->name('groups:watch')->everyTenMinutes()->withoutOverlapping();
+
+// Admin command centre: server metrics (CLI can read /proc), backup index, staged download cleanup.
+Schedule::call(fn () => \App\Support\Admin\ServerMetrics::collect())->name('admin:metrics')->everyMinute()->withoutOverlapping();
+Schedule::call(function () {
+    \App\Support\Admin\Backups::scan();
+    \App\Support\Admin\Backups::pruneStaging();
+})->name('admin:backups-scan')->everyFiveMinutes()->withoutOverlapping();

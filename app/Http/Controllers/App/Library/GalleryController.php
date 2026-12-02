@@ -69,7 +69,7 @@ class GalleryController extends Controller
     {
         abort_unless($item->kind === 'flow' && $item->is_active, 404);
         abort_unless(FlowController::planAllows($current), 403, __('Your plan does not include the flow builder.'));
-        $max = $current->get()->plan?->max_flows;
+        $max = $current->get()->limit('max_flows');
         if ($max !== null && Flow::count() >= $max) {
             throw ValidationException::withMessages(['flow' => __('Your plan allows :max flows.', ['max' => $max])]);
         }

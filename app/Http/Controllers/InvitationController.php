@@ -39,7 +39,7 @@ class InvitationController extends Controller
         }
 
         // Plan seat limit counts members plus open invitations.
-        $max = $workspace->plan?->max_agents;
+        $max = $workspace->limit('max_agents');
         if ($max !== null && $workspace->users()->count() + WorkspaceInvitation::whereNull('accepted_at')->where('expires_at', '>', now())->count() >= $max) {
             return back()->withErrors(['email' => __('Your plan allows :n team members. Upgrade to invite more.', ['n' => $max])]);
         }

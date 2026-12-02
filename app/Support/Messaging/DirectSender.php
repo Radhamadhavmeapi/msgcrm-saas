@@ -38,7 +38,12 @@ class DirectSender
 
         $ws = $number->workspace;
         if ($ws->sendingPaused()) {
-            throw new SendRefused('plan_expired', 'The plan expired, so sending is paused. Renew to continue.');
+            throw $ws->sendingBlock() === 'admin'
+                ? new SendRefused('sending_suspended', 'Sending is suspended for this workspace by the platform. Contact support.')
+                : new SendRefused('plan_expired', 'The plan expired, so sending is paused. Renew to continue.');
+        }
+        if ($ws->throttled()) {
+            throw new SendRefused('throttled', 'Sending is temporarily limited for this workspace. Try again later.');
         }
         $limit = $ws->planLimits()['max_messages_month'] ?? null;
         if ($limit !== null && Usage::for($ws)['messages'] >= $limit) {

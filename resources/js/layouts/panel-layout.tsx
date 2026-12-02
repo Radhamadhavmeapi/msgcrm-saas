@@ -1,6 +1,7 @@
 import { Link, usePage } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { ConfirmProvider } from '@/components/admin/confirm-dialog';
 import AppLogo from '@/components/app-logo';
 import { AppContent } from '@/components/app-content';
 import { AppShell } from '@/components/app-shell';
@@ -46,7 +47,7 @@ export function PanelLayout({
     const { url } = usePage();
 
     return (
-        <>
+        <ConfirmProvider>
             <AppBackground />
             <ImpersonationBanner />
             <AppShell variant="sidebar">
@@ -90,6 +91,6 @@ export function PanelLayout({
                     </PageTransition>
                 </AppContent>
             </AppShell>
-        </>
+        </ConfirmProvider>
     );
 }

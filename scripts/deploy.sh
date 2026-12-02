@@ -113,6 +113,7 @@ HOST=$(grep -E '^PLATFORM_HOST=' .env | cut -d= -f2-)
 URL="${HEALTH_URL:-https://$HOST/up}"
 for i in 1 2 3 4 5; do
     if curl -fsS -o /dev/null --max-time 10 --resolve "$HOST:443:127.0.0.1" "$URL"; then
+        printf '{"commit":"%s","at":"%s","by":"%s"}\n' "$(git rev-parse HEAD)" "$(date -Iseconds)" "${SUDO_USER:-$USER}" > storage/app/deploy.json
         log "Deployed $NEW in $(( $(date +%s) - START ))s ($URL OK)"
         exit 0
     fi

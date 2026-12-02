@@ -40,7 +40,7 @@ class FlowController extends Controller
             'flows' => Flow::latest('updated_at')->get()->map->toCard(),
             'templates' => collect(FlowTemplates::all())->map(fn ($t, $k) => ['key' => $k, 'name' => $t['name'], 'description' => $t['description']])->values(),
             'allowed' => self::planAllows($current),
-            'limit' => $current->get()->plan?->max_flows,
+            'limit' => $current->get()->limit('max_flows'),
             'canManage' => $request->user()->can('update', $current->get()),
         ]);
     }
@@ -51,7 +51,7 @@ class FlowController extends Controller
         abort_unless(self::planAllows($current), 403, __('Your plan does not include the flow builder.'));
         $data = $request->validate(['name' => ['required', 'string', 'max:120'], 'template' => ['nullable', Rule::in(array_keys(FlowTemplates::all()))]]);
 
-        $max = $current->get()->plan?->max_flows;
+        $max = $current->get()->limit('max_flows');
         if ($max !== null && Flow::count() >= $max) {
             throw ValidationException::withMessages(['name' => __('Your plan allows :max flows.', ['max' => $max])]);
         }
@@ -210,8 +210,8 @@ class FlowController extends Controller
 
     public static function planAllows(CurrentWorkspace $current): bool
     {
-        $plan = $current->get()->plan;
+        $ws = $current->get();
 
-        return ! $plan || $plan->hasFeature('flow_builder') || $plan->hasFeature('chatbot');
+        return $ws->hasFeature('flow_builder') || ($ws->plan !== null && $ws->plan->hasFeature('chatbot') && ! array_key_exists('flow_builder', $ws->feature_overrides['features'] ?? []));
     }
 }

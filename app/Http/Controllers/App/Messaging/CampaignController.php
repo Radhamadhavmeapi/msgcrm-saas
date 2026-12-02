@@ -315,7 +315,7 @@ class CampaignController extends Controller
     /** @return array{used: int, max: int}|null */
     private function monthlyLimit(CurrentWorkspace $current): ?array
     {
-        $max = $current->get()->plan?->max_campaigns_month;
+        $max = $current->get()->limit('max_campaigns_month');
 
         return $max === null ? null : ['used' => Campaign::whereIn('kind', ['bulk', 'drip'])->where('created_at', '>=', now()->startOfMonth())->count(), 'max' => $max];
     }

@@ -47,7 +47,7 @@ class DeveloperController extends Controller
             'logs' => $tab === 'logs' ? ApiRequestLog::when($request->integer('key'), fn ($q, $k) => $q->where('api_key_id', $k))->latest('id')->limit(ApiRequestLog::KEEP)
                 ->get(['id', 'api_key_id', 'method', 'path', 'status', 'duration_ms', 'error_code', 'ip', 'source', 'created_at']) : [],
             'logKey' => $tab === 'logs' ? ($request->integer('key') ?: null) : null,
-            'usage' => ['calls_month' => (int) Cache::get('api-calls:'.$ws->id.':'.now()->format('Ym'), 0), 'limit' => $ws->plan?->max_api_calls_month, 'allowed' => ! $ws->plan || $ws->plan->hasFeature('api')],
+            'usage' => ['calls_month' => (int) Cache::get('api-calls:'.$ws->id.':'.now()->format('Ym'), 0), 'limit' => $ws->limit('max_api_calls_month'), 'allowed' => $ws->hasFeature('api')],
         ]);
     }
 

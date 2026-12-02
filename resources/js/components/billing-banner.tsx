@@ -5,9 +5,24 @@ import { cn } from '@/lib/utils';
 
 /** Shown when the plan expired: grace period (warning) or sending paused (error). */
 export function BillingBanner() {
-    const { workspace } = usePage().props as { workspace?: { billing?: { state: string; grace_ends_at: string | null }; can?: { billing?: boolean } } | null };
+    const { workspace } = usePage().props as { workspace?: { billing?: { state: string; grace_ends_at: string | null }; sending?: { block: string | null; throttled: boolean }; can?: { billing?: boolean } } | null };
     const { t, locale } = useTrans();
     const b = workspace?.billing;
+
+    // Suspended by the platform (abuse / support): takes priority over billing.
+    if (workspace?.sending?.block === 'admin' || workspace?.sending?.throttled) {
+        const suspended = workspace.sending.block === 'admin';
+
+        return (
+            <div className="px-3 pt-3 md:px-4">
+                <div role="alert" data-test="sending-suspended" className={cn('flex flex-wrap items-center gap-3 rounded-xl border px-4 py-3 text-sm', suspended ? 'border-destructive/40 bg-destructive/10' : 'border-[color-mix(in_oklab,var(--warning)_40%,transparent)] bg-[color-mix(in_oklab,var(--warning)_12%,transparent)]')}>
+                    <TriangleAlert className="size-4 shrink-0" />
+                    <span className="flex-1">{suspended ? t('Sending is suspended for this workspace by the platform. Everything else keeps working.') : t('Sending is temporarily limited for this workspace.')}</span>
+                    <Link href="/support" className="font-medium text-brand underline">{t('Contact support')}</Link>
+                </div>
+            </div>
+        );
+    }
 
     if (!b || b.state === 'active') {
         return null;

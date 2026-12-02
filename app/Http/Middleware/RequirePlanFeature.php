@@ -18,8 +18,9 @@ class RequirePlanFeature
 
     public function handle(Request $request, Closure $next, string $feature): Response
     {
-        $plan = $this->current->get()?->plan;
-        if (! $plan || $plan->hasFeature($feature)) {
+        $ws = $this->current->get();
+        $plan = $ws?->plan;
+        if (! $ws || $ws->hasFeature($feature)) {
             return $next($request);
         }
         if ($request->isMethod('GET') && ! $request->expectsJson()) {

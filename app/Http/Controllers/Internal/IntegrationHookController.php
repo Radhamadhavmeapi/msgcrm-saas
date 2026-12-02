@@ -57,7 +57,7 @@ class IntegrationHookController extends Controller
         };
 
         $workspace = Workspace::with('plan')->findOrFail($i->workspace_id);
-        if ($workspace->plan && ! $workspace->plan->hasFeature('webhooks')) {
+        if (! $workspace->hasFeature('webhooks')) {
             $this->log($i, (string) ($n['event'] ?? 'unknown'), 'ignored', 'Plan does not include integrations');
 
             return response()->json(['error' => 'plan_feature_missing'], 403);

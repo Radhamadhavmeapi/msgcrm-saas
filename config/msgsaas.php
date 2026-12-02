@@ -29,6 +29,9 @@ return [
     // Platform brand (login.msgcrm.in).
     // .env fallbacks for Admin -> Settings (read here so they survive `config:cache`; never call
     // env() outside config/). SMTP settings saved in the admin take precedence at runtime.
+    // Shown in Admin → overview (bump on notable releases).
+    'version' => '2.5',
+
     'env_defaults' => [
         'mail_host' => env('MAIL_MAILER') === 'smtp' ? env('MAIL_HOST') : null,
         'mail_port' => (int) env('MAIL_PORT', 587),
