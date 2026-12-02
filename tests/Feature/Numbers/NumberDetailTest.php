@@ -41,7 +41,7 @@ function signedEngineEvent($test, string $event, array $data = [])
     ], $body);
 }
 
-function inWs($test, callable $fn)
+function numWs($test, callable $fn)
 {
     return app(CurrentWorkspace::class)->runAs($test->workspace, $fn);
 }
@@ -59,15 +59,15 @@ test('engine callbacks record connection events, collapsing repeated reconnect a
 
 test('uptime comes only from recorded events', function () {
     $n = $this->number;
-    inWs($this, function () use ($n) {
+    numWs($this, function () use ($n) {
         WaNumberEvent::create(['wa_number_id' => $n->id, 'type' => 'connected', 'created_at' => now()->subDays(3)]);
         WaNumberEvent::create(['wa_number_id' => $n->id, 'type' => 'disconnected', 'reason' => 'max_retries', 'created_at' => now()->subHours(12)]);
         WaNumberEvent::create(['wa_number_id' => $n->id, 'type' => 'connected', 'created_at' => now()->subHours(6)]);
     });
 
-    $i = inWs($this, fn () => new NumberInsights($n->fresh()));
-    $day = inWs($this, fn () => $i->uptime(now()->subDay()));
-    $week = inWs($this, fn () => $i->uptime(now()->subDays(7)));
+    $i = numWs($this, fn () => new NumberInsights($n->fresh()));
+    $day = numWs($this, fn () => $i->uptime(now()->subDay()));
+    $week = numWs($this, fn () => $i->uptime(now()->subDays(7)));
 
     // 24h: up 12h, down 6h, up 6h = 75%.
     expect($day['pct'])->toEqualWithDelta(75.0, 0.2)->and($day['partial'])->toBeFalse();
@@ -77,13 +77,13 @@ test('uptime comes only from recorded events', function () {
 
 test('no events and not connected = no uptime (null, not a made-up number)', function () {
     $this->number->forceFill(['status' => 'disconnected', 'connected_at' => null])->save();
-    $u = inWs($this, fn () => (new NumberInsights($this->number->fresh()))->uptime(now()->subDay()));
+    $u = numWs($this, fn () => (new NumberInsights($this->number->fresh()))->uptime(now()->subDay()));
     expect($u)->toBeNull();
 });
 
 test('detail page shows insights from real data', function () {
     $n = $this->number;
-    inWs($this, function () use ($n) {
+    numWs($this, function () use ($n) {
         Message::create(['wa_number_id' => $n->id, 'direction' => 'out', 'type' => 'text', 'body' => 'a', 'remote_phone' => '919111111111', 'status' => 'read', 'source' => 'campaign']);
         Message::create(['wa_number_id' => $n->id, 'direction' => 'out', 'type' => 'text', 'body' => 'b', 'remote_phone' => '919111111112', 'status' => 'failed', 'source' => 'campaign']);
         Message::create(['wa_number_id' => $n->id, 'direction' => 'in', 'type' => 'text', 'body' => 'hi', 'remote_phone' => '919111111111', 'status' => 'received', 'source' => 'incoming']);
@@ -125,7 +125,7 @@ test('pause sending: owner only, audited, recorded, and enforced on automated se
     // Automated: refused with 409 (campaigns treat it as "number unavailable" and fail over).
     expect(fn () => app(WhatsAppEngine::class)->send($n, '919111111111', ['type' => 'text', 'text' => 'x']))
         ->toThrow(fn (EngineException $e) => expect($e->getCode())->toBe(409));
-    expect(fn () => inWs($this, fn () => app(DirectSender::class)->send($n, '919111111111', ['type' => 'text', 'text' => 'x'], 'api')))
+    expect(fn () => numWs($this, fn () => app(DirectSender::class)->send($n, '919111111111', ['type' => 'text', 'text' => 'x'], 'api')))
         ->toThrow(SendRefused::class);
     Http::assertNothingSent();
 
@@ -146,12 +146,12 @@ test('another workspace cannot see or pause the number', function () {
 
 test('risk signals come from real counts', function () {
     $n = $this->number;
-    inWs($this, function () use ($n) {
+    numWs($this, function () use ($n) {
         for ($i = 0; $i < 3; $i++) {
             WaNumberEvent::create(['wa_number_id' => $n->id, 'type' => 'disconnected', 'reason' => 'max_retries', 'created_at' => now()->subDays($i + 1)]);
         }
     });
-    $risks = inWs($this, fn () => (new NumberInsights($n->fresh()))->risks());
+    $risks = numWs($this, fn () => (new NumberInsights($n->fresh()))->risks());
     expect(collect($risks)->pluck('key')->all())->toContain('disconnects')->not->toContain('volume_spike');
 });
 
