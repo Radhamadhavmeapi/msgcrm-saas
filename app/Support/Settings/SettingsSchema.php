@@ -30,6 +30,9 @@ class SettingsSchema
             'general.footer_text' => $f('general', 'text'),
             'general.terms_url' => $f('general', 'string'),
             'general.privacy_url' => $f('general', 'string'),
+            // Search engines (robots.txt / sitemap.xml are generated per domain).
+            'general.search_indexing' => $f('general', 'bool', true),
+            'general.robots_extra' => $f('general', 'text'),
 
             // Email (SMTP). Empty host = fall back to .env MAIL_* (via config, so it works with config:cache).
             'mail.host' => $f('email', 'string', config('msgsaas.env_defaults.mail_host')),

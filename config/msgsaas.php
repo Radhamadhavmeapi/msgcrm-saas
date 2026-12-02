@@ -32,6 +32,10 @@ return [
     // Shown in Admin → overview (bump on notable releases).
     'version' => '2.5',
 
+    // Backups made by scripts/backup.sh (Admin → Backups lists and downloads them; dev uses its own folder).
+    'backup_dir' => env('BACKUP_DIR', dirname(__DIR__, 2).'/backups'),
+    'backup_staging_dir' => env('BACKUP_STAGING_DIR', dirname(__DIR__, 2).'/tmp/backup-downloads'),
+
     'env_defaults' => [
         'mail_host' => env('MAIL_MAILER') === 'smtp' ? env('MAIL_HOST') : null,
         'mail_port' => (int) env('MAIL_PORT', 587),

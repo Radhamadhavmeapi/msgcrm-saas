@@ -28,5 +28,14 @@ test('the in-app help uses the same articles', function () {
 test('sitemap lists the docs in both languages; robots allows /docs', function () {
     $xml = $this->get('/sitemap.xml')->assertOk()->assertHeader('Content-Type', 'application/xml')->getContent();
     expect($xml)->toContain('/docs</loc>')->toContain('/docs/api?lang=hi</loc>')->toContain('/docs/channels</loc>')->toContain('hreflang="hi"');
-    expect(file_get_contents(public_path('robots.txt')))->toContain('Allow: /docs')->toContain('Sitemap: https://login.msgcrm.in/sitemap.xml');
+    expect(file_exists(public_path('robots.txt')))->toBeFalse(); // generated per domain now
+    $this->get('/robots.txt')->assertOk()->assertSee('Allow: /docs')->assertSee('Sitemap: http://localhost/sitemap.xml');
+    config(['msgsaas.api_host' => 'loginapi.msgcrm.test']);
+    expect($this->get('http://loginapi.msgcrm.test/robots.txt')->assertOk()->getContent())->toBe("User-agent: *\nDisallow: /\n");
+
+    \App\Support\Settings\Settings::set(['general.robots_extra' => "User-agent: GPTBot\nDisallow: /"]);
+    expect($this->get('http://localhost/robots.txt')->getContent())->toContain('User-agent: GPTBot');
+    \App\Support\Settings\Settings::set(['general.search_indexing' => false]);
+    expect($this->get('http://localhost/robots.txt')->getContent())->toBe("User-agent: *\nDisallow: /\n");
+    $this->get('http://localhost/sitemap.xml')->assertNotFound();
 });

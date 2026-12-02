@@ -22,7 +22,7 @@ use Illuminate\Support\Facades\Route;
 // Admin panel: super admins, and sub-admins per module (EnsureSuperAdmin). AdminSecurity applies the IP allowlist and "force 2FA for admins".
 Route::middleware(['auth', 'verified', 'super-admin', 'not-impersonating', 'admin-security'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/', OverviewController::class)->name('overview');
-    Route::get('search', \App\Http\Controllers\Admin\SearchController::class)->middleware('throttle:120,1')->name('search');
+    Route::get('search', \App\Http\Controllers\Admin\SearchController::class)->middleware('throttle:120,1,admin-search')->name('search');
 
     Route::get('users', [UserController::class, 'index'])->name('users.index');
     Route::post('users', [UserController::class, 'store'])->name('users.store');
@@ -76,6 +76,9 @@ Route::middleware(['auth', 'verified', 'super-admin', 'not-impersonating', 'admi
     Route::post('resellers/{reseller}/activate', [ResellerController::class, 'activate'])->name('resellers.activate');
 
     Route::get('numbers', [NumberController::class, 'index'])->name('numbers.index');
+    Route::get('abuse', [\App\Http\Controllers\Admin\AbuseController::class, 'index'])->name('abuse.index');
+    Route::post('abuse/{workspace}', [\App\Http\Controllers\Admin\AbuseController::class, 'act'])->whereNumber('workspace')->name('abuse.act');
+    Route::post('numbers/notify', [NumberController::class, 'notify'])->name('numbers.notify');
     Route::post('numbers/{number}/disconnect', [NumberController::class, 'disconnect'])->whereNumber('number')->name('numbers.disconnect');
     Route::post('users/{user}/wallet-credit', [UserController::class, 'walletCredit'])->name('users.wallet-credit');
 
@@ -92,7 +95,7 @@ Route::middleware(['auth', 'verified', 'super-admin', 'not-impersonating', 'admi
     Route::get('subscriptions', [\App\Http\Controllers\Admin\SubscriptionController::class, 'index'])->name('subscriptions.index');
     Route::post('subscriptions/bulk', [\App\Http\Controllers\Admin\SubscriptionController::class, 'bulk'])->name('subscriptions.bulk');
     Route::get('revenue', [\App\Http\Controllers\Admin\RevenueController::class, 'index'])->name('revenue.index');
-    Route::get('revenue/export/{kind}', [\App\Http\Controllers\Admin\RevenueController::class, 'export'])->where('kind', 'gst_summary|invoice_register')->middleware('throttle:10,1')->name('revenue.export');
+    Route::get('revenue/export/{kind}', [\App\Http\Controllers\Admin\RevenueController::class, 'export'])->where('kind', 'gst_summary|invoice_register')->middleware('throttle:10,1,admin-revenue-export')->name('revenue.export');
     Route::get('coupons', [CouponController::class, 'index'])->name('coupons.index');
     Route::post('coupons', [CouponController::class, 'store'])->name('coupons.store');
     Route::put('coupons/{coupon}', [CouponController::class, 'store'])->whereNumber('coupon')->name('coupons.update');
@@ -127,6 +130,10 @@ Route::middleware(['auth', 'verified', 'super-admin', 'not-impersonating', 'admi
     Route::get('audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
     Route::get('audit-logs/export', [AuditLogController::class, 'export'])->middleware('throttle:10,1')->name('audit-logs.export');
     Route::get('system', SystemController::class)->name('system');
+    Route::get('backups', [\App\Http\Controllers\Admin\BackupController::class, 'index'])->name('backups.index');
+    Route::post('backups/run', [\App\Http\Controllers\Admin\BackupController::class, 'run'])->middleware('throttle:3,10,admin-backup-run')->name('backups.run');
+    Route::post('backups/download', [\App\Http\Controllers\Admin\BackupController::class, 'download'])->middleware('throttle:6,10,admin-backup-dl')->name('backups.download');
+    Route::get('backups/file/{token}', [\App\Http\Controllers\Admin\BackupController::class, 'file'])->where('token', '[A-Za-z0-9]{40}')->middleware('password.confirm')->name('backups.file');
     Route::post('system/failed-jobs/retry-all', [SystemActionController::class, 'retryAll'])->name('system.retry-all');
     Route::delete('system/failed-jobs', [SystemActionController::class, 'forgetAll'])->name('system.forget-all');
     Route::post('system/failed-jobs/{uuid}/retry', [SystemActionController::class, 'retry'])->name('system.retry');

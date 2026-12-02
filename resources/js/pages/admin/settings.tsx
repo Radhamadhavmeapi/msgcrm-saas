@@ -237,6 +237,14 @@ function SettingsForm({ tab, values, secretsSet, timezones, plans, locales, your
                             {text('general.privacy_url', t('Privacy URL'), { type: 'url', placeholder: 'https://' })}
                         </div>
                     </Card>
+                    <Card title={t('Search engines')} icon={Globe} footer={save}>
+                        <p className="text-sm text-muted-foreground">{t('robots.txt and sitemap.xml are generated for every domain (resellers get their own). The public docs are always listed; app pages never are.')}</p>
+                        <label className="flex items-center gap-2 text-sm"><Switch checked={!!v('general.search_indexing')} onCheckedChange={(c) => set('general.search_indexing', c)} />{t('Allow search engines to index the public docs')}</label>
+                        <Field label={t('Extra robots.txt rules (optional)')} error={err('general.robots_extra')}>
+                            <Textarea rows={3} value={(v('general.robots_extra') as string) ?? ''} onChange={(e) => set('general.robots_extra', e.target.value)} placeholder={'User-agent: GPTBot\nDisallow: /'} className="font-mono text-xs" />
+                        </Field>
+                        <a href="/robots.txt" target="_blank" rel="noreferrer" className="text-xs text-brand hover:underline">{t('View robots.txt')}</a>
+                    </Card>
                     <Card title={t('Regional')} icon={Globe} footer={save}>
                         <div className="grid gap-5 sm:grid-cols-2">
                             {select('general.timezone', t('Default time zone'), timezones.map((z) => [z, z.replaceAll('_', ' ')]), t('Used for new workspaces.'))}

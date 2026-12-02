@@ -48,6 +48,7 @@ class PublicDocsController extends Controller
 
     public function sitemap(Request $request): HttpResponse
     {
+        abort_unless((bool) (\App\Support\Settings\Settings::get('general.search_indexing') ?? true), 404);
         $base = rtrim($request->getSchemeAndHttpHost(), '/');
         $paths = ['/docs', '/docs/api', ...array_map(fn ($a) => '/docs/'.$a['id'], HelpArticles::source())];
         $xml = '<?xml version="1.0" encoding="UTF-8"?>'."\n".'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">'."\n";
@@ -61,6 +62,29 @@ class PublicDocsController extends Controller
         }
 
         return response($xml."</urlset>\n", 200, ['Content-Type' => 'application/xml']);
+    }
+
+    /**
+     * robots.txt for the domain being visited: platform and reseller domains list their own sitemap;
+     * the API host and "indexing off" block everything. Extra rules come from Admin → Settings.
+     */
+    public function robots(Request $request): HttpResponse
+    {
+        $host = $request->getHost();
+        $base = rtrim($request->getSchemeAndHttpHost(), '/');
+        $api = $host === strtolower((string) config('msgsaas.api_host'));
+        $indexing = (bool) (\App\Support\Settings\Settings::get('general.search_indexing') ?? true);
+        if ($api || ! $indexing) {
+            $txt = "User-agent: *\nDisallow: /\n";
+        } else {
+            $txt = "User-agent: *\nAllow: /docs\nAllow: /login\nAllow: /register\nDisallow: /admin\nDisallow: /reseller\nDisallow: /api/\nDisallow: /internal/\nDisallow: /exports\nDisallow: /settings\nDisallow: /support\n\nSitemap: {$base}/sitemap.xml\n";
+            $extra = trim((string) \App\Support\Settings\Settings::get('general.robots_extra'));
+            if ($extra !== '') {
+                $txt .= "\n".$extra."\n";
+            }
+        }
+
+        return response($txt, 200, ['Content-Type' => 'text/plain; charset=UTF-8', 'Cache-Control' => 'public, max-age=3600']);
     }
 
     /** @return array<string, mixed> */

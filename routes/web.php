@@ -57,6 +57,7 @@ Route::get('docs', [\App\Http\Controllers\PublicDocsController::class, 'index'])
 Route::get('docs/api', [\App\Http\Controllers\PublicDocsController::class, 'api'])->name('docs.api');
 Route::get('docs/{article}', [\App\Http\Controllers\PublicDocsController::class, 'article'])->where('article', '[a-z0-9-]{2,40}')->name('docs.article');
 Route::get('sitemap.xml', [\App\Http\Controllers\PublicDocsController::class, 'sitemap'])->name('sitemap');
+Route::get('robots.txt', [\App\Http\Controllers\PublicDocsController::class, 'robots'])->name('robots');
 
 Route::get('c/{slug}', [PublicLinkController::class, 'redirect'])->where('slug', '[a-z0-9-]{3,40}')->middleware('throttle:120,1')->name('public.link');
 Route::get('w/{key}.js', [PublicLinkController::class, 'widget'])->where('key', '[a-z0-9]{20}')->middleware('throttle:300,1')->name('public.widget');
