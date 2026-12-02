@@ -39,15 +39,26 @@ class AuthenticateApiKey
                 return self::error('unauthenticated', 'Invalid or revoked API key.', 401);
             }
         } else {
+            // Failed authentications are limited per IP (30 a minute) so key guessing and floods
+            // of bad requests stop before they cost a database lookup each.
+            $ipKey = 'api-auth-fail:'.$request->ip();
+            if (RateLimiter::tooManyAttempts($ipKey, 30)) {
+                return self::error('too_many_requests', 'Too many failed authentication attempts. Try again in a minute.', 429, ['Retry-After' => (string) RateLimiter::availableIn($ipKey)]);
+            }
+
             $raw = (string) ($request->bearerToken() ?? $request->header('X-Api-Key'));
 
             if (! preg_match('/^msk_([a-z0-9]{8})_[A-Za-z0-9]{40}$/', $raw, $m)) {
+                RateLimiter::hit($ipKey, 60);
+
                 return self::error('unauthenticated', 'Missing or malformed API key.', 401);
             }
 
             $key = ApiKey::withoutGlobalScopes()->where('prefix', $m[1])->whereNull('revoked_at')->first();
 
             if (! $key || ! hash_equals($key->key_hash, hash('sha256', $raw))) {
+                RateLimiter::hit($ipKey, 60);
+
                 return self::error('unauthenticated', 'Invalid or revoked API key.', 401);
             }
         }

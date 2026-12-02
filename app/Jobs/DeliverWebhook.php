@@ -39,7 +39,7 @@ class DeliverWebhook implements ShouldQueue
             if (! SafeHttp::allowed($e->url)) {
                 throw new \RuntimeException('Endpoint address is not a public http(s) URL.');
             }
-            $r = Http::timeout(10)->withOptions(['allow_redirects' => false])->withHeaders(Webhooks::headers($e->secret, $body))->withBody($body, 'application/json')->post($e->url);
+            $r = Http::timeout(10)->withOptions(SafeHttp::pin($e->url))->withHeaders(Webhooks::headers($e->secret, $body))->withBody($body, 'application/json')->post($e->url);
             $code = $r->status();
             $resp = mb_substr($r->body(), 0, 500);
             $ok = $r->successful();

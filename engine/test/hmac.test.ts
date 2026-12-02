@@ -33,3 +33,14 @@ describe('HMAC signatures', () => {
         expect(verify(secret, { timestamp: ok['X-Engine-Timestamp'], signature: ok['X-Engine-Signature'] }, 'GET', '/x', '', now)).toBe(true);
     });
 });
+
+describe('replay guard', () => {
+    it('accepts a signature once per window', async () => {
+        const { ReplayGuard } = await import('../src/hmac.js');
+        const g = new ReplayGuard(130);
+        expect(g.first('abc', 1000)).toBe(true);
+        expect(g.first('abc', 1050)).toBe(false);
+        expect(g.first('abc', 1131)).toBe(true); // window over (and the request would be stale anyway)
+        expect(g.first('def', 1050)).toBe(true);
+    });
+});

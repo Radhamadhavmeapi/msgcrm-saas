@@ -28,6 +28,9 @@ class ProfileUpdateRequest extends FormRequest
      */
     public function rules(): array
     {
-        return $this->profileRules($this->user()->id);
+        $changing = is_string($this->input('email')) && Str::lower($this->input('email')) !== Str::lower((string) $this->user()->email);
+
+        // Changing the login email is an account takeover path: it needs the password.
+        return [...$this->profileRules($this->user()->id), 'current_password' => [$changing ? 'required' : 'nullable', 'string', 'current_password']];
     }
 }

@@ -4193,5 +4193,11 @@
     "Queue is stuck": "कतार अटकी है",
     "No local backup in 26 hours": "26 घंटे में कोई लोकल बैकअप नहीं",
     "Off-server backup failed": "ऑफ़-सर्वर बैकअप विफल",
-    "No successful off-server backup in 26 hours": "26 घंटे में कोई सफल ऑफ़-सर्वर बैकअप नहीं"
+    "No successful off-server backup in 26 hours": "26 घंटे में कोई सफल ऑफ़-सर्वर बैकअप नहीं",
+    "Needed to change your email. We will also tell your old address about the change.": "ईमेल बदलने के लिए ज़रूरी। हम आपके पुराने पते को भी इस बदलाव की सूचना देंगे।",
+    "The email cannot be changed while impersonating.": "इम्पर्सोनेट करते समय ईमेल नहीं बदला जा सकता।",
+    "This form has received too many submissions. Please try again tomorrow.": "इस फ़ॉर्म पर बहुत ज़्यादा सबमिशन आ गए हैं। कृपया कल फिर कोशिश करें।",
+    "The page is too large (over 5 MB).": "पेज बहुत बड़ा है (5 MB से ज़्यादा)।",
+    "Your :app email address was changed": "आपके :app खाते का ईमेल पता बदला गया",
+    "The email address of your :app account was changed from :old to :new on :when.\n\nIf you did not do this, reset your password and contact support right away.": "आपके :app खाते का ईमेल पता :when को :old से :new में बदला गया।\n\nअगर यह आपने नहीं किया, तो तुरंत पासवर्ड रीसेट करें और सपोर्ट से संपर्क करें।"
 }

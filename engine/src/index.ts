@@ -4,6 +4,7 @@ import { createPool } from 'mysql2/promise';
 import { CallbackClient } from './callbacks.js';
 import { loadConfig } from './config.js';
 import { Cipher } from './crypto.js';
+import { assertDryRunAllowed, dryRunFactory, dryRunOptionsFromEnv } from './dryrun.js';
 import { createApi } from './http.js';
 import { createLogger } from './logger.js';
 import { SessionManager } from './manager.js';
@@ -22,7 +23,12 @@ const callbacks = new CallbackClient(config.callbackUrl, config.secret, log.chil
 // Baileys logs at warn+ only, through our scrubbing logger (phones masked, content dropped).
 const baileysLog = log.child({ mod: 'baileys' }, { level: 'warn' });
 
-const factory: SocketFactory = async (numberId) => {
+const dryRun = process.env.ENGINE_DRY_RUN === '1';
+if (dryRun) {
+    assertDryRunAllowed(config.db.database);
+}
+
+const realFactory: SocketFactory = async (numberId) => {
     const existing = await repo.activeSession(numberId);
     const sessionId = existing?.id ?? (await repo.createSession(numberId));
     const { state, saveCreds } = await useDbAuthState(repo, cipher, sessionId, existing?.creds ?? null);
@@ -51,6 +57,8 @@ const factory: SocketFactory = async (numberId) => {
     };
 };
 
+const factory: SocketFactory = dryRun ? dryRunFactory(log, dryRunOptionsFromEnv()) : realFactory;
+
 const manager = new SessionManager(factory, callbacks.notify, log, {
     reconnect: config.reconnect,
     qrMaxRefreshes: config.qrMaxRefreshes,
@@ -78,10 +86,14 @@ const manager = new SessionManager(factory, callbacks.notify, log, {
     },
 });
 
-const server = createApi(manager, config.secret, log.child({ mod: 'api' }), new Date(), { mediaOrigin: new URL(config.callbackUrl).origin });
+const server = createApi(manager, config.secret, log.child({ mod: 'api' }), new Date(), { mediaOrigin: new URL(config.callbackUrl).origin, dryRun });
 
 server.listen(config.port, config.host, async () => {
     log.info({ host: config.host, port: config.port }, 'engine listening');
+
+    if (dryRun) {
+        return; // simulated numbers are connected through the API by the load test
+    }
 
     try {
         const restorable = await repo.restorable();

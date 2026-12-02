@@ -175,3 +175,91 @@ Admin uses the MeAPI-family green/ink theme everywhere, with violet only on the 
 - Otherwise the logo loads from `login.msgcrm.in`, and with no logo the email shows the reseller's name as text.
 - `domains:check-ssl` runs hourly for verified domains (also `domains:check-ssl <domain>`) and right after `domains:mark … active`. It stores `ssl_valid_until`, `ssl_checked_at` and `ssl_check_error` without touching the provisioning status.
 - Tests: `tests/Feature/Reseller/EmailLogoDomainTest.php`, one per case (valid domain; none; unverified; pending/issuing/failed; never checked; expired / under 7 days; failed check; several domains; no logo → name; command and mark; real probe failure). PHP 500.
+
+## Launch readiness (2026-12-02)
+
+| # | Item | Status | Notes |
+|---|---|---|---|
+| 1 | Number detail v2 | ✅ deployed 6c58d2b | See below. |
+| 2 | What's new | ✅ live | "MsgCRM 1.0 is here" published through the Announcements model + audit, like the admin form (live entry #1). Changelog only, no banner. Direct customers only (`reseller_ids [0]`), so reseller customers never see MsgCRM branding. |
+| 3 | Off-server backups | ✅ deployed 3d66379 · ⏳ bucket | See below. Needs your bucket and the key saved offline (go-live checklist). |
+| 4 | Alerts | ✅ deployed 28233c7 | See below. |
+| 5 | Load test | ✅ dry run (stopped at 2,843 / 10,000 by the owner) · ❌ live 20 and realistic-gap runs cancelled by the owner | Results in `docs/LOAD_TEST.md`. New permanent rule (PLAN §10): no real test sends without approval; load tests only in dry-run mode and never on this shared server. |
+| 6 | Security review | ✅ | `docs/SECURITY_REVIEW.md`: H1 + M1–M4 + L1–L4, L6, L8 fixed, with tests. Firewall/SSH/DB-user decisions are on the go-live checklist. |
+
+### 1. Number detail v2
+
+- **Data**:
+  - `wa_number_events`: connected / reconnecting / disconnected / logged_out / paused / resumed, recorded from engine callbacks. Earlier audit entries were backfilled.
+  - `wa_numbers.first_linked_at`, `sending_paused_at` and `wa_profile` (name, About, business/personal + category, read from the engine on connect and at most every 6 h).
+  - The engine `/profile` now reports `business` from the phone's platform (`smba`/`smbi`) or a business profile.
+- **Page**:
+  - Identity.
+  - Connection: uptime 24 h / 7 d from events only (shows "tracked since" when history is partial), drops this week, last disconnect reason, session age, timeline.
+  - Health score with each factor's points and tips.
+  - Capacity: hourly/daily bars, queued in campaigns, next send slot (gap, cap or paused), warm-up progress.
+  - 7-day small multiples (sent, delivered %, read %, replies, failed; table view) and best reply hours (30 d).
+  - Activity: campaigns, open chats, groups, channels, flows.
+  - Risk signals: volume spike, opt-outs, blocks, cap reached, failures, unstable connection.
+  - Actions: pause/resume sending, reconnect, caps, Live Chat filtered to the number, logs drawer, click-to-chat QR (wa.me).
+- **Cards** show uptime 7 d, drops this week, the daily-cap bar, a paused badge, and Chats / Pause in the menu.
+- **Pause sending** is enforced in the engine client: campaigns fail over to other numbers or wait, and Quick Send, API, automations, group/status/channel posts and warm-up all stop. Replies typed in Live Chat still go out.
+- **Fixes found later and deployed with item 6**:
+  - the Chats link went to `/inbox` (404); it now goes to `/live-chat?number=`;
+  - number photos were 404 on live, because of the public-disk folder permissions.
+
+### 3. Off-server backups
+
+- **What**:
+  - full DB dump (with `wa_sessions`/`wa_session_keys`);
+  - a separate auth-state dump;
+  - `.env` + `engine/.env`;
+  - incremental uploads from `storage/app`.
+- **Encryption**: every file is AES-256-CBC (`openssl enc`, PBKDF2-SHA256, 200k iterations) with `BACKUP_ENCRYPTION_KEY` from `.env`. An encrypted manifest holds the SHA-256 of every file and row counts.
+- **Storage client**: own SigV4 S3 client, checked against the AWS documentation test vector. Works with R2, B2 and S3.
+- **Retention**: 7 daily, 4 weekly, 3 monthly. Media deleted locally is removed remotely after 30 days.
+- **Admin → Backups → Remote storage**: settings (secret encrypted, kept when left empty), Test connection (write / read back / list / delete), Run now (queued), runs table, and the key shown once after a password check (audited; fingerprint after that).
+- **Monitoring**: last success on the command centre, a danger alert after 26 h without success, a warning while it isn't set up. Scheduled daily at 21:40 UTC (03:10 IST) with `--if-configured`.
+- **Restore**: `scripts/remote-restore.sh` (curl `--aws-sigv4` + openssl + php; works without the app) and `docs/RESTORE.md`.
+- **Restore drill**: live backup → `msgsaas_dev`. All checksums matched, the 10 manifest row counts matched exactly, and the restored WhatsApp creds decrypted with the restored engine key. The dev DB was put back afterwards.
+- **Live**: `BACKUP_ENCRYPTION_KEY` was created (fingerprint `8afa90acbdbc`) and has not been shown yet.
+
+### 4. Alerts
+
+- **Checks**: `platform:watchdog` runs every minute and covers:
+  - site/API (through local nginx), engine and queue stuck (each must fail twice in a row);
+  - failed-job spike, disk %, numbers down for more than N min (deliberate logouts and QR timeouts excluded);
+  - local + remote backups;
+  - SSL for the app, API and extra domains (default `msgcrm.in`).
+- **De-duplication**: by key, with reminders every 6 h, a "✅ Resolved" message, and blips never sent.
+- **Channels**: email (Alerts tab list, else all super admins), WhatsApp from the platform alerts number to your phones, and Web Push to super admins.
+- **Settings**: Admin → Settings → Alerts (thresholds + Send test alert). Active alerts also show on the command centre.
+- **Monitoring**: `/health` (DB, Redis, engine; 200/503, cached 15 s) and `docs/MONITORING.md` (UptimeRobot / Better Stack steps for `/health` and `https://msgcrm.in`).
+- **Fix**: on live, `/health` wrongly reported Redis down. Redis returns `"1"` as a string, so the probe value is now the string `'ok'`. Deployed with item 6.
+
+### Incident during the load test (12:24 UTC)
+
+- **What happened**: the kernel OOM killer killed **MariaDB**. This 6 GB server has no swap.
+  - Memory in use: other Claude sessions (about 2 GB) + the load-test stack + a `tsc` type check (820 MB) that I ran at the same time.
+  - mysqld_safe restarted it in about 5 s.
+- **Effect on MsgCRM**: none lasting.
+  - PM2 restarted Horizon and the engine, and the test number reconnected at 12:24:12.
+  - 0 failed jobs.
+  - No false alerts went out: the watchdog's twice-in-a-row rule held.
+- **SMMstarz**: two tables (`newdb1.sp_options`, `sp_accounts`) were auto-checked on restart. Please verify them (I have no access to that DB, by design).
+- **Mitigation**:
+  - The server is an unprivileged LXC container, so MariaDB's OOM score can't be lowered and swap can't be added.
+  - Instead, the deploy gate and the deploy's npm builds now run with `oom_score_adj=900`, so the kernel kills a build, not the database.
+  - The load-test stack ran with 900 from then on.
+  - Recommendation: more RAM, or swap from the host provider.
+
+### Memory limits (after the incident)
+
+- Per process: four Claude CLI sessions use about 1.8 GB. MsgCRM uses about 820 MB in total, MariaDB 390–900 MB, `www` PHP pools 1.4 GB, rspamd 480 MB, the msg.msgcrm.in node app 190 MB.
+- Applied to MsgCRM only:
+  - cgroup caps: `msgsaas-php-fpm` MemoryHigh 600M / MemoryMax 900M; `pm2-msgsaas` 1G / 1300M;
+  - FPM `pm.max_children` 20 → 10;
+  - Horizon production workers 10 → 4;
+  - Reverb restarts at 256M.
+- Documented in `docs/SERVER_SETUP.md` ("Memory limits").
+- SMMstarz and msg.msgcrm.in: errors only between 12:24:05 and 12:24:07 (12 and 8 entries); none since; no 5xx since.

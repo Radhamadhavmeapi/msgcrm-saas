@@ -154,6 +154,9 @@ class EngineEventController extends Controller
                 'image/png' => 'png', 'image/webp' => 'webp', default => 'jpg'
             };
             Storage::disk('public')->put($path, $res->body());
+            // PHP-FPM runs with UMask 0007, so new folders would be 0750 and nginx could not serve the photo.
+            @chmod(Storage::disk('public')->path('avatars'), 0755);
+            @chmod(Storage::disk('public')->path('avatars/numbers'), 0755);
 
             if ($number->avatar_path) {
                 Storage::disk('public')->delete($number->avatar_path);

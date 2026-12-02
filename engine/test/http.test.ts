@@ -71,3 +71,20 @@ describe('internal API', () => {
         expect((await call('GET', '/nope')).status).toBe(404);
     });
 });
+
+describe('replay protection', () => {
+    it('refuses the same signed POST twice but allows repeated GETs', async () => {
+        const path = '/numbers/999/disconnect';
+        const headers = { 'Content-Type': 'application/json', ...signedHeaders(SECRET, 'POST', path, '') };
+        const first = await fetch(base + path, { method: 'POST', headers });
+        const again = await fetch(base + path, { method: 'POST', headers });
+        expect(first.status).not.toBe(401);
+        expect(again.status).toBe(401);
+        expect(await again.json()).toEqual({ error: 'replayed_request' });
+
+        const g = { ...signedHeaders(SECRET, 'GET', '/numbers/999/status', '') };
+        expect((await fetch(base + '/numbers/999/status', { headers: g })).status).toBe(200);
+        expect((await fetch(base + '/numbers/999/status', { headers: g })).status).toBe(200);
+    });
+});
+

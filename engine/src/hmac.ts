@@ -38,3 +38,31 @@ export function verify(
 
     return given.length === expected.length && timingSafeEqual(given, expected);
 }
+
+/**
+ * Remembers signatures of state-changing requests for the validity window, so a captured request
+ * (e.g. "send this message") cannot be replayed. Laravel keeps the same guard for callbacks.
+ */
+export class ReplayGuard {
+    private seen = new Map<string, number>();
+
+    constructor(private readonly ttlSeconds = MAX_SKEW_SECONDS * 2 + 10) {}
+
+    /** True the first time a signature is seen within the window, false for a replay. */
+    first(signature: string, now = Math.floor(Date.now() / 1000)): boolean {
+        if (this.seen.size > 5000) {
+            for (const [sig, exp] of this.seen) {
+                if (exp <= now) {
+                    this.seen.delete(sig);
+                }
+            }
+        }
+        const exp = this.seen.get(signature);
+        if (exp !== undefined && exp > now) {
+            return false;
+        }
+        this.seen.set(signature, now + this.ttlSeconds);
+
+        return true;
+    }
+}

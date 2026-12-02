@@ -65,7 +65,7 @@ Route::get('robots.txt', [PublicDocsController::class, 'robots'])->name('robots'
 
 Route::get('c/{slug}', [PublicLinkController::class, 'redirect'])->where('slug', '[a-z0-9-]{3,40}')->middleware('throttle:120,1')->name('public.link');
 Route::get('w/{key}.js', [PublicLinkController::class, 'widget'])->where('key', '[a-z0-9]{20}')->middleware('throttle:300,1')->name('public.widget');
-Route::get('f/{slug}', [PublicLinkController::class, 'form'])->where('slug', '[a-z0-9-]{3,40}')->name('public.form');
+Route::get('f/{slug}', [PublicLinkController::class, 'form'])->where('slug', '[a-z0-9-]{3,40}')->middleware('throttle:120,1')->name('public.form');
 Route::post('f/{slug}', [PublicLinkController::class, 'submit'])->where('slug', '[a-z0-9-]{3,40}')->middleware('throttle:10,1')->name('public.form.submit');
 
 // Engine media download: signed, expiring URL; no session (work order §4).

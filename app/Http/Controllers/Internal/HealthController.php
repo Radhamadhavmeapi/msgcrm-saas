@@ -23,9 +23,9 @@ class HealthController extends Controller
             'database' => rescue(fn () => DB::select('select 1') ? 'ok' : 'fail', 'fail', false),
             'redis' => rescue(function () {
                 $k = 'health:probe:'.Str::random(6);
-                Cache::put($k, 1, 5);
+                Cache::put($k, 'ok', 5);
 
-                return Cache::pull($k) === 1 ? 'ok' : 'fail';
+                return Cache::pull($k) === 'ok' ? 'ok' : 'fail';
             }, 'fail', false),
             'engine' => rescue(fn () => ! empty($engine->health()['ok']) ? 'ok' : 'fail', 'fail', false),
         ];

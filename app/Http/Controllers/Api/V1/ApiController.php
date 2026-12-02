@@ -33,7 +33,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -303,19 +302,24 @@ class ApiController extends Controller
             throw ValidationException::withMessages(['media_url' => 'Give media_id or a public https media_url.']);
         }
 
-        $res = Http::timeout(20)->withOptions(['allow_redirects' => false])->get($url);
-        $mime = strtolower(explode(';', (string) $res->header('Content-Type'))[0]);
+        // Pinned to the vetted address and read with a size cap (never buffered past the largest allowed kind).
+        try {
+            $res = SafeHttp::fetch($url, max(array_column(Media::KINDS, 'max')), 20, 'MsgCRM-API/1.0');
+        } catch (\Throwable) {
+            throw ValidationException::withMessages(['media_url' => 'The file could not be fetched or is not a supported type/size.']);
+        }
+        $mime = $res['type'];
         $ext = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'video/mp4' => 'mp4', 'audio/mpeg' => 'mp3', 'audio/ogg' => 'ogg', 'application/pdf' => 'pdf'][$mime] ?? null;
         $kind = $ext ? Media::kindFor($ext) : null;
 
-        if (! $res->ok() || ! $kind || strlen($res->body()) > Media::KINDS[$kind]['max']) {
+        if ($res['status'] !== 200 || ! $kind || strlen($res['body']) > Media::KINDS[$kind]['max']) {
             throw ValidationException::withMessages(['media_url' => 'The file could not be fetched or is not a supported type/size.']);
         }
 
         $path = 'media/'.app(CurrentWorkspace::class)->id().'/api/'.Str::uuid().'.'.$ext;
-        Storage::disk('local')->put($path, $res->body());
+        Storage::disk('local')->put($path, $res['body']);
 
-        return Media::create(['disk' => 'local', 'path' => $path, 'original_name' => mb_substr(basename(parse_url($url, PHP_URL_PATH) ?: 'file').'', 0, 191) ?: 'file.'.$ext, 'mime' => $mime, 'kind' => $kind, 'size' => strlen($res->body())]);
+        return Media::create(['disk' => 'local', 'path' => $path, 'original_name' => mb_substr(basename(parse_url($url, PHP_URL_PATH) ?: 'file').'', 0, 191) ?: 'file.'.$ext, 'mime' => $mime, 'kind' => $kind, 'size' => strlen($res['body'])]);
     }
 
     private function need(array $data, string $key): mixed

@@ -184,7 +184,7 @@ function SettingsForm({ tab, sections, values, secretsSet, timezones, plans, loc
     const toggle = (key: string, label: string, hint?: string) => <Toggle label={label} hint={hint} checked={!!v(key)} onChange={(c) => set(key, c)} />;
     const select = (key: string, label: string, options: [string, string][], hint?: string) => (
         <Field label={label} hint={hint} error={err(key)} htmlFor={f(key)}>
-            <Select value={String(v(key) ?? '')} onValueChange={(val) => set(key, val === '__none' ? '' : val)}>
+            <Select value={v(key) === null || v(key) === undefined || v(key) === '' ? (options.some(([o]) => o === '') ? '__none' : '') : String(v(key))} onValueChange={(val) => set(key, val === '__none' ? '' : val)}>
                 <SelectTrigger id={f(key)}>
                     <SelectValue />
                 </SelectTrigger>

@@ -532,7 +532,7 @@ export default function NumberShow({ number: initial, linking: initialLinking, s
             label: t('Open chats'),
             value: activity.open_chats,
             hint: t(':count unread', { count: activity.unread_chats }),
-            href: `/inbox?number=${number.id}`,
+            href: `/live-chat?number=${number.id}`,
         },
         {
             icon: Users,
@@ -613,7 +613,7 @@ export default function NumberShow({ number: initial, linking: initialLinking, s
                     actions={
                         <>
                             <Button variant="outline" asChild>
-                                <Link href={`/inbox?number=${number.id}`}>
+                                <Link href={`/live-chat?number=${number.id}`}>
                                     <MessagesSquare />
                                     {t('Chats')}
                                 </Link>

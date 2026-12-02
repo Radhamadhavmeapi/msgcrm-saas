@@ -7,7 +7,7 @@ import type { MediaFetch } from './content.js';
 import { createServer } from 'node:http';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import type { Logger } from 'pino';
-import { verify } from './hmac.js';
+import { verify, ReplayGuard } from './hmac.js';
 import { parseOverrides } from './manager.js';
 import type { SessionManager } from './manager.js';
 
@@ -54,10 +54,11 @@ function send(res: ServerResponse, status: number, payload: unknown): void {
  */
 const phoneFromJidSafe = (jid: string) => (jid ?? '').split(/[@:]/)[0] ?? '';
 
-export type ApiOptions = { mediaOrigin?: string; fetchMedia?: MediaFetch };
+export type ApiOptions = { mediaOrigin?: string; fetchMedia?: MediaFetch; dryRun?: boolean };
 
 export function createApi(manager: SessionManager, secret: string, log: Logger, startedAt = new Date(), opts: ApiOptions = {}): Server {
     const fetchMedia = opts.fetchMedia ?? makeMediaFetch();
+    const replay = new ReplayGuard();
 
     return createServer(async (req, res) => {
         const url = new URL(req.url ?? '/', 'http://engine.local');
@@ -75,6 +76,7 @@ export function createApi(manager: SessionManager, secret: string, log: Logger, 
                     sessions: sessions.length,
                     connected: sessions.filter((s) => s.status === 'connected').length,
                     memory_mb: Math.round(process.memoryUsage().rss / 1048576),
+                    ...(opts.dryRun ? { dry_run: true } : {}),
                 });
             }
 
@@ -84,6 +86,12 @@ export function createApi(manager: SessionManager, secret: string, log: Logger, 
                 log.warn({ method, path: url.pathname }, 'rejected unsigned or stale request');
 
                 return send(res, 401, { error: 'invalid_signature' });
+            }
+
+            if (method !== 'GET' && !replay.first(String(req.headers['x-engine-signature']))) {
+                log.warn({ method, path: url.pathname }, 'rejected replayed request');
+
+                return send(res, 401, { error: 'replayed_request' });
             }
 
             const json = body ? JSON.parse(body) : {};

@@ -17,6 +17,9 @@ log() { printf '\033[1;34m-->\033[0m %s\n' "$*"; }
 fail() { printf '\033[1;31mxx\033[0m pre-deploy check: %s\n' "$*" >&2; exit 1; }
 
 cd "$DEV_DIR"
+# Tests, builds and Chromium are memory-hungry and this server has no swap: if memory runs out, let
+# the kernel kill this gate (it just fails) rather than MariaDB or the live app. Children inherit it.
+echo 900 > /proc/self/oom_score_adj 2>/dev/null || true
 HEAD=$(git rev-parse HEAD)
 WANT=$(git rev-parse "$TARGET^{commit}" 2>/dev/null || echo "$TARGET")
 [ "$HEAD" = "$WANT" ] || fail "dev checkout is at ${HEAD:0:7}, deploying ${WANT:0:7}: check out the same commit in $DEV_DIR first"

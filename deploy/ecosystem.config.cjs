@@ -40,7 +40,7 @@ module.exports = {
       args: 'reverb:start',
       interpreter: PHP,
       autorestart: true,
-      max_memory_restart: '512M',
+      max_memory_restart: '256M',
       out_file: path.join(APP, 'storage/logs/reverb.out.log'),
       error_file: path.join(APP, 'storage/logs/reverb.err.log'),
       time: true,

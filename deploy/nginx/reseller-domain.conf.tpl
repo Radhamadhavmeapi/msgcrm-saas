@@ -32,8 +32,24 @@ server
     location /build/ {
         expires 1y;
         add_header Cache-Control "public, immutable";
+        # An add_header here replaces the server-level ones, so repeat them.
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header X-Frame-Options "SAMEORIGIN" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
         access_log off;
         try_files $uri =404;
+    }
+
+    # Public uploads (number photos, logos): served as inert files, never active content (an
+    # uploaded SVG cannot run script). Signed private-file URLs fall through to Laravel.
+    location ^~ /storage/ {
+        add_header Content-Security-Policy "default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'; sandbox" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        add_header X-Frame-Options "SAMEORIGIN" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+        try_files $uri /index.php?$query_string;
     }
 
     location = /index.php {

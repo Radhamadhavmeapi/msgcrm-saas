@@ -18,6 +18,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
@@ -66,11 +67,20 @@ class PublicLinkController extends Controller
         $form = ChatForm::withoutGlobalScopes()->where('slug', $slug)->where('is_active', true)->firstOrFail();
         $rules = ['phone' => ['required', 'string', 'max:30'], 'consent' => ['accepted'], 'website' => ['prohibited']]; // "website" = honeypot
         foreach ($form->fields as $f) {
-            $rules['data.'.$f['key']] = [$f['required'] ? 'required' : 'nullable', 'string', $f['key'] === 'email' ? 'email' : 'max:1000', 'max:1000'];
+            // Keys like "custom.city" contain a dot: escape it, or validation would look for data.custom.city.
+            $rules['data.'.str_replace('.', '\\.', $f['key'])] = [$f['required'] ? 'required' : 'nullable', 'string', $f['key'] === 'email' ? 'email' : 'max:1000', 'max:1000'];
         }
         $data = $request->validate($rules);
         $phone = Phone::normalize($data['phone']) ?? throw ValidationException::withMessages(['phone' => __('Enter a valid phone number with country code, e.g. +91 98765 43210.')]);
         $values = $data['data'] ?? [];
+
+        // Anyone can post a public form: cap it per visitor and per form so a script cannot flood a CRM.
+        $ipKey = 'form-submit:'.$form->id.':'.sha1((string) $request->ip());
+        if (RateLimiter::tooManyAttempts($ipKey, 20) || RateLimiter::tooManyAttempts('form-submit:'.$form->id, 1000)) {
+            throw ValidationException::withMessages(['phone' => __('This form has received too many submissions. Please try again tomorrow.')]);
+        }
+        RateLimiter::hit($ipKey, 86400);
+        RateLimiter::hit('form-submit:'.$form->id, 86400);
 
         $contact = $current->runAs(Workspace::findOrFail($form->workspace_id), function () use ($form, $phone, $values) {
             $c = Contact::withTrashed()->where('phone', $phone)->first();
@@ -80,18 +90,27 @@ class PublicLinkController extends Controller
                 return null; // over the plan limit: still send them to WhatsApp
             }
 
+            // The visitor is not authenticated: a submission may add to a contact, never overwrite it.
+            if ($c?->trashed()) {
+                Audit::log('form.submitted', null, ['form' => $form->slug, 'note' => 'deleted contact not restored'], actor: null, workspaceId: $form->workspace_id);
+
+                return null; // the owner deleted this contact; a public form must not bring it back
+            }
+            $isNew = $c === null;
             $c ??= new Contact(['phone' => $phone, 'source' => 'form']);
-            $c->trashed() && $c->restore();
             foreach (['name', 'email', 'company'] as $k) {
                 if (! empty($values[$k]) && blank($c->{$k})) {
                     $c->{$k} = mb_substr($values[$k], 0, 150);
                 }
             }
             $custom = collect($values)->filter(fn ($v, $k) => str_starts_with($k, 'custom.') && $v !== null && $v !== '')->mapWithKeys(fn ($v, $k) => [substr($k, 7) => mb_substr($v, 0, 500)])->all();
-            $c->custom_fields = [...($c->custom_fields ?? []), ...$custom];
-            if (! $c->opted_out_at) {
-                $c->opted_in_at ??= now();
-                $c->opt_in_source ??= 'form:'.$form->slug;
+            $existing = array_filter($c->custom_fields ?? [], fn ($v) => $v !== null && $v !== '');
+            $c->custom_fields = [...$custom, ...$existing]; // only empty fields are filled
+            // Consent from the form applies to people the form creates; an existing contact's
+            // opt-in/opt-out is never changed by someone who merely knows their number.
+            if ($isNew) {
+                $c->opted_in_at = now();
+                $c->opt_in_source = 'form:'.$form->slug;
             }
             $c->save();
             if ($tag = $form->settings['tag_id'] ?? null) {

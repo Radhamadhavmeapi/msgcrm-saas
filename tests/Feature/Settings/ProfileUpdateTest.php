@@ -1,7 +1,9 @@
 <?php
 
 use App\Models\User;
-
+use App\Support\Audit;
+use Illuminate\Mail\Events\MessageSending;
+use Illuminate\Support\Facades\Event;
 
 test('profile page is displayed', function () {
     $user = User::factory()->create();
@@ -21,6 +23,7 @@ test('profile information can be updated', function () {
         ->patch(route('profile.update'), [
             'name' => 'Test User',
             'email' => 'test@example.com',
+            'current_password' => 'password',
         ]);
 
     $response
@@ -42,6 +45,7 @@ test('email is stored in lowercase so the user can still log in', function () {
         ->patch(route('profile.update'), [
             'name' => 'Test User',
             'email' => 'Test@Example.com',
+            'current_password' => 'password',
         ])
         ->assertSessionHasNoErrors();
 
@@ -124,4 +128,29 @@ test('correct password must be provided to delete account', function () {
         ->assertRedirect(route('profile.edit'));
 
     expect($user->fresh())->not->toBeNull();
+});
+test('changing the email needs the current password and tells the old address', function () {
+    $user = User::factory()->create(['email' => 'old@example.com']);
+    $mails = [];
+    Event::listen(MessageSending::class, function ($e) use (&$mails) {
+        $mails[] = array_keys($e->message->getTo() ? collect($e->message->getTo())->mapWithKeys(fn ($a) => [$a->getAddress() => 1])->all() : []);
+    });
+
+    $this->actingAs($user)->patch(route('profile.update'), ['name' => $user->name, 'email' => 'new@example.com'])->assertSessionHasErrors('current_password');
+    $this->actingAs($user)->patch(route('profile.update'), ['name' => $user->name, 'email' => 'new@example.com', 'current_password' => 'wrong'])->assertSessionHasErrors('current_password');
+    expect($user->fresh()->email)->toBe('old@example.com');
+
+    // Name only: no password needed.
+    $this->actingAs($user)->patch(route('profile.update'), ['name' => 'Renamed', 'email' => 'old@example.com'])->assertSessionHasNoErrors();
+
+    $this->actingAs($user)->patch(route('profile.update'), ['name' => 'Renamed', 'email' => 'new@example.com', 'current_password' => 'password'])->assertSessionHasNoErrors();
+    expect($user->fresh()->email)->toBe('new@example.com')->and($mails)->toContain(['old@example.com']);
+});
+
+test('the email cannot be changed while impersonating', function () {
+    $user = User::factory()->create(['email' => 'victim@example.com']);
+    $this->actingAs($user)->withSession([Audit::IMPERSONATOR_SESSION_KEY => 999])
+        ->patch(route('profile.update'), ['name' => $user->name, 'email' => 'admin-owned@example.com', 'current_password' => 'password'])
+        ->assertSessionHasErrors('email');
+    expect($user->fresh()->email)->toBe('victim@example.com');
 });

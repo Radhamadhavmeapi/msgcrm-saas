@@ -70,13 +70,17 @@ log "Code: $PREV -> $NEW"
 log "Composer (production)"
 composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction --no-progress --quiet
 
+# Builds are the memory peak of a deploy and the server has no swap: if memory runs out, the
+# kernel should kill a build (the deploy stops) rather than MariaDB (oom_score_adj is inherited).
 log "Frontend build"
-npm ci --no-audit --no-fund --loglevel=error
-npm run build --silent >/dev/null
+(echo 900 > /proc/self/oom_score_adj 2>/dev/null || true
+ npm ci --no-audit --no-fund --loglevel=error
+ npm run build --silent >/dev/null)
 
 log "Engine build"
-npm ci --prefix engine --no-audit --no-fund --loglevel=error
-npm run --prefix engine build --silent
+(echo 900 > /proc/self/oom_score_adj 2>/dev/null || true
+ npm ci --prefix engine --no-audit --no-fund --loglevel=error
+ npm run --prefix engine build --silent)
 
 log "Migrations"
 "$PHP" artisan migrate --force
@@ -84,7 +88,23 @@ log "Migrations"
 log "Caches"
 "$PHP" artisan storage:link --quiet 2>/dev/null || true
 "$PHP" artisan optimize:clear --quiet
-"$PHP" artisan optimize --quiet
+(umask 027 && "$PHP" artisan optimize --quiet)   # config cache holds every secret: not world-readable
+
+log "Locking down secrets for other users on this server (config cache, private uploads, logs)"
+lockdown_permissions() {
+    # nginx (user www) only needs public/ and storage/app/public (served through the public/storage link).
+    chmod 750 bootstrap/cache
+    find bootstrap/cache -type f -exec chmod 640 {} +
+    chmod 751 storage storage/app
+    for d in storage/app/*/ storage/framework storage/logs; do
+        [ "$d" = "storage/app/public/" ] || chmod -R o-rwx "$d"
+    done
+    chmod 600 .env engine/.env 2>/dev/null || true
+    # Public uploads must stay readable by nginx even when created under a restrictive umask.
+    find storage/app/public -mindepth 1 -type d -exec chmod 755 {} + 2>/dev/null || true
+    find storage/app/public -type f -exec chmod 644 {} + 2>/dev/null || true
+}
+lockdown_permissions
 
 log "Reloading PHP-FPM pool msgsaas"
 if [ -s "$FPM_PID" ] && kill -0 "$(cat "$FPM_PID")" 2>/dev/null; then

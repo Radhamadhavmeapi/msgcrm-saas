@@ -94,7 +94,7 @@ export function NumberCard({ number, canManage = false }: { number: WaNumberCard
                                 </DropdownMenuItem>
                             )}
                             <DropdownMenuItem asChild>
-                                <Link href={`/inbox?number=${number.id}`}>
+                                <Link href={`/live-chat?number=${number.id}`}>
                                     <MessagesSquare className="mr-2" />
                                     {t('Chats')}
                                 </Link>

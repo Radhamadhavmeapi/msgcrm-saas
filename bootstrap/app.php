@@ -11,10 +11,14 @@ use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\LogoutSuspendedUsers;
 use App\Http\Middleware\MaintenanceMode;
 use App\Http\Middleware\RegistrationGate;
+use App\Http\Middleware\RememberPanel;
+use App\Http\Middleware\RequirePlanFeature;
 use App\Http\Middleware\ResolveBrand;
 use App\Http\Middleware\ResolveWorkspace;
+use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetLocale;
 use App\Http\Middleware\ThrottleAuthForms;
+use App\Http\Middleware\TrackSession;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -52,7 +56,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'not-impersonating' => EnsureNotImpersonating::class,
             'admin-security' => AdminSecurity::class,
             'api.scope' => RequireScope::class,
-            'plan-feature' => \App\Http\Middleware\RequirePlanFeature::class,
+            'plan-feature' => RequirePlanFeature::class,
         ]);
 
         // Brand first: unknown hosts are rejected before sessions or auth run.
@@ -61,6 +65,7 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
 
         $middleware->web(append: [
+            SecurityHeaders::class,
             ThrottleAuthForms::class,
             LogoutSuspendedUsers::class,
             SetLocale::class,
@@ -70,8 +75,8 @@ return Application::configure(basePath: dirname(__DIR__))
             HandleAppearance::class,
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,
-            \App\Http\Middleware\RememberPanel::class,
-            \App\Http\Middleware\TrackSession::class,
+            RememberPanel::class,
+            TrackSession::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

@@ -277,3 +277,24 @@ all `.env` settings.
 | WebSocket not connecting | `pm2 logs msgsaas-reverb`, `curl -i -H 'Connection: Upgrade' -H 'Upgrade: websocket' ...` |
 | Stale config after editing `.env` | `php artisan optimize` then reload FPM |
 | 404 on a reseller domain | domain must exist in `reseller_domains` with `verified_at` set and the reseller active |
+
+## Memory limits (shared server, 2026-12-02)
+
+The server has 6 GB, no swap and is an unprivileged LXC container: MariaDB's OOM score cannot be
+lowered, so MsgCRM is capped instead and, if it overruns, the kernel kills a MsgCRM process inside
+its own cgroup rather than MariaDB (which also serves SMMstarz and msg.msgcrm.in).
+
+| What | Limit | Typical | Peak seen |
+|---|---|---|---|
+| `msgsaas-php-fpm.service` | MemoryHigh 600M / MemoryMax 900M; `pm.max_children = 10` | 85 MB | 84 MB |
+| `pm2-msgsaas.service` (engine, Horizon, Reverb) | MemoryHigh 1G / MemoryMax 1300M; Horizon 4 workers × 128 MB; engine restarts at 700 MB, Reverb at 256 MB, Horizon master at 512 MB | 350 MB | 533 MB |
+
+Apply on a new server:
+
+```bash
+systemctl set-property msgsaas-php-fpm.service MemoryHigh=600M MemoryMax=900M
+systemctl set-property pm2-msgsaas.service MemoryHigh=1G MemoryMax=1300M
+```
+
+(copies in `deploy/systemd/memory-limits/`). Deploy builds and the pre-deploy gate run with
+`oom_score_adj=900` so a build is killed before anything else. Load tests never run on this server.

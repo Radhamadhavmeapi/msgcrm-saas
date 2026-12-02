@@ -13,7 +13,7 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class ThrottleAuthForms
 {
-    private const PATHS = ['register', 'forgot-password', 'reset-password'];
+    private const PATHS = ['register', 'forgot-password', 'reset-password', 'user/confirm-password'];
 
     public function __construct(private ThrottleRequests $throttle) {}
 

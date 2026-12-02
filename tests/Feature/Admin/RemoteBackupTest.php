@@ -96,7 +96,7 @@ test('files are encrypted with AES-256 and only the key decrypts them', function
 });
 
 test('backups page and remote actions are super-admin only', function () {
-    $role = AdminRole::create(['name' => 'Ops', 'permissions' => ['overview' => 'manage', 'users' => 'manage']]);
+    $role = AdminRole::create(['name' => 'Ops', 'permissions' => ['overview.view', 'overview.manage', 'users.view', 'users.manage', 'system.view', 'system.manage', 'settings.view', 'settings.manage']]);
     $sub = User::factory()->create(['admin_role_id' => $role->id]);
     $customer = User::factory()->withWorkspace()->create();
 

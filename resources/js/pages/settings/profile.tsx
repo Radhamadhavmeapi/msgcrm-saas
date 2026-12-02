@@ -1,5 +1,6 @@
 import { useTrans } from '@/hooks/use-trans';
 import { Form, Head, usePage } from '@inertiajs/react';
+import { useState } from 'react';
 import { Link } from '@inertiajs/react';
 import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController';
 import DeleteUser from '@/components/delete-user';
@@ -25,6 +26,8 @@ export default function Profile({
 }) {
     const { t } = useTrans();
     const { auth } = usePage<PageProps>().props;
+    const [email, setEmail] = useState(auth.user.email);
+    const emailChanged = email.trim().toLowerCase() !== auth.user.email.toLowerCase();
 
     return (
         <>
@@ -74,7 +77,8 @@ export default function Profile({
                                     id="email"
                                     type="email"
                                     className="mt-1 block w-full"
-                                    defaultValue={auth.user.email}
+                                    value={email}
+                                    onChange={(e) => setEmail(e.target.value)}
                                     name="email"
                                     required
                                     autoComplete="username"
@@ -86,6 +90,15 @@ export default function Profile({
                                     message={errors.email}
                                 />
                             </div>
+
+                            {emailChanged && (
+                                <div className="grid gap-2">
+                                    <Label htmlFor="current_password">{t('Current password')}</Label>
+                                    <Input id="current_password" type="password" name="current_password" required autoComplete="current-password" />
+                                    <p className="text-xs text-muted-foreground">{t('Needed to change your email. We will also tell your old address about the change.')}</p>
+                                    <InputError message={errors.current_password} />
+                                </div>
+                            )}
 
                             {mustVerifyEmail &&
                                 auth.user.email_verified_at === null && (

@@ -6,16 +6,16 @@ use App\Concerns\PasswordValidationRules;
 use App\Http\Controllers\Controller;
 use App\Models\AdminNote;
 use App\Models\AdminRole;
-use App\Models\LoginEvent;
-use App\Models\UserSession;
-use App\Support\Admin\Admin360;
 use App\Models\AuditLog;
+use App\Models\LoginEvent;
 use App\Models\Plan;
 use App\Models\Reseller;
 use App\Models\User;
+use App\Models\UserSession;
 use App\Models\Wallet;
 use App\Models\Workspace;
 use App\Notifications\WelcomeNotification;
+use App\Support\Admin\Admin360;
 use App\Support\Audit;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -381,6 +381,10 @@ class UserController extends Controller
         if ($data['action'] !== 'verify') {
             // Super admins and yourself are never touched by bulk suspend.
             $query->where('is_super_admin', false)->whereKeyNot($request->user()->id);
+            // Same rule as single actions (canAct): sub-admins leave other admins alone.
+            if (! $request->user()->is_super_admin) {
+                $query->whereNull('admin_role_id');
+            }
         }
 
         $query->each(function (User $user) use ($data, &$count) {

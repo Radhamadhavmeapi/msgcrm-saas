@@ -6,11 +6,13 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\ProfileDeleteRequest;
 use App\Http\Requests\Settings\ProfileUpdateRequest;
 use App\Support\Audit;
+use App\Support\Settings\Settings;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -32,10 +34,14 @@ class ProfileController extends Controller
      */
     public function update(ProfileUpdateRequest $request): RedirectResponse
     {
-        $request->user()->fill($request->validated());
+        $request->user()->fill(collect($request->validated())->except('current_password')->all());
 
         $oldEmail = $request->user()->getOriginal('email');
         $emailChanged = $request->user()->isDirty('email');
+
+        if ($emailChanged && $request->session()->has(Audit::IMPERSONATOR_SESSION_KEY)) {
+            return back()->withErrors(['email' => __('The email cannot be changed while impersonating.')]);
+        }
 
         if ($emailChanged) {
             $request->user()->email_verified_at = null;
@@ -45,6 +51,12 @@ class ProfileController extends Controller
 
         if ($emailChanged) {
             Audit::log('profile.email_changed', $request->user(), ['from' => $oldEmail, 'to' => $request->user()->email]);
+            // Tell the old address, so a hijacked session can't quietly take over the account.
+            $name = (string) (Settings::get('general.platform_name') ?: config('app.name'));
+            rescue(fn () => Mail::raw(
+                __("The email address of your :app account was changed from :old to :new on :when.\n\nIf you did not do this, reset your password and contact support right away.", ['app' => $name, 'old' => $oldEmail, 'new' => $request->user()->email, 'when' => now()->toDayDateTimeString()]),
+                fn ($m) => $m->to($oldEmail)->subject(__('Your :app email address was changed', ['app' => $name])),
+            ), null, true);
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Profile updated.')]);

@@ -183,3 +183,11 @@ Each milestone ends with: tests passing, deployed to login.msgcrm.in, short demo
   database `msgsaas_dev`, Redis DB 6, prefix `msgsaas_dev:`). The live checkout `/home/msgsaas/app`
   only changes through `scripts/deploy.sh` from `origin/main`. Never run tests or migrations
   against the live database (tests also refuse to run unless the DB is in-memory SQLite).
+- **No test sending (permanent rule, 2026-12-02):** never send real WhatsApp messages for testing,
+  of any size and from any number, without the owner's explicit approval for that specific test
+  (risk of the number being blocked). Load tests run only in dry-run mode (`ENGINE_DRY_RUN=1`,
+  simulated sockets) and **never on this shared server**: it hosts SMMstarz and msg.msgcrm.in and
+  has no swap (MariaDB was OOM-killed once during a load test). Use a separate disposable machine.
+- **Memory:** MsgCRM services are capped by cgroups (see `docs/SERVER_SETUP.md`, "Memory limits").
+  Don't run heavy jobs (type checks, builds, browsers) in parallel; deploy builds and the
+  pre-deploy gate run with `oom_score_adj=900`.

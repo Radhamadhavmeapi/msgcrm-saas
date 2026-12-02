@@ -91,7 +91,7 @@ class DeveloperToolsController extends Controller
         $headers = Webhooks::headers($secret, $body);
         $start = hrtime(true);
         try {
-            $res = Http::timeout(10)->withOptions(['allow_redirects' => false])->withHeaders($headers)->withBody($body, 'application/json')->post($url);
+            $res = Http::timeout(10)->withOptions(SafeHttp::pin($url))->withHeaders($headers)->withBody($body, 'application/json')->post($url);
             $result = ['status' => $res->status(), 'response_headers' => collect($res->headers())->map(fn ($v) => implode(', ', $v))->only(['Content-Type', 'Server', 'content-type', 'server'])->all(), 'response_body' => Str::limit($res->body(), 4000)];
         } catch (Throwable $e) {
             $result = ['status' => 0, 'error' => Str::limit($e->getMessage(), 300)];

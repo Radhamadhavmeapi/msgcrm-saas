@@ -12,7 +12,6 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Smalot\PdfParser\Parser;
 use Throwable;
@@ -67,11 +66,15 @@ class IngestKnowledge implements ShouldQueue
             if (! SafeHttp::allowed((string) $src->location)) {
                 throw new \RuntimeException(__('Only public web addresses can be added.'));
             }
-            $res = Http::timeout(15)->withOptions(['allow_redirects' => false])->withUserAgent('MsgCRM-Knowledge/1.0')->get($src->location);
-            if (! $res->ok()) {
-                throw new \RuntimeException(__('The page could not be loaded (:code).', ['code' => $res->status()]));
+            try {
+                $res = SafeHttp::fetch((string) $src->location, 5 * 1024 * 1024, 15, 'MsgCRM-Knowledge/1.0');
+            } catch (\RuntimeException $e) {
+                throw new \RuntimeException($e->getMessage() === 'too_large' ? __('The page is too large (over 5 MB).') : __('Only public web addresses can be added.'));
             }
-            $html = preg_replace('#<(script|style|noscript|svg|nav|footer)[^>]*>.*?</\1>#is', ' ', mb_substr($res->body(), 0, 2_000_000));
+            if ($res['status'] !== 200) {
+                throw new \RuntimeException(__('The page could not be loaded (:code).', ['code' => $res['status']]));
+            }
+            $html = preg_replace('#<(script|style|noscript|svg|nav|footer)[^>]*>.*?</\1>#is', ' ', mb_substr($res['body'], 0, 2_000_000));
 
             return html_entity_decode(strip_tags(preg_replace('#<(br|p|div|li|h[1-6]|tr)[^>]*>#i', "\n", $html)), ENT_QUOTES | ENT_HTML5);
         }
