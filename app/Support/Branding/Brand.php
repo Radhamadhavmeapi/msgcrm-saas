@@ -3,6 +3,7 @@
 namespace App\Support\Branding;
 
 use App\Models\Reseller;
+use App\Models\ResellerDomain;
 use App\Support\Settings\Settings;
 use Illuminate\Support\Facades\Storage;
 
@@ -153,16 +154,32 @@ final class Brand
         return $b?->logo_png_path ? ['disk' => $b->logo_png_path] : null;
     }
 
-    /** Absolute, publicly reachable URL of the email logo (queued mail has no request host). */
+    /**
+     * Absolute, publicly reachable URL of the email logo (queued mail has no request host).
+     * Reseller logos load from the reseller's own domain only when it serves valid HTTPS
+     * (ResellerDomain::servesHttps: verified + provisioned + a real certificate check); otherwise
+     * from the platform host. No logo: null, and the email shows the name as text.
+     */
     public function emailLogoUrl(bool $dark = false): ?string
     {
         $logo = $this->emailLogo($dark);
         if (! $logo) {
             return null;
         }
-        $url = isset($logo['public']) ? $logo['public'] : self::assetUrl($logo['disk']);
+        $url = (string) (isset($logo['public']) ? $logo['public'] : self::assetUrl($logo['disk']));
+        if (str_starts_with($url, 'http')) {
+            return $url; // object storage (S3/R2) URL
+        }
 
-        return str_starts_with((string) $url, 'http') ? $url : rtrim((string) config('app.url'), '/').$url;
+        return $this->emailAssetHost().$url;
+    }
+
+    /** "https://brand.example" for a reseller domain with valid HTTPS, else the platform URL. */
+    public function emailAssetHost(): string
+    {
+        $domain = $this->reseller?->domains()->orderBy('id')->get()->first(fn (ResellerDomain $d) => $d->servesHttps());
+
+        return $domain ? 'https://'.$domain->domain : rtrim((string) config('app.url'), '/');
     }
 
     /** The same PNG as a data URI for dompdf (remote loading is off there). */

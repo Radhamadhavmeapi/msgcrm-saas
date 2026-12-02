@@ -22,6 +22,9 @@ class DomainsMark extends Command
         }
         $d = ResellerDomain::where('domain', (string) $this->argument('domain'))->firstOrFail();
         $d->forceFill(['ssl_status' => $status, 'last_error' => $status === 'failed' ? mb_substr((string) $this->option('error'), 0, 500) : null])->save();
+        if ($status === 'active') {
+            \App\Support\Branding\SslChecker::check($d); // confirm the new certificate right away
+        }
         $this->info("{$d->domain}: {$status}");
 
         return self::SUCCESS;

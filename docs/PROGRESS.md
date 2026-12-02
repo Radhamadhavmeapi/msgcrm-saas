@@ -165,3 +165,13 @@ Admin uses the MeAPI-family green/ink theme everywhere, with violet only on the 
   - Old copies are deleted when the logo changes or is removed.
   - If conversion fails, the upload still works and emails show the name as text (logged).
 - Tests: `tests/Feature/EmailLogoTest.php` (kit URLs, rendered mail header, PDF data URI, platform + reseller SVG/WebP copies, cleanup, failure fallback). PHP 485.
+
+## Reseller email logos from their own domain (2026-12-02)
+
+- ✅ Reseller email logos load from the reseller's domain only when `ResellerDomain::servesHttps()` is true:
+  - DNS verified;
+  - certificate provisioned (`ssl_status = active`);
+  - a real TLS check (`SslChecker`: SNI, chain and host-name verification) found a valid certificate with at least 7 days left, so failing renewals fall back before expiry.
+- Otherwise the logo loads from `login.msgcrm.in`, and with no logo the email shows the reseller's name as text.
+- `domains:check-ssl` runs hourly for verified domains (also `domains:check-ssl <domain>`) and right after `domains:mark … active`. It stores `ssl_valid_until`, `ssl_checked_at` and `ssl_check_error` without touching the provisioning status.
+- Tests: `tests/Feature/Reseller/EmailLogoDomainTest.php`, one per case (valid domain; none; unverified; pending/issuing/failed; never checked; expired / under 7 days; failed check; several domains; no logo → name; command and mark; real probe failure). PHP 500.

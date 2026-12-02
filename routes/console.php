@@ -17,6 +17,8 @@ Schedule::command('flows:expire')->everyFiveMinutes()->withoutOverlapping();
 
 Schedule::command('billing:renewals')->dailyAt('10:00')->withoutOverlapping();
 Schedule::command('domains:verify')->everyTenMinutes()->withoutOverlapping();
+// Real TLS check of reseller domains (emails only link logos on domains with a valid certificate).
+Schedule::command('domains:check-ssl')->hourly()->withoutOverlapping();
 
 // Background exports: delete files after their 24-hour download window.
 Schedule::call(fn () => \App\Support\Exports\Exports::prune())->name('exports:prune')->hourly()->withoutOverlapping();
