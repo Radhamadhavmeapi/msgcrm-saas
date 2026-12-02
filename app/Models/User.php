@@ -65,13 +65,13 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     }
 
     /** Notification kinds a user can tune (in-app is always on). */
-    public const NOTIFICATION_KINDS = ['number_disconnected', 'campaign_completed', 'payment', 'plan_expiry', 'import_finished'];
+    public const NOTIFICATION_KINDS = ['number_disconnected', 'campaign_completed', 'payment', 'plan_expiry', 'import_finished', 'export_ready'];
 
     /** Email is on by default, WhatsApp off. */
     public function wantsNotification(string $kind, string $channel): bool
     {
         // Email on by default, except task reminders (in-app + push; they can be frequent).
-        return (bool) ($this->notification_prefs[$kind][$channel] ?? ($channel === 'email' && $kind !== 'task'));
+        return (bool) ($this->notification_prefs[$kind][$channel] ?? ($channel === 'email' && ! in_array($kind, ['task', 'export_ready'], true)));
     }
 
     public function workspaces(): BelongsToMany

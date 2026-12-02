@@ -10,7 +10,9 @@ export type EngineEvent =
     | 'message.incoming'
     | 'message.status'
     | 'message.media'
-    | 'call.incoming';
+    | 'call.incoming'
+    | 'group.message'
+    | 'group.participants';
 
 export type Notify = (numberId: number, event: EngineEvent, data?: Record<string, unknown>) => void;
 

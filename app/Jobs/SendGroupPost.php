@@ -49,7 +49,9 @@ class SendGroupPost implements ShouldQueue
         }
 
         if ($more && config('queue.default') !== 'sync') {
-            self::dispatch($this->postId)->delay(now()->addSeconds(random_int(15, 45)));
+            $post = GroupPost::withoutGlobalScopes()->find($this->postId);
+            $min = max(5, (int) ($post->delay_min ?? 15));
+            self::dispatch($this->postId)->delay(now()->addSeconds(random_int($min, max($min, (int) ($post->delay_max ?? 45)))));
         } elseif ($more) {
             self::dispatchSync($this->postId);
         }
@@ -69,6 +71,14 @@ class SendGroupPost implements ShouldQueue
 
         $jid = $jids[$i];
         $results = $post->results ?? [];
+
+        // Group posting cap reached: pause and continue tomorrow morning from the same group.
+        if ($number && $number->group_daily_cap && Message::where('wa_number_id', $number->id)->where('source', 'group')->where('direction', 'out')->where('created_at', '>=', now()->startOfDay())->count() >= $number->group_daily_cap) {
+            $tz = Workspace::find($post->workspace_id)?->timezone ?? 'Asia/Kolkata';
+            $post->forceFill(['status' => 'scheduled', 'scheduled_at' => now()->setTimezone($tz)->addDay()->setTime(9, random_int(0, 30))->utc()])->save();
+
+            return false;
+        }
 
         if (! $number || $number->status !== 'connected') {
             $results[$jid] = 'number_not_connected';

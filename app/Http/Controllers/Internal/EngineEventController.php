@@ -44,7 +44,7 @@ class EngineEventController extends Controller
     public function __invoke(Request $request, CurrentWorkspace $current): JsonResponse
     {
         $data = $request->validate([
-            'event' => ['required', 'string', 'in:qr,pairing_code,connected,disconnected,logged_out,message.incoming,message.status,message.media,call.incoming'],
+            'event' => ['required', 'string', 'in:qr,pairing_code,connected,disconnected,logged_out,message.incoming,message.status,message.media,call.incoming,group.message,group.participants'],
             'number_id' => ['required', 'integer'],
             'data' => ['array'],
         ]);
@@ -68,6 +68,8 @@ class EngineEventController extends Controller
             'message.status' => $this->messageStatus($number, $payload),
             'message.media' => $this->incomingMedia($number, $payload),
             'call.incoming' => $this->call($number, $payload),
+            'group.participants' => \App\Support\Groups\GroupEvents::participants($number, $payload),
+            'group.message' => \App\Support\Groups\GroupEvents::message($number, $payload),
         });
 
         return response()->json(['ok' => true]);
@@ -110,6 +112,9 @@ class EngineEventController extends Controller
         ]);
 
         Audit::log('number.connected', $number, ['phone' => $number->phone], actor: null, workspaceId: $number->workspace_id);
+        // Re-arm group moderation / keyword replies (the engine keeps the watch list in memory).
+        $ws = $number->workspace;
+        \Illuminate\Support\defer(fn () => app(CurrentWorkspace::class)->runAs($ws, fn () => \App\Support\Groups\GroupWatch::push($number->fresh())));
 
         if (! empty($p['avatar_url'])) {
             $this->storeAvatar($number, (string) $p['avatar_url']);

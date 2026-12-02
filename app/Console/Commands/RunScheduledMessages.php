@@ -45,6 +45,11 @@ class RunScheduledMessages extends Command
             SendGroupPost::dispatch($post->id);
         }
 
+        foreach (\App\Models\ChannelPost::withoutGlobalScopes()->where('status', 'scheduled')->where('scheduled_at', '<=', now())->limit(200)->get() as $post) {
+            $post->forceFill(['status' => 'sending'])->save();
+            \App\Jobs\SendChannelPost::dispatch($post->id);
+        }
+
         foreach (StatusPost::withoutGlobalScopes()->where('status', 'scheduled')->where('scheduled_at', '<=', now())->limit(100)->get() as $post) {
             SendStatusPost::dispatch($post->id);
         }

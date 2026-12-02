@@ -1,6 +1,7 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import {
     Check,
+    FileDown,
     Languages,
     LogOut,
     Monitor,
@@ -81,6 +82,12 @@ export function UserMenuContent({ user }: Props) {
                     <Link className="block w-full cursor-pointer" href="/settings" prefetch onClick={cleanup}>
                         <Settings className="mr-2" />
                         {t('Settings')}
+                    </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                    <Link className="block w-full cursor-pointer" href="/exports" onClick={cleanup}>
+                        <FileDown className="mr-2" />
+                        {t('My exports')}
                     </Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>

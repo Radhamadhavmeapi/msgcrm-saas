@@ -106,6 +106,15 @@ class InboxController extends Controller
         return ['id' => $p->id, 'stages' => $p->stages->map->only(['id', 'name', 'color', 'probability', 'type']), 'currency' => CrmSettings::get($ws, 'currency'), 'sources' => \App\Http\Controllers\App\Crm\PipelineController::SOURCES];
     }
 
+    /** Chat transcript as PDF (default) or TXT; very long chats are built in the background. */
+    public function transcript(Request $request, int $conversation): \Symfony\Component\HttpFoundation\Response
+    {
+        $c = Conversation::findOrFail($conversation);
+        \App\Support\Audit::log('conversation.exported', $c, ['format' => $request->query('format', 'pdf')]);
+
+        return \App\Http\Controllers\ExportController::respond($request, 'transcript', ['conversation_id' => $c->id]);
+    }
+
     /** Older messages (infinite scroll). */
     public function messages(Request $request, int $conversation): JsonResponse
     {

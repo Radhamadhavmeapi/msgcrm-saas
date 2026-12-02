@@ -10,6 +10,15 @@ use Inertia\Response;
 
 class AuditLogController extends Controller
 {
+    /** CSV / XLSX of the filtered log (large logs export in the background). */
+    public function export(Request $request): \Symfony\Component\HttpFoundation\Response
+    {
+        return \App\Http\Controllers\ExportController::respond($request, 'audit_logs', [
+            'action' => trim((string) $request->query('action')), 'search' => trim((string) $request->query('search')),
+            'from' => $request->query('from'), 'to' => $request->query('to'),
+        ]);
+    }
+
     public function index(Request $request): Response
     {
         $action = trim((string) $request->query('action'));

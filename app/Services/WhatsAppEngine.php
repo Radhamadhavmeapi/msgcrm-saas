@@ -148,9 +148,76 @@ class WhatsAppEngine
     }
 
     /** @param array<string, mixed> $payload */
-    public function sendToGroup(WaNumber $number, string $jid, array $payload): ?string
+    /** @param list<string> $mentions member JIDs mentioned as "@<number>" in the text */
+    public function sendToGroup(WaNumber $number, string $jid, array $payload, array $mentions = []): ?string
     {
-        return $this->call('POST', "/numbers/{$number->id}/groups/{$jid}/messages", $payload)['wa_message_id'] ?? null;
+        return $this->call('POST', "/numbers/{$number->id}/groups/{$jid}/messages", $mentions ? [...$payload, 'mentions' => array_values($mentions)] : $payload)['wa_message_id'] ?? null;
+    }
+
+    /**
+     * add | remove | promote | demote. Members known only by their LID can be given as JIDs.
+     *
+     * @param  list<string>  $phones
+     * @param  list<string>  $jids
+     * @return list<array{phone: ?string, status: string}>
+     */
+    public function groupParticipants(WaNumber $number, string $jid, string $action, array $phones = [], array $jids = []): array
+    {
+        return $this->call('POST', "/numbers/{$number->id}/groups/{$jid}/participants", ['action' => $action, 'phones' => array_values($phones), 'jids' => array_values($jids)])['results'] ?? [];
+    }
+
+    /** @param array{announce?: bool, locked?: bool} $settings */
+    public function groupSettings(WaNumber $number, string $jid, array $settings): void
+    {
+        $this->call('POST', "/numbers/{$number->id}/groups/{$jid}/settings", $settings);
+    }
+
+    /** Delete a member's message for everyone (our number must be admin). */
+    public function deleteGroupMessage(WaNumber $number, string $jid, string $messageId, string $participantJid): void
+    {
+        $this->call('POST', "/numbers/{$number->id}/groups/{$jid}/delete", ['id' => $messageId, 'participant_jid' => $participantJid]);
+    }
+
+    /** @return array<string, mixed> channel summary {id, name, description, invite, subscribers, role, verified} */
+    public function createChannel(WaNumber $number, string $name, ?string $description): array
+    {
+        return $this->call('POST', "/numbers/{$number->id}/channels", ['name' => $name, 'description' => $description]);
+    }
+
+    /** @return array<string, mixed> */
+    public function lookupChannel(WaNumber $number, string $invite): array
+    {
+        return $this->call('POST', "/numbers/{$number->id}/channels/lookup", ['invite' => $invite]);
+    }
+
+    /** @return array<string, mixed> */
+    public function channel(WaNumber $number, string $jid): array
+    {
+        return $this->call('GET', "/numbers/{$number->id}/channels/{$jid}");
+    }
+
+    /** @param array<string, mixed> $changes name, description, photo{url,mime} */
+    public function updateChannel(WaNumber $number, string $jid, array $changes): void
+    {
+        $this->call('POST', "/numbers/{$number->id}/channels/{$jid}/update", $changes);
+    }
+
+    /** @param array<string, mixed> $payload text | image | video */
+    public function sendToChannel(WaNumber $number, string $jid, array $payload): ?string
+    {
+        return $this->call('POST', "/numbers/{$number->id}/channels/{$jid}/messages", $payload)['wa_message_id'] ?? null;
+    }
+
+    /** Reactions + views of the latest posts. @return list<array{server_id: string, reactions: list<array{code: string, count: int}>, views: ?int}> */
+    public function channelReactions(WaNumber $number, string $jid): array
+    {
+        return $this->call('GET', "/numbers/{$number->id}/channels/{$jid}/reactions")['posts'] ?? [];
+    }
+
+    /** Which groups' messages the engine forwards (moderation / keyword replies). @param list<string> $jids */
+    public function watchGroups(WaNumber $number, array $jids): int
+    {
+        return (int) ($this->call('PUT', "/numbers/{$number->id}/groups/watch", ['jids' => array_values($jids)])['watching'] ?? 0);
     }
 
     /** @return array{name: ?string, about: ?string} */

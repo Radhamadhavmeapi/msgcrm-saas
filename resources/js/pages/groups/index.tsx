@@ -1,8 +1,7 @@
 import { Head, router, useForm } from '@inertiajs/react';
-import { Copy, Crown, Download, Loader2, Megaphone, Pencil, Plus, RefreshCw, RotateCcw, UserPlus, UsersRound, X } from 'lucide-react';
+import { Bot, Loader2, Megaphone, Plus, RefreshCw, ShieldCheck, UsersRound } from 'lucide-react';
 import type { FormEvent } from 'react';
-import { useEffect, useState } from 'react';
-import { ContactSearch } from '@/components/contacts/contact-search';
+import { useState } from 'react';
 import type { Picked } from '@/components/contacts/contact-search';
 import { EmptyState } from '@/components/empty-state';
 import InputError from '@/components/input-error';
@@ -11,25 +10,25 @@ import { MediaPicker } from '@/components/messaging/media-picker';
 import { relativeTime } from '@/components/numbers/number-card';
 import { PageBody, PageHeader } from '@/components/page-header';
 import { Badge } from '@/components/ui/badge';
+import { ExportMenu } from '@/components/export-menu';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Textarea } from '@/components/ui/textarea';
-import { useClipboard } from '@/hooks/use-clipboard';
 import { useTrans } from '@/hooks/use-trans';
 import { formatPhone } from '@/lib/phone';
-import { postJson } from '@/lib/http';
 
-type Group = { id: number; jid: string; subject: string | null; description: string | null; size: number; is_admin: boolean; announce: boolean; synced_at: string | null };
+import type { Group } from '@/components/groups/group-sheet';
+import { GroupSheet, PeoplePicker } from '@/components/groups/group-sheet';
 type Post = { id: number; name: string; group_jids: string[]; status: string; repeat: string; scheduled_at: string | null; results: Record<string, string> | null; runs: number };
 type Props = {
     numbers: { id: number; name: string | null; phone: string | null; status: string }[];
     numberId: number | null;
     groups: Group[];
+    overview: { members: number; joins_7d: number; leaves_7d: number; moderated_7d: number; group_daily_cap: number | null } | null;
     posts: Post[];
     templates: { id: number; name: string }[];
     tags: { id: number; name: string }[];
@@ -37,188 +36,11 @@ type Props = {
     canManage: boolean;
 };
 
-function PeoplePicker({ picked, setPicked, max }: { picked: Picked[]; setPicked: (p: Picked[]) => void; max: number }) {
-    const { t } = useTrans();
-
-    return (
-        <div className="grid gap-2">
-            <ContactSearch picked={picked} onPick={(c) => picked.length < max && setPicked([...picked, c])} />
-            <div className="flex flex-wrap gap-1.5">
-                {picked.map((c) => (
-                    <span key={c.id} className="inline-flex items-center gap-1 rounded-full border py-0.5 pr-1 pl-2.5 text-xs">
-                        {c.name || formatPhone(c.phone)}
-                        <button type="button" onClick={() => setPicked(picked.filter((x) => x.id !== c.id))} aria-label={t('Remove')}>
-                            <X className="size-3" />
-                        </button>
-                    </span>
-                ))}
-            </div>
-            <p className="text-xs text-muted-foreground">{t('Up to :max people at a time; at most 100 a day per number.', { max })}</p>
-        </div>
-    );
-}
-
-function GroupSheet({ group, onClose, canManage }: { group: Group; onClose: () => void; canManage: boolean }) {
-    const { t } = useTrans();
-    const [, copy] = useClipboard();
-    const [data, setData] = useState<{ members: { phone: string | null; admin: string | null; name: string | null; is_contact: boolean }[]; invite: string | null } | null>(null);
-    const [error, setError] = useState<string | null>(null);
-    const [picked, setPicked] = useState<Picked[]>([]);
-    const [edit, setEdit] = useState(false);
-    const [photo, setPhoto] = useState<MediaItem | null>(null);
-    const [picking, setPicking] = useState(false);
-    const form = useForm({ subject: group.subject ?? '', description: group.description ?? '' });
-    const imp = useForm({ tag: `Group: ${group.subject ?? ''}`.slice(0, 50) });
-
-    useEffect(() => {
-        fetch(`/groups/${group.id}`, { headers: { Accept: 'application/json' } })
-            .then(async (r) => (r.ok ? setData(await r.json()) : setError(((await r.json().catch(() => ({}))) as { errors?: Record<string, string[]> }).errors?.number?.[0] ?? t('Could not load the group.'))))
-            .catch(() => setError(t('Could not load the group.')));
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [group.id]);
-
-    const invite = data?.invite ? `https://chat.whatsapp.com/${data.invite}` : null;
-
-    return (
-        <Sheet open onOpenChange={(o) => !o && onClose()}>
-            <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
-                <SheetHeader>
-                    <SheetTitle className="flex items-center gap-2">
-                        {group.subject || t('Unnamed group')}
-                        {group.is_admin && <Badge variant="brand">{t('Admin')}</Badge>}
-                    </SheetTitle>
-                    <SheetDescription>{t(':n members', { n: group.size })}</SheetDescription>
-                </SheetHeader>
-                <div className="grid gap-5 px-4 pb-6">
-                    {error && <p className="text-sm text-destructive-foreground">{error}</p>}
-                    {!data && !error && <Loader2 className="mx-auto my-6 animate-spin text-muted-foreground" />}
-
-                    {invite && (
-                        <section className="grid gap-2 rounded-xl border p-3 text-sm">
-                            <span className="font-medium">{t('Invite link')}</span>
-                            <div className="flex gap-2">
-                                <Input value={invite} readOnly className="h-9 font-mono text-xs" aria-label={t('Invite link')} />
-                                <Button size="icon" variant="outline" className="size-9" onClick={() => copy(invite)} aria-label={t('Copy')}>
-                                    <Copy className="size-4" />
-                                </Button>
-                                {canManage && (
-                                    <Button
-                                        size="icon"
-                                        variant="outline"
-                                        className="size-9"
-                                        aria-label={t('Reset link')}
-                                        onClick={async () => {
-                                            if (!confirm(t('Reset the invite link? The old link stops working.'))) return;
-                                            const r = await postJson<{ invite: string }>(`/groups/${group.id}/invite-reset`);
-                                            r.ok && setData((d) => (d ? { ...d, invite: r.data.invite } : d));
-                                        }}
-                                    >
-                                        <RotateCcw className="size-4" />
-                                    </Button>
-                                )}
-                            </div>
-                        </section>
-                    )}
-
-                    {canManage && group.is_admin && (
-                        <section className="grid gap-2">
-                            <button type="button" className="flex items-center gap-2 text-sm font-medium" onClick={() => setEdit((e) => !e)}>
-                                <Pencil className="size-4" />
-                                {t('Edit name, description or photo')}
-                            </button>
-                            {edit && (
-                                <form
-                                    className="grid gap-2"
-                                    onSubmit={(e: FormEvent) => {
-                                        e.preventDefault();
-                                        form.transform((d) => ({ ...d, photo_id: photo?.id ?? null }) as typeof d);
-                                        form.patch(`/groups/${group.id}`, { preserveScroll: true });
-                                    }}
-                                >
-                                    <Input value={form.data.subject} onChange={(e) => form.setData('subject', e.target.value)} maxLength={100} aria-label={t('Group name')} />
-                                    <Textarea rows={3} value={form.data.description} onChange={(e) => form.setData('description', e.target.value)} aria-label={t('Description')} placeholder={t('Description')} />
-                                    <div className="flex items-center gap-2 text-sm">
-                                        <Button type="button" size="sm" variant="outline" onClick={() => setPicking(true)}>
-                                            {photo ? t('Change photo') : t('Choose photo')}
-                                        </Button>
-                                        {photo && <span className="truncate text-xs text-muted-foreground">{photo.name}</span>}
-                                    </div>
-                                    <Button type="submit" size="sm" variant="gradient" className="w-fit" disabled={form.processing}>
-                                        {t('Save')}
-                                    </Button>
-                                </form>
-                            )}
-                            <MediaPicker open={picking} onOpenChange={setPicking} kinds={['image']} onPick={setPhoto} />
-                        </section>
-                    )}
-
-                    {canManage && group.is_admin && (
-                        <section className="grid gap-2">
-                            <span className="flex items-center gap-2 text-sm font-medium">
-                                <UserPlus className="size-4" />
-                                {t('Add people from your contacts')}
-                            </span>
-                            <PeoplePicker picked={picked} setPicked={setPicked} max={20} />
-                            <Button size="sm" className="w-fit" disabled={!picked.length} onClick={() => router.post(`/groups/${group.id}/participants`, { contact_ids: picked.map((p) => p.id) }, { preserveScroll: true, onSuccess: () => setPicked([]) })}>
-                                {t('Add :n people', { n: picked.length })}
-                            </Button>
-                        </section>
-                    )}
-
-                    {data && (
-                        <section className="grid gap-2">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                                <span className="text-sm font-medium">{t('Members')}</span>
-                                {canManage && (
-                                    <div className="flex gap-1.5">
-                                        <Button size="sm" variant="outline" asChild>
-                                            <a href={`/groups/${group.id}/export`}>
-                                                <Download className="size-3.5" />
-                                                CSV
-                                            </a>
-                                        </Button>
-                                    </div>
-                                )}
-                            </div>
-                            {canManage && (
-                                <form
-                                    className="flex gap-2"
-                                    onSubmit={(e: FormEvent) => {
-                                        e.preventDefault();
-                                        imp.post(`/groups/${group.id}/import`, { preserveScroll: true });
-                                    }}
-                                >
-                                    <Input value={imp.data.tag} onChange={(e) => imp.setData('tag', e.target.value)} className="h-9" aria-label={t('Tag for imported members')} />
-                                    <Button type="submit" size="sm" variant="gradient" disabled={imp.processing}>
-                                        {t('Save to contacts')}
-                                    </Button>
-                                </form>
-                            )}
-                            <ul className="divide-y rounded-xl border text-sm">
-                                {data.members.map((m, i) => (
-                                    <li key={(m.phone ?? 'h') + i} className="flex items-center gap-2 px-3 py-2">
-                                        <span className="min-w-0 flex-1">
-                                            <span className="block truncate">{m.name || (m.phone ? formatPhone(m.phone) : t('Hidden number'))}</span>
-                                            {m.name && m.phone && <span className="text-xs text-muted-foreground tabular">{formatPhone(m.phone)}</span>}
-                                        </span>
-                                        {m.admin && <Crown className="size-3.5 text-[var(--tile-amber)]" aria-label={t('Admin')} />}
-                                        {m.is_contact && <Badge variant="outline">{t('Contact')}</Badge>}
-                                    </li>
-                                ))}
-                            </ul>
-                        </section>
-                    )}
-                </div>
-            </SheetContent>
-        </Sheet>
-    );
-}
-
 function PostDialog({ open, onOpenChange, p }: { open: boolean; onOpenChange: (o: boolean) => void; p: Props }) {
     const { t } = useTrans();
     const [media, setMedia] = useState<MediaItem | null>(null);
     const [picking, setPicking] = useState(false);
-    const form = useForm({ name: '', group_ids: [] as number[], template_id: '', text: '', repeat: 'none', schedule_at: '' });
+    const form = useForm({ name: '', group_ids: [] as number[], template_id: '', text: '', repeat: 'none', schedule_at: '', delay_min: 15, delay_max: 45 });
     const d = form.data;
     const errors = form.errors as Record<string, string | undefined>;
 
@@ -227,7 +49,7 @@ function PostDialog({ open, onOpenChange, p }: { open: boolean; onOpenChange: (o
             <DialogContent className="max-h-[90vh] overflow-y-auto rounded-2xl sm:max-w-xl">
                 <DialogHeader>
                     <DialogTitle>{t('Post to groups')}</DialogTitle>
-                    <DialogDescription>{t('Groups get the post one by one with a 15–45 second pause. Spintax is varied for every group.')}</DialogDescription>
+                    <DialogDescription>{t('Groups get the post one by one with a random pause in between. Spintax is varied for every group.')}</DialogDescription>
                 </DialogHeader>
                 <form
                     className="grid gap-4"
@@ -302,6 +124,17 @@ function PostDialog({ open, onOpenChange, p }: { open: boolean; onOpenChange: (o
                             </Select>
                         </div>
                     </div>
+                    <div className="grid gap-2">
+                        <Label>{t('Pause between groups (seconds)')}</Label>
+                        <div className="flex items-center gap-2 text-sm">
+                            <Input type="number" min={5} max={3600} value={d.delay_min} onChange={(e) => form.setData('delay_min', Number(e.target.value))} className="w-24" aria-label={t('Minimum pause')} />
+                            –
+                            <Input type="number" min={5} max={3600} value={d.delay_max} onChange={(e) => form.setData('delay_max', Number(e.target.value))} className="w-24" aria-label={t('Maximum pause')} />
+                            <span className="text-xs text-muted-foreground">{t('random in this range')}</span>
+                        </div>
+                        <InputError message={errors.delay_max ?? errors.delay_min} />
+                        {p.overview?.group_daily_cap && <p className="text-xs text-muted-foreground">{t('Daily limit: :n group posts for this number; the rest continue tomorrow.', { n: p.overview.group_daily_cap })}</p>}
+                    </div>
                     <DialogFooter>
                         <Button type="submit" variant="gradient" disabled={form.processing || !d.group_ids.length}>
                             {d.schedule_at ? t('Schedule') : t('Post now')}
@@ -311,6 +144,19 @@ function PostDialog({ open, onOpenChange, p }: { open: boolean; onOpenChange: (o
                 <MediaPicker open={picking} onOpenChange={setPicking} kinds={['image', 'video', 'audio', 'document']} onPick={setMedia} />
             </DialogContent>
         </Dialog>
+    );
+}
+
+function CapControl({ numberId, cap }: { numberId: number; cap: number | null }) {
+    const { t } = useTrans();
+    const [v, setV] = useState(cap ? String(cap) : '');
+
+    return (
+        <form className="flex items-center gap-2 text-sm" onSubmit={(e: FormEvent) => { e.preventDefault(); router.patch(`/groups/limits/${numberId}`, { group_daily_cap: v ? Number(v) : null }, { preserveScroll: true }); }}>
+            <Label htmlFor="g-cap" className="text-muted-foreground">{t('Group posts per day')}</Label>
+            <Input id="g-cap" type="number" min={1} max={1000} value={v} onChange={(e) => setV(e.target.value)} placeholder={t('No limit')} className="h-9 w-28" />
+            <Button type="submit" size="sm" variant="outline">{t('Save')}</Button>
+        </form>
     );
 }
 
@@ -371,10 +217,10 @@ export default function Groups(p: Props) {
                     title={t('Groups')}
                     description={t('Your numbers\' WhatsApp groups: members, invite links, scheduled posts and more.')}
                     stats={[
-                        { label: t('Groups'), value: p.groups.length },
-                        { label: t('Where you are admin'), value: p.groups.filter((g) => g.is_admin).length },
+                        { label: t('Groups'), value: p.groups.length, hint: t(':n as admin', { n: p.groups.filter((g) => g.is_admin).length }) },
                         { label: t('Members (total)'), value: p.groups.reduce((a, g) => a + g.size, 0).toLocaleString() },
-                        { label: t('Scheduled posts'), value: p.posts.filter((x) => x.status === 'scheduled').length },
+                        { label: t('Joined · left (7 days)'), value: `+${p.overview?.joins_7d ?? 0} · −${p.overview?.leaves_7d ?? 0}` },
+                        { label: t('Moderated (7 days)'), value: p.overview?.moderated_7d ?? 0, hint: t(':n scheduled posts', { n: p.posts.filter((x) => x.status === 'scheduled').length }) },
                     ]}
                     actions={
                         number && (
@@ -383,6 +229,7 @@ export default function Groups(p: Props) {
                                     {syncing ? <Loader2 className="animate-spin" /> : <RefreshCw />}
                                     {t('Refresh groups')}
                                 </Button>
+                                {p.canManage && p.groups.length > 0 && <ExportMenu href="/groups/export-all" label="Export all members" testId="groups-export-all" />}
                                 {p.canManage && (
                                     <>
                                         <Button variant="outline" disabled={number.status !== 'connected'} onClick={() => setCreating(true)}>
@@ -399,6 +246,7 @@ export default function Groups(p: Props) {
                         )
                     }
                 />
+                <div className="flex flex-wrap items-center gap-3">
                 {p.numbers.length > 1 && (
                     <div className="w-72">
                         <Select value={String(p.numberId ?? '')} onValueChange={(v) => router.get('/groups', { number: v }, { preserveState: false })}>
@@ -415,6 +263,8 @@ export default function Groups(p: Props) {
                         </Select>
                     </div>
                 )}
+                {number && p.canManage && <CapControl numberId={number.id} cap={p.overview?.group_daily_cap ?? null} />}
+                </div>
                 {!number ? (
                     <EmptyState icon={UsersRound} title={t('Connect a number first')} />
                 ) : p.groups.length === 0 ? (
@@ -429,7 +279,14 @@ export default function Groups(p: Props) {
                                         <span className="block truncate font-medium">{g.subject || t('Unnamed group')}</span>
                                         <span className="text-xs text-muted-foreground">{t(':n members', { n: g.size })}</span>
                                     </span>
-                                    {g.is_admin && <Badge variant="brand">{t('Admin')}</Badge>}
+                                    <span className="flex flex-col items-end gap-1">
+                                        {g.is_admin && <Badge variant="brand">{t('Admin')}</Badge>}
+                                        <span className="flex gap-1">
+                                            {g.welcome_enabled && <Badge variant="muted" title={t('Welcome message on')}>👋</Badge>}
+                                            {g.is_admin && g.moderation?.enabled && <Badge variant="muted" title={t('Moderation on')}><ShieldCheck className="size-3" /></Badge>}
+                                            {g.auto_reply && <Badge variant="muted" title={t('Keyword auto-replies on')}><Bot className="size-3" /></Badge>}
+                                        </span>
+                                    </span>
                                 </button>
                             </li>
                         ))}

@@ -8,7 +8,7 @@ import { CrmPanel } from '@/components/inbox/crm-panel';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Switch } from '@/components/ui/switch';
-import { AlarmClock, ArrowLeft, ArrowRightLeft, Bell, CheckCircle2, ChevronDown, Hourglass, Languages, LayoutTemplate, Loader2, MessagesSquare, Paperclip, PanelRight, RotateCcw, Search, Send, Star, StickyNote, Tag, Timer, UserRound, WandSparkles, X, BarChart3 } from 'lucide-react';
+import { AlarmClock, ArrowLeft, ArrowRightLeft, Bell, CheckCircle2, ChevronDown, Download, Hourglass, Languages, LayoutTemplate, Loader2, MessagesSquare, Paperclip, PanelRight, RotateCcw, Search, Send, Star, StickyNote, Tag, Timer, UserRound, WandSparkles, X, BarChart3 } from 'lucide-react';
 import type { KeyboardEvent } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StageDot, TagPill, initials } from '@/components/contacts/tag-pill';
@@ -605,6 +605,18 @@ export default function InboxPage(props: Props) {
                                             </DropdownMenuCheckboxItem>
                                         );
                                     })}
+                                </DropdownMenuContent>
+                            </DropdownMenu>
+                            <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                    <Button variant="ghost" size="icon" className="size-8" aria-label={t('Download transcript')} title={t('Download transcript')} data-test="transcript-menu">
+                                        <Download className="size-4" />
+                                    </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end">
+                                    <DropdownMenuLabel className="text-xs text-muted-foreground">{t('Download transcript')}</DropdownMenuLabel>
+                                    <DropdownMenuItem asChild><a href={`/live-chat/${active.id}/transcript?format=pdf`}>PDF</a></DropdownMenuItem>
+                                    <DropdownMenuItem asChild><a href={`/live-chat/${active.id}/transcript?format=txt`}>{t('Text (TXT)')}</a></DropdownMenuItem>
                                 </DropdownMenuContent>
                             </DropdownMenu>
                             <Button variant="ghost" size="icon" className="size-8" onClick={() => patch({ starred: !active.starred })} aria-label={active.starred ? t('Unstar') : t('Star')} aria-pressed={active.starred}>

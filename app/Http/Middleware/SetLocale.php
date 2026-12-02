@@ -17,6 +17,10 @@ class SetLocale
         $supported = array_keys(config('msgsaas.locales'));
 
         $locale = $request->user()?->locale ?? $request->cookie('locale');
+        // Public docs: ?lang=hi links (shareable, crawlable) win for that page.
+        if ($request->is('docs', 'docs/*') && in_array($request->query('lang'), $supported, true)) {
+            $locale = $request->query('lang');
+        }
 
         App::setLocale(in_array($locale, $supported, true) ? $locale : config('app.locale'));
 

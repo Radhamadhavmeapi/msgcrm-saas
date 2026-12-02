@@ -12,6 +12,7 @@ import { PageBody, PageHeader } from '@/components/page-header';
 import { Pagination } from '@/components/pagination';
 import { SearchInput } from '@/components/search-input';
 import { Badge } from '@/components/ui/badge';
+import { ExportMenu } from '@/components/export-menu';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -77,12 +78,7 @@ export default function PipelineList(p: Props) {
                     stats={[{ label: t('Deals'), value: p.totals.count.toLocaleString() }, { label: t('Total value'), value: money(p.totals.value, p.currency, true) }]}
                     actions={
                         <>
-                            <Button variant="outline" asChild>
-                                <a href={exportUrl}>
-                                    <Download />
-                                    {t('Export CSV')}
-                                </a>
-                            </Button>
+                            <ExportMenu href={exportUrl} testId="deals-export" />
                             <Button variant="gradient" onClick={() => setCreating(true)}>
                                 <Plus />
                                 {t('New deal')}

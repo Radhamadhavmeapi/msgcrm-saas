@@ -21,7 +21,7 @@ class WorkspacePermissions
     /** module => label (translated in the UI). */
     public const MODULES = [
         'numbers' => 'Numbers', 'contacts' => 'Contacts', 'pipeline' => 'Pipeline & deals', 'templates' => 'Templates & media', 'quick_send' => 'Quick Send',
-        'campaigns' => 'Campaigns', 'inbox' => 'Live Chat', 'groups' => 'Groups', 'links' => 'Links & QR', 'automation' => 'Automation',
+        'campaigns' => 'Campaigns', 'inbox' => 'Live Chat', 'groups' => 'Groups & channels', 'links' => 'Links & QR', 'automation' => 'Automation',
         'flows' => 'Chatbot flows', 'ai' => 'AI', 'reports' => 'Reports', 'developer' => 'Developer API', 'integrations' => 'Integrations',
         'billing' => 'Billing', 'settings' => 'Workspace & team',
     ];
@@ -36,7 +36,7 @@ class WorkspacePermissions
     /** Route name prefix => module. Routes not listed (dashboard, help...) need only membership. */
     public const ROUTES = [
         'numbers' => 'numbers', 'warmups' => 'numbers', 'contacts' => 'contacts', 'templates' => 'templates', 'media' => 'templates',
-        'quick-send' => 'quick_send', 'campaigns' => 'campaigns', 'inbox' => 'inbox', 'groups' => 'groups', 'group-posts' => 'groups',
+        'quick-send' => 'quick_send', 'campaigns' => 'campaigns', 'inbox' => 'inbox', 'groups' => 'groups', 'group-posts' => 'groups', 'channels' => 'groups', 'channel-posts' => 'groups',
         'links' => 'links', 'chat-links' => 'links', 'chat-widgets' => 'links', 'chat-forms' => 'links', 'automation' => 'automation',
         'flows' => 'flows', 'ai' => 'ai', 'reports' => 'reports', 'developer' => 'developer', 'integrations' => 'integrations',
         'billing' => 'billing', 'pipeline' => 'pipeline', 'deals' => 'pipeline', 'products' => 'pipeline', 'pipelines' => 'pipeline', 'crm' => 'pipeline',

@@ -9,6 +9,7 @@ const SECRET = 'grp-secret';
 let base = '';
 let server: ReturnType<typeof createApi>;
 const sockets: FakeSocket[] = [];
+const events: { event: string; data: any }[] = [];
 
 beforeAll(async () => {
     const { log } = captureLogger();
@@ -26,7 +27,7 @@ beforeAll(async () => {
 
             return { socket, sessionId: 1, registered: true, archive: async () => undefined };
         },
-        () => undefined,
+        (_id: number, event: string, data: any) => void events.push({ event, data }),
         log,
         { reconnect: { baseMs: 10, maxMs: 100, maxAttempts: 1 }, qrMaxRefreshes: 3, pairingTimeoutMs: 1000 },
     );
@@ -55,7 +56,10 @@ describe('groups api', () => {
             expect.objectContaining({ id: '120363000000000002@g.us', is_admin: false }),
         ]);
         const one = await call('GET', '/numbers/5/groups/120363000000000001@g.us');
-        expect(one.json.participants).toEqual([{ phone: '919876543210', admin: 'superadmin' }, { phone: '919222222222', admin: null }]);
+        expect(one.json.participants).toEqual([
+            { phone: '919876543210', jid: '919876543210@s.whatsapp.net', admin: 'superadmin' },
+            { phone: '919222222222', jid: '1234@lid', admin: null },
+        ]);
     });
 
     it('adds participants (max 20), invite codes, sends to the group, rejects bad ids', async () => {
@@ -67,6 +71,58 @@ describe('groups api', () => {
         expect(sockets[0]!.sent.at(-1)).toMatchObject({ jid: '120363000000000001@g.us', text: 'Hello group' });
         expect((await call('GET', '/numbers/5/groups/evil@s.whatsapp.net')).status).toBe(404);
         expect((await call('GET', '/numbers/9/groups')).status).toBe(409);
+    });
+});
+
+describe('group admin, moderation and events', () => {
+    it('promotes, demotes and removes members, changes settings, deletes a message, sends mentions', async () => {
+        const sock = sockets[0] as any;
+        const calls: unknown[] = [];
+        sock.groupParticipantsUpdate = async (_j: string, ps: string[], action: string) => (calls.push([action, ps]), ps.map((p) => ({ jid: p, status: '200' })));
+        sock.groupSettingUpdate = async (_j: string, setting: string) => void calls.push(['setting', setting]);
+        const g = '/numbers/5/groups/120363000000000001@g.us';
+
+        await call('POST', `${g}/participants`, { phones: ['919333333333'], action: 'promote' });
+        await call('POST', `${g}/participants`, { jids: ['1234@lid', 'evil@x'], action: 'remove' });
+        await call('POST', `${g}/participants`, { phones: ['919333333333'], action: 'bogus' }); // falls back to add
+        await call('POST', `${g}/settings`, { announce: true, locked: false });
+        expect(calls).toEqual([
+            ['promote', ['919333333333@s.whatsapp.net']],
+            ['remove', ['1234@lid']],
+            ['add', ['919333333333@s.whatsapp.net']],
+            ['setting', 'announcement'],
+            ['setting', 'unlocked'],
+        ]);
+
+        expect((await call('POST', `${g}/delete`, { id: 'MSG1', participant_jid: '1234@lid' })).status).toBe(200);
+        expect(sock.sent.at(-1)).toMatchObject({ jid: '120363000000000001@g.us', content: { delete: { remoteJid: '120363000000000001@g.us', fromMe: false, id: 'MSG1', participant: '1234@lid' } } });
+        expect((await call('POST', `${g}/delete`, { id: 'MSG1' })).status).toBe(422);
+
+        await call('POST', `${g}/messages`, { type: 'text', text: 'Welcome @919333333333!', mentions: ['919333333333@s.whatsapp.net', 'nope'] });
+        expect(sock.sent.at(-1)).toMatchObject({ text: 'Welcome @919333333333!', content: { mentions: ['919333333333@s.whatsapp.net'] } });
+    });
+
+    it('forwards messages of watched groups only, and every participant change', async () => {
+        const sock = sockets[0] as any;
+        events.length = 0;
+        const groupMsg = (jid: string) => ({ type: 'notify', messages: [{ key: { remoteJid: jid, id: 'G1', participant: '1234@lid', participantAlt: '919222222222@s.whatsapp.net' }, pushName: 'Ravi', message: { conversation: 'buy now https://spam.example' } }] });
+
+        sock.emit('messages.upsert', groupMsg('120363000000000001@g.us'));
+        expect(events.filter((e) => e.event === 'group.message')).toHaveLength(0); // not watched yet
+
+        expect((await call('PUT', '/numbers/5/groups/watch', { jids: ['120363000000000001@g.us', 'bad'] })).json.watching).toBe(1);
+        sock.emit('messages.upsert', groupMsg('120363000000000001@g.us'));
+        sock.emit('messages.upsert', groupMsg('120363000000000002@g.us'));
+        const fwd = events.filter((e) => e.event === 'group.message');
+        expect(fwd).toHaveLength(1);
+        expect(fwd[0]!.data).toMatchObject({ group_jid: '120363000000000001@g.us', wa_message_id: 'G1', from: '919222222222', participant_jid: '1234@lid', body: 'buy now https://spam.example' });
+        expect(events.some((e) => e.event === 'message.incoming')).toBe(false); // never reaches the inbox
+
+        sock.emit('group-participants.update', { id: '120363000000000002@g.us', action: 'add', author: '919876543210@s.whatsapp.net', participants: ['919555555555@s.whatsapp.net', { id: '777@lid', phoneNumber: '919666666666@s.whatsapp.net' }] });
+        sock.emit('group-participants.update', { id: '120363000000000002@g.us', action: 'whatever', participants: [] });
+        const joins = events.filter((e) => e.event === 'group.participants');
+        expect(joins).toHaveLength(1);
+        expect(joins[0]!.data).toMatchObject({ group_jid: '120363000000000002@g.us', action: 'add', by: '919876543210', includes_me: false, members: [{ phone: '919555555555', jid: '919555555555@s.whatsapp.net' }, { phone: '919666666666', jid: '777@lid' }] });
     });
 });
 

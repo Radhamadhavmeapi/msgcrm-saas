@@ -27,7 +27,7 @@ test('preferences: email on by default, WhatsApp opt-in; in-app always', functio
     Notify::managers($this->workspace, 'campaign_completed', fn () => ['Done', 'Body'], '/campaigns/1');
     Notification::assertSentTo($this->owner, AppNotification::class, fn ($n, $channels) => $channels === ['database', 'mail']);
 
-    $this->actingAs($this->owner)->get('/settings/notifications')->assertOk()->assertInertia(fn (Assert $p) => $p->component('settings/notifications')->has('kinds', 5)->where('whatsappAvailable', false));
+    $this->actingAs($this->owner)->get('/settings/notifications')->assertOk()->assertInertia(fn (Assert $p) => $p->component('settings/notifications')->has('kinds', 6)->where('whatsappAvailable', false));
     $this->actingAs($this->owner)->put('/settings/notifications', ['prefs' => ['campaign_completed' => ['email' => false, 'whatsapp' => true], 'bogus' => ['email' => true]]])->assertRedirect();
     expect($this->owner->fresh()->notification_prefs)->toBe(['campaign_completed' => ['email' => false, 'whatsapp' => true]]);
 

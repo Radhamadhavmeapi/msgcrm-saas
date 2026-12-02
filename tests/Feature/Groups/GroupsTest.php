@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Http;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
+    \Illuminate\Support\Facades\Storage::fake('local');
     $this->owner = User::factory()->withWorkspace('Owner Co')->create();
     $this->workspace = $this->owner->fresh()->currentWorkspace;
     $this->agent = User::factory()->create();

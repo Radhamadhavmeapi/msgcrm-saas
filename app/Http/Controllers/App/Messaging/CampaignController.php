@@ -274,25 +274,14 @@ class CampaignController extends Controller
         return back()->with('success', $msg);
     }
 
-    public function export(CurrentWorkspace $current, int $campaign): StreamedResponse
+    /** Recipients + delivery report (CSV, or XLSX with a summary sheet); big campaigns export in the background. */
+    public function export(Request $request, CurrentWorkspace $current, int $campaign): \Symfony\Component\HttpFoundation\Response
     {
         $this->authorize('update', $current->get());
         $c = Campaign::findOrFail($campaign);
-        Audit::log('campaign.exported', $c);
+        Audit::log('campaign.exported', $c, ['format' => $request->query('format', 'csv')]);
 
-        return response()->streamDownload(function () use ($c) {
-            $out = fopen('php://output', 'w');
-            fwrite($out, "\xEF\xBB\xBF");
-            fputcsv($out, ['phone', 'name', 'variant', 'status', 'error', 'number', 'sent_at', 'delivered_at', 'read_at', 'replied_at'], escape: '');
-            $safe = fn ($v) => is_string($v) && preg_match('/^[=+\-@\t\r]/', $v) ? "'".$v : $v;
-            CampaignRecipient::where('campaign_id', $c->id)->with(['contact:id,name', 'number:id,name,phone'])->chunkById(1000, function ($rows) use ($out, $safe) {
-                foreach ($rows as $r) {
-                    fputcsv($out, array_map($safe, ['+'.$r->phone, $r->contact?->name, $r->variant, $r->status, $r->error, $r->number?->name ?: $r->number?->phone,
-                        $r->sent_at?->toDateTimeString(), $r->delivered_at?->toDateTimeString(), $r->read_at?->toDateTimeString(), $r->replied_at?->toDateTimeString()]), escape: '');
-                }
-            });
-            fclose($out);
-        }, 'campaign-'.$c->id.'-report.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+        return \App\Http\Controllers\ExportController::respond($request, 'campaign', ['campaign_id' => $c->id]);
     }
 
     public function destroy(CurrentWorkspace $current, int $campaign): RedirectResponse

@@ -3,6 +3,7 @@
 use App\Http\Controllers\App\Ai\AiController;
 use App\Http\Controllers\App\Automation\AutomationController;
 use App\Http\Controllers\App\Automation\FlowController;
+use App\Http\Controllers\App\Channels\ChannelController;
 use App\Http\Controllers\App\BillingController;
 use App\Http\Controllers\App\Contacts\ContactActivityController;
 use App\Http\Controllers\App\Contacts\ContactController;
@@ -51,6 +52,12 @@ Route::post('locale', [LocaleController::class, 'update'])->name('locale.update'
 Route::get('invitations/{token}', [InvitationController::class, 'show'])->name('invitations.show');
 
 // Public click-to-chat, widget script and chat forms (work order §13): no login.
+// Public docs (no login): help centre + API reference, English / Hindi (?lang=hi).
+Route::get('docs', [\App\Http\Controllers\PublicDocsController::class, 'index'])->name('docs');
+Route::get('docs/api', [\App\Http\Controllers\PublicDocsController::class, 'api'])->name('docs.api');
+Route::get('docs/{article}', [\App\Http\Controllers\PublicDocsController::class, 'article'])->where('article', '[a-z0-9-]{2,40}')->name('docs.article');
+Route::get('sitemap.xml', [\App\Http\Controllers\PublicDocsController::class, 'sitemap'])->name('sitemap');
+
 Route::get('c/{slug}', [PublicLinkController::class, 'redirect'])->where('slug', '[a-z0-9-]{3,40}')->middleware('throttle:120,1')->name('public.link');
 Route::get('w/{key}.js', [PublicLinkController::class, 'widget'])->where('key', '[a-z0-9]{20}')->middleware('throttle:300,1')->name('public.widget');
 Route::get('f/{slug}', [PublicLinkController::class, 'form'])->where('slug', '[a-z0-9-]{3,40}')->name('public.form');
@@ -68,6 +75,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('workspaces/{workspace}/leave', [WorkspaceController::class, 'leave'])->name('workspaces.leave');
 
     Route::get('notifications', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::get('exports', [\App\Http\Controllers\ExportController::class, 'index'])->name('exports.index');
+    Route::get('exports/{export}/download', [\App\Http\Controllers\ExportController::class, 'download'])->whereNumber('export')->name('exports.download');
     Route::post('notifications/read', [NotificationController::class, 'markAllRead'])->name('notifications.read');
 
     // Customer app: needs an active current workspace.
@@ -230,6 +239,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         // Live Chat (work order §7)
         Route::get('live-chat', [InboxController::class, 'index'])->name('inbox');
         Route::get('live-chat/stats', [InboxController::class, 'stats'])->name('inbox.stats');
+        Route::get('live-chat/{conversation}/transcript', [InboxController::class, 'transcript'])->whereNumber('conversation')->middleware('throttle:20,1')->name('inbox.transcript');
         Route::get('live-chat/unread', [InboxController::class, 'unread'])->name('inbox.unread');
         Route::post('live-chat/bulk', [InboxController::class, 'bulk'])->name('inbox.bulk');
         Route::patch('live-chat/availability', [InboxController::class, 'availability'])->name('inbox.availability');
@@ -292,12 +302,29 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('groups/sync/{number}', [GroupController::class, 'sync'])->whereNumber('number')->middleware('throttle:10,1')->name('groups.sync');
         Route::get('groups/{group}', [GroupController::class, 'show'])->whereNumber('group')->middleware('throttle:30,1')->name('groups.show');
         Route::post('groups/{group}/import', [GroupController::class, 'importMembers'])->whereNumber('group')->name('groups.import');
-        Route::get('groups/{group}/export', [GroupController::class, 'exportMembers'])->whereNumber('group')->name('groups.export');
+        Route::get('groups/{group}/export', [GroupController::class, 'exportMembers'])->whereNumber('group')->middleware('throttle:10,1')->name('groups.export');
+        Route::get('groups/export-all', [GroupController::class, 'exportAllMembers'])->middleware('throttle:5,1')->name('groups.export-all');
         Route::post('groups', [GroupController::class, 'create'])->middleware('throttle:5,1')->name('groups.create');
         Route::patch('groups/{group}', [GroupController::class, 'update'])->whereNumber('group')->name('groups.update');
         Route::post('groups/{group}/participants', [GroupController::class, 'addParticipants'])->whereNumber('group')->middleware('throttle:10,1')->name('groups.participants');
         Route::post('groups/{group}/invite-reset', [GroupController::class, 'resetInvite'])->whereNumber('group')->name('groups.invite-reset');
+        Route::patch('groups/{group}/automation', [GroupController::class, 'automation'])->whereNumber('group')->name('groups.automation');
+        Route::post('groups/{group}/member', [GroupController::class, 'member'])->whereNumber('group')->middleware('throttle:30,1')->name('groups.member');
+        Route::post('groups/{group}/settings', [GroupController::class, 'settings'])->whereNumber('group')->middleware('throttle:20,1')->name('groups.settings');
+        Route::get('groups/{group}/analytics', [GroupController::class, 'analytics'])->whereNumber('group')->name('groups.analytics');
+        Route::patch('groups/limits/{number}', [GroupController::class, 'limits'])->whereNumber('number')->name('groups.limits');
         Route::post('group-posts', [GroupController::class, 'storePost'])->name('group-posts.store');
+
+        // WhatsApp Channels (what WhatsApp Web supports: no follower lists)
+        Route::get('channels', [ChannelController::class, 'index'])->name('channels.index');
+        Route::post('channels', [ChannelController::class, 'store'])->middleware('throttle:5,1')->name('channels.store');
+        Route::post('channels/link', [ChannelController::class, 'link'])->middleware('throttle:10,1')->name('channels.link');
+        Route::post('channels/{channel}/refresh', [ChannelController::class, 'refresh'])->whereNumber('channel')->middleware('throttle:20,1')->name('channels.refresh');
+        Route::patch('channels/{channel}', [ChannelController::class, 'update'])->whereNumber('channel')->name('channels.update');
+        Route::delete('channels/{channel}', [ChannelController::class, 'destroy'])->whereNumber('channel')->name('channels.destroy');
+        Route::get('channels/{channel}/reactions', [ChannelController::class, 'reactions'])->whereNumber('channel')->middleware('throttle:30,1')->name('channels.reactions');
+        Route::post('channel-posts', [ChannelController::class, 'storePost'])->name('channel-posts.store');
+        Route::post('channel-posts/{post}/cancel', [ChannelController::class, 'cancelPost'])->whereNumber('post')->name('channel-posts.cancel');
         Route::post('group-posts/{post}/cancel', [GroupController::class, 'cancelPost'])->whereNumber('post')->name('group-posts.cancel');
 
         // Links, QR & widgets (work order §13)

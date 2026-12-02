@@ -106,9 +106,15 @@ export default function CampaignShow({ campaign, perNumber, perVariant, recipien
                                             </DropdownMenuItem>
                                         )}
                                         <DropdownMenuItem asChild>
-                                            <a href={`/campaigns/${c.id}/export`}>
+                                            <a href={`/campaigns/${c.id}/export?format=csv`}>
                                                 <Download className="mr-2" />
                                                 {t('Export report (CSV)')}
+                                            </a>
+                                        </DropdownMenuItem>
+                                        <DropdownMenuItem asChild>
+                                            <a href={`/campaigns/${c.id}/export?format=xlsx`} data-test="campaign-export-xlsx">
+                                                <Download className="mr-2" />
+                                                {t('Export report (Excel, with summary)')}
                                             </a>
                                         </DropdownMenuItem>
                                         <DropdownMenuSeparator />

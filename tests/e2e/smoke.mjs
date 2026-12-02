@@ -25,7 +25,7 @@ const MAX_PAGES = Number(process.env.SMOKE_MAX_PAGES ?? 250);
 const SKIP = [
     /\/(export|file|proof|sample|errors|picker|messages|pdf|quotation)(\/|$|\?)/, /^\/live-chat\/contact\//,
     /\/invoices\/[^/]+$/, /^\/quick-send\/contacts/, /^\/admin\/horizon/, /^\/(api|hooks|internal|broadcasting|storage|user|email|up|c|w|f|invitations|reset-password|two-factor-challenge|login|register|forgot-password)(\/|$)/,
-    /logout|impersonat/, /\.(csv|pdf|png|svg|js|json|xlsx)$/,
+    /logout|impersonat/, /\.(csv|pdf|png|svg|js|json|xlsx)$/, /export-all|\/transcript(\/|$|\?)|^\/exports\/\d+\/download/,
 ];
 const skip = (path) => SKIP.some((re) => re.test(path));
 
@@ -83,6 +83,8 @@ for (const role of ROLES) {
         problems = [];
 
         const queue = routes.filter((r) => !r.uri.includes('{') || /\{[^}]+\?\}$/.test(r.uri)).map((r) => r.uri.replace(/\/\{[^}]+\?\}$/, '')).filter((p) => SCOPE[role](p) && !skip(p));
+        // Public docs (no auth middleware, so not in the route list): checked once, with the customer.
+        if (role === 'customer') queue.push('/docs', '/docs/api', '/docs/channels', '/templates/gallery?tab=flows');
         const seen = new Set();
         const done = new Set(queue.map(patternOf));
         const wanted = new Set(routes.filter((r) => SCOPE[role](r.uri) && !skip(r.uri.replace(/\{[^}]+\}/g, '1'))).map((r) => r.pattern));

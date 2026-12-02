@@ -17,3 +17,8 @@ Schedule::command('flows:expire')->everyFiveMinutes()->withoutOverlapping();
 
 Schedule::command('billing:renewals')->dailyAt('10:00')->withoutOverlapping();
 Schedule::command('domains:verify')->everyTenMinutes()->withoutOverlapping();
+
+// Background exports: delete files after their 24-hour download window.
+Schedule::call(fn () => \App\Support\Exports\Exports::prune())->name('exports:prune')->hourly()->withoutOverlapping();
+// Groups: re-send the moderation / keyword-reply watch list to the engine (it forgets on restart).
+Schedule::call(fn () => \App\Support\Groups\GroupWatch::pushAll())->name('groups:watch')->everyTenMinutes()->withoutOverlapping();

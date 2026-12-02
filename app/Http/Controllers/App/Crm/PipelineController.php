@@ -74,25 +74,14 @@ class PipelineController extends Controller
         ]);
     }
 
-    public function export(Request $request, CurrentWorkspace $current): StreamedResponse
+    /** CSV / XLSX (?format=xlsx); large exports run in the background (bell + 24 h link). */
+    public function export(Request $request, CurrentWorkspace $current): \Symfony\Component\HttpFoundation\Response
     {
         $pipeline = $this->pipeline($request);
-        $q = $this->filtered(Deal::query()->where('pipeline_id', $pipeline->id), $this->listFilters($request), $request->user())->with(['contact', 'owner', 'stage', 'tags'])->orderBy('id');
-        Audit::log('deal.exported', null, ['pipeline' => $pipeline->id, 'count' => (clone $q)->count()]);
+        $filters = $this->listFilters($request);
+        Audit::log('deal.exported', null, ['pipeline' => $pipeline->id, 'format' => $request->query('format', 'csv')]);
 
-        return response()->streamDownload(function () use ($q) {
-            $out = fopen('php://output', 'w');
-            fwrite($out, "\xEF\xBB\xBF");
-            $safe = fn ($v) => is_string($v) && preg_match('/^[=+\-@\t\r]/', $v) ? "'".$v : $v;
-            fputcsv($out, ['id', 'title', 'value', 'currency', 'stage', 'status', 'probability', 'weighted', 'expected_close', 'owner', 'contact', 'phone', 'source', 'tags', 'close_reason', 'created_at', 'closed_at'], escape: '');
-            $q->chunkById(500, function ($rows) use ($out, $safe) {
-                foreach ($rows as $d) {
-                    fputcsv($out, array_map($safe, [$d->id, $d->title, $d->value, $d->currency, $d->stage?->name, $d->status, $d->effectiveProbability(), $d->weightedValue(), $d->expected_close_on?->toDateString(),
-                        $d->owner?->name, $d->contact?->name, $d->contact ? '+'.$d->contact->phone : '', $d->source, $d->tags->pluck('name')->join('; '), $d->close_reason, $d->created_at?->toDateTimeString(), $d->closed_at?->toDateTimeString()]), escape: '');
-                }
-            });
-            fclose($out);
-        }, 'deals-'.now()->format('Y-m-d').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+        return \App\Http\Controllers\ExportController::respond($request, 'deals', ['pipeline_id' => $pipeline->id, 'filters' => $filters, 'user_id' => $request->user()->id]);
     }
 
     /** Bulk: owner, stage, add tag, delete. */

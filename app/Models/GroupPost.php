@@ -9,7 +9,7 @@ class GroupPost extends Model
 {
     use BelongsToWorkspace;
 
-    protected $fillable = ['workspace_id', 'wa_number_id', 'name', 'group_jids', 'template_id', 'text', 'media_id', 'repeat', 'scheduled_at', 'status', 'cursor', 'results', 'runs', 'created_by'];
+    protected $fillable = ['workspace_id', 'wa_number_id', 'name', 'group_jids', 'template_id', 'text', 'media_id', 'repeat', 'delay_min', 'delay_max', 'scheduled_at', 'status', 'cursor', 'results', 'runs', 'created_by'];
 
     protected function casts(): array
     {

@@ -47,7 +47,8 @@ function Editor({ item, kind, industries, categories, languages, onClose }: { it
             content: Object.fromEntries(langs.map((l) => [l, { body: d.content[l].body, question: d.content[l].question, options: d.content[l].options.split('\n') }])),
         }));
         const opts = { preserveScroll: true, onSuccess: onClose };
-        item ? form.patch(`/admin/gallery/${item.id}`, opts) : form.post('/admin/gallery', opts);
+        if (item) form.patch(`/admin/gallery/${item.id}`, opts);
+        else form.post('/admin/gallery', opts);
     };
     const setLang = (l: Lang, key: 'body' | 'question' | 'options', v: string) => form.setData('content', { ...form.data.content, [l]: { ...form.data.content[l], [key]: v } });
 

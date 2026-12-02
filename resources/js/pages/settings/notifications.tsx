@@ -13,6 +13,7 @@ const LABELS: Record<string, [string, string]> = {
     payment: ['Payments', 'When a payment is received, approved or rejected.'],
     plan_expiry: ['Plan renewal', 'Reminders before your plan expires, and if sending pauses.'],
     import_finished: ['Contact import finished', 'When a contact import you started is done.'],
+    export_ready: ['Export ready', 'When a large export has finished. Always in the bell; email is off by default.'],
 };
 
 export default function Notifications({ kinds, phone, whatsappAvailable }: { kinds: Kind[]; phone: string | null; whatsappAvailable: boolean }) {

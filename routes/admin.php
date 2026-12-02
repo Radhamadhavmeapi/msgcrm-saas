@@ -97,6 +97,7 @@ Route::middleware(['auth', 'verified', 'super-admin', 'not-impersonating', 'admi
     Route::post('settings/{tab}', [SettingsController::class, 'update'])->name('settings.update');
 
     Route::get('audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
+    Route::get('audit-logs/export', [AuditLogController::class, 'export'])->middleware('throttle:10,1')->name('audit-logs.export');
     Route::get('system', SystemController::class)->name('system');
     Route::post('system/failed-jobs/retry-all', [SystemActionController::class, 'retryAll'])->name('system.retry-all');
     Route::delete('system/failed-jobs', [SystemActionController::class, 'forgetAll'])->name('system.forget-all');

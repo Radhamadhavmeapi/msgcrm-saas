@@ -1,4 +1,6 @@
 import { makeMediaFetch, parseContent, parseQuote, plain, toBaileys } from './content.js';
+import { CHANNEL_JID, channelSummary, inviteCode, parseReactions } from './channels.js';
+import type { ChannelSocket } from './channels.js';
 import { GROUP_JID, groupDetails, listGroups, toJid } from './groups.js';
 import type { GroupSocket } from './groups.js';
 import type { MediaFetch } from './content.js';
@@ -162,7 +164,100 @@ export function createApi(manager: SessionManager, secret: string, log: Logger, 
                 throw new HttpError(405, 'method_not_allowed');
             }
 
-            const gm = url.pathname.match(/^\/numbers\/(\d+)\/groups(?:\/([\d-]{5,40}@g\.us))?(?:\/(update|participants|invite|invite-reset|messages))?$/);
+            const cm = url.pathname.match(/^\/numbers\/(\d+)\/channels(?:\/(\d{5,30}@newsletter|lookup))?(?:\/(update|messages|reactions))?$/);
+
+            if (cm) {
+                const s = manager.get(Number(cm[1]));
+                const sock = s?.groupSocket() as unknown as ChannelSocket | null;
+                const jid = cm[2] ?? null;
+                const op = cm[3] ?? null;
+
+                if (!s || !sock) {
+                    throw new HttpError(409, 'not_connected');
+                }
+                const run = async <T>(fn: () => Promise<T>): Promise<T> => {
+                    try {
+                        return await fn();
+                    } catch (err) {
+                        const msg = err instanceof Error ? err.message : 'channel_error';
+                        throw new HttpError(/forbidden|not-authorized|401|403/i.test(msg) ? 403 : 502, msg.slice(0, 120));
+                    }
+                };
+
+                if (method === 'POST' && !jid && !op) {
+                    const name = String(json.name ?? '').trim().slice(0, 100);
+                    if (!name) {
+                        throw new HttpError(422, 'name_required');
+                    }
+                    const created = await run(() => sock.newsletterCreate!(name, typeof json.description === 'string' ? json.description.slice(0, 2048) : undefined));
+
+                    return send(res, 201, { ...channelSummary(created), role: 'OWNER' });
+                }
+                if (method === 'POST' && jid === 'lookup') {
+                    const code = inviteCode(String(json.invite ?? ''));
+                    if (!code) {
+                        throw new HttpError(422, 'invalid_invite');
+                    }
+                    const meta = await run(() => sock.newsletterMetadata!('invite', code));
+                    if (!meta) {
+                        throw new HttpError(404, 'channel_not_found');
+                    }
+
+                    return send(res, 200, channelSummary(meta));
+                }
+                if (!jid || !CHANNEL_JID.test(jid)) {
+                    throw new HttpError(404, 'not_found');
+                }
+                if (method === 'GET' && !op) {
+                    const meta = await run(() => sock.newsletterMetadata!('jid', jid));
+                    if (!meta) {
+                        throw new HttpError(404, 'channel_not_found');
+                    }
+
+                    return send(res, 200, channelSummary(meta));
+                }
+                if (method === 'POST' && op === 'update') {
+                    if (typeof json.name === 'string' && json.name.trim()) {
+                        await run(() => sock.newsletterUpdateName!(jid, json.name.trim().slice(0, 100)));
+                    }
+                    if (typeof json.description === 'string') {
+                        await run(() => sock.newsletterUpdateDescription!(jid, json.description.slice(0, 2048)));
+                    }
+                    if (json.photo && typeof json.photo === 'object') {
+                        const parsed = parseContent({ type: 'image', media: json.photo }, opts.mediaOrigin ?? '');
+                        if (parsed.type === 'image') {
+                            const buf = await fetchMedia(parsed.media.url);
+                            await run(() => sock.newsletterUpdatePicture!(jid, buf));
+                        }
+                    }
+
+                    return send(res, 200, { ok: true });
+                }
+                if (method === 'POST' && op === 'messages') {
+                    // Channels take text, image and video (no polls, buttons or documents).
+                    if (!['text', 'image', 'video'].includes(String(json.type))) {
+                        throw new HttpError(422, 'unsupported_for_channels');
+                    }
+                    let content: Record<string, unknown>;
+                    try {
+                        content = await toBaileys(parseContent(json, opts.mediaOrigin ?? ''), fetchMedia);
+                    } catch (err) {
+                        throw new HttpError(422, err instanceof Error ? err.message : 'invalid_message');
+                    }
+                    const id = await run(() => s.sendToJid(jid, content));
+
+                    return send(res, 202, { wa_message_id: id });
+                }
+                if (method === 'GET' && op === 'reactions') {
+                    const node = await run(() => sock.newsletterFetchMessages!(jid, 20));
+
+                    return send(res, 200, { posts: parseReactions(node) });
+                }
+
+                throw new HttpError(405, 'method_not_allowed');
+            }
+
+            const gm = url.pathname.match(/^\/numbers\/(\d+)\/groups(?:\/([\d-]{5,40}@g\.us|watch))?(?:\/(update|participants|invite|invite-reset|messages|settings|delete))?$/);
 
             if (gm) {
                 const s = manager.get(Number(gm[1]));
@@ -185,6 +280,11 @@ export function createApi(manager: SessionManager, secret: string, log: Logger, 
 
                 if (method === 'GET' && !jid) {
                     return send(res, 200, { groups: await run(() => listGroups(sock)) });
+                }
+                if (method === 'PUT' && jid === 'watch') {
+                    const jids: string[] = (Array.isArray(json.jids) ? json.jids : []).map(String);
+
+                    return send(res, 200, { watching: s.setWatchedGroups(jids) });
                 }
                 if (method === 'POST' && !jid && !op) {
                     const subject = String(json.subject ?? '').slice(0, 100);
@@ -220,10 +320,34 @@ export function createApi(manager: SessionManager, secret: string, log: Logger, 
                     return send(res, 200, { ok: true });
                 }
                 if (method === 'POST' && op === 'participants') {
+                    const action = ['add', 'remove', 'promote', 'demote'].includes(json.action) ? json.action : 'add';
                     const phones: string[] = (Array.isArray(json.phones) ? json.phones : []).map(String).filter((p: string) => /^\d{8,15}$/.test(p)).slice(0, 20);
-                    const result = await run(() => sock.groupParticipantsUpdate!(jid, phones.map(toJid), 'add'));
+                    // Members known only by their LID (privacy) can be targeted by their group JID.
+                    const jids: string[] = (Array.isArray(json.jids) ? json.jids : []).map(String).filter((j: string) => /^[\d:]{1,40}@(lid|s\.whatsapp\.net)$/.test(j)).slice(0, 20);
+                    const result = await run(() => sock.groupParticipantsUpdate!(jid, [...phones.map(toJid), ...jids], action));
 
                     return send(res, 200, { results: (result ?? []).map((r) => ({ phone: phoneFromJidSafe(r.jid), status: String(r.status) })) });
+                }
+                if (method === 'POST' && op === 'settings') {
+                    if (typeof json.announce === 'boolean') {
+                        await run(() => sock.groupSettingUpdate!(jid, json.announce ? 'announcement' : 'not_announcement'));
+                    }
+                    if (typeof json.locked === 'boolean') {
+                        await run(() => sock.groupSettingUpdate!(jid, json.locked ? 'locked' : 'unlocked'));
+                    }
+
+                    return send(res, 200, { ok: true });
+                }
+                if (method === 'POST' && op === 'delete') {
+                    // Delete a member's message for everyone (needs admin).
+                    const id = String(json.id ?? '');
+                    const participant = String(json.participant_jid ?? '');
+                    if (!id || !participant) {
+                        throw new HttpError(422, 'id_and_participant_required');
+                    }
+                    await run(() => s.sendToJid(jid, { delete: { remoteJid: jid, fromMe: false, id, participant } }));
+
+                    return send(res, 200, { ok: true });
                 }
                 if (method === 'GET' && op === 'invite') {
                     return send(res, 200, { code: await run(() => sock.groupInviteCode!(jid)) });
@@ -237,6 +361,11 @@ export function createApi(manager: SessionManager, secret: string, log: Logger, 
                         content = await toBaileys(parseContent(json, opts.mediaOrigin ?? ''), fetchMedia);
                     } catch (err) {
                         throw new HttpError(422, err instanceof Error ? err.message : 'invalid_message');
+                    }
+                    // @mentions (welcome messages): WhatsApp needs the member JIDs alongside "@<number>" in the text.
+                    const mentions: string[] = (Array.isArray(json.mentions) ? json.mentions : []).map(String).filter((j: string) => /^[\d:]{1,40}@(lid|s\.whatsapp\.net)$/.test(j)).slice(0, 50);
+                    if (mentions.length) {
+                        content.mentions = mentions;
                     }
                     const id = await run(() => s.sendToJid(jid, content));
 

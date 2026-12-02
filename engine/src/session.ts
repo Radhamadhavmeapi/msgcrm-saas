@@ -79,6 +79,8 @@ export class Session {
     connectedAt: Date | null = null;
     lastError: string | null = null;
     private socket: SocketLike | null = null;
+    /** Groups whose messages Laravel wants (moderation / keyword replies). Others are never forwarded. */
+    private watchedGroups = new Set<string>();
     private attempts = 0;
     /** Consecutive 500 closes without a successful open in between. */
     private badSessionCloses = 0;
@@ -131,6 +133,7 @@ export class Session {
         socket.ev.on('messages.upsert', (u) => this.onMessages(u));
         socket.ev.on('messages.update', (u) => this.onStatusUpdates(u));
         socket.ev.on('call', (calls) => this.onCalls(calls));
+        socket.ev.on('group-participants.update', (u) => this.onGroupParticipants(u));
     }
 
     private archive: (reason: string) => Promise<void> = async () => undefined;
@@ -307,10 +310,16 @@ export class Session {
                 continue;
             }
 
-            // Direct chats only (no groups, status or newsletters). LID chats carry the phone in remoteJidAlt.
+            // Direct chats; groups only when watched (no status or newsletters). LID chats carry the phone in remoteJidAlt.
             const jid: string = key.remoteJid ?? '';
             const phone = phoneFromJid(jid) ?? phoneFromJid(key.remoteJidAlt);
 
+            if (jid.endsWith('@g.us')) {
+                if (this.watchedGroups.has(jid)) {
+                    this.onGroupMessage(m);
+                }
+                continue;
+            }
             if (!jid.endsWith('@s.whatsapp.net') && !jid.endsWith('@lid')) {
                 continue;
             }
@@ -348,6 +357,52 @@ export class Session {
                 this.opts.onMedia(this.numberId, key.id, m, Number(media.fileLength ?? 0));
             }
         }
+    }
+
+    setWatchedGroups(jids: string[]): number {
+        this.watchedGroups = new Set(jids.filter((j) => /^[\d-]{5,40}@g\.us$/.test(j)).slice(0, 500));
+
+        return this.watchedGroups.size;
+    }
+
+    /** A message in a watched group: text + sender only (for moderation and keyword replies). */
+    private onGroupMessage(m: any): void {
+        const key = m.key ?? {};
+        const msg = m.message ?? {};
+        const participant: string = key.participant ?? '';
+        const type = msg.conversation || msg.extendedTextMessage ? 'text' : (Object.keys(msg).find((k) => k.endsWith('Message'))?.replace('Message', '') ?? 'unknown');
+        const body: string | null = msg.conversation ?? msg.extendedTextMessage?.text ?? msg.imageMessage?.caption ?? msg.videoMessage?.caption ?? msg.documentMessage?.caption ?? null;
+
+        this.notify(this.numberId, 'group.message', {
+            group_jid: key.remoteJid,
+            wa_message_id: key.id,
+            from: phoneFromJid(key.participantAlt) ?? phoneFromJid(key.participantPn) ?? phoneFromJid(participant),
+            participant_jid: participant,
+            push_name: m.pushName ?? null,
+            type,
+            body: body ? String(body).slice(0, 2000) : null,
+            timestamp: Number(m.messageTimestamp ?? Math.floor(Date.now() / 1000)),
+        });
+    }
+
+    /** Joins, leaves, promotions and demotions in any group this number is in. */
+    private onGroupParticipants(u: any): void {
+        const action = String(u?.action ?? '');
+        if (!u?.id || !['add', 'remove', 'promote', 'demote'].includes(action)) {
+            return;
+        }
+        const members = (Array.isArray(u.participants) ? u.participants : []).map((p: any) =>
+            typeof p === 'string' ? { phone: phoneFromJid(p), jid: p } : { phone: phoneFromJid(p?.phoneNumber) ?? phoneFromJid(p?.id), jid: String(p?.id ?? '') },
+        );
+        const me = [this.socket?.user?.id, this.socket?.user?.lid].filter(Boolean).map((j) => String(j).replace(/:\d+@/, '@'));
+
+        this.notify(this.numberId, 'group.participants', {
+            group_jid: String(u.id),
+            action,
+            members: members.filter((p: { jid: string }) => p.jid).slice(0, 256),
+            by: phoneFromJid(u.authorPn) ?? phoneFromJid(u.author) ?? null,
+            includes_me: members.some((p: { jid: string }) => me.includes(p.jid.replace(/:\d+@/, '@'))),
+        });
     }
 
     /** Incoming WhatsApp calls (Laravel may reject + auto-reply: missed-call automation). */
