@@ -8,6 +8,7 @@ import { PanelSwitcher } from '@/components/panel-switcher';
 import { Separator } from '@/components/ui/separator';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import { UserNav } from '@/components/user-nav';
+import { WhatsNewButton } from '@/components/whats-new-button';
 import { useTrans } from '@/hooks/use-trans';
 import type { BreadcrumbItem as BreadcrumbItemType } from '@/types';
 import type { Crumbs } from '@/types/navigation';
@@ -30,6 +31,7 @@ export function AppSidebarHeader({ breadcrumbs = [], badge }: { breadcrumbs?: Cr
             {workspace && !badge && <span className="truncate text-sm font-medium md:hidden">{workspace.name}</span>}
             <div className="ml-auto flex items-center gap-0.5 sm:gap-1">
                 <CommandMenu />
+                <WhatsNewButton />
                 <NotificationsMenu />
                 <ThemeToggle />
                 <div className="hidden sm:block">

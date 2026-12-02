@@ -33,6 +33,7 @@ return new class extends Migration
             $t->string('display', 10)->default('banner')->after('show_banner'); // banner | modal | none
             $t->boolean('in_changelog')->default(false)->after('display');
         });
+        \Illuminate\Support\Facades\DB::table('announcements')->where('show_banner', false)->update(['display' => 'none']);
 
         Schema::create('login_events', function (Blueprint $t) {
             $t->id();

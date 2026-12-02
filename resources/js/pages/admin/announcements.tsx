@@ -17,16 +17,20 @@ import { Textarea } from '@/components/ui/textarea';
 import { useAsk } from '@/components/admin/confirm-dialog';
 import { useTrans } from '@/hooks/use-trans';
 
-type Item = { id: number; title: string; body: string | null; level: 'info' | 'success' | 'warning'; plan_ids: number[] | null; show_banner: boolean; is_active: boolean; starts_at: string | null; ends_at: string | null; notified_at: string | null; live: boolean };
+type Item = { id: number; title: string; body: string | null; level: 'info' | 'success' | 'warning'; plan_ids: number[] | null; reseller_ids: number[] | null; roles: string[] | null; display: 'banner' | 'modal' | 'none'; in_changelog: boolean; show_banner: boolean; is_active: boolean; starts_at: string | null; ends_at: string | null; notified_at: string | null; live: boolean };
 type Plan = { id: number; name: string };
 
-function Editor({ item, plans, onClose }: { item: Item | null; plans: Plan[]; onClose: () => void }) {
+function Editor({ item, plans, resellers, onClose }: { item: Item | null; plans: Plan[]; resellers: Plan[]; onClose: () => void }) {
     const { t } = useTrans();
     const form = useForm({
         title: item?.title ?? '',
         body: item?.body ?? '',
         level: item?.level ?? 'info',
         plan_ids: item?.plan_ids ?? ([] as number[]),
+        reseller_ids: item?.reseller_ids ?? ([] as number[]),
+        roles: item?.roles ?? ([] as string[]),
+        display: item?.display ?? 'banner',
+        in_changelog: item?.in_changelog ?? false,
         show_banner: item?.show_banner ?? true,
         is_active: item?.is_active ?? true,
         starts_at: item?.starts_at ?? '',
@@ -36,7 +40,7 @@ function Editor({ item, plans, onClose }: { item: Item | null; plans: Plan[]; on
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
-        form.transform((d) => ({ ...d, plan_ids: d.plan_ids.length ? d.plan_ids : null, starts_at: d.starts_at || null, ends_at: d.ends_at || null }));
+        form.transform((d) => ({ ...d, plan_ids: d.plan_ids.length ? d.plan_ids : null, reseller_ids: d.reseller_ids.length ? d.reseller_ids : null, roles: d.roles.length ? d.roles : null, show_banner: d.display !== 'none', starts_at: d.starts_at || null, ends_at: d.ends_at || null }));
         const opts = { preserveScroll: true, onSuccess: onClose };
         item ? form.patch(`/admin/announcements/${item.id}`, opts) : form.post('/admin/announcements', opts);
     };
@@ -97,11 +101,35 @@ function Editor({ item, plans, onClose }: { item: Item | null; plans: Plan[]; on
                             ))}
                         </div>
                     </div>
+                    <div className="grid gap-2">
+                        <Label>{t('Resellers')}</Label>
+                        <div className="flex flex-wrap gap-3 rounded-xl border p-3 text-sm">
+                            <span className="text-muted-foreground">{form.data.reseller_ids.length === 0 ? t('All customers') : t('Only:')}</span>
+                            {[{ id: 0, name: t('Direct customers') }, ...resellers].map((r) => (
+                                <label key={r.id} className="flex items-center gap-1.5"><Checkbox checked={form.data.reseller_ids.includes(r.id)} onCheckedChange={(v) => form.setData('reseller_ids', v ? [...form.data.reseller_ids, r.id] : form.data.reseller_ids.filter((x) => x !== r.id))} />{r.name}</label>
+                            ))}
+                        </div>
+                    </div>
+                    <div className="grid gap-2">
+                        <Label>{t('Roles')}</Label>
+                        <div className="flex flex-wrap gap-3 rounded-xl border p-3 text-sm">
+                            <span className="text-muted-foreground">{form.data.roles.length === 0 ? t('Every member') : t('Only:')}</span>
+                            {['owner', 'admin', 'agent', 'viewer'].map((r) => (
+                                <label key={r} className="flex items-center gap-1.5"><Checkbox checked={form.data.roles.includes(r)} onCheckedChange={(v) => form.setData('roles', v ? [...form.data.roles, r] : form.data.roles.filter((x) => x !== r))} />{t(`role.${r}`)}</label>
+                            ))}
+                        </div>
+                    </div>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="grid gap-2">
+                            <Label>{t('Show as')}</Label>
+                            <Select value={form.data.display} onValueChange={(v) => form.setData('display', v as Item['display'])}>
+                                <SelectTrigger><SelectValue /></SelectTrigger>
+                                <SelectContent><SelectItem value="banner">{t('Banner at the top')}</SelectItem><SelectItem value="modal">{t('Pop-up (once per user)')}</SelectItem><SelectItem value="none">{t('Not shown (changelog / notification only)')}</SelectItem></SelectContent>
+                            </Select>
+                        </div>
+                        <label className="flex items-center gap-2 self-end pb-2 text-sm"><Checkbox checked={form.data.in_changelog} onCheckedChange={(v) => form.setData('in_changelog', v === true)} />{t('Add to "What\'s new"')}</label>
+                    </div>
                     <div className="flex flex-wrap gap-5 text-sm">
-                        <label className="flex items-center gap-2">
-                            <Checkbox checked={form.data.show_banner} onCheckedChange={(v) => form.setData('show_banner', v === true)} />
-                            {t('Show banner')}
-                        </label>
                         <label className="flex items-center gap-2">
                             <Checkbox checked={form.data.is_active} onCheckedChange={(v) => form.setData('is_active', v === true)} />
                             {t('Active')}
@@ -125,7 +153,7 @@ function Editor({ item, plans, onClose }: { item: Item | null; plans: Plan[]; on
     );
 }
 
-export default function Announcements({ announcements, plans }: { announcements: Item[]; plans: Plan[] }) {
+export default function Announcements({ announcements, plans, resellers = [] }: { announcements: Item[]; plans: Plan[]; resellers?: Plan[] }) {
     const ask = useAsk();
     const { t } = useTrans();
     const [editing, setEditing] = useState<Item | 'new' | null>(null);
@@ -181,7 +209,7 @@ export default function Announcements({ announcements, plans }: { announcements:
                     </div>
                 )}
             </PageBody>
-            {editing && <Editor key={editing === 'new' ? 'new' : editing.id} item={editing === 'new' ? null : editing} plans={plans} onClose={() => setEditing(null)} />}
+            {editing && <Editor key={editing === 'new' ? 'new' : editing.id} item={editing === 'new' ? null : editing} plans={plans} resellers={resellers} onClose={() => setEditing(null)} />}
         </>
     );
 }

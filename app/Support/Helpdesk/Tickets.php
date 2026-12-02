@@ -1,0 +1,139 @@
+<?php
+
+namespace App\Support\Helpdesk;
+
+use App\Models\Reseller;
+use App\Models\SupportMessage;
+use App\Models\SupportTicket;
+use App\Models\User;
+use App\Models\Workspace;
+use App\Notifications\AppNotification;
+use App\Support\Audit;
+use App\Support\Permissions\AdminPermissions;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+
+/**
+ * Support tickets, shared by the customer app, the reseller panel and the admin inbox.
+ * Status: open (waiting on staff) → pending (waiting on the customer) → resolved / closed.
+ * SLA: a staff reply is due SLA_HOURS[priority] after the customer's last message.
+ */
+class Tickets
+{
+    public const MAX_FILES = 5;
+
+    public const FILE_RULES = ['file', 'max:10240', 'mimes:jpg,jpeg,png,gif,webp,pdf,txt,csv,doc,docx,xls,xlsx,zip'];
+
+    /** @param list<UploadedFile> $files */
+    public static function open(User $user, ?Workspace $ws, array $data, array $files = []): SupportTicket
+    {
+        $ticket = DB::transaction(function () use ($user, $ws, $data, $files) {
+            $priority = $data['priority'] ?? 'normal';
+            $t = SupportTicket::create([
+                'workspace_id' => $ws?->id, 'user_id' => $user->id,
+                // A reseller's customers are handled by the reseller first.
+                'reseller_id' => $ws?->reseller_id,
+                'subject' => $data['subject'], 'category' => $data['category'], 'priority' => $priority, 'status' => 'open',
+                'sla_due_at' => now()->addHours(SupportTicket::SLA_HOURS[$priority]), 'last_customer_reply_at' => now(),
+            ]);
+            self::message($t, $user, 'customer', $data['body'], $files);
+
+            return $t;
+        });
+        Audit::log('support.ticket_opened', $ticket, ['subject' => $ticket->subject, 'priority' => $ticket->priority], workspaceId: $ws?->id, resellerId: $ws?->reseller_id);
+        self::notifyStaff($ticket, __('New ticket :ref: :subject', ['ref' => $ticket->reference(), 'subject' => $ticket->subject]), Str::limit($data['body'], 140));
+
+        return $ticket;
+    }
+
+    /** @param list<UploadedFile> $files */
+    public static function message(SupportTicket $t, ?User $by, string $side, string $body, array $files = [], bool $internal = false): SupportMessage
+    {
+        $stored = [];
+        foreach (array_slice($files, 0, self::MAX_FILES) as $f) {
+            $path = $f->storeAs("support/{$t->id}", Str::uuid().'.'.strtolower($f->getClientOriginalExtension() ?: 'bin'), 'local');
+            $stored[] = ['path' => $path, 'name' => mb_substr($f->getClientOriginalName(), 0, 120), 'size' => $f->getSize(), 'mime' => $f->getMimeType()];
+        }
+
+        return SupportMessage::create(['support_ticket_id' => $t->id, 'user_id' => $by?->id, 'side' => $side, 'internal' => $internal, 'body' => $body, 'attachments' => $stored ?: null]);
+    }
+
+    /** Customer replies: back to "open" and the SLA clock restarts. */
+    public static function customerReply(SupportTicket $t, User $user, string $body, array $files = []): void
+    {
+        self::message($t, $user, 'customer', $body, $files);
+        $t->forceFill(['status' => 'open', 'last_customer_reply_at' => now(), 'sla_due_at' => now()->addHours(SupportTicket::SLA_HOURS[$t->priority]), 'resolved_at' => null])->save();
+        self::notifyStaff($t, __('Reply on :ref: :subject', ['ref' => $t->reference(), 'subject' => $t->subject]), Str::limit($body, 140), $t->assignee);
+    }
+
+    /** Staff reply (platform or reseller). Internal notes are never shown to the customer. */
+    public static function staffReply(SupportTicket $t, User $staff, string $body, array $files = [], bool $internal = false, ?string $status = null): void
+    {
+        self::message($t, $staff, 'staff', $body, $files, $internal);
+        if ($internal) {
+            Audit::log('support.internal_note', $t, [], workspaceId: $t->workspace_id, resellerId: $t->reseller_id);
+
+            return;
+        }
+        $status ??= 'pending';
+        $t->forceFill([
+            'status' => $status, 'last_staff_reply_at' => now(), 'first_response_at' => $t->first_response_at ?? now(),
+            'assigned_to' => $t->assigned_to ?? ($t->handledByPlatform() ? $staff->id : $t->assigned_to),
+            'resolved_at' => in_array($status, ['resolved', 'closed'], true) ? now() : null,
+        ])->save();
+        Audit::log('support.replied', $t, ['status' => $status], workspaceId: $t->workspace_id, resellerId: $t->reseller_id);
+        $t->user?->notify(new AppNotification('support', __('Support replied: :subject', ['subject' => $t->subject]), Str::limit($body, 200), "/support/{$t->id}"));
+    }
+
+    public static function setStatus(SupportTicket $t, string $status, ?User $by): void
+    {
+        $t->forceFill(['status' => $status, 'resolved_at' => in_array($status, ['resolved', 'closed'], true) ? now() : null])->save();
+        self::message($t, $by, 'system', __('Status changed to :s', ['s' => __($status)]));
+        Audit::log('support.status', $t, ['status' => $status], workspaceId: $t->workspace_id, resellerId: $t->reseller_id);
+    }
+
+    /** Reseller hands the ticket to the platform. */
+    public static function escalate(SupportTicket $t, User $by, ?string $note): void
+    {
+        $t->forceFill(['escalated_at' => now(), 'status' => 'open', 'assigned_to' => null, 'sla_due_at' => now()->addHours(SupportTicket::SLA_HOURS[$t->priority])])->save();
+        self::message($t, $by, 'system', __('Escalated to the platform by :name.', ['name' => $by->name]).($note ? "\n\n".$note : ''), internal: true);
+        Audit::log('support.escalated', $t, [], workspaceId: $t->workspace_id, resellerId: $t->reseller_id);
+        self::notifyStaff($t, __('Escalated ticket :ref: :subject', ['ref' => $t->reference(), 'subject' => $t->subject]), (string) $note);
+    }
+
+    /** Who handles it: the assignee, else the reseller owner (not escalated), else platform support staff. */
+    public static function notifyStaff(SupportTicket $t, string $title, string $body, ?User $only = null): void
+    {
+        $url = $t->handledByPlatform() ? "/admin/tickets/{$t->id}" : "/reseller/tickets/{$t->id}";
+        $people = $only ? collect([$only]) : ($t->handledByPlatform() ? self::platformStaff() : collect([Reseller::find($t->reseller_id)?->owner])->filter());
+        foreach ($people as $u) {
+            $u->notify(new AppNotification('support', $title, $body, $url));
+        }
+    }
+
+    /** @return Collection<int, User> super admins and sub-admins with the support module */
+    public static function platformStaff(): Collection
+    {
+        return User::whereNull('suspended_at')->where(fn ($q) => $q->where('is_super_admin', true)->orWhereNotNull('admin_role_id'))->get()
+            ->filter(fn (User $u) => AdminPermissions::can($u, 'support', 'manage'))->values();
+    }
+
+    /** Serve an attachment if it belongs to this message. */
+    public static function download(SupportMessage $m, int $index): \Symfony\Component\HttpFoundation\StreamedResponse
+    {
+        $a = ($m->attachments ?? [])[$index] ?? null;
+        abort_unless($a && Storage::disk('local')->exists($a['path']), 404);
+
+        return Storage::disk('local')->download($a['path'], $a['name'], ['X-Content-Type-Options' => 'nosniff']);
+    }
+
+    /** Thread for a viewer: customers never see internal notes. @return list<array<string, mixed>> */
+    public static function thread(SupportTicket $t, bool $staff, string $base): array
+    {
+        return $t->messages()->with('author:id,name')->when(! $staff, fn ($q) => $q->where('internal', false))->orderBy('id')->get()
+            ->map(fn (SupportMessage $m) => $m->toCard($base))->all();
+    }
+}

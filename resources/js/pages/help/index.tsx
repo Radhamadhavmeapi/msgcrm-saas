@@ -1,4 +1,4 @@
-import { Head } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
 import { ExternalLink, LifeBuoy } from 'lucide-react';
 import { HelpArticles } from '@/components/docs/help-articles';
 import type { HelpArticle } from '@/components/docs/help-articles';
@@ -21,6 +21,9 @@ export default function Help({ articles }: { articles: HelpArticle[] }) {
                     description={t('Short guides for every part of the app.')}
                     actions={
                         <>
+                            <Button variant="gradient" asChild>
+                                <Link href="/support?new=1" data-test="contact-support">{t('Contact support')}</Link>
+                            </Button>
                             <Button variant="outline" asChild>
                                 <a href={locale === 'hi' ? '/docs/api?lang=hi' : '/docs/api'} target="_blank" rel="noreferrer"><ExternalLink />{t('API reference')}</a>
                             </Button>

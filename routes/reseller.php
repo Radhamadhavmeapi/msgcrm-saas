@@ -21,6 +21,16 @@ Route::middleware(['auth', 'verified', 'reseller'])->prefix('reseller')->name('r
     Route::post('customers/{customer}/suspend', [CustomerController::class, 'suspend'])->whereNumber('customer')->name('customers.suspend');
     Route::post('customers/{customer}/activate', [CustomerController::class, 'activate'])->whereNumber('customer')->name('customers.activate');
 
+    Route::get('tickets', [\App\Http\Controllers\Reseller\TicketController::class, 'index'])->name('tickets.index');
+    Route::get('tickets/{ticket}', [\App\Http\Controllers\Reseller\TicketController::class, 'show'])->whereNumber('ticket')->name('tickets.show');
+    Route::post('tickets/{ticket}/reply', [\App\Http\Controllers\Reseller\TicketController::class, 'reply'])->whereNumber('ticket')->name('tickets.reply');
+    Route::post('tickets/{ticket}/status', [\App\Http\Controllers\Reseller\TicketController::class, 'status'])->whereNumber('ticket')->name('tickets.status');
+    Route::post('tickets/{ticket}/escalate', [\App\Http\Controllers\Reseller\TicketController::class, 'escalate'])->whereNumber('ticket')->name('tickets.escalate');
+    Route::get('tickets/{ticket}/messages/{message}/files/{index}', [\App\Http\Controllers\Reseller\TicketController::class, 'file'])->whereNumber(['ticket', 'message', 'index'])->name('tickets.file');
+
+    Route::post('canned-replies', [\App\Http\Controllers\Reseller\TicketController::class, 'storeCanned'])->name('canned-replies.store');
+    Route::delete('canned-replies/{reply}', [\App\Http\Controllers\Reseller\TicketController::class, 'destroyCanned'])->whereNumber('reply')->name('canned-replies.destroy');
+
     Route::get('branding', [BrandingController::class, 'edit'])->name('branding.edit');
     Route::post('branding', [BrandingController::class, 'update'])->name('branding.update');
 

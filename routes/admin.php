@@ -105,6 +105,13 @@ Route::middleware(['auth', 'verified', 'super-admin', 'not-impersonating', 'admi
     Route::post('gallery/sync', [GalleryController::class, 'sync'])->name('gallery.sync');
     Route::patch('gallery/{item}', [GalleryController::class, 'update'])->name('gallery.update');
     Route::delete('gallery/{item}', [GalleryController::class, 'destroy'])->name('gallery.destroy');
+    Route::get('tickets', [\App\Http\Controllers\Admin\TicketController::class, 'index'])->name('tickets.index');
+    Route::get('tickets/{ticket}', [\App\Http\Controllers\Admin\TicketController::class, 'show'])->whereNumber('ticket')->name('tickets.show');
+    Route::post('tickets/{ticket}/reply', [\App\Http\Controllers\Admin\TicketController::class, 'reply'])->whereNumber('ticket')->name('tickets.reply');
+    Route::patch('tickets/{ticket}', [\App\Http\Controllers\Admin\TicketController::class, 'update'])->whereNumber('ticket')->name('tickets.update');
+    Route::get('tickets/{ticket}/messages/{message}/files/{index}', [\App\Http\Controllers\Admin\TicketController::class, 'file'])->whereNumber(['ticket', 'message', 'index'])->name('tickets.file');
+    Route::post('canned-replies', [\App\Http\Controllers\Admin\TicketController::class, 'storeCanned'])->name('canned-replies.store');
+    Route::delete('canned-replies/{reply}', [\App\Http\Controllers\Admin\TicketController::class, 'destroyCanned'])->whereNumber('reply')->name('canned-replies.destroy');
     Route::get('announcements', [AnnouncementController::class, 'index'])->name('announcements.index');
     Route::post('announcements', [AnnouncementController::class, 'store'])->name('announcements.store');
     Route::patch('announcements/{announcement}', [AnnouncementController::class, 'update'])->name('announcements.update');

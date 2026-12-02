@@ -76,6 +76,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::get('notifications', [NotificationController::class, 'index'])->name('notifications.index');
     Route::get('exports', [\App\Http\Controllers\ExportController::class, 'index'])->name('exports.index');
+    Route::get('whats-new', \App\Http\Controllers\WhatsNewController::class)->name('whats-new');
     Route::get('exports/{export}/download', [\App\Http\Controllers\ExportController::class, 'download'])->whereNumber('export')->name('exports.download');
     Route::post('notifications/read', [NotificationController::class, 'markAllRead'])->name('notifications.read');
 
@@ -237,6 +238,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::delete('campaigns/{campaign}', [CampaignController::class, 'destroy'])->whereNumber('campaign')->name('campaigns.destroy');
 
         // Live Chat (work order §7)
+        // Help → Contact support
+        Route::get('support', [\App\Http\Controllers\App\SupportController::class, 'index'])->name('support.index');
+        Route::post('support', [\App\Http\Controllers\App\SupportController::class, 'store'])->middleware('throttle:10,1')->name('support.store');
+        Route::get('support/{ticket}', [\App\Http\Controllers\App\SupportController::class, 'show'])->whereNumber('ticket')->name('support.show');
+        Route::post('support/{ticket}/reply', [\App\Http\Controllers\App\SupportController::class, 'reply'])->whereNumber('ticket')->middleware('throttle:30,1')->name('support.reply');
+        Route::post('support/{ticket}/close', [\App\Http\Controllers\App\SupportController::class, 'close'])->whereNumber('ticket')->name('support.close');
+        Route::get('support/{ticket}/messages/{message}/files/{index}', [\App\Http\Controllers\App\SupportController::class, 'file'])->whereNumber(['ticket', 'message', 'index'])->name('support.file');
+
         Route::get('live-chat', [InboxController::class, 'index'])->name('inbox');
         Route::get('live-chat/stats', [InboxController::class, 'stats'])->name('inbox.stats');
         Route::get('live-chat/{conversation}/transcript', [InboxController::class, 'transcript'])->whereNumber('conversation')->middleware('throttle:20,1')->name('inbox.transcript');

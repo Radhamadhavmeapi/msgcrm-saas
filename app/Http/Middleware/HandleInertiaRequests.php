@@ -73,6 +73,7 @@ class HandleInertiaRequests extends Middleware
                 'mailTest' => $request->hasSession() ? $request->session()->get('mailTest') : null,
             ]),
             'announcements' => fn () => $user ? $this->announcements() : [],
+            'changelogUnread' => fn () => $user ? \App\Http\Controllers\WhatsNewController::unread($user) : 0,
             'registrationOpen' => fn () => (bool) Settings::get('registration.enabled'),
             'locale' => $locale,
             'locales' => config('msgsaas.locales'),
@@ -97,10 +98,11 @@ class HandleInertiaRequests extends Middleware
     private function announcements(): array
     {
         $workspace = app(CurrentWorkspace::class)->get();
+        $role = $workspace ? request()->user()?->roleIn($workspace)?->value : null;
 
-        return Announcement::live()->where('show_banner', true)->latest()->limit(3)->get()
-            ->filter(fn (Announcement $a) => $a->targets($workspace))
-            ->map(fn (Announcement $a) => $a->only(['id', 'title', 'body', 'level']) + ['updated' => $a->updated_at->timestamp])
+        return Announcement::live()->whereIn('display', ['banner', 'modal'])->latest()->limit(5)->get()
+            ->filter(fn (Announcement $a) => $a->targets($workspace, $role))
+            ->map(fn (Announcement $a) => $a->only(['id', 'title', 'body', 'level', 'display']) + ['updated' => $a->updated_at->timestamp])
             ->values()->all();
     }
 

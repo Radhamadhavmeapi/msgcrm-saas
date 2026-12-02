@@ -2,6 +2,7 @@ import { Link, router, usePage } from '@inertiajs/react';
 import {
     Check,
     FileDown,
+    MessageCircleQuestion,
     Languages,
     LogOut,
     Monitor,
@@ -90,6 +91,14 @@ export function UserMenuContent({ user }: Props) {
                         {t('My exports')}
                     </Link>
                 </DropdownMenuItem>
+                {current === 'workspace' && (
+                    <DropdownMenuItem asChild>
+                        <Link className="block w-full cursor-pointer" href="/support" onClick={cleanup}>
+                            <MessageCircleQuestion className="mr-2" />
+                            {t('Contact support')}
+                        </Link>
+                    </DropdownMenuItem>
+                )}
                 <DropdownMenuItem asChild>
                     <Link className="block w-full cursor-pointer" href="/help" onClick={cleanup}>
                         <LifeBuoy className="mr-2" />

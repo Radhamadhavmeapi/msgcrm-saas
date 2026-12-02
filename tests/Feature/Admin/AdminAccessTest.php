@@ -20,6 +20,10 @@ test('non-admins get 403 on every admin route', function () {
         'session' => \App\Models\UserSession::create(['user_id' => $customer->id, 'session_id' => 'sess-'.uniqid()])->id,
         'note' => \App\Models\AdminNote::create(['notable_type' => 'user', 'notable_id' => $customer->id, 'body' => 'x'])->id,
         'kind' => 'gst_summary',
+        'ticket' => \App\Models\SupportTicket::create(['user_id' => $customer->id, 'subject' => 's', 'category' => 'other'])->id,
+        'message' => 1,
+        'index' => 0,
+        'reply' => \App\Models\CannedReply::create(['title' => 't', 'body' => 'b'])->id,
         'tab' => 'general',
         'uuid' => 'abc',
     ];

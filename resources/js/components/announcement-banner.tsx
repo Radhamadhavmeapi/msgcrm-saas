@@ -1,6 +1,8 @@
 import { usePage } from '@inertiajs/react';
 import { Info, Megaphone, TriangleAlert, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useTrans } from '@/hooks/use-trans';
 import { cn } from '@/lib/utils';
 
@@ -8,7 +10,7 @@ const key = (id: number, updated: number) => `announcement-dismissed:${id}:${upd
 
 /** Admin announcements as dismissible banners (dismissal remembered per browser). */
 export function AnnouncementBanner() {
-    const { announcements } = usePage().props as { announcements?: { id: number; title: string; body: string | null; level: string; updated: number }[] };
+    const { announcements } = usePage().props as { announcements?: { id: number; title: string; body: string | null; level: string; display?: string; updated: number }[] };
     const { t } = useTrans();
     const [hidden, setHidden] = useState<Record<string, boolean>>({});
 
@@ -20,13 +22,35 @@ export function AnnouncementBanner() {
         }
     }, [announcements]);
 
-    const visible = (announcements ?? []).filter((a) => !hidden[key(a.id, a.updated)]);
+    const visible = (announcements ?? []).filter((a) => (a.display ?? 'banner') === 'banner' && !hidden[key(a.id, a.updated)]);
+    const modal = (announcements ?? []).find((a) => a.display === 'modal' && !hidden[key(a.id, a.updated)]);
+    const dismiss = (id: number, updated: number) => {
+        try {
+            localStorage.setItem(key(id, updated), '1');
+        } catch {
+            /* ignore */
+        }
+        setHidden((h) => ({ ...h, [key(id, updated)]: true }));
+    };
 
-    if (visible.length === 0) {
+    if (visible.length === 0 && !modal) {
         return null;
     }
 
     return (
+        <>
+        {modal && Object.keys(hidden).length > 0 && (
+            <Dialog open onOpenChange={(o) => !o && dismiss(modal.id, modal.updated)}>
+                <DialogContent className="rounded-2xl sm:max-w-md" data-test="announcement-modal">
+                    <DialogHeader>
+                        <DialogTitle className="flex items-center gap-2"><Megaphone className="size-4 text-brand" />{modal.title}</DialogTitle>
+                        {modal.body && <DialogDescription className="whitespace-pre-wrap">{modal.body}</DialogDescription>}
+                    </DialogHeader>
+                    <DialogFooter><Button onClick={() => dismiss(modal.id, modal.updated)}>{t('Got it')}</Button></DialogFooter>
+                </DialogContent>
+            </Dialog>
+        )}
+        {visible.length > 0 && (
         <div className="grid gap-2 px-3 pt-3 md:px-4">
             {visible.map((a) => {
                 const Icon = a.level === 'warning' ? TriangleAlert : a.level === 'success' ? Megaphone : Info;
@@ -66,5 +90,7 @@ export function AnnouncementBanner() {
                 );
             })}
         </div>
+        )}
+        </>
     );
 }
