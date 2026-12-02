@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Gate run by deploy.sh before anything on live changes:
+#   PHP tests, engine tests, frontend build and the Playwright smoke test (every route as customer,
+#   reseller and admin; fails on console errors or blank pages) in the DEV checkout, which must be
+#   at exactly the commit being deployed. The smoke test drives the dev server (127.0.0.1:8098,
+#   dev database), never the live site.
+#
+#   scripts/predeploy-check.sh <commit>
+#   Skip (emergencies only): SKIP_CHECKS=1 scripts/deploy.sh
+set -euo pipefail
+
+TARGET="${1:?usage: predeploy-check.sh <commit>}"
+DEV_DIR="${DEV_DIR:-$HOME/dev}"
+PHP="${PHP_BIN:-/www/server/php/83/bin/php}"
+SMOKE_BASE="${SMOKE_BASE:-http://127.0.0.1:8098}"
+log() { printf '\033[1;34m-->\033[0m %s\n' "$*"; }
+fail() { printf '\033[1;31mxx\033[0m pre-deploy check: %s\n' "$*" >&2; exit 1; }
+
+cd "$DEV_DIR"
+HEAD=$(git rev-parse HEAD)
+WANT=$(git rev-parse "$TARGET^{commit}" 2>/dev/null || echo "$TARGET")
+[ "$HEAD" = "$WANT" ] || fail "dev checkout is at ${HEAD:0:7}, deploying ${WANT:0:7}: check out the same commit in $DEV_DIR first"
+[ -z "$(git status --porcelain --untracked-files=no)" ] || fail "dev checkout has uncommitted changes"
+
+log "PHP tests"
+"$PHP" artisan test --parallel >/tmp/msgsaas-predeploy-php.log 2>&1 || { tail -40 /tmp/msgsaas-predeploy-php.log; fail "PHP tests failed"; }
+grep -E "Tests:" /tmp/msgsaas-predeploy-php.log | tail -1
+
+log "Engine tests"
+npm run --prefix engine test --silent >/tmp/msgsaas-predeploy-engine.log 2>&1 || { tail -40 /tmp/msgsaas-predeploy-engine.log; fail "engine tests failed"; }
+grep -E "Tests " /tmp/msgsaas-predeploy-engine.log | tail -1
+
+log "Migrations + frontend build (dev)"
+"$PHP" artisan migrate --force --quiet
+npm run build --silent >/dev/null 2>&1 || fail "frontend build failed"
+
+log "Smoke test ($SMOKE_BASE)"
+curl -fsS -o /dev/null --max-time 5 "$SMOKE_BASE/up" || fail "dev server not reachable at $SMOKE_BASE"
+PHP_BIN="$PHP" SMOKE_BASE="$SMOKE_BASE" node tests/e2e/smoke.mjs || fail "smoke test failed"

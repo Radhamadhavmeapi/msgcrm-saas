@@ -4,8 +4,9 @@
 #   ~/app/scripts/deploy.sh <ref>      deploy a branch, tag or commit
 #   SKIP_BACKUP=1 ~/app/scripts/deploy.sh   skip the pre-deploy backup (not recommended)
 #   NO_FETCH=1 ~/app/scripts/deploy.sh      deploy the local checkout as-is (no git fetch/pull)
+#   SKIP_CHECKS=1 ~/app/scripts/deploy.sh   skip the pre-deploy gate (emergencies only)
 #
-# Steps: lock -> pre-deploy backup (DB + session store) -> git -> composer -> npm build -> engine build ->
+# Steps: lock -> pre-deploy gate (tests + Playwright smoke in ~/dev at the target commit) -> pre-deploy backup (DB + session store) -> git -> composer -> npm build -> engine build ->
 #        migrate -> cache -> reload FPM pool "msgsaas" -> session backup -> restart engine/Horizon/Reverb -> health checks.
 # Needs no sudo: the FPM master, Horizon and Reverb all run as msgsaas.
 set -euo pipefail
@@ -30,6 +31,20 @@ flock -n 9 || fail "another deploy is running"
 
 START=$(date +%s)
 PREV=$(git rev-parse --short HEAD)
+
+# Gate: the commit about to go live must pass tests + the UI smoke test in the dev checkout.
+if [ "${NO_FETCH:-0}" = "1" ]; then
+    TARGET=$(git rev-parse HEAD)
+else
+    git fetch --quiet origin
+    TARGET=$(git rev-parse --verify --quiet "origin/$REF^{commit}" || git rev-parse "$REF^{commit}")
+fi
+if [ "${SKIP_CHECKS:-0}" = "1" ]; then
+    log "SKIP_CHECKS=1: pre-deploy gate skipped"
+else
+    log "Pre-deploy gate for ${TARGET:0:7} (tests + smoke test in ~/dev)"
+    PHP_BIN="$PHP" "${DEV_DIR:-$HOME/dev}/scripts/predeploy-check.sh" "$TARGET" || fail "pre-deploy gate failed; nothing was changed on live"
+fi
 
 if [ "${SKIP_BACKUP:-0}" != "1" ]; then
     log "Pre-deploy backup (database incl. WhatsApp session store, uploads, .env)"
