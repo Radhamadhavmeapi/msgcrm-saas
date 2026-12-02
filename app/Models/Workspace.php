@@ -38,6 +38,7 @@ class Workspace extends Model
             'billing_profile' => 'array',
             'addons' => 'array',
             'role_permissions' => 'array',
+            'crm_settings' => 'array',
         ];
     }
 
@@ -53,7 +54,7 @@ class Workspace extends Model
 
     public function users(): BelongsToMany
     {
-        return $this->belongsToMany(User::class, 'workspace_user')->withPivot('role')->withTimestamps();
+        return $this->belongsToMany(User::class, 'workspace_user')->withPivot(['role', 'available', 'working_hours', 'last_assigned_at'])->withTimestamps();
     }
 
     public function invitations(): HasMany

@@ -16,6 +16,8 @@ export type ContactRow = {
     opted_out: boolean;
     on_whatsapp: boolean | null;
     source: string;
+    score?: number;
+    company_id?: number | null;
     last_message_at: string | null;
     created_at: string | null;
 };
@@ -44,6 +46,13 @@ export type ContactFilters = {
     created_from?: string;
     created_to?: string;
     segment?: number | null;
+    not_replied_days?: string;
+    heat?: string;
+    no_deal?: string;
+    has_open_deal?: string;
+    overdue_tasks?: string;
+    source?: string;
+    company_id?: string;
     sort?: string;
     dir?: 'asc' | 'desc';
 };

@@ -40,7 +40,7 @@ class Plan extends Model
     }
 
     /** Feature toggles a plan can switch on (Admin -> Plans). */
-    public const FEATURES = ['api', 'webhooks', 'chatbot', 'flow_builder', 'ai', 'group_tools', 'white_label'];
+    public const FEATURES = ['api', 'webhooks', 'chatbot', 'flow_builder', 'ai', 'group_tools', 'white_label', 'crm_pipeline'];
 
     public function hasFeature(string $feature): bool
     {

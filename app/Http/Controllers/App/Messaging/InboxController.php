@@ -3,9 +3,25 @@
 namespace App\Http\Controllers\App\Messaging;
 
 use App\Http\Controllers\Controller;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Arr;
+use App\Support\Permissions\WorkspacePermissions;
+use App\Support\Crm\LeadScore;
+use App\Support\Crm\CrmSettings;
+use App\Support\Crm\Assignment;
+use App\Support\Ai\Ai;
+use App\Models\Tag;
+use App\Models\SavedView;
+use App\Models\Pipeline;
+use App\Models\Deal;
+use App\Models\CustomField;
+use App\Models\ContactTask;
+use App\Models\Company;
+use App\Jobs\SendCsatThanks;
 use App\Models\ChatLabel;
 use App\Jobs\SendChatPush;
 use App\Models\Contact;
+use App\Models\ContactNote;
 use App\Models\Conversation;
 use App\Models\ConversationNote;
 use App\Models\LifecycleStage;
@@ -41,7 +57,7 @@ class InboxController extends Controller
 
     public function index(Request $request, CurrentWorkspace $current): Response
     {
-        $filters = $request->only(['view', 'status', 'number', 'label', 'q']);
+        $filters = $request->only(['view', 'status', 'number', 'label', 'q', 'assignee']);
         $q = Conversation::query()->with(['contact', 'number', 'assignee', 'labels']);
         $this->filter($q, $filters, $request->user());
 
@@ -65,7 +81,29 @@ class InboxController extends Controller
             'templates' => MessageTemplate::orderBy('name')->get(['id', 'name', 'type']),
             'stages' => LifecycleStage::ordered()->map->only(['id', 'name', 'color']),
             'canManage' => $request->user()->can('update', $current->get()),
+            'savedViews' => SavedView::forPage('inbox', $request->user()->id),
+            'statusCounts' => Conversation::query()->selectRaw('status, count(*) as c')->groupBy('status')->pluck('c', 'status'),
+            'overdue' => $this->overdueQuery(Conversation::query(), $current)->count(),
+            'me' => ['available' => (bool) ($current->get()->users()->whereKey($request->user()->id)->first()?->pivot->available ?? true)],
+            'crmSettings' => Arr::only(CrmSettings::for($current->get()), ['sla', 'csat', 'round_robin']),
+            'aiReady' => app(Ai::class)->unavailableReason($current->get()) === null,
+            'tags' => Tag::orderBy('name')->get(['id', 'name', 'color']),
+            'fields' => CustomField::orderBy('sort')->orderBy('id')->get(['id', 'key', 'label', 'type', 'options']),
+            'companies' => Company::orderBy('name')->limit(300)->get(['id', 'name']),
+            'pipeline' => $this->pipelineFor($request, $current),
         ]);
+    }
+
+    /** Default pipeline stages for "create deal / move stage" in the chat panel (when the plan and role allow). */
+    private function pipelineFor(Request $request, CurrentWorkspace $current): ?array
+    {
+        $ws = $current->get();
+        if (($ws->plan && ! $ws->plan->hasFeature('crm_pipeline')) || ! WorkspacePermissions::can($request->user(), $ws, 'pipeline')) {
+            return null;
+        }
+        $p = Pipeline::ensureDefault()->load('stages');
+
+        return ['id' => $p->id, 'stages' => $p->stages->map->only(['id', 'name', 'color', 'probability', 'type']), 'currency' => CrmSettings::get($ws, 'currency'), 'sources' => \App\Http\Controllers\App\Crm\PipelineController::SOURCES];
     }
 
     /** Older messages (infinite scroll). */
@@ -129,6 +167,9 @@ class InboxController extends Controller
             'response_seconds' => $response,
             'sent_at' => now(),
         ]);
+        if ($c->opened_at && ! $c->first_response_at) {
+            $c->forceFill(['first_response_at' => now(), 'first_response_seconds' => max(0, (int) $c->opened_at->diffInSeconds(now()))]);
+        }
         $c->forceFill([
             'awaiting_since' => null,
             'unread_count' => 0,
@@ -176,21 +217,30 @@ class InboxController extends Controller
         $c = Conversation::findOrFail($conversation);
         $data = $request->validate([
             'assigned_to' => ['sometimes', 'nullable', 'integer'],
-            'status' => ['sometimes', Rule::in(['open', 'resolved'])],
+            'note' => ['sometimes', 'nullable', 'string', 'max:500'], // transfer note
+            'status' => ['sometimes', Rule::in(Conversation::STATUSES)],
+            'snoozed_until' => ['required_if:status,snoozed', 'nullable', 'date', 'after:now'],
+            'starred' => ['sometimes', 'boolean'],
             'labels' => ['sometimes', 'array'],
             'labels.*' => ['integer'],
         ]);
 
         if (array_key_exists('assigned_to', $data)) {
             abort_if($data['assigned_to'] && ! $current->get()->users()->whereKey($data['assigned_to'])->exists(), 422);
-            $c->assigned_to = $data['assigned_to'];
-            Audit::log('conversation.assigned', $c, ['to' => $data['assigned_to']]);
+            $from = $c->assigned_to;
+            $c->forceFill(['assigned_to' => $data['assigned_to'], 'assigned_at' => $data['assigned_to'] ? now() : null]);
+            Audit::log('conversation.assigned', $c, ['to' => $data['assigned_to'], 'from' => $from]);
+            if ($data['assigned_to'] && $data['assigned_to'] !== $request->user()->id) {
+                $note = trim((string) ($data['note'] ?? ''));
+                $note !== '' && ConversationNote::create(['conversation_id' => $c->id, 'user_id' => $request->user()->id, 'body' => __('Transferred: :note', ['note' => $note])]);
+                SendChatPush::dispatch($c->id, 'mention', __(':name transferred a chat to you', ['name' => $request->user()->name]).($note !== '' ? ': '.$note : ''), [(int) $data['assigned_to']], $request->user()->id);
+            }
         }
         if (isset($data['status'])) {
-            $c->fill($data['status'] === 'resolved'
-                ? ['status' => 'resolved', 'resolved_at' => now(), 'resolved_by' => $request->user()->id, 'unread_count' => 0]
-                : ['status' => 'open', 'resolved_at' => null, 'resolved_by' => null]);
-            Audit::log('conversation.'.($data['status'] === 'resolved' ? 'resolved' : 'reopened'), $c);
+            $this->applyStatus($c, $data['status'], $data['snoozed_until'] ?? null, $request->user(), $current);
+        }
+        if (array_key_exists('starred', $data)) {
+            $c->starred = $data['starred'];
         }
         $c->save();
         if (isset($data['labels'])) {
@@ -199,6 +249,132 @@ class InboxController extends Controller
         Inbox::push($c->fresh());
 
         return back();
+    }
+
+    /** open / pending (waiting on the customer) / snoozed (until a time) / resolved (+ CSAT question). */
+    private function applyStatus(Conversation $c, string $status, ?string $until, User $user, CurrentWorkspace $current): void
+    {
+        $was = $c->status;
+        match ($status) {
+            'resolved' => $c->forceFill(['status' => 'resolved', 'resolved_at' => now(), 'resolved_by' => $user->id, 'unread_count' => 0, 'snoozed_until' => null,
+                'resolution_seconds' => $c->opened_at ? max(0, (int) $c->opened_at->diffInSeconds(now())) : null]),
+            'snoozed' => $c->forceFill(['status' => 'snoozed', 'snoozed_until' => Carbon::parse($until, $current->get()->timezone ?: 'Asia/Kolkata')->utc()]),
+            'pending' => $c->forceFill(['status' => 'pending', 'snoozed_until' => null]),
+            default => $c->forceFill(['status' => 'open', 'resolved_at' => null, 'resolved_by' => null, 'snoozed_until' => null, 'opened_at' => $was === 'resolved' ? now() : ($c->opened_at ?? now())]),
+        };
+        Audit::log('conversation.'.($status === 'open' ? 'reopened' : $status), $c);
+
+        if ($status === 'resolved' && $was !== 'resolved' && CrmSettings::get($current->get(), 'csat.enabled') && ! $c->csat_requested_at
+            && $c->messages()->where('direction', 'in')->exists()) {
+            $c->forceFill(['csat_requested_at' => now(), 'csat_score' => null, 'csat_at' => null]);
+            SendCsatThanks::dispatch($c->id, 'ask')->afterCommit();
+        }
+    }
+
+    /** Bulk: assign, resolve / reopen / pending, label, star. */
+    public function bulk(Request $request, CurrentWorkspace $current): RedirectResponse
+    {
+        $data = $request->validate([
+            'ids' => ['required', 'array', 'min:1', 'max:200'], 'ids.*' => ['integer'],
+            'action' => ['required', Rule::in(['assign', 'status', 'label', 'unlabel', 'star', 'unstar'])],
+            'value' => ['nullable'],
+        ]);
+        $data['value'] ??= null;
+        if ($data['action'] === 'assign' && $data['value']) {
+            abort_unless($current->get()->users()->whereKey((int) $data['value'])->exists(), 422);
+        }
+        $rows = Conversation::whereIn('id', $data['ids'])->get();
+        foreach ($rows as $c) {
+            match ($data['action']) {
+                'assign' => $c->forceFill(['assigned_to' => $data['value'] ? (int) $data['value'] : null, 'assigned_at' => now()])->save(),
+                'status' => in_array($data['value'], ['open', 'pending', 'resolved'], true) && tap($c, fn () => $this->applyStatus($c, $data['value'], null, $request->user(), $current))->save(),
+                'label' => ChatLabel::whereKey((int) $data['value'])->exists() && $c->labels()->syncWithoutDetaching([(int) $data['value']]),
+                'unlabel' => $c->labels()->detach((int) $data['value']),
+                'star', 'unstar' => $c->forceFill(['starred' => $data['action'] === 'star'])->save(),
+            };
+            Inbox::push($c->fresh());
+        }
+        Audit::log('conversation.bulk_'.$data['action'], null, ['count' => $rows->count(), 'value' => $data['value'] ?? null]);
+
+        return back()->with('success', trans_choice(':count chat updated.|:count chats updated.', $rows->count(), ['count' => $rows->count()]));
+    }
+
+    /** My availability for round-robin assignment (and the team list). */
+    public function availability(Request $request, CurrentWorkspace $current): RedirectResponse
+    {
+        $data = $request->validate(['available' => ['required', 'boolean']]);
+        $current->get()->users()->updateExistingPivot($request->user()->id, ['available' => $data['available']]);
+
+        return back();
+    }
+
+    /** Working hours of a member (self, or anyone for owners/admins). null = always available. */
+    public function hours(Request $request, CurrentWorkspace $current, int $user): RedirectResponse
+    {
+        abort_unless($user === $request->user()->id || $request->user()->can('update', $current->get()), 403);
+        abort_unless($current->get()->users()->whereKey($user)->exists(), 404);
+        $data = $request->validate(['hours' => ['nullable', 'array'], 'hours.*' => ['nullable', 'array', 'size:2'], 'hours.*.*' => ['nullable', 'date_format:H:i']]);
+        $hours = collect($data['hours'] ?? [])->only(Assignment::DAYS)->filter(fn ($h) => is_array($h) && $h[0] && $h[1] && $h[0] < $h[1])->all();
+        $current->get()->users()->updateExistingPivot($user, ['working_hours' => $data['hours'] === null ? null : json_encode($hours)]);
+
+        return back()->with('success', __('Working hours saved.'));
+    }
+
+    /** Live Chat service settings: SLA targets, CSAT survey, round robin (owners/admins). */
+    public function settings(Request $request, CurrentWorkspace $current): RedirectResponse
+    {
+        $this->authorize('update', $current->get());
+        $rules = Arr::only(CrmSettings::rules(), ['sla.first_response_minutes', 'sla.resolution_hours', 'csat.enabled', 'csat.message', 'csat.thanks', 'round_robin.enabled']);
+        $data = $request->validate($rules);
+        $ws = $current->get();
+        $ws->forceFill(['crm_settings' => array_replace_recursive($ws->crm_settings ?? [], $data)])->save();
+        Audit::log('crm.settings_updated', $ws, ['keys' => array_keys(Arr::dot($data))], workspaceId: $ws->id);
+
+        return back()->with('success', __('Live Chat settings saved.'));
+    }
+
+    /** AI: suggest a reply from the conversation (and the knowledge base when set up). */
+    public function aiSuggest(CurrentWorkspace $current, Ai $ai, int $conversation): JsonResponse
+    {
+        $c = Conversation::with('contact')->findOrFail($conversation);
+        if ($why = $ai->unavailableReason($current->get())) {
+            return response()->json(['message' => $why], 422);
+        }
+        $history = $c->messages()->latest('id')->limit(14)->get()->reverse()->values();
+        $last = $history->where('direction', 'in')->last();
+        $context = $last ? collect($ai->retrieve($current->get(), (string) $last->body, 3))->join("\n---\n") : '';
+        $system = 'You help a support/sales agent of "'.$current->get()->name.'" reply on WhatsApp. Write ONE short, friendly reply in the customer\'s language (Hinglish if they use it). '
+            .'No greetings like "Dear customer". Never invent prices, dates or policies that are not in the knowledge below; if unsure, ask a clarifying question.'
+            .($context ? "\n\nKnowledge:\n".$context : '');
+        $messages = $history->map(fn (Message $m) => ['role' => $m->direction === 'in' ? 'user' : 'assistant', 'content' => (string) ($m->body ?: '['.$m->type.']')])->values()->all();
+        if (! $messages || end($messages)['role'] !== 'user') {
+            $messages[] = ['role' => 'user', 'content' => '(Suggest the agent\'s next message.)'];
+        }
+        try {
+            return response()->json(['text' => trim($ai->complete($current->get(), $system, $messages, 'inbox_suggest', 400))]);
+        } catch (Throwable $e) {
+            return response()->json(['message' => __('AI could not answer right now.')], 422);
+        }
+    }
+
+    /** AI: translate one message (incoming or a draft) into the agent's language or a chosen one. */
+    public function translate(Request $request, CurrentWorkspace $current, Ai $ai, int $conversation): JsonResponse
+    {
+        $c = Conversation::findOrFail($conversation);
+        $data = $request->validate(['message_id' => ['nullable', 'integer'], 'text' => ['nullable', 'string', 'max:4000'], 'language' => ['nullable', 'string', 'max:40']]);
+        $text = ! empty($data['message_id']) ? (string) $c->messages()->whereKey($data['message_id'])->value('body') : (string) ($data['text'] ?? '');
+        if ($text === '') {
+            return response()->json(['message' => __('Nothing to translate.')], 422);
+        }
+        if ($why = $ai->unavailableReason($current->get())) {
+            return response()->json(['message' => $why], 422);
+        }
+        $language = $data['language'] ?: ($request->user()->locale === 'hi' ? 'Hindi' : 'English');
+        try {
+            return response()->json(['text' => trim($ai->assist($current->get(), 'translate', $text, $language)), 'language' => $language]);
+        } catch (Throwable) {
+            return response()->json(['message' => __('AI could not answer right now.')], 422);
+        }
     }
 
     /** Open chats with unread messages (tab title / favicon badge). */
@@ -224,6 +400,26 @@ class InboxController extends Controller
         }
 
         return back();
+    }
+
+    /** The chat with a contact as JSON (chat drawer on the pipeline board, contact page): opened if needed. */
+    public function forContact(int $contact): JsonResponse
+    {
+        $row = Contact::findOrFail($contact);
+        $c = Conversation::where('contact_id', $row->id)->orWhere('phone', $row->phone)->with(['number', 'contact'])->latest('last_message_at')->first();
+        if (! $c) {
+            $number = WaNumber::where('status', 'connected')->orderBy('id')->first() ?? WaNumber::orderBy('id')->first();
+            abort_unless($number, 422, __('Connect a WhatsApp number first.'));
+            $c = Conversation::create(['wa_number_id' => $number->id, 'phone' => $row->phone, 'contact_id' => $row->id, 'name' => $row->name, 'status' => 'open', 'last_message_at' => now()]);
+            $c->load(['number', 'contact']);
+        }
+        $messages = $c->messages()->with(['media', 'sender:id,name'])->latest('id')->limit(50)->get()->reverse()->values();
+
+        return response()->json([
+            'conversation' => [...$c->toCard(), 'number_status' => $c->number?->status],
+            'messages' => $messages->map(fn (Message $m) => Inbox::messageCard($m)),
+            'opted_out' => $row->opted_out_at !== null,
+        ]);
     }
 
     /** Start a chat with a contact (from their profile). */
@@ -286,11 +482,17 @@ class InboxController extends Controller
     public function stats(Request $request, CurrentWorkspace $current): Response
     {
         $since = now()->subDays(30);
-        $members = $current->get()->users()->orderBy('name')->get(['users.id', 'users.name']);
+        $members = $current->get()->users()->orderBy('name')->get(['users.id', 'users.name', 'workspace_user.available', 'workspace_user.working_hours']);
         $sent = Message::where('source', 'inbox')->where('created_at', '>=', $since)->whereNotNull('sent_by')
             ->selectRaw('sent_by, count(*) as sent, avg(response_seconds) as avg_response, count(response_seconds) as responses')->groupBy('sent_by')->get()->keyBy('sent_by');
         $resolved = Conversation::where('resolved_at', '>=', $since)->whereNotNull('resolved_by')->selectRaw('resolved_by, count(*) as c')->groupBy('resolved_by')->pluck('c', 'resolved_by');
         $open = Conversation::where('status', 'open')->whereNotNull('assigned_to')->selectRaw('assigned_to, count(*) as c')->groupBy('assigned_to')->pluck('c', 'assigned_to');
+        $sla = CrmSettings::get($current->get(), 'sla');
+        $perf = Conversation::where('resolved_at', '>=', $since)->whereNotNull('resolved_by')
+            ->selectRaw('resolved_by, avg(first_response_seconds) as frt, avg(resolution_seconds) as res, avg(csat_score) as csat, count(csat_score) as ratings,
+                sum(case when first_response_seconds is not null and first_response_seconds <= ? then 1 else 0 end) as frt_ok, count(first_response_seconds) as frt_n', [(int) $sla['first_response_minutes'] * 60])
+            ->groupBy('resolved_by')->get()->keyBy('resolved_by');
+        $handled = Message::where('source', 'inbox')->where('created_at', '>=', $since)->whereNotNull('sent_by')->selectRaw('sent_by, count(distinct remote_phone) as c')->groupBy('sent_by')->pluck('c', 'sent_by');
 
         return Inertia::render('inbox/stats', [
             'agents' => $members->map(fn (User $u) => [
@@ -300,13 +502,29 @@ class InboxController extends Controller
                 'avg_response' => isset($sent[$u->id]) && $sent[$u->id]->responses > 0 ? (int) round((float) $sent[$u->id]->avg_response) : null,
                 'resolved' => (int) ($resolved[$u->id] ?? 0),
                 'open' => (int) ($open[$u->id] ?? 0),
+                'handled' => (int) ($handled[$u->id] ?? 0),
+                'frt' => isset($perf[$u->id]) && $perf[$u->id]->frt !== null ? (int) round((float) $perf[$u->id]->frt) : null,
+                'resolution' => isset($perf[$u->id]) && $perf[$u->id]->res !== null ? (int) round((float) $perf[$u->id]->res) : null,
+                'csat' => isset($perf[$u->id]) && $perf[$u->id]->ratings > 0 ? round((float) $perf[$u->id]->csat, 1) : null,
+                'ratings' => (int) ($perf[$u->id]->ratings ?? 0),
+                'sla_pct' => isset($perf[$u->id]) && $perf[$u->id]->frt_n > 0 ? (int) round($perf[$u->id]->frt_ok / $perf[$u->id]->frt_n * 100) : null,
+                'available' => (bool) ($u->pivot->available ?? true),
+                'working_hours' => Assignment::hours($u->pivot->working_hours ?? null),
             ]),
             'totals' => [
                 'conversations' => Conversation::where('last_message_at', '>=', $since)->count(),
                 'waiting' => Conversation::where('status', 'open')->whereNotNull('awaiting_since')->count(),
                 'avg_response' => ($avg = Message::where('source', 'inbox')->where('created_at', '>=', $since)->avg('response_seconds')) ? (int) round((float) $avg) : null,
                 'resolved' => Conversation::where('resolved_at', '>=', $since)->count(),
+                'frt' => ($v = Conversation::where('resolved_at', '>=', $since)->avg('first_response_seconds')) ? (int) round((float) $v) : null,
+                'resolution' => ($v = Conversation::where('resolved_at', '>=', $since)->avg('resolution_seconds')) ? (int) round((float) $v) : null,
+                'csat' => ($v = Conversation::where('csat_at', '>=', $since)->avg('csat_score')) ? round((float) $v, 1) : null,
+                'ratings' => Conversation::where('csat_at', '>=', $since)->count(),
+                'csat_dist' => Conversation::where('csat_at', '>=', $since)->selectRaw('csat_score as s, count(*) as c')->groupBy('csat_score')->pluck('c', 's'),
+                'overdue' => $this->overdueQuery(Conversation::query(), $current)->count(),
             ],
+            'crmSettings' => Arr::only(CrmSettings::for($current->get()), ['sla', 'csat', 'round_robin']),
+            'meId' => $request->user()->id,
             'labels' => ChatLabel::orderBy('name')->get(['id', 'name', 'color']),
             'quickReplies' => QuickReply::with('media')->orderBy('shortcut')->get()->map(fn (QuickReply $r) => ['id' => $r->id, 'shortcut' => $r->shortcut, 'title' => $r->title, 'body' => $r->body, 'media' => $r->media?->toCard()]),
             'canManage' => $request->user()->can('update', $current->get()),
@@ -326,12 +544,27 @@ class InboxController extends Controller
             'notes' => $c->notes()->with('user:id,name')->latest()->limit(50)->get()->map(fn (ConversationNote $n) => ['id' => $n->id, 'body' => $n->body, 'user' => $n->user?->name, 'created_at' => $n->created_at->toIso8601String()]),
             'number_status' => $c->number?->status,
             'contact' => $contact ? [
-                'id' => $contact->id, 'name' => $contact->name, 'phone' => $contact->phone, 'email' => $contact->email, 'company' => $contact->company,
+                'id' => $contact->id, 'name' => $contact->name, 'phone' => $contact->phone, 'email' => $contact->email, 'company' => $contact->company, 'company_id' => $contact->company_id,
                 'tags' => $contact->tags->map->only(['id', 'name', 'color']), 'stage' => $contact->stage?->only(['id', 'name', 'color']),
+                'owner_id' => $contact->owner_id, 'custom_fields' => (object) ($contact->custom_fields ?? []), 'source' => $contact->source,
+                'score' => (int) $contact->score, 'heat' => LeadScore::label((int) $contact->score, CrmSettings::get($c->workspace ?? $c->workspace()->first(), 'score')),
                 'opted_out' => $contact->opted_out_at !== null, 'created_at' => $contact->created_at?->toIso8601String(),
                 'conversations' => Conversation::where('contact_id', $contact->id)->count(),
+                'deals' => Deal::where('contact_id', $contact->id)->where(fn ($q) => $q->where('status', 'open')->orWhere('closed_at', '>=', now()->subDays(30)))->with(['stage', 'owner:id,name', 'tags'])->latest('id')->limit(5)->get()->map->toCard(),
+                'tasks' => $contact->tasks()->whereNull('done_at')->with('assignee:id,name')->orderBy('due_at')->limit(10)->get()->map(fn (ContactTask $t) => \App\Http\Controllers\App\Crm\DealController::taskCard($t)),
+                'notes' => $contact->notes()->with('user:id,name')->latest()->limit(5)->get()->map(fn (ContactNote $n) => ['id' => $n->id, 'body' => $n->body, 'user' => $n->user?->name, 'created_at' => $n->created_at->toIso8601String()]),
             ] : null,
         ];
+    }
+
+    /** Open chats past their SLA (first response not given in time, or not resolved in time). */
+    private function overdueQuery(Builder $q, CurrentWorkspace $current): Builder
+    {
+        $t = CrmSettings::get($current->get(), 'sla');
+
+        return $q->where('status', 'open')->whereNotNull('opened_at')->where(fn ($w) => $w
+            ->where('opened_at', '<', now()->subHours((int) $t['resolution_hours']))
+            ->orWhere(fn ($x) => $x->whereNull('first_response_at')->where('opened_at', '<', now()->subMinutes((int) $t['first_response_minutes']))));
     }
 
     private function filter(Builder $q, array $f, User $user): void
@@ -340,9 +573,13 @@ class InboxController extends Controller
             'mine' => $q->where('assigned_to', $user->id),
             'unassigned' => $q->whereNull('assigned_to'),
             'unread' => $q->where('unread_count', '>', 0),
+            'starred' => $q->where('starred', true),
+            'overdue' => $this->overdueQuery($q, app(CurrentWorkspace::class)),
             default => null,
         };
-        $q->where('status', ($f['status'] ?? 'open') === 'resolved' ? 'resolved' : 'open');
+        $status = in_array($f['status'] ?? null, Conversation::STATUSES, true) ? $f['status'] : 'open';
+        $q->where('status', $status);
+        ! empty($f['assignee']) && ($f['assignee'] === 'none' ? $q->whereNull('assigned_to') : $q->where('assigned_to', (int) $f['assignee']));
         ! empty($f['number']) && $q->where('wa_number_id', (int) $f['number']);
         ! empty($f['label']) && $q->whereIn('id', fn ($s) => $s->select('conversation_id')->from('chat_label_conversation')->where('chat_label_id', (int) $f['label']));
 

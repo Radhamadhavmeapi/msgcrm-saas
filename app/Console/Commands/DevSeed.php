@@ -237,6 +237,7 @@ class DevSeed extends Command
             $camp->forceFill(['total' => CampaignRecipient::where('campaign_id', $camp->id)->count(), 'last_tick_at' => now(), 'tick_token' => null])->save();
             $camp->recount();
 
+            \App\Support\Crm\DemoCrm::seed($ws);
             Segment::create(['name' => 'Mumbai VIPs', 'type' => 'dynamic', 'filters' => ['tags' => [$tags[0]->id]]]);
             $list = Segment::create(['name' => 'Diwali hamper list', 'type' => 'static']);
             $list->contacts()->attach(Contact::limit(12)->pluck('id'));

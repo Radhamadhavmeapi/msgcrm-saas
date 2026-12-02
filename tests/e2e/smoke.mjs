@@ -23,7 +23,7 @@ const MAX_PAGES = Number(process.env.SMOKE_MAX_PAGES ?? 250);
 
 // Not pages: files, JSON endpoints, auth flows, third-party UIs, public visitor endpoints.
 const SKIP = [
-    /\/(export|file|proof|sample|errors|picker|messages|pdf|stats)(\/|$|\?)/,
+    /\/(export|file|proof|sample|errors|picker|messages|pdf|quotation)(\/|$|\?)/, /^\/live-chat\/contact\//,
     /\/invoices\/[^/]+$/, /^\/quick-send\/contacts/, /^\/admin\/horizon/, /^\/(api|hooks|internal|broadcasting|storage|user|email|up|c|w|f|invitations|reset-password|two-factor-challenge|login|register|forgot-password)(\/|$)/,
     /logout|impersonat/, /\.(csv|pdf|png|svg|js|json|xlsx)$/,
 ];
@@ -104,10 +104,27 @@ for (const role of ROLES) {
             }
             visited++;
             if (status >= 500) problems.push(`HTTP ${status}`);
-            if (status === 403 || status === 404) continue; // not allowed for this role / plan
+            if ((status === 403 || status === 404) && !(await page.locator('text=is not in your plan').count())) continue; // not allowed for this role
+            if (status === 403) problems.push('plan-locked page (the seeded plan lacks a feature this page needs)');
             const text = await page.evaluate(() => (document.querySelector('main') ?? document.querySelector('#app') ?? document.body)?.innerText.trim() ?? '').catch(() => '');
             if (text.length < 20) problems.push(`blank render (${text.length} chars of text)`);
             if (problems.length) failures.push({ role, theme, path, problems: [...new Set(problems)] });
+
+            // Live Chat: conversations are buttons, not links. Open the first one so the chat + CRM panel render too.
+            if (path === '/live-chat' && !seen.has('/live-chat#open')) {
+                seen.add('/live-chat#open');
+                const first = page.locator('[role=listbox] [role=option] button').first();
+                if (await first.count()) {
+                    problems = [];
+                    await first.click();
+                    await page.waitForLoadState('networkidle').catch(() => undefined);
+                    await page.waitForTimeout(500);
+                    const chatText = await page.evaluate(() => document.querySelector('[aria-label="Chat"], [aria-label="चैट"]')?.textContent?.trim().length ?? 0).catch(() => 0);
+                    if (chatText < 5) problems.push('chat did not open (blank)');
+                    if (problems.length) failures.push({ role, theme, path: '/live-chat (open first chat)', problems: [...new Set(problems)] });
+                    visited++;
+                }
+            }
 
             // Crawl: one URL per unseen route pattern (fills in ids and tabs).
             const links = await page.$$eval('a[href]', (as) => as.map((a) => a.getAttribute('href'))).catch(() => []);

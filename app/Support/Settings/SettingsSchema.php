@@ -92,7 +92,7 @@ class SettingsSchema
             // Web Push (Live Chat notifications): VAPID key pair; public key is shared with browsers.
             'push.vapid_public' => $f('push', 'string'),
             'push.vapid_private' => $f('push', 'secret'),
-            'push.subject' => $f('push', 'string', 'mailto:'.env('MAIL_FROM_ADDRESS', 'no-reply@msgcrm.in')),
+            'push.subject' => $f('push', 'string', 'mailto:'.(config('mail.from.address') ?: 'no-reply@msgcrm.in')),
 
             'ai.provider' => $f('ai', 'string', ''), // '' | openai | anthropic
             'ai.api_key' => $f('ai', 'secret'),

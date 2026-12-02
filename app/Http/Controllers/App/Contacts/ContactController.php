@@ -5,6 +5,15 @@ namespace App\Http\Controllers\App\Contacts;
 use App\Http\Controllers\Controller;
 use App\Jobs\CheckWhatsAppNumbers;
 use App\Models\AuditLog;
+use App\Models\Company;
+use App\Models\SavedView;
+use App\Models\CampaignRecipient;
+use App\Models\Conversation;
+use App\Models\Deal;
+use App\Models\DealActivity;
+use App\Models\DealFile;
+use App\Models\Media;
+use App\Models\Pipeline;
 use App\Models\Contact;
 use App\Models\ContactNote;
 use App\Models\ContactTask;
@@ -15,14 +24,19 @@ use App\Models\Segment;
 use App\Models\Tag;
 use App\Models\WaNumber;
 use App\Support\Audit;
+use App\Support\Crm\LeadScore;
+use App\Support\Crm\CrmSettings;
 use App\Support\Contacts\ContactFilter;
+use App\Support\Permissions\WorkspacePermissions;
 use App\Support\Phone;
 use App\Support\Tenancy\CurrentWorkspace;
 use App\Support\Usage;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Arr;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -36,7 +50,10 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class ContactController extends Controller
 {
-    private const SORTS = ['name', 'phone', 'created_at', 'last_message_at'];
+    private const SORTS = ['name', 'phone', 'created_at', 'last_message_at', 'score'];
+
+    /** Columns for export (column picker). */
+    public const EXPORT_COLUMNS = ['phone', 'name', 'email', 'company', 'stage', 'owner', 'tags', 'status', 'on_whatsapp', 'score', 'heat', 'source', 'open_deals', 'last_message_at', 'last_incoming_at', 'created_at'];
 
     public function index(Request $request, CurrentWorkspace $current): Response
     {
@@ -57,6 +74,11 @@ class ContactController extends Controller
                 'opted_out' => Contact::whereNotNull('opted_out_at')->count(),
             ],
             ...$this->lookups($current),
+            'savedViews' => SavedView::forPage('contacts', $request->user()->id),
+            'scoreRules' => Arr::only(CrmSettings::get($current->get(), 'score'), ['hot', 'warm']),
+            'sources' => array_values(array_unique([...\App\Http\Controllers\App\Crm\PipelineController::SOURCES, ...Contact::query()->whereNotNull('source')->distinct()->limit(30)->pluck('source')->all()])),
+            'companies' => Company::orderBy('name')->limit(300)->get(['id', 'name']),
+            'exportColumns' => self::EXPORT_COLUMNS,
         ]);
     }
 
@@ -125,7 +147,86 @@ class ContactController extends Controller
                     'id' => $a->id, 'action' => $a->action, 'actor' => $a->actor?->name, 'created_at' => $a->created_at->toIso8601String(),
                 ]),
             ...$this->lookups($current),
+            ...$this->crm($request, $current, $row, $messages),
         ]);
+    }
+
+    /** Inline edit of one CRM attribute (Live Chat panel, contact header): owner, stage, company, tags or a custom field. */
+    public function inline(Request $request, CurrentWorkspace $current, int $contact): RedirectResponse|\Illuminate\Http\JsonResponse
+    {
+        $row = Contact::findOrFail($contact);
+        $data = $request->validate([
+            'owner_id' => ['sometimes', 'nullable', 'integer'],
+            'lifecycle_stage_id' => ['sometimes', 'nullable', 'integer'],
+            'company_id' => ['sometimes', 'nullable', 'integer'],
+            'name' => ['sometimes', 'nullable', 'string', 'max:150'],
+            'email' => ['sometimes', 'nullable', 'email', 'max:191'],
+            'tags' => ['sometimes', 'array', 'max:50'], 'tags.*' => ['integer'],
+            'field' => ['sometimes', 'string', 'max:50'],
+            'value' => ['nullable'],
+        ]);
+        if (array_key_exists('owner_id', $data)) {
+            abort_if($data['owner_id'] && ! $current->get()->users()->whereKey($data['owner_id'])->exists(), 422);
+            $row->owner_id = $data['owner_id'];
+        }
+        if (array_key_exists('lifecycle_stage_id', $data)) {
+            $row->lifecycle_stage_id = $data['lifecycle_stage_id'] ? LifecycleStage::findOrFail($data['lifecycle_stage_id'])->id : null;
+        }
+        if (array_key_exists('company_id', $data)) {
+            $company = $data['company_id'] ? Company::findOrFail($data['company_id']) : null;
+            $row->forceFill(['company_id' => $company?->id, 'company' => $company?->name ?? $row->company]);
+        }
+        foreach (['name', 'email'] as $k) {
+            array_key_exists($k, $data) && $row->{$k} = $data[$k];
+        }
+        if (isset($data['field'])) {
+            $def = CustomField::where('key', $data['field'])->firstOrFail();
+            $row->custom_fields = [...($row->custom_fields ?? []), $def->key => $def->type === 'checkbox' ? (bool) ($data['value'] ?? false) : ($data['value'] === '' ? null : $data['value'])];
+        }
+        $row->save();
+        if (array_key_exists('tags', $data)) {
+            $row->tags()->sync(Tag::whereIn('id', $data['tags'])->pluck('id'));
+        }
+        Audit::log('contact.updated', $row, ['fields' => array_keys($data)]);
+
+        return $request->wantsJson() ? response()->json(['contact' => $row->fresh(['tags', 'stage', 'owner'])->toRow()]) : back();
+    }
+
+    /** 360° view extras: deals, campaigns, files, merged timeline, lead score, quick-action lookups. @return array<string, mixed> */
+    private function crm(Request $request, CurrentWorkspace $current, Contact $row, $messages): array
+    {
+        $ws = $current->get();
+        $crm = CrmSettings::for($ws);
+        $deals = Deal::where('contact_id', $row->id)->with(['stage', 'owner:id,name', 'tags', 'contact'])->latest('id')->get();
+        $pipelineOn = (! $ws->plan || $ws->plan->hasFeature('crm_pipeline')) && WorkspacePermissions::can($request->user(), $ws, 'pipeline');
+        $pipeline = $pipelineOn ? Pipeline::ensureDefault()->load('stages') : null;
+        $campaigns = CampaignRecipient::where('contact_id', $row->id)->with('campaign:id,name,kind,status')->latest('id')->limit(50)->get();
+        $media = Media::whereIn('id', Message::where('contact_id', $row->id)->whereNotNull('media_id')->pluck('media_id'))
+            ->orWhereIn('id', DealFile::whereIn('deal_id', $deals->pluck('id'))->pluck('media_id'))->latest('id')->limit(60)->get();
+
+        $timeline = collect()
+            ->concat($messages->map(fn (Message $m) => ['id' => 'm'.$m->id, 'kind' => 'message', 'at' => $m->created_at?->toIso8601String(), 'user' => null, 'data' => ['direction' => $m->direction, 'body' => Str::limit((string) ($m->body ?? '['.$m->type.']'), 400), 'source' => $m->source, 'status' => $m->status]]))
+            ->concat($row->notes()->with('user:id,name')->latest()->limit(50)->get()->map(fn (ContactNote $n) => ['id' => 'n'.$n->id, 'kind' => 'note', 'at' => $n->created_at?->toIso8601String(), 'user' => $n->user?->name, 'data' => ['body' => $n->body, 'deal_id' => $n->deal_id]]))
+            ->concat($row->tasks()->latest()->limit(50)->get()->map(fn (ContactTask $t) => ['id' => 't'.$t->id, 'kind' => $t->done_at ? 'task_done' : 'task', 'at' => ($t->done_at ?? $t->created_at)?->toIso8601String(), 'user' => null, 'data' => ['title' => $t->title, 'due_at' => $t->due_at?->toIso8601String()]]))
+            ->concat(DealActivity::whereIn('deal_id', $deals->pluck('id'))->whereIn('type', ['created', 'stage', 'won', 'lost', 'quotation', 'payment', 'reopened'])->with('user:id,name')->latest('id')->limit(60)->get()
+                ->map(fn (DealActivity $a) => ['id' => 'd'.$a->id, 'kind' => 'deal_'.$a->type, 'at' => $a->created_at?->toIso8601String(), 'user' => $a->user?->name, 'data' => [...($a->data ?? []), 'deal' => $deals->firstWhere('id', $a->deal_id)?->title, 'deal_id' => $a->deal_id]]))
+            ->sortByDesc('at')->values()->take(200)->all();
+
+        return [
+            'crm' => [
+                'score' => (int) $row->score, 'heat' => LeadScore::label((int) $row->score, $crm['score']), 'source' => $row->source,
+                'company_id' => $row->company_id, 'company_name' => $row->companyRecord?->name, 'last_incoming_at' => $row->last_incoming_at?->toIso8601String(),
+                'conversation_id' => Conversation::where('contact_id', $row->id)->latest('last_message_at')->value('id'),
+            ],
+            'deals' => $deals->map->toCard()->values(),
+            'campaigns' => $campaigns->map(fn (CampaignRecipient $r) => ['id' => $r->id, 'campaign_id' => $r->campaign_id, 'name' => $r->campaign?->name, 'kind' => $r->campaign?->kind, 'status' => $r->status, 'sent_at' => $r->sent_at?->toIso8601String(), 'read_at' => $r->read_at?->toIso8601String(), 'replied_at' => $r->replied_at?->toIso8601String()]),
+            'files' => $media->map->toCard()->values(),
+            'timeline' => $timeline,
+            'pipeline' => $pipeline ? ['id' => $pipeline->id, 'stages' => $pipeline->stages->map->only(['id', 'name', 'color', 'probability', 'type'])] : null,
+            'currency' => $crm['currency'],
+            'sources' => \App\Http\Controllers\App\Crm\PipelineController::SOURCES,
+            'companies' => Company::orderBy('name')->limit(300)->get(['id', 'name']),
+        ];
     }
 
     public function store(Request $request, CurrentWorkspace $current): RedirectResponse
@@ -204,7 +305,8 @@ class ContactController extends Controller
     public function bulk(Request $request, CurrentWorkspace $current): RedirectResponse
     {
         $data = $request->validate([
-            'action' => ['required', Rule::in(['tag', 'untag', 'stage', 'owner', 'delete', 'opt_out', 'opt_in', 'check_whatsapp', 'segment'])],
+            'action' => ['required', Rule::in(['tag', 'untag', 'stage', 'owner', 'delete', 'opt_out', 'opt_in', 'check_whatsapp', 'segment', 'set_field'])],
+            'field' => ['required_if:action,set_field', 'nullable', 'string', 'max:60'],
             'ids' => ['array', 'max:5000'],
             'ids.*' => ['integer'],
             'all' => ['boolean'],
@@ -255,6 +357,7 @@ class ContactController extends Controller
                 return __(':count contacts added to :name.', ['count' => $ids->count(), 'name' => $segment->name]);
             })(),
             'check_whatsapp' => $this->queueCheck($current, $ids->all()),
+            'set_field' => $this->bulkSetField($ids->all(), (string) $data['field'], $value),
             'delete' => tap(__(':count contacts deleted.', ['count' => $ids->count()]), fn () => Contact::whereIn('id', $ids)->delete()),
         };
 
@@ -315,31 +418,63 @@ class ContactController extends Controller
         return redirect()->route('contacts.show', $primary->id)->with('success', __(':count contacts merged.', ['count' => $others->count()]));
     }
 
+    /** Export the filtered contacts: chosen columns (default all) + custom fields, as CSV or XLSX. */
     public function export(Request $request, CurrentWorkspace $current): StreamedResponse
     {
         $this->authorize('update', $current->get());
         $filters = ContactFilter::clean($request->query());
-        $query = $this->filtered($filters, $request->integer('segment') ?: null)->with(['tags', 'stage', 'owner'])->orderBy('id');
+        $query = $this->filtered($filters, $request->integer('segment') ?: null)->with(['tags', 'stage', 'owner'])->withCount(['deals as open_deals' => fn ($d) => $d->where('status', 'open')])->orderBy('id');
         $fields = CustomField::orderBy('sort')->get();
-        Audit::log('contact.exported', null, ['count' => (clone $query)->count(), 'filters' => $filters]);
+        $wanted = array_values(array_filter((array) $request->query('columns', []), 'is_string'));
+        $columns = $wanted ? array_values(array_intersect(self::EXPORT_COLUMNS, $wanted)) : self::EXPORT_COLUMNS;
+        $customs = $wanted ? $fields->filter(fn ($f) => in_array('custom.'.$f->key, $wanted, true))->values() : $fields;
+        $xlsx = $request->query('format') === 'xlsx';
+        $rules = CrmSettings::get($current->get(), 'score');
+        Audit::log('contact.exported', null, ['count' => (clone $query)->count(), 'filters' => $filters, 'format' => $xlsx ? 'xlsx' : 'csv', 'columns' => count($columns) + $customs->count()]);
 
-        return response()->streamDownload(function () use ($query, $fields) {
+        $row = function (Contact $c) use ($columns, $customs, $rules) {
+            $vals = array_map(fn ($col) => match ($col) {
+                'phone' => '+'.$c->phone, 'stage' => $c->stage?->name, 'owner' => $c->owner?->name, 'tags' => $c->tags->pluck('name')->join('; '),
+                'status' => $c->opted_out_at ? 'opted_out' : 'subscribed', 'on_whatsapp' => $c->on_whatsapp === null ? '' : ($c->on_whatsapp ? 'yes' : 'no'),
+                'heat' => LeadScore::label((int) $c->score, $rules), 'open_deals' => (int) $c->open_deals,
+                'last_message_at', 'last_incoming_at', 'created_at' => $c->{$col}?->toDateTimeString(),
+                default => $c->{$col},
+            }, $columns);
+            foreach ($customs as $f) {
+                $v = $c->custom_fields[$f->key] ?? null;
+                $vals[] = is_bool($v) ? ($v ? 'yes' : 'no') : $v;
+            }
+
+            return array_map(fn ($v) => is_string($v) && preg_match('/^[=+\-@\t\r]/', $v) ? "'".$v : $v, $vals);
+        };
+        $header = [...$columns, ...$customs->pluck('key')->all()];
+        $name = 'contacts-'.now()->format('Y-m-d');
+
+        if ($xlsx) {
+            return response()->streamDownload(function () use ($query, $header, $row) {
+                $writer = new \OpenSpout\Writer\XLSX\Writer;
+                $writer->openToFile('php://output');
+                $writer->addRow(\OpenSpout\Common\Entity\Row::fromValues($header));
+                $query->chunkById(1000, function ($rows) use ($writer, $row) {
+                    foreach ($rows as $c) {
+                        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValues(array_map(fn ($v) => $v === null ? '' : $v, $row($c))));
+                    }
+                });
+                $writer->close();
+            }, $name.'.xlsx', ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
+        }
+
+        return response()->streamDownload(function () use ($query, $header, $row) {
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF");
-            $safe = fn ($v) => is_string($v) && preg_match('/^[=+\-@\t\r]/', $v) ? "'".$v : $v;
-            fputcsv($out, ['phone', 'name', 'email', 'company', 'stage', 'owner', 'tags', 'status', 'on_whatsapp', 'last_message_at', 'created_at', ...$fields->pluck('key')], escape: '');
-            $query->chunkById(1000, function ($rows) use ($out, $fields, $safe) {
+            fputcsv($out, $header, escape: '');
+            $query->chunkById(1000, function ($rows) use ($out, $row) {
                 foreach ($rows as $c) {
-                    fputcsv($out, array_map($safe, [
-                        '+'.$c->phone, $c->name, $c->email, $c->company, $c->stage?->name, $c->owner?->name, $c->tags->pluck('name')->join('; '),
-                        $c->opted_out_at ? 'opted_out' : 'subscribed', $c->on_whatsapp === null ? '' : ($c->on_whatsapp ? 'yes' : 'no'),
-                        $c->last_message_at?->toDateTimeString(), $c->created_at?->toDateTimeString(),
-                        ...$fields->map(fn ($f) => is_bool($v = $c->custom_fields[$f->key] ?? null) ? ($v ? 'yes' : 'no') : $v),
-                    ]), escape: '');
+                    fputcsv($out, $row($c), escape: '');
                 }
             });
             fclose($out);
-        }, 'contacts-'.now()->format('Y-m-d').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+        }, $name.'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
     private function queueCheck(CurrentWorkspace $current, array $ids): string
@@ -383,6 +518,7 @@ class ContactController extends Controller
             'name' => ['nullable', 'string', 'max:150'],
             'email' => ['nullable', 'email', 'max:191'],
             'company' => ['nullable', 'string', 'max:150'],
+            'company_id' => ['nullable', 'integer'],
             'lifecycle_stage_id' => ['nullable', 'integer'],
             'owner_id' => ['nullable', 'integer'],
             'tags' => ['array', 'max:50'],
@@ -397,6 +533,11 @@ class ContactController extends Controller
         }
 
         $data['lifecycle_stage_id'] = isset($data['lifecycle_stage_id']) ? LifecycleStage::findOrFail($data['lifecycle_stage_id'])->id : null;
+        if (array_key_exists('company_id', $data)) {
+            $company = $data['company_id'] ? Company::findOrFail($data['company_id']) : null;
+            $data['company_id'] = $company?->id;
+            $company && blank($data['company'] ?? null) && $data['company'] = $company->name;
+        }
 
         if (isset($data['owner_id']) && ! $current->get()->users()->whereKey($data['owner_id'])->exists()) {
             throw ValidationException::withMessages(['owner_id' => __('Choose a member of this workspace.')]);
@@ -417,6 +558,33 @@ class ContactController extends Controller
     }
 
     /** @return array<string, mixed> */
+    /** Bulk edit one field (company, linked company, source, email domain-less fields, or a custom field). */
+    private function bulkSetField(array $ids, string $field, mixed $value): string
+    {
+        $value = is_string($value) ? trim($value) : $value;
+        $value = $value === '' ? null : $value;
+        if (str_starts_with($field, 'custom.')) {
+            $def = CustomField::where('key', substr($field, 7))->firstOrFail();
+            $v = validator(['v' => $value], ['v' => ['nullable', ...match ($def->type) {
+                'number' => ['numeric'], 'date' => ['date'], 'checkbox' => ['boolean'], 'dropdown' => [Rule::in($def->options ?? [])], default => ['string', 'max:500'],
+            }]])->validate()['v'];
+            Contact::whereIn('id', $ids)->get()->each(fn (Contact $c) => $c->forceFill(['custom_fields' => [...($c->custom_fields ?? []), $def->key => $def->type === 'checkbox' ? (bool) $v : $v]])->save());
+        } else {
+            $rules = ['company' => ['nullable', 'string', 'max:150'], 'company_id' => ['nullable', 'integer'], 'source' => ['nullable', 'string', 'max:32', 'regex:/^[a-z_]+$/']];
+            abort_unless(isset($rules[$field]), 422, __('This field cannot be bulk edited.'));
+            $v = validator(['v' => $value], ['v' => $rules[$field]])->validate()['v'];
+            if ($field === 'company_id' && $v) {
+                $company = Company::findOrFail((int) $v);
+                Contact::whereIn('id', $ids)->update(['company_id' => $company->id, 'company' => $company->name]);
+            } else {
+                Contact::whereIn('id', $ids)->update([$field => $v]);
+            }
+        }
+        Audit::log('contact.bulk_set_field', null, ['field' => $field, 'count' => count($ids)]);
+
+        return __(':field updated for :count contacts.', ['field' => $field, 'count' => count($ids)]);
+    }
+
     private function lookups(CurrentWorkspace $current): array
     {
         return [

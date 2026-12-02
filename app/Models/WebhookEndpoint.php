@@ -10,7 +10,7 @@ class WebhookEndpoint extends Model
 {
     use BelongsToWorkspace;
 
-    public const EVENTS = ['message.incoming', 'message.status', 'number.status', 'contact.created', 'campaign.completed', 'flow.completed', 'flow.handoff', 'form.submitted'];
+    public const EVENTS = ['message.incoming', 'message.status', 'number.status', 'contact.created', 'campaign.completed', 'flow.completed', 'flow.handoff', 'form.submitted', 'deal.stage_changed', 'deal.won', 'deal.lost'];
 
     protected $fillable = ['workspace_id', 'url', 'secret', 'events', 'is_active', 'failures', 'last_success_at', 'last_failure_at'];
 

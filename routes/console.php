@@ -11,6 +11,8 @@ Artisan::command('inspire', function () {
 Schedule::command('numbers:expire-linking')->everyMinute()->withoutOverlapping();
 Schedule::command('campaigns:watchdog')->everyMinute()->withoutOverlapping();
 Schedule::command('automation:run')->everyMinute()->withoutOverlapping();
+Schedule::command('crm:tick')->everyMinute()->withoutOverlapping();
+Schedule::command('crm:recalculate-scores')->dailyAt('02:30')->withoutOverlapping();
 Schedule::command('flows:expire')->everyFiveMinutes()->withoutOverlapping();
 
 Schedule::command('billing:renewals')->dailyAt('10:00')->withoutOverlapping();

@@ -1,8 +1,15 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
-import { Loader2, Sparkles, ArrowLeft, Bell, BellOff, Building2, CalendarClock, Check, Copy, History, ListPlus, Mail, MessageSquare, MoreHorizontal, Pencil, ShieldCheck, StickyNote, Trash2, UserRound } from 'lucide-react';
+import { Loader2, Sparkles, ArrowLeft, ArrowRightLeft, BadgeIndianRupee, Bell, BellOff, Building2, CalendarClock, Check, CheckCircle2, Copy, FileText, Handshake, History, ListPlus, Mail, Megaphone, MessageCircle, MessageSquare, MoreHorizontal, Paperclip, Pencil, Phone, Plus, ShieldCheck, SlidersHorizontal, StickyNote, Trash2, Trophy, UserRound, XCircle } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { useState } from 'react';
 import { ContactFormDialog } from '@/components/contacts/contact-form-dialog';
+import { ChatDrawer } from '@/components/crm/chat-drawer';
+import { DealDialog } from '@/components/crm/deal-dialog';
+import { HeatBadge } from '@/components/crm/heat-badge';
+import { TaskDialog } from '@/components/crm/task-dialog';
+import type { DealCard, StageRef } from '@/components/crm/types';
+import { money, SOURCE_LABELS } from '@/components/crm/types';
+import type { MediaItem } from '@/components/messaging/media-picker';
 import { initials, StageDot, TagPill } from '@/components/contacts/tag-pill';
 import { EmptyState } from '@/components/empty-state';
 import InputError from '@/components/input-error';
@@ -38,7 +45,20 @@ type Note = { id: number; body: string; user: string | null; user_id: number | n
 type Task = { id: number; title: string; due_at: string | null; done: boolean; assignee: { id: number; name: string } | null };
 type Activity = { id: number; action: string; actor: string | null; created_at: string };
 
-type Props = ContactLookups & {
+type TimelineEntry = { id: string; kind: string; at: string; user: string | null; data: Record<string, any> };
+type CampaignRow = { id: number; campaign_id: number; name: string | null; kind: string | null; status: string; sent_at: string | null; read_at: string | null; replied_at: string | null };
+type Crm = {
+    crm: { score: number; heat: 'hot' | 'warm' | 'cold'; source: string | null; company_id: number | null; company_name: string | null; last_incoming_at: string | null; conversation_id: number | null };
+    deals: DealCard[];
+    campaigns: CampaignRow[];
+    files: MediaItem[];
+    timeline: TimelineEntry[];
+    pipeline: { id: number; stages: StageRef[] } | null;
+    currency: string;
+    sources: string[];
+    companies: { id: number; name: string }[];
+};
+type Props = Crm & ContactLookups & {
     contact: Contact;
     messages: Msg[];
     stats: { sent: number; received: number; campaigns: number };
@@ -138,11 +158,61 @@ function AiSummary({ contactId }: { contactId: number }) {
     );
 }
 
+/** Everything that happened with this contact, newest first: messages, notes, tasks, deal events. */
+function ContactTimeline({ entries }: { entries: TimelineEntry[] }) {
+    const { t, locale } = useTrans();
+    const fmt = (iso: string) => new Intl.DateTimeFormat(locale === 'hi' ? 'hi-IN' : 'en-IN', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
+    if (entries.length === 0) {
+        return <p className="text-sm text-muted-foreground">{t('Nothing yet.')}</p>;
+    }
+    const view = (e: TimelineEntry): { icon: typeof History; text: React.ReactNode; tone?: string } => {
+        const x = e.data;
+        const deal = x.deal_id ? <Link href={`/deals/${x.deal_id}`} className="font-medium hover:underline">{x.deal}</Link> : null;
+        switch (e.kind) {
+            case 'message': return { icon: x.direction === 'in' ? MessageCircle : MessageSquare, text: <span className="whitespace-pre-wrap">{x.direction === 'in' ? '← ' : '→ '}{x.body}{x.source === 'campaign' || x.source === 'quick_send' ? <Badge variant="outline" className="ml-1 h-4 px-1 text-[9px]">{t('Campaign')}</Badge> : null}</span>, tone: x.direction === 'in' ? 'text-brand' : undefined };
+            case 'note': return { icon: StickyNote, text: <span className="whitespace-pre-wrap">{x.body}</span>, tone: 'text-[var(--tile-amber)]' };
+            case 'task': return { icon: CalendarClock, text: t('Task: :title', { title: x.title }) };
+            case 'task_done': return { icon: CheckCircle2, text: t('Task done: :title', { title: x.title }), tone: 'text-brand' };
+            case 'deal_created': return { icon: Handshake, text: <>{t('Deal created')}: {deal}</> };
+            case 'deal_stage': case 'deal_reopened': return { icon: ArrowRightLeft, text: <>{deal} · {x.from ?? '—'} → {x.to}</> };
+            case 'deal_won': return { icon: Trophy, text: <>{t('Won')}: {deal}{x.reason ? ` (${x.reason})` : ''}</>, tone: 'text-brand' };
+            case 'deal_lost': return { icon: XCircle, text: <>{t('Lost')}: {deal}{x.reason ? ` (${x.reason})` : ''}</>, tone: 'text-destructive-foreground' };
+            case 'deal_quotation': return { icon: FileText, text: <>{t('Quotation :number sent', { number: x.number })} · {deal}</> };
+            case 'deal_payment': return { icon: BadgeIndianRupee, text: <>{t('Payment received: :amount', { amount: money(Number(x.amount), 'INR') })} · {deal}</>, tone: 'text-brand' };
+            default: return { icon: History, text: e.kind };
+        }
+    };
+
+    return (
+        <ol className="grid gap-3 rounded-2xl border bg-card/80 p-4 shadow-soft">
+            {entries.map((e) => {
+                const v = view(e);
+
+                return (
+                    <li key={e.id} className="flex gap-3 text-sm">
+                        <span className={cn('mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-muted', v.tone)}>
+                            <v.icon className="size-3.5" />
+                        </span>
+                        <div className="min-w-0 flex-1 break-words">
+                            <div>{v.text}</div>
+                            <p className="text-[11px] text-muted-foreground">{fmt(e.at)}{e.user ? ` · ${e.user}` : ''}</p>
+                        </div>
+                    </li>
+                );
+            })}
+        </ol>
+    );
+}
+
 export default function ContactShow(props: Props) {
     const { contact, messages, stats, notes, tasks, activity, stages, members, segments, fields, canManage } = props;
     const { t, locale } = useTrans();
     const [, copy] = useClipboard();
     const [editing, setEditing] = useState(false);
+    const [tab, setTab] = useState('timeline');
+    const [chatOpen, setChatOpen] = useState(false);
+    const [dealOpen, setDealOpen] = useState(false);
+    const [taskOpen, setTaskOpen] = useState(false);
     const dt = (iso: string, style: 'medium' | 'short' = 'medium') => new Intl.DateTimeFormat(locale === 'hi' ? 'hi-IN' : 'en-IN', { dateStyle: style, timeStyle: 'short' }).format(new Date(iso));
     const post = (url: string, data: Record<string, unknown> = {}) => router.post(url, data as Record<string, string>, { preserveScroll: true });
     const openTasks = tasks.filter((x) => !x.done).length;
@@ -166,9 +236,8 @@ export default function ContactShow(props: Props) {
                     <ArrowLeft className="size-4" />
                     {t('Contacts')}
                 </Link>
-                <div className="grid gap-6 lg:grid-cols-[340px_1fr]">
-                    <aside className="grid h-fit gap-4">
-                        <section className="relative overflow-hidden rounded-2xl border bg-card/80 p-5 shadow-soft backdrop-blur-sm">
+                <div className="grid gap-6">
+                    <section className="relative overflow-hidden rounded-3xl border bg-card/80 p-5 shadow-soft backdrop-blur-sm">
                             <div aria-hidden className="pointer-events-none absolute -top-16 -right-10 size-40 rounded-full blur-3xl" style={{ background: 'var(--tile-sky)', opacity: 0.18 }} />
                             <div className="flex items-start gap-4">
                                 <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-[color-mix(in_oklab,var(--tile-sky)_20%,transparent)] text-lg font-semibold text-[color-mix(in_oklab,var(--tile-sky)_80%,var(--foreground))]">
@@ -180,7 +249,12 @@ export default function ContactShow(props: Props) {
                                         {formatPhone(contact.phone)}
                                         <Copy className="size-3" />
                                     </button>
-                                    <div className="mt-2 flex flex-wrap gap-1">
+                                    <div className="mt-2 flex flex-wrap items-center gap-1">
+                                        <HeatBadge score={props.crm.score} heat={props.crm.heat} />
+                                        {contact.stage && <Badge variant="secondary">{contact.stage.name}</Badge>}
+                                        {contact.owner && <Badge variant="outline">{t('Owner: :name', { name: contact.owner.name })}</Badge>}
+                                        {props.crm.company_name && <Badge variant="outline">{props.crm.company_name}</Badge>}
+                                        {props.crm.source && <Badge variant="outline">{t(SOURCE_LABELS[props.crm.source] ?? props.crm.source)}</Badge>}
                                         {contact.opted_out ? <Badge variant="destructive">{t('Opted out')}</Badge> : <Badge variant="brand">{t('Subscribed')}</Badge>}
                                         {contact.on_whatsapp === true && <Badge variant="outline">{t('On WhatsApp')}</Badge>}
                                         {contact.on_whatsapp === false && <Badge variant="outline">{t('Not on WhatsApp')}</Badge>}
@@ -233,113 +307,44 @@ export default function ContactShow(props: Props) {
                                     <dd className="text-lg font-semibold tabular">{stats.campaigns}</dd>
                                 </div>
                             </dl>
-                        </section>
-
-                        <section className="grid gap-3 rounded-2xl border bg-card/80 p-5 text-sm shadow-soft backdrop-blur-sm">
-                            <div className="grid gap-1.5">
-                                <span className="text-xs text-muted-foreground">{t('Stage')}</span>
-                                <Select value={contact.stage ? String(contact.stage.id) : 'none'} onValueChange={(v) => post(`/contacts/${contact.id}/stage`, { stage: v })}>
-                                    <SelectTrigger aria-label={t('Stage')}>
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="none">{t('No stage')}</SelectItem>
-                                        {stages.map((s) => (
-                                            <SelectItem key={s.id} value={String(s.id)}>
-                                                <StageDot color={s.color} />
-                                                {s.name}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                            <div className="flex items-center gap-2">
-                                <UserRound className="size-4 text-muted-foreground" />
-                                <span className="text-muted-foreground">{t('Owner')}:</span>
-                                <span className="truncate">{contact.owner?.name ?? t('Unassigned')}</span>
-                            </div>
-                            {contact.email && (
-                                <a href={`mailto:${contact.email}`} className="flex items-center gap-2 hover:underline">
-                                    <Mail className="size-4 text-muted-foreground" />
-                                    <span className="truncate">{contact.email}</span>
-                                </a>
-                            )}
-                            {contact.company && (
-                                <div className="flex items-center gap-2">
-                                    <Building2 className="size-4 text-muted-foreground" />
-                                    <span className="truncate">{contact.company}</span>
-                                </div>
-                            )}
-                            {contact.tags.length > 0 && (
-                                <div className="flex flex-wrap gap-1">
-                                    {contact.tags.map((tag) => (
-                                        <TagPill key={tag.id} tag={tag} />
-                                    ))}
-                                </div>
-                            )}
-                            {fields.length > 0 && (
-                                <DetailList
-                                    className="border-t pt-3"
-                                    items={fields.map((f) => {
-                                        const v = contact.custom_fields[f.key];
-
-                                        return { key: f.key, label: f.label, value: v === undefined || v === null || v === '' ? '—' : typeof v === 'boolean' ? (v ? t('Yes') : t('No')) : String(v) };
-                                    })}
-                                />
-                            )}
-                            <div className="grid grid-cols-2 gap-2">
-                                <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
-                                    <Pencil className="size-3.5" />
-                                    {t('Edit details')}
+                        
+                            <div className="mt-4 flex flex-wrap gap-2 border-t pt-4">
+                                <Button size="sm" variant="gradient" onClick={() => setChatOpen(true)}>
+                                    <MessageCircle className="size-4" />
+                                    {t('Chat')}
                                 </Button>
-                                <Button variant="gradient" size="sm" onClick={() => router.post(`/live-chat/start/${contact.id}`)}>
-                                    <MessageSquare className="size-3.5" />
-                                    {t('Open chat')}
-                                </Button>
-                            </div>
-                        </section>
-
-                        <AiSummary contactId={contact.id} />
-
-                        <section className="grid gap-2 rounded-2xl border bg-card/80 p-5 text-sm shadow-soft backdrop-blur-sm">
-                            <h2 className="font-medium">{t('Consent')}</h2>
-                            {contact.opted_out_at ? (
-                                <p className="text-muted-foreground">
-                                    {t('Opted out :date via :source.', { date: dt(contact.opted_out_at), source: contact.opt_out_source ?? '—' })} {t('No messages will be sent to this contact.')}
-                                </p>
-                            ) : contact.opted_in_at ? (
-                                <p className="text-muted-foreground">{t('Opted in :date via :source.', { date: dt(contact.opted_in_at), source: contact.opt_in_source ?? '—' })}</p>
-                            ) : (
-                                <p className="text-muted-foreground">{t('No opt-in recorded. Message only people who agreed to hear from you.')}</p>
-                            )}
-                            <div className="flex gap-2">
-                                {contact.opted_out ? (
-                                    <Button size="sm" variant="outline" onClick={() => confirm(t('Only opt a contact back in if they asked you to.')) && post(`/contacts/${contact.id}/opt`, { status: 'in', source: 'manual' })}>
-                                        <Bell className="size-3.5" />
-                                        {t('Opt back in')}
+                                {props.pipeline && (
+                                    <Button size="sm" variant="outline" onClick={() => setDealOpen(true)}>
+                                        <Handshake className="size-4" />
+                                        {t('New deal')}
                                     </Button>
-                                ) : (
-                                    <>
-                                        <Button size="sm" variant="outline" onClick={() => post(`/contacts/${contact.id}/opt`, { status: 'out' })}>
-                                            <BellOff className="size-3.5" />
-                                            {t('Opt out')}
-                                        </Button>
-                                        {!contact.opted_in_at && (
-                                            <Button size="sm" variant="ghost" onClick={() => post(`/contacts/${contact.id}/opt`, { status: 'in', source: 'manual' })}>
-                                                {t('Record opt-in')}
-                                            </Button>
-                                        )}
-                                    </>
                                 )}
+                                <Button size="sm" variant="outline" onClick={() => setTaskOpen(true)}>
+                                    <CalendarClock className="size-4" />
+                                    {t('Add task')}
+                                </Button>
+                                <Button size="sm" variant="outline" onClick={() => setTab('notes')}>
+                                    <StickyNote className="size-4" />
+                                    {t('Add note')}
+                                </Button>
+                                <Button size="sm" variant="ghost" asChild>
+                                    <a href={`tel:+${contact.phone}`}>
+                                        <Phone className="size-4" />
+                                        {t('Call')}
+                                    </a>
+                                </Button>
                             </div>
                         </section>
-                    </aside>
 
-                    <Tabs defaultValue="messages" className="min-w-0">
+                    <Tabs value={tab} onValueChange={setTab} className="min-w-0">
                         <TabsList className="w-full justify-start overflow-x-auto sm:w-fit">
-                            <TabsTrigger value="messages">
-                                <MessageSquare className="size-4" />
-                                {t('Messages')}
+                            <TabsTrigger value="timeline">
+                                <History className="size-4" />
+                                {t('Timeline')}
+                            </TabsTrigger>
+                            <TabsTrigger value="deals">
+                                <Handshake className="size-4" />
+                                {t('Deals')} {props.deals.length > 0 && <span className="text-xs text-muted-foreground tabular">{props.deals.length}</span>}
                             </TabsTrigger>
                             <TabsTrigger value="notes">
                                 <StickyNote className="size-4" />
@@ -349,11 +354,205 @@ export default function ContactShow(props: Props) {
                                 <CalendarClock className="size-4" />
                                 {t('Tasks')} {openTasks > 0 && <span className="text-xs text-muted-foreground tabular">{openTasks}</span>}
                             </TabsTrigger>
+                            <TabsTrigger value="campaigns">
+                                <Megaphone className="size-4" />
+                                {t('Campaigns')}
+                            </TabsTrigger>
+                            <TabsTrigger value="files">
+                                <Paperclip className="size-4" />
+                                {t('Files')}
+                            </TabsTrigger>
+                            <TabsTrigger value="fields">
+                                <SlidersHorizontal className="size-4" />
+                                {t('Fields')}
+                            </TabsTrigger>
+                            <TabsTrigger value="messages">
+                                <MessageSquare className="size-4" />
+                                {t('Messages')}
+                            </TabsTrigger>
                             <TabsTrigger value="activity">
-                                <History className="size-4" />
-                                {t('Activity')}
+                                <ShieldCheck className="size-4" />
+                                {t('Audit')}
                             </TabsTrigger>
                         </TabsList>
+
+
+                        <TabsContent value="timeline" className="mt-4">
+                            <ContactTimeline entries={props.timeline} />
+                        </TabsContent>
+
+                        <TabsContent value="deals" className="mt-4 grid gap-3">
+                            {props.pipeline && (
+                                <Button size="sm" className="w-fit" onClick={() => setDealOpen(true)}>
+                                    <Plus className="size-3.5" />
+                                    {t('New deal')}
+                                </Button>
+                            )}
+                            {props.deals.length === 0 ? (
+                                <p className="text-sm text-muted-foreground">{t('No deals with this contact yet.')}</p>
+                            ) : (
+                                <ul className="grid gap-2">
+                                    {props.deals.map((d) => (
+                                        <li key={d.id} className="flex flex-wrap items-center gap-3 rounded-xl border bg-card/80 p-3 text-sm shadow-soft">
+                                            <span className="size-2.5 rounded-full" style={{ background: d.stage?.color }} />
+                                            <Link href={`/deals/${d.id}`} className="min-w-0 flex-1 truncate font-medium hover:underline">{d.title}</Link>
+                                            <span className="text-muted-foreground">{d.stage?.name}</span>
+                                            {d.status !== 'open' && <Badge variant={d.status === 'won' ? 'success' : 'muted'}>{d.status === 'won' ? t('Won') : t('Lost')}</Badge>}
+                                            <span className="font-semibold tabular">{money(d.value, d.currency)}</span>
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+                        </TabsContent>
+
+                        <TabsContent value="campaigns" className="mt-4">
+                            {props.campaigns.length === 0 ? (
+                                <p className="text-sm text-muted-foreground">{t('This contact has not been in any campaign yet.')}</p>
+                            ) : (
+                                <ul className="grid gap-2">
+                                    {props.campaigns.map((c) => (
+                                        <li key={c.id} className="flex flex-wrap items-center gap-3 rounded-xl border bg-card/80 p-3 text-sm">
+                                            <Link href={`/campaigns/${c.campaign_id}`} className="min-w-0 flex-1 truncate font-medium hover:underline">{c.name ?? '#' + c.campaign_id}</Link>
+                                            <Badge variant="secondary">{t(`status.${c.status}`)}</Badge>
+                                            <span className="text-xs text-muted-foreground">{c.sent_at ? dt(c.sent_at, 'short') : t('Not sent')}</span>
+                                            {c.read_at && <Badge variant="outline">{t('Read')}</Badge>}
+                                            {c.replied_at && <Badge variant="success">{t('Replied')}</Badge>}
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+                        </TabsContent>
+
+                        <TabsContent value="files" className="mt-4">
+                            {props.files.length === 0 ? (
+                                <p className="text-sm text-muted-foreground">{t('Photos, documents and voice notes from chats and deals appear here.')}</p>
+                            ) : (
+                                <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                                    {props.files.map((f) => (
+                                        <li key={f.id} className="overflow-hidden rounded-xl border bg-card/80">
+                                            <a href={f.url} target="_blank" rel="noreferrer" className="flex aspect-[4/3] items-center justify-center bg-surface-2">
+                                                {f.thumb_url ? <img src={f.thumb_url} alt={f.name} className="size-full object-cover" loading="lazy" /> : <Paperclip className="size-6 text-muted-foreground" />}
+                                            </a>
+                                            <p className="truncate p-2 text-xs">{f.name}</p>
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+                        </TabsContent>
+
+                        <TabsContent value="fields" className="mt-4 grid gap-4 lg:max-w-xl">
+                            <section className="grid gap-2 rounded-2xl border bg-card/80 p-5 text-sm shadow-soft">
+                                <span className="text-xs text-muted-foreground">{t('Company')}</span>
+                                <Select value={props.crm.company_id ? String(props.crm.company_id) : 'none'} onValueChange={(v) => router.patch(`/contacts/${contact.id}/crm`, { company_id: v === 'none' ? null : Number(v) }, { preserveScroll: true })}>
+                                    <SelectTrigger aria-label={t('Company')}><SelectValue /></SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="none">{contact.company ? t(':name (not linked)', { name: contact.company }) : t('No company')}</SelectItem>
+                                        {props.companies.map((c) => <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>)}
+                                    </SelectContent>
+                                </Select>
+                            </section>
+
+    
+                            <section className="grid gap-3 rounded-2xl border bg-card/80 p-5 text-sm shadow-soft backdrop-blur-sm">
+                                <div className="grid gap-1.5">
+                                    <span className="text-xs text-muted-foreground">{t('Stage')}</span>
+                                    <Select value={contact.stage ? String(contact.stage.id) : 'none'} onValueChange={(v) => post(`/contacts/${contact.id}/stage`, { stage: v })}>
+                                        <SelectTrigger aria-label={t('Stage')}>
+                                            <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="none">{t('No stage')}</SelectItem>
+                                            {stages.map((s) => (
+                                                <SelectItem key={s.id} value={String(s.id)}>
+                                                    <StageDot color={s.color} />
+                                                    {s.name}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                    <UserRound className="size-4 text-muted-foreground" />
+                                    <span className="text-muted-foreground">{t('Owner')}:</span>
+                                    <span className="truncate">{contact.owner?.name ?? t('Unassigned')}</span>
+                                </div>
+                                {contact.email && (
+                                    <a href={`mailto:${contact.email}`} className="flex items-center gap-2 hover:underline">
+                                        <Mail className="size-4 text-muted-foreground" />
+                                        <span className="truncate">{contact.email}</span>
+                                    </a>
+                                )}
+                                {contact.company && (
+                                    <div className="flex items-center gap-2">
+                                        <Building2 className="size-4 text-muted-foreground" />
+                                        <span className="truncate">{contact.company}</span>
+                                    </div>
+                                )}
+                                {contact.tags.length > 0 && (
+                                    <div className="flex flex-wrap gap-1">
+                                        {contact.tags.map((tag) => (
+                                            <TagPill key={tag.id} tag={tag} />
+                                        ))}
+                                    </div>
+                                )}
+                                {fields.length > 0 && (
+                                    <DetailList
+                                        className="border-t pt-3"
+                                        items={fields.map((f) => {
+                                            const v = contact.custom_fields[f.key];
+    
+                                            return { key: f.key, label: f.label, value: v === undefined || v === null || v === '' ? '—' : typeof v === 'boolean' ? (v ? t('Yes') : t('No')) : String(v) };
+                                        })}
+                                    />
+                                )}
+                                <div className="grid grid-cols-2 gap-2">
+                                    <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
+                                        <Pencil className="size-3.5" />
+                                        {t('Edit details')}
+                                    </Button>
+                                    <Button variant="gradient" size="sm" onClick={() => router.post(`/live-chat/start/${contact.id}`)}>
+                                        <MessageSquare className="size-3.5" />
+                                        {t('Open chat')}
+                                    </Button>
+                                </div>
+                            </section>
+    
+                            <AiSummary contactId={contact.id} />
+    
+                            <section className="grid gap-2 rounded-2xl border bg-card/80 p-5 text-sm shadow-soft backdrop-blur-sm">
+                                <h2 className="font-medium">{t('Consent')}</h2>
+                                {contact.opted_out_at ? (
+                                    <p className="text-muted-foreground">
+                                        {t('Opted out :date via :source.', { date: dt(contact.opted_out_at), source: contact.opt_out_source ?? '—' })} {t('No messages will be sent to this contact.')}
+                                    </p>
+                                ) : contact.opted_in_at ? (
+                                    <p className="text-muted-foreground">{t('Opted in :date via :source.', { date: dt(contact.opted_in_at), source: contact.opt_in_source ?? '—' })}</p>
+                                ) : (
+                                    <p className="text-muted-foreground">{t('No opt-in recorded. Message only people who agreed to hear from you.')}</p>
+                                )}
+                                <div className="flex gap-2">
+                                    {contact.opted_out ? (
+                                        <Button size="sm" variant="outline" onClick={() => confirm(t('Only opt a contact back in if they asked you to.')) && post(`/contacts/${contact.id}/opt`, { status: 'in', source: 'manual' })}>
+                                            <Bell className="size-3.5" />
+                                            {t('Opt back in')}
+                                        </Button>
+                                    ) : (
+                                        <>
+                                            <Button size="sm" variant="outline" onClick={() => post(`/contacts/${contact.id}/opt`, { status: 'out' })}>
+                                                <BellOff className="size-3.5" />
+                                                {t('Opt out')}
+                                            </Button>
+                                            {!contact.opted_in_at && (
+                                                <Button size="sm" variant="ghost" onClick={() => post(`/contacts/${contact.id}/opt`, { status: 'in', source: 'manual' })}>
+                                                    {t('Record opt-in')}
+                                                </Button>
+                                            )}
+                                        </>
+                                    )}
+                                </div>
+                            </section>
+                        
+                        </TabsContent>
 
                         <TabsContent value="messages" className="mt-4">
                             {messages.length === 0 ? (
@@ -463,6 +662,9 @@ export default function ContactShow(props: Props) {
                 </div>
             </PageBody>
             <ContactFormDialog open={editing} onOpenChange={setEditing} contact={contact} lookups={props} />
+            <ChatDrawer contactId={chatOpen ? contact.id : null} onClose={() => setChatOpen(false)} />
+            {dealOpen && props.pipeline && <DealDialog open onClose={() => setDealOpen(false)} stages={props.pipeline.stages} members={members} tags={props.tags} sources={props.sources} currency={props.currency} contact={{ id: contact.id, name: contact.name, phone: contact.phone }} />}
+            {taskOpen && <TaskDialog open onClose={() => setTaskOpen(false)} url="/tasks" members={members} extra={{ contact_id: contact.id }} />}
         </>
     );
 }

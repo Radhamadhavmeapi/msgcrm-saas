@@ -1,5 +1,5 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { BellOff, Bell, Download, Filter, ListPlus, Plus, Search, ShieldCheck, Tag as TagIcon, Trash2, Upload, UserRound, Users, X } from 'lucide-react';
+import { BellOff, Bell, Download, Filter, PencilLine, ListPlus, Plus, Search, ShieldCheck, Tag as TagIcon, Trash2, Upload, UserRound, Users, X } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { ContactFormDialog } from '@/components/contacts/contact-form-dialog';
@@ -11,6 +11,7 @@ import { relativeTime } from '@/components/numbers/number-card';
 import { PageBody, PageHeader } from '@/components/page-header';
 import { Pagination } from '@/components/pagination';
 import { Badge } from '@/components/ui/badge';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Button } from '@/components/ui/button';
 import type { Column } from '@/components/ui/data-table';
 import { DataTable } from '@/components/ui/data-table';
@@ -25,10 +26,23 @@ import { useTrans } from '@/hooks/use-trans';
 import { formatPhone } from '@/lib/phone';
 import type { Paginated } from '@/types';
 import type { ContactFilters, ContactLookups, ContactRow } from '@/types/contacts';
+import { HeatBadge } from '@/components/crm/heat-badge';
+import type { SavedViewRow } from '@/components/crm/saved-views';
+import { SavedViews } from '@/components/crm/saved-views';
+import { SOURCE_LABELS } from '@/components/crm/types';
 
-type Props = ContactLookups & { contacts: Paginated<ContactRow>; filters: ContactFilters; counts: Record<string, number> };
+type Props = ContactLookups & {
+    contacts: Paginated<ContactRow>;
+    filters: ContactFilters;
+    counts: Record<string, number>;
+    savedViews: SavedViewRow[];
+    scoreRules: { hot: number; warm: number };
+    sources: string[];
+    companies: { id: number; name: string }[];
+    exportColumns: string[];
+};
 
-const FILTER_KEYS = ['search', 'tags', 'stage', 'owner', 'status', 'whatsapp', 'last_message', 'replied', 'segment', 'sort', 'dir'] as const;
+const FILTER_KEYS = ['search', 'tags', 'stage', 'owner', 'status', 'whatsapp', 'last_message', 'replied', 'segment', 'not_replied_days', 'heat', 'no_deal', 'has_open_deal', 'overdue_tasks', 'source', 'company_id', 'sort', 'dir'] as const;
 
 function visit(next: Partial<ContactFilters>, current: ContactFilters) {
     const merged: Record<string, unknown> = { ...current, ...next };
@@ -123,7 +137,8 @@ export default function ContactsIndex(props: Props) {
         const { sort: _s, dir: _d, ...f } = filters;
         router.post('/contacts/bulk', allMatching ? { action, all: true, filters: f, value } : { action, ids, value }, { preserveScroll: true, onSuccess: () => { clear(); setAllMatching(false); } });
     };
-    const exportHref = '/contacts/export' + window.location.search;
+    const [exporting, setExporting] = useState(false);
+    const [settingField, setSettingField] = useState<{ ids: number[]; clear: () => void } | null>(null);
 
     const columns: Column<ContactRow>[] = [
         {
@@ -186,6 +201,7 @@ export default function ContactsIndex(props: Props) {
                 </div>
             ),
         },
+        { key: 'score', label: t('Lead score'), header: t('Score'), sortable: true, value: (c) => c.score ?? 0, cell: (c) => <HeatBadge score={c.score ?? 0} heat={(c.score ?? 0) >= props.scoreRules.hot ? 'hot' : (c.score ?? 0) >= props.scoreRules.warm ? 'warm' : 'cold'} /> },
         { key: 'last_message_at', label: t('Last message'), header: t('Last message'), sortable: true, value: (c) => c.last_message_at ?? '', cell: (c) => <span className="text-sm text-muted-foreground">{relativeTime(c.last_message_at, locale) ?? '—'}</span> },
         { key: 'created_at', label: t('Added'), header: t('Added'), sortable: true, value: (c) => c.created_at ?? '', cell: (c) => <span className="text-sm whitespace-nowrap text-muted-foreground">{date(c.created_at)}</span> },
     ];
@@ -215,11 +231,9 @@ export default function ContactsIndex(props: Props) {
                                             {t('Import')}
                                         </Link>
                                     </Button>
-                                    <Button variant="outline" asChild>
-                                        <a href={exportHref}>
-                                            <Download />
-                                            {t('Export')}
-                                        </a>
+                                    <Button variant="outline" onClick={() => setExporting(true)}>
+                                        <Download />
+                                        {t('Export')}
                                     </Button>
                                 </>
                             )}
@@ -253,6 +267,59 @@ export default function ContactsIndex(props: Props) {
                                 { value: 'opted_out', label: t('Opted out'), count: counts.opted_out },
                             ]}
                         />
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t('Smart filters')}>
+                        {(
+                            [
+                                ['heat', 'hot', t('🔥 Hot leads')],
+                                ['heat', 'warm', t('Warm leads')],
+                                ['not_replied_days', '7', t('No reply in 7 days')],
+                                ['not_replied_days', '30', t('No reply in 30 days')],
+                                ['no_deal', '1', t('No deal')],
+                                ['has_open_deal', '1', t('Open deal')],
+                                ['overdue_tasks', '1', t('Overdue tasks')],
+                                ['status', 'opted_out', t('Opted out')],
+                            ] as const
+                        ).map(([key, value, label]) => {
+                            const on = String(filters[key as keyof ContactFilters] ?? '') === value;
+
+                            return (
+                                <button key={key + value} type="button" aria-pressed={on} aria-current={on ? 'page' : undefined} onClick={() => visit({ [key]: on ? undefined : value }, filters)} className="nav-item rounded-full border px-3 py-1 text-xs text-muted-foreground">
+                                    {label}
+                                </button>
+                            );
+                        })}
+                        <Select value={filters.source ?? 'any'} onValueChange={(v) => visit({ source: v === 'any' ? undefined : v }, filters)}>
+                            <SelectTrigger className="h-7 w-40 text-xs" aria-label={t('Source')}>
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="any">{t('Any source')}</SelectItem>
+                                {props.sources.map((src) => (
+                                    <SelectItem key={src} value={src}>
+                                        {t(SOURCE_LABELS[src] ?? src)}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                        {props.companies.length > 0 && (
+                            <Select value={filters.company_id ?? 'any'} onValueChange={(v) => visit({ company_id: v === 'any' ? undefined : v }, filters)}>
+                                <SelectTrigger className="h-7 w-40 text-xs" aria-label={t('Company')}>
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="any">{t('Any company')}</SelectItem>
+                                    {props.companies.map((c) => (
+                                        <SelectItem key={c.id} value={String(c.id)}>
+                                            {c.name}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        )}
+                        <div className="ml-auto">
+                            <SavedViews page="contacts" views={props.savedViews} filters={Object.fromEntries(Object.entries(filters).filter(([k]) => !['sort', 'dir'].includes(k)))} onApply={(v) => router.get('/contacts', v as Record<string, string>)} />
+                        </div>
                     </div>
                     {showFilters && (
                         <div className="grid grid-cols-2 gap-3 rounded-2xl border bg-card/60 p-4 backdrop-blur-sm sm:flex sm:flex-wrap sm:items-end">
@@ -405,6 +472,10 @@ export default function ContactsIndex(props: Props) {
                                                 {t('Add to :name', { name: s.name })}
                                             </DropdownMenuItem>
                                         ))}
+                                    <DropdownMenuItem onSelect={() => setSettingField({ ids, clear })}>
+                                        <PencilLine className="mr-2" />
+                                        {t('Edit a field…')}
+                                    </DropdownMenuItem>
                                     <DropdownMenuItem onSelect={() => bulk(ids, 'check_whatsapp', clear)}>
                                         <ShieldCheck className="mr-2" />
                                         {t('Check WhatsApp')}
@@ -435,7 +506,140 @@ export default function ContactsIndex(props: Props) {
             </PageBody>
             <ContactFormDialog open={adding} onOpenChange={setAdding} lookups={props} />
             <SaveSegmentDialog open={saving} onOpenChange={setSaving} filters={filters} />
+            {exporting && <ExportDialog columns={props.exportColumns} fields={props.fields} onClose={() => setExporting(false)} />}
+            {settingField && (
+                <BulkFieldDialog
+                    count={allMatching ? contacts.total : settingField.ids.length}
+                    fields={props.fields}
+                    companies={props.companies}
+                    sources={props.sources}
+                    onClose={() => setSettingField(null)}
+                    onApply={(field, value) => {
+                        const { sort: _s, dir: _d, ...f } = filters;
+                        router.post('/contacts/bulk', allMatching ? { action: 'set_field', all: true, filters: f, field, value } : { action: 'set_field', ids: settingField.ids, field, value }, {
+                            preserveScroll: true,
+                            onSuccess: () => {
+                                settingField.clear();
+                                setAllMatching(false);
+                                setSettingField(null);
+                            },
+                        });
+                    }}
+                />
+            )}
         </>
+    );
+}
+
+/** Export with a column picker, as CSV or Excel (current filters apply). */
+function ExportDialog({ columns, fields, onClose }: { columns: string[]; fields: ContactLookups['fields']; onClose: () => void }) {
+    const { t } = useTrans();
+    const all = [...columns, ...fields.map((f) => `custom.${f.key}`)];
+    const [picked, setPicked] = useState<string[]>(all);
+    const [format, setFormat] = useState<'csv' | 'xlsx'>('xlsx');
+    const label = (c: string) => (c.startsWith('custom.') ? (fields.find((f) => `custom.${f.key}` === c)?.label ?? c) : t(`col.${c}`));
+    const href = () => {
+        const q = new URLSearchParams(window.location.search);
+        q.delete('columns[]');
+        picked.forEach((c) => q.append('columns[]', c));
+        q.set('format', format);
+
+        return `/contacts/export?${q.toString()}`;
+    };
+
+    return (
+        <Dialog open onOpenChange={(o) => !o && onClose()}>
+            <DialogContent className="max-h-[90vh] overflow-y-auto rounded-2xl sm:max-w-lg">
+                <DialogHeader>
+                    <DialogTitle>{t('Export contacts')}</DialogTitle>
+                    <DialogDescription>{t('Exports the contacts matching the current filters.')}</DialogDescription>
+                </DialogHeader>
+                <div className="flex gap-2">
+                    {(['xlsx', 'csv'] as const).map((f) => (
+                        <button key={f} type="button" aria-pressed={format === f} aria-current={format === f ? 'page' : undefined} onClick={() => setFormat(f)} className="nav-item rounded-lg border px-3 py-1.5 text-sm">
+                            {f === 'xlsx' ? t('Excel (.xlsx)') : 'CSV'}
+                        </button>
+                    ))}
+                </div>
+                <div className="flex gap-2 text-xs">
+                    <button type="button" className="text-brand underline" onClick={() => setPicked(all)}>{t('Select all')}</button>
+                    <button type="button" className="text-brand underline" onClick={() => setPicked(['phone', 'name'])}>{t('Only phone and name')}</button>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                    {all.map((c) => (
+                        <label key={c} className="flex items-center gap-2 text-sm">
+                            <Checkbox checked={picked.includes(c)} onCheckedChange={(on) => setPicked((p) => (on ? [...p, c] : p.filter((x) => x !== c)))} />
+                            <span className="truncate">{label(c)}</span>
+                        </label>
+                    ))}
+                </div>
+                <DialogFooter>
+                    <Button variant="gradient" disabled={picked.length === 0} asChild>
+                        <a href={href()} onClick={() => setTimeout(onClose, 300)}>
+                            <Download className="size-4" />
+                            {t('Download')}
+                        </a>
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+/** Bulk edit one field for the selected contacts. */
+function BulkFieldDialog({ count, fields, companies, sources, onClose, onApply }: { count: number; fields: ContactLookups['fields']; companies: { id: number; name: string }[]; sources: string[]; onClose: () => void; onApply: (field: string, value: string | null) => void }) {
+    const { t } = useTrans();
+    const [field, setField] = useState('company');
+    const [value, setValue] = useState('');
+    const custom = field.startsWith('custom.') ? fields.find((f) => `custom.${f.key}` === field) : null;
+
+    return (
+        <Dialog open onOpenChange={(o) => !o && onClose()}>
+            <DialogContent className="rounded-2xl sm:max-w-md">
+                <DialogHeader>
+                    <DialogTitle>{t('Edit a field')}</DialogTitle>
+                    <DialogDescription>{t('Sets the same value for :n contacts. Leave empty to clear it.', { n: count })}</DialogDescription>
+                </DialogHeader>
+                <Select value={field} onValueChange={(v) => { setField(v); setValue(''); }}>
+                    <SelectTrigger aria-label={t('Field')}>
+                        <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="company">{t('Company (text)')}</SelectItem>
+                        {companies.length > 0 && <SelectItem value="company_id">{t('Company (linked)')}</SelectItem>}
+                        <SelectItem value="source">{t('Lead source')}</SelectItem>
+                        {fields.map((f) => (
+                            <SelectItem key={f.key} value={`custom.${f.key}`}>
+                                {f.label}
+                            </SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
+                {field === 'company_id' ? (
+                    <Select value={value} onValueChange={setValue}>
+                        <SelectTrigger aria-label={t('Company')}><SelectValue placeholder={t('Choose company')} /></SelectTrigger>
+                        <SelectContent>{companies.map((c) => <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>)}</SelectContent>
+                    </Select>
+                ) : field === 'source' ? (
+                    <Select value={value} onValueChange={setValue}>
+                        <SelectTrigger aria-label={t('Lead source')}><SelectValue placeholder={t('Choose source')} /></SelectTrigger>
+                        <SelectContent>{sources.map((src) => <SelectItem key={src} value={src}>{t(SOURCE_LABELS[src] ?? src)}</SelectItem>)}</SelectContent>
+                    </Select>
+                ) : custom?.type === 'dropdown' ? (
+                    <Select value={value} onValueChange={setValue}>
+                        <SelectTrigger aria-label={custom.label}><SelectValue placeholder={t('Choose')} /></SelectTrigger>
+                        <SelectContent>{(custom.options ?? []).map((o) => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
+                    </Select>
+                ) : custom?.type === 'checkbox' ? (
+                    <label className="flex items-center gap-2 text-sm"><Checkbox checked={value === '1'} onCheckedChange={(c) => setValue(c ? '1' : '0')} />{custom.label}</label>
+                ) : (
+                    <Input type={custom?.type === 'number' ? 'number' : custom?.type === 'date' ? 'date' : 'text'} value={value} onChange={(e) => setValue(e.target.value)} aria-label={t('Value')} />
+                )}
+                <DialogFooter>
+                    <Button variant="gradient" onClick={() => onApply(field, value === '' ? null : value)}>{t('Apply to :n contacts', { n: count })}</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
     );
 }
 

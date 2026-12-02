@@ -28,5 +28,21 @@
     "error.admin_disconnect": "Disconnected by admin",
     "UPI / bank proofs awaiting review": "UPI / bank proofs awaiting review",
     "Workspaces without a plan get :n numbers and :m messages a month (Settings -> WhatsApp).": "Workspaces without a plan get :n numbers and :m messages a month (Settings -> WhatsApp).",
-    "role.viewer": "Viewer"
+    "role.viewer": "Viewer",
+    "col.phone": "Phone",
+    "col.name": "Name",
+    "col.email": "Email",
+    "col.company": "Company",
+    "col.stage": "Stage",
+    "col.owner": "Owner",
+    "col.tags": "Tags",
+    "col.status": "Subscription",
+    "col.on_whatsapp": "On WhatsApp",
+    "col.score": "Lead score",
+    "col.heat": "Hot / warm / cold",
+    "col.source": "Lead source",
+    "col.open_deals": "Open deals",
+    "col.last_message_at": "Last message",
+    "col.last_incoming_at": "Last reply from contact",
+    "col.created_at": "Created"
 }

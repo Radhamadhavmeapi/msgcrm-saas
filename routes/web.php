@@ -10,6 +10,13 @@ use App\Http\Controllers\App\Contacts\ContactImportController;
 use App\Http\Controllers\App\Contacts\ContactSettingsController;
 use App\Http\Controllers\App\Contacts\SegmentController;
 use App\Http\Controllers\App\DashboardController;
+use App\Http\Controllers\App\Crm\CompanyController;
+use App\Http\Controllers\App\Crm\DealController;
+use App\Http\Controllers\App\Crm\PipelineController;
+use App\Http\Controllers\App\Crm\PipelineSettingsController;
+use App\Http\Controllers\App\Crm\ProductController;
+use App\Http\Controllers\App\Crm\SavedViewController;
+use App\Http\Controllers\App\Crm\TaskController;
 use App\Http\Controllers\App\DeveloperController;
 use App\Http\Controllers\App\DeveloperToolsController;
 use App\Http\Controllers\App\Groups\GroupController;
@@ -96,6 +103,51 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('numbers/{number}/test-message', [NumberController::class, 'testMessage'])->whereNumber('number')->middleware('throttle:10,1')->name('numbers.test-message');
 
         // Contacts CRM (work order §3)
+        // CRM: pipelines & deals (plan feature "CRM pipeline"), products, reports.
+        Route::middleware('plan-feature:crm_pipeline')->group(function () {
+            Route::get('pipeline', [PipelineController::class, 'board'])->name('pipeline');
+            Route::get('pipeline/list', [PipelineController::class, 'list'])->name('pipeline.list');
+            Route::get('pipeline/export', [PipelineController::class, 'export'])->middleware('throttle:10,1')->name('pipeline.export');
+            Route::get('pipeline/reports', [PipelineController::class, 'reports'])->name('pipeline.reports');
+            Route::get('pipeline/products', [ProductController::class, 'index'])->name('products.index');
+            Route::post('products', [ProductController::class, 'store'])->name('products.store');
+            Route::put('products/{product}', [ProductController::class, 'update'])->whereNumber('product')->name('products.update');
+            Route::delete('products/{product}', [ProductController::class, 'destroy'])->whereNumber('product')->name('products.destroy');
+            Route::get('pipeline/settings', [PipelineSettingsController::class, 'show'])->name('pipelines.settings');
+            Route::post('pipelines', [PipelineSettingsController::class, 'store'])->name('pipelines.store');
+            Route::put('pipelines/{pipeline}', [PipelineSettingsController::class, 'update'])->whereNumber('pipeline')->name('pipelines.update');
+            Route::delete('pipelines/{pipeline}', [PipelineSettingsController::class, 'destroy'])->whereNumber('pipeline')->name('pipelines.destroy');
+            Route::put('crm/settings', [PipelineSettingsController::class, 'settings'])->name('crm.settings');
+
+            Route::post('deals', [DealController::class, 'store'])->middleware('throttle:120,1')->name('deals.store');
+            Route::post('deals/bulk', [PipelineController::class, 'bulk'])->name('deals.bulk');
+            Route::get('deals/{deal}', [DealController::class, 'show'])->whereNumber('deal')->name('deals.show');
+            Route::patch('deals/{deal}', [DealController::class, 'update'])->whereNumber('deal')->name('deals.update');
+            Route::delete('deals/{deal}', [DealController::class, 'destroy'])->whereNumber('deal')->name('deals.destroy');
+            Route::post('deals/{deal}/move', [DealController::class, 'move'])->whereNumber('deal')->name('deals.move');
+            Route::put('deals/{deal}/items', [DealController::class, 'items'])->whereNumber('deal')->name('deals.items');
+            Route::post('deals/{deal}/notes', [DealController::class, 'note'])->whereNumber('deal')->name('deals.notes');
+            Route::post('deals/{deal}/tasks', [DealController::class, 'task'])->whereNumber('deal')->name('deals.tasks');
+            Route::post('deals/{deal}/files', [DealController::class, 'file'])->whereNumber('deal')->name('deals.files');
+            Route::delete('deals/{deal}/files/{file}', [DealController::class, 'removeFile'])->whereNumber(['deal', 'file'])->name('deals.files.destroy');
+            Route::post('deals/{deal}/payments', [DealController::class, 'payment'])->whereNumber('deal')->name('deals.payments');
+            Route::get('deals/{deal}/quotation', [DealController::class, 'quotation'])->whereNumber('deal')->name('deals.quotation');
+            Route::post('deals/{deal}/quotation/send', [DealController::class, 'sendQuotation'])->whereNumber('deal')->middleware('throttle:20,1')->name('deals.quotation.send');
+        });
+
+        // CRM: tasks ("My tasks"), companies, saved views.
+        Route::get('tasks', [TaskController::class, 'index'])->name('tasks.index');
+        Route::post('tasks', [TaskController::class, 'store'])->name('tasks.store');
+        Route::patch('tasks/{task}', [TaskController::class, 'update'])->whereNumber('task')->name('tasks.update');
+        Route::delete('tasks/{task}', [TaskController::class, 'destroy'])->whereNumber('task')->name('tasks.destroy');
+        Route::get('companies', [CompanyController::class, 'index'])->name('companies.index');
+        Route::post('companies', [CompanyController::class, 'store'])->name('companies.store');
+        Route::post('companies/link', [CompanyController::class, 'link'])->name('companies.link');
+        Route::put('companies/{company}', [CompanyController::class, 'update'])->whereNumber('company')->name('companies.update');
+        Route::delete('companies/{company}', [CompanyController::class, 'destroy'])->whereNumber('company')->name('companies.destroy');
+        Route::post('saved-views', [SavedViewController::class, 'store'])->name('saved-views.store');
+        Route::delete('saved-views/{view}', [SavedViewController::class, 'destroy'])->whereNumber('view')->name('saved-views.destroy');
+
         Route::prefix('contacts')->name('contacts.')->group(function () {
             Route::get('/', [ContactController::class, 'index'])->name('index');
             Route::post('/', [ContactController::class, 'store'])->middleware('throttle:120,1')->name('store');
@@ -130,6 +182,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::get('{contact}', [ContactController::class, 'show'])->whereNumber('contact')->name('show');
             Route::patch('{contact}', [ContactController::class, 'update'])->whereNumber('contact')->name('update');
             Route::delete('{contact}', [ContactController::class, 'destroy'])->whereNumber('contact')->name('destroy');
+            Route::patch('{contact}/crm', [ContactController::class, 'inline'])->whereNumber('contact')->name('inline');
             Route::post('{contact}/stage', [ContactController::class, 'stage'])->whereNumber('contact')->name('stage');
             Route::post('{contact}/opt', [ContactController::class, 'opt'])->whereNumber('contact')->name('opt');
             Route::post('{contact}/notes', [ContactActivityController::class, 'storeNote'])->whereNumber('contact')->name('notes.store');
@@ -175,12 +228,19 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('live-chat', [InboxController::class, 'index'])->name('inbox');
         Route::get('live-chat/stats', [InboxController::class, 'stats'])->name('inbox.stats');
         Route::get('live-chat/unread', [InboxController::class, 'unread'])->name('inbox.unread');
+        Route::post('live-chat/bulk', [InboxController::class, 'bulk'])->name('inbox.bulk');
+        Route::patch('live-chat/availability', [InboxController::class, 'availability'])->name('inbox.availability');
+        Route::put('live-chat/members/{user}/hours', [InboxController::class, 'hours'])->whereNumber('user')->name('inbox.hours');
+        Route::put('live-chat/settings', [InboxController::class, 'settings'])->name('inbox.settings');
+        Route::post('live-chat/{conversation}/ai-suggest', [InboxController::class, 'aiSuggest'])->whereNumber('conversation')->middleware('throttle:30,1')->name('inbox.ai-suggest');
+        Route::post('live-chat/{conversation}/translate', [InboxController::class, 'translate'])->whereNumber('conversation')->middleware('throttle:60,1')->name('inbox.translate');
         Route::get('live-chat/{conversation}/messages', [InboxController::class, 'messages'])->whereNumber('conversation')->name('inbox.messages');
         Route::post('live-chat/{conversation}/messages', [InboxController::class, 'send'])->whereNumber('conversation')->middleware('throttle:60,1')->name('inbox.send');
         Route::post('live-chat/{conversation}/read', [InboxController::class, 'read'])->whereNumber('conversation')->name('inbox.read');
         Route::post('live-chat/{conversation}/typing', [InboxController::class, 'typing'])->whereNumber('conversation')->middleware('throttle:30,1')->name('inbox.typing');
         Route::patch('live-chat/{conversation}', [InboxController::class, 'update'])->whereNumber('conversation')->name('inbox.update');
         Route::post('live-chat/{conversation}/notes', [InboxController::class, 'note'])->whereNumber('conversation')->name('inbox.note');
+        Route::get('live-chat/contact/{contact}', [InboxController::class, 'forContact'])->whereNumber('contact')->name('inbox.contact');
         Route::post('live-chat/start/{contact}', [InboxController::class, 'start'])->whereNumber('contact')->name('inbox.start');
         Route::post('live-chat/labels', [InboxController::class, 'storeLabel'])->name('inbox.labels.store');
         Route::delete('live-chat/labels/{label}', [InboxController::class, 'destroyLabel'])->whereNumber('label')->name('inbox.labels.destroy');

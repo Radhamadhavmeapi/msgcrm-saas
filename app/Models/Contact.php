@@ -25,7 +25,7 @@ class Contact extends Model
     use BelongsToWorkspace, HasFactory, SoftDeletes;
 
     protected $fillable = [
-        'workspace_id', 'phone', 'name', 'email', 'company', 'lifecycle_stage_id', 'owner_id', 'custom_fields', 'source',
+        'workspace_id', 'phone', 'name', 'email', 'company', 'company_id', 'score', 'last_incoming_at', 'lifecycle_stage_id', 'owner_id', 'custom_fields', 'source',
         'opted_in_at', 'opt_in_source', 'opted_out_at', 'opt_out_source', 'on_whatsapp', 'wa_checked_at', 'last_message_at',
     ];
 
@@ -38,6 +38,8 @@ class Contact extends Model
             'on_whatsapp' => 'boolean',
             'wa_checked_at' => 'datetime',
             'last_message_at' => 'datetime',
+            'last_incoming_at' => 'datetime',
+            'score' => 'integer',
         ];
     }
 
@@ -59,6 +61,16 @@ class Contact extends Model
     public function owner(): BelongsTo
     {
         return $this->belongsTo(User::class, 'owner_id');
+    }
+
+    public function companyRecord(): BelongsTo
+    {
+        return $this->belongsTo(Company::class, 'company_id');
+    }
+
+    public function deals(): HasMany
+    {
+        return $this->hasMany(Deal::class);
     }
 
     public function notes(): HasMany
@@ -106,6 +118,8 @@ class Contact extends Model
             'opted_out' => $this->opted_out_at !== null,
             'on_whatsapp' => $this->on_whatsapp,
             'source' => $this->source,
+            'score' => (int) $this->score,
+            'company_id' => $this->company_id,
             'last_message_at' => $this->last_message_at?->toIso8601String(),
             'created_at' => $this->created_at?->toIso8601String(),
         ];

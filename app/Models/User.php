@@ -70,7 +70,8 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     /** Email is on by default, WhatsApp off. */
     public function wantsNotification(string $kind, string $channel): bool
     {
-        return (bool) ($this->notification_prefs[$kind][$channel] ?? $channel === 'email');
+        // Email on by default, except task reminders (in-app + push; they can be frequent).
+        return (bool) ($this->notification_prefs[$kind][$channel] ?? ($channel === 'email' && $kind !== 'task'));
     }
 
     public function workspaces(): BelongsToMany

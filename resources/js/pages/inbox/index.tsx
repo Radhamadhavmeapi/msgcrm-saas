@@ -1,7 +1,14 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useEcho } from '@laravel/echo-react';
 import { ChatAlertsPrompt } from '@/components/inbox/chat-alerts-prompt';
-import { ArrowLeft, Bell, CheckCircle2, ChevronDown, LayoutTemplate, MessagesSquare, Paperclip, PanelRight, RotateCcw, Search, Send, StickyNote, Tag, UserRound, X, BarChart3 } from 'lucide-react';
+import type { SavedViewRow } from '@/components/crm/saved-views';
+import { SavedViews } from '@/components/crm/saved-views';
+import type { CrmContact, CrmLookups } from '@/components/inbox/crm-panel';
+import { CrmPanel } from '@/components/inbox/crm-panel';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Switch } from '@/components/ui/switch';
+import { AlarmClock, ArrowLeft, ArrowRightLeft, Bell, CheckCircle2, ChevronDown, Hourglass, Languages, LayoutTemplate, Loader2, MessagesSquare, Paperclip, PanelRight, RotateCcw, Search, Send, Star, StickyNote, Tag, Timer, UserRound, WandSparkles, X, BarChart3 } from 'lucide-react';
 import type { KeyboardEvent } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StageDot, TagPill, initials } from '@/components/contacts/tag-pill';
@@ -35,7 +42,12 @@ type Conv = {
     contact_id: number | null;
     number_id: number;
     number: string | null;
-    status: 'open' | 'resolved';
+    status: 'open' | 'pending' | 'snoozed' | 'resolved';
+    starred: boolean;
+    snoozed_until: string | null;
+    opened_at: string | null;
+    csat: number | null;
+    sla: { first_due: string | null; resolve_due: string | null; overdue: boolean } | null;
     assigned_to: { id: number; name: string } | null;
     unread: number;
     preview: string | null;
@@ -50,11 +62,11 @@ type Active = Conv & {
     more: boolean;
     notes: { id: number; body: string; user: string | null; created_at: string }[];
     number_status: string | null;
-    contact: { id: number; name: string | null; phone: string; email: string | null; company: string | null; tags: Label[]; stage: Label | null; opted_out: boolean; created_at: string | null; conversations: number } | null;
+    contact: CrmContact | null;
 };
 type Props = {
     conversations: { data: Conv[]; next_page_url: string | null };
-    filters: { view?: string; status?: string; number?: string; label?: string; q?: string };
+    filters: { view?: string; status?: string; number?: string; label?: string; q?: string; assignee?: string };
     counts: Record<string, number>;
     active: Active | null;
     numbers: { id: number; name: string | null; phone: string | null; status: string }[];
@@ -64,7 +76,13 @@ type Props = {
     templates: { id: number; name: string; type: string }[];
     stages: Label[];
     canManage: boolean;
-};
+    savedViews: SavedViewRow[];
+    statusCounts: Record<string, number>;
+    overdue: number;
+    me: { available: boolean };
+    crmSettings: { sla: { first_response_minutes: number; resolution_hours: number }; csat: { enabled: boolean }; round_robin: { enabled: boolean } };
+    aiReady: boolean;
+} & Omit<CrmLookups, 'stages' | 'members'>;
 
 function useClock(locale: string) {
     return useCallback(
@@ -75,6 +93,69 @@ function useClock(locale: string) {
             return new Intl.DateTimeFormat(locale === 'hi' ? 'hi-IN' : 'en-IN', today ? { timeStyle: 'short' } : { day: 'numeric', month: 'short' }).format(d);
         },
         [locale],
+    );
+}
+
+/** SLA clock: overdue (red) or time left for the first reply / resolution. */
+function SlaBadge({ c, long = false }: { c: Conv; long?: boolean }) {
+    const { t } = useTrans();
+    if (!c.sla) return null;
+    const due = c.sla.first_due ?? c.sla.resolve_due;
+    if (!due) return null;
+    const mins = Math.round((new Date(due).getTime() - Date.now()) / 60000);
+    const what = c.sla.first_due ? t('reply') : t('resolve');
+    const label = c.sla.overdue ? t('SLA overdue') : mins < 60 ? t(':what in :m min', { what, m: mins }) : t(':what in :h h', { what, h: Math.round(mins / 60) });
+
+    return (
+        <span className={cn('inline-flex shrink-0 items-center gap-0.5 rounded-full px-1.5 text-[10px] font-medium', c.sla.overdue ? 'bg-destructive/15 text-destructive-foreground' : mins < 15 ? 'bg-[color-mix(in_oklab,var(--tile-amber)_18%,transparent)]' : 'text-muted-foreground', long && 'mt-0.5 w-fit text-[11px]')} title={t('Service level target')}>
+            <Timer className="size-3" />
+            {label}
+        </span>
+    );
+}
+
+function TransferDialog({ members, current, onClose, onSubmit }: { members: { id: number; name: string }[]; current: number | null; onClose: () => void; onSubmit: (to: number, note: string) => void }) {
+    const { t } = useTrans();
+    const [to, setTo] = useState(members.find((m) => m.id !== current)?.id ?? 0);
+    const [note, setNote] = useState('');
+
+    return (
+        <Dialog open onOpenChange={(o) => !o && onClose()}>
+            <DialogContent className="rounded-2xl sm:max-w-sm">
+                <DialogHeader>
+                    <DialogTitle>{t('Transfer chat')}</DialogTitle>
+                    <DialogDescription>{t('They get a notification with your note.')}</DialogDescription>
+                </DialogHeader>
+                <Select value={String(to)} onValueChange={(v) => setTo(Number(v))}>
+                    <SelectTrigger aria-label={t('Transfer to')}><SelectValue /></SelectTrigger>
+                    <SelectContent>{members.filter((m) => m.id !== current).map((m) => <SelectItem key={m.id} value={String(m.id)}>{m.name}</SelectItem>)}</SelectContent>
+                </Select>
+                <Textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t('Note for them (optional)')} aria-label={t('Note')} />
+                <DialogFooter>
+                    <Button variant="gradient" disabled={!to} onClick={() => onSubmit(to, note)}>{t('Transfer')}</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+function SnoozeDialog({ onClose, onSubmit }: { onClose: () => void; onSubmit: (at: string) => void }) {
+    const { t } = useTrans();
+    const [at, setAt] = useState('');
+
+    return (
+        <Dialog open onOpenChange={(o) => !o && onClose()}>
+            <DialogContent className="rounded-2xl sm:max-w-sm">
+                <DialogHeader>
+                    <DialogTitle>{t('Snooze until')}</DialogTitle>
+                    <DialogDescription>{t('The chat comes back to Open at that time, or earlier if the customer writes.')}</DialogDescription>
+                </DialogHeader>
+                <Input type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} aria-label={t('Date and time')} />
+                <DialogFooter>
+                    <Button variant="gradient" disabled={!at || new Date(at) <= new Date()} onClick={() => onSubmit(new Date(at).toISOString())}>{t('Snooze')}</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
     );
 }
 
@@ -98,6 +179,35 @@ export default function InboxPage(props: Props) {
     const [error, setError] = useState<string | null>(null);
     const [sending, setSending] = useState(false);
     const [profile, setProfile] = useState(true);
+    const [selecting, setSelecting] = useState(false);
+    const [selected, setSelected] = useState<number[]>([]);
+    const [transferring, setTransferring] = useState(false);
+    const [snoozing, setSnoozing] = useState(false);
+    const [suggesting, setSuggesting] = useState(false);
+    const [translations, setTranslations] = useState<Record<number, string>>({});
+    const statusLabel: Record<Conv['status'], string> = { open: t('Open'), pending: t('Pending'), snoozed: t('Snoozed'), resolved: t('Resolved') };
+    const bulkAct = (action: string, value: number | string | null) =>
+        router.post('/live-chat/bulk', { ids: selected, action, value }, { preserveScroll: true, onSuccess: () => { setSelected([]); setSelecting(false); } });
+    const snoozeOptions = () => {
+        const at = (d: Date) => d.toISOString();
+        const inHours = (h: number) => new Date(Date.now() + h * 3600_000);
+        const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1); tomorrow.setHours(9, 0, 0, 0);
+        const monday = new Date(); monday.setDate(monday.getDate() + ((8 - monday.getDay()) % 7 || 7)); monday.setHours(9, 0, 0, 0);
+
+        return [{ label: t('1 hour'), at: at(inHours(1)) }, { label: t('3 hours'), at: at(inHours(3)) }, { label: t('Tomorrow 9:00'), at: at(tomorrow) }, { label: t('Next Monday 9:00'), at: at(monday) }];
+    };
+    const suggest = async () => {
+        if (!active) return;
+        setSuggesting(true);
+        const r = await postJson<{ text: string }>(`/live-chat/${active.id}/ai-suggest`);
+        setSuggesting(false);
+        r.ok ? setText(r.data.text) : setError(firstError(r.data, t('AI could not answer right now.')));
+    };
+    const translate = async (messageId: number) => {
+        if (!active) return;
+        const r = await postJson<{ text: string }>(`/live-chat/${active.id}/translate`, { message_id: messageId });
+        r.ok ? setTranslations((x) => ({ ...x, [messageId]: r.data.text })) : setError(firstError(r.data, t('AI could not answer right now.')));
+    };
     const [q, setQ] = useState(filters.q ?? '');
     const stream = useRef<HTMLDivElement>(null);
     const fill = useFillHeight<HTMLDivElement>();
@@ -258,6 +368,8 @@ export default function InboxPage(props: Props) {
         { id: 'mine', label: t('Mine'), count: counts.mine },
         { id: 'unassigned', label: t('Unassigned'), count: counts.unassigned },
         { id: 'unread', label: t('Unread'), count: counts.unread },
+        { id: 'starred', label: t('Starred'), count: 0 },
+        { id: 'overdue', label: t('Overdue'), count: props.overdue },
     ];
 
     return (
@@ -286,6 +398,37 @@ export default function InboxPage(props: Props) {
                             </div>
                         </div>
                         <ChatAlertsPrompt />
+                        <div className="flex items-center gap-2 text-xs">
+                            <label className="flex items-center gap-1.5" title={props.crmSettings.round_robin.enabled ? t('Round robin only assigns chats to available agents') : undefined}>
+                                <Switch checked={props.me.available} onCheckedChange={(v) => router.patch('/live-chat/availability', { available: v }, { preserveScroll: true, preserveState: true, only: ['me'] })} aria-label={t('Available for new chats')} />
+                                <span className={props.me.available ? 'text-brand' : 'text-muted-foreground'}>{props.me.available ? t('Available') : t('Away')}</span>
+                            </label>
+                            <Button variant={selecting ? 'secondary' : 'ghost'} size="sm" className="ml-auto h-7 px-2 text-xs" onClick={() => { setSelecting((v) => !v); setSelected([]); }}>
+                                {selecting ? t('Done') : t('Select')}
+                            </Button>
+                            <SavedViews page="inbox" views={props.savedViews} filters={filters} onApply={(v) => router.get('/live-chat', v as Record<string, string>)} />
+                        </div>
+                        {selecting && selected.length > 0 && (
+                            <div className="flex flex-wrap items-center gap-1 rounded-lg border bg-card p-1.5 text-xs">
+                                <span className="px-1 font-medium">{t(':n selected', { n: selected.length })}</span>
+                                <DropdownMenu>
+                                    <DropdownMenuTrigger asChild><Button size="sm" variant="outline" className="h-7 text-xs">{t('Assign')}</Button></DropdownMenuTrigger>
+                                    <DropdownMenuContent>
+                                        {members.map((m) => <DropdownMenuItem key={m.id} onSelect={() => bulkAct('assign', m.id)}>{m.name}</DropdownMenuItem>)}
+                                        <DropdownMenuSeparator />
+                                        <DropdownMenuItem onSelect={() => bulkAct('assign', null)}>{t('Unassign')}</DropdownMenuItem>
+                                    </DropdownMenuContent>
+                                </DropdownMenu>
+                                <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => bulkAct('status', 'resolved')}>{t('Resolve')}</Button>
+                                {labels.length > 0 && (
+                                    <DropdownMenu>
+                                        <DropdownMenuTrigger asChild><Button size="sm" variant="outline" className="h-7 text-xs">{t('Label')}</Button></DropdownMenuTrigger>
+                                        <DropdownMenuContent>{labels.map((l) => <DropdownMenuItem key={l.id} onSelect={() => bulkAct('label', l.id)}><TagPill tag={l} /></DropdownMenuItem>)}</DropdownMenuContent>
+                                    </DropdownMenu>
+                                )}
+                                <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => bulkAct('star', null)}><Star className="size-3" /></Button>
+                            </div>
+                        )}
                         <div className="relative">
                             <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
                             <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Search name or number')} className="h-9 pl-8" aria-label={t('Search conversations')} />
@@ -310,8 +453,21 @@ export default function InboxPage(props: Props) {
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    <SelectItem value="open">{t('Open')}</SelectItem>
-                                    <SelectItem value="resolved">{t('Resolved')}</SelectItem>
+                                    {(['open', 'pending', 'snoozed', 'resolved'] as const).map((st) => (
+                                        <SelectItem key={st} value={st}>
+                                            {statusLabel[st]} {props.statusCounts[st] ? `(${props.statusCounts[st]})` : ''}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                            <Select value={filters.assignee ?? 'all'} onValueChange={(v) => visit({ assignee: v === 'all' ? null : v, c: null }, ['conversations', 'filters'])}>
+                                <SelectTrigger className="h-8 flex-1 text-xs" aria-label={t('Assignee')}>
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="all">{t('Anyone')}</SelectItem>
+                                    <SelectItem value="none">{t('Unassigned')}</SelectItem>
+                                    {members.map((m) => <SelectItem key={m.id} value={String(m.id)}>{m.name}</SelectItem>)}
                                 </SelectContent>
                             </Select>
                             {numbers.length > 1 && (
@@ -349,12 +505,18 @@ export default function InboxPage(props: Props) {
                     <ul className="flex-1 overflow-y-auto" role="listbox" aria-label={t('Conversations')}>
                         {list.length === 0 && <li className="p-6 text-center text-sm text-muted-foreground">{t('No conversations here. New WhatsApp messages appear instantly.')}</li>}
                         {list.map((c) => (
-                            <li key={c.id} role="option" aria-selected={c.id === activeId}>
-                                <button type="button" onClick={() => open(c.id)} className={cn('flex w-full gap-3 border-b px-3 py-3 text-left transition-colors hover:bg-accent/60', c.id === activeId && 'bg-[color-mix(in_oklab,var(--primary)_8%,transparent)]')}>
+                            <li key={c.id} role="option" aria-selected={c.id === activeId} className="relative">
+                                {selecting && (
+                                    <Checkbox className="absolute top-4 left-2 z-10 bg-background" checked={selected.includes(c.id)} onCheckedChange={(on) => setSelected((x) => (on ? [...x, c.id] : x.filter((y) => y !== c.id)))} aria-label={t('Select :name', { name: c.name || c.phone })} />
+                                )}
+                                <button type="button" onClick={() => (selecting ? setSelected((x) => (x.includes(c.id) ? x.filter((y) => y !== c.id) : [...x, c.id])) : open(c.id))} className={cn('flex w-full gap-3 border-b px-3 py-3 text-left transition-colors hover:bg-accent/60', selecting && 'pl-8', c.id === activeId && 'bg-[color-mix(in_oklab,var(--primary)_8%,transparent)]', c.sla?.overdue && 'border-l-2 border-l-destructive')}>
                                     <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[color-mix(in_oklab,var(--tile-emerald)_18%,transparent)] text-xs font-semibold">{initials(c.name, c.phone)}</span>
                                     <span className="min-w-0 flex-1">
                                         <span className="flex items-baseline justify-between gap-2">
-                                            <span className={cn('truncate text-sm', c.unread > 0 ? 'font-semibold' : 'font-medium')}>{c.name || formatPhone(c.phone)}</span>
+                                            <span className={cn('flex min-w-0 items-center gap-1 truncate text-sm', c.unread > 0 ? 'font-semibold' : 'font-medium')}>
+                                                {c.starred && <Star className="size-3 shrink-0 fill-[var(--tile-amber)] text-[var(--tile-amber)]" aria-label={t('Starred')} />}
+                                                <span className="truncate">{c.name || formatPhone(c.phone)}</span>
+                                            </span>
                                             <span className={cn('shrink-0 text-[11px]', c.unread > 0 ? 'text-brand' : 'text-muted-foreground')}>{c.last_message_at ? clock(c.last_message_at) : ''}</span>
                                         </span>
                                         <span className="flex items-center justify-between gap-2">
@@ -364,8 +526,10 @@ export default function InboxPage(props: Props) {
                                             </span>
                                             {c.unread > 0 && <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-gradient px-1.5 text-[11px] font-semibold text-primary-foreground">{c.unread}</span>}
                                         </span>
-                                        {(c.labels.length > 0 || c.assigned_to) && (
+                                        {(c.labels.length > 0 || c.assigned_to || c.sla || c.status === 'snoozed') && (
                                             <span className="mt-1 flex items-center gap-1">
+                                                <SlaBadge c={c} />
+                                                {c.status === 'snoozed' && c.snoozed_until && <span className="inline-flex items-center gap-0.5 text-[10px] text-muted-foreground"><AlarmClock className="size-3" />{clock(c.snoozed_until)}</span>}
                                                 {c.labels.slice(0, 2).map((l) => (
                                                     <TagPill key={l.id} tag={l} className="h-4 px-1.5 text-[10px]" />
                                                 ))}
@@ -389,22 +553,25 @@ export default function InboxPage(props: Props) {
                 {/* Chat */}
                 {active ? (
                     <section className="flex min-w-0 flex-1 flex-col bg-[color-mix(in_oklab,var(--surface-2)_70%,transparent)]" aria-label={t('Chat')}>
-                        <header className="flex items-center gap-2 border-b bg-card/80 px-3 py-2.5 backdrop-blur">
+                        <header className="flex flex-wrap items-center gap-2 border-b bg-card/80 px-3 py-2.5 backdrop-blur">
                             <Button variant="ghost" size="icon" className="size-8 md:hidden" onClick={() => visit({ c: null }, ['active'])} aria-label={t('Back')}>
                                 <ArrowLeft className="size-4" />
                             </Button>
-                            <span className="min-w-0 flex-1">
+                            <span className="min-w-40 flex-1">
                                 <span className="block truncate font-semibold">{active.name || formatPhone(active.phone)}</span>
                                 <span className="block truncate text-xs text-muted-foreground">
                                     {formatPhone(active.phone)} · {t('via :number', { number: active.number ?? '' })}
                                     {active.number_status !== 'connected' && <span className="text-destructive-foreground"> · {t('number not connected')}</span>}
+                                    {active.status !== 'open' && <span> · {statusLabel[active.status]}{active.status === 'snoozed' && active.snoozed_until ? ` ${clock(active.snoozed_until)}` : ''}</span>}
+                                    {active.csat && <span> · {t('Rated :n/5', { n: active.csat })}</span>}
                                 </span>
+                                <SlaBadge c={active} long />
                             </span>
                             <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
-                                    <Button variant="outline" size="sm" className="hidden sm:inline-flex">
+                                    <Button variant="outline" size="sm" className="hidden sm:inline-flex" title={t('Assign')}>
                                         <UserRound className="size-3.5" />
-                                        <span className="max-w-24 truncate">{active.assigned_to ? (active.assigned_to.id === me.id ? t('You') : active.assigned_to.name) : t('Assign')}</span>
+                                        <span className="hidden max-w-24 truncate 2xl:inline">{active.assigned_to ? (active.assigned_to.id === me.id ? t('You') : active.assigned_to.name) : t('Assign')}</span>
                                         <ChevronDown className="size-3" />
                                     </Button>
                                 </DropdownMenuTrigger>
@@ -440,11 +607,39 @@ export default function InboxPage(props: Props) {
                                     })}
                                 </DropdownMenuContent>
                             </DropdownMenu>
-                            {active.status === 'open' ? (
-                                <Button size="sm" variant="gradient" onClick={() => patch({ status: 'resolved' })}>
-                                    <CheckCircle2 className="size-3.5" />
-                                    <span className="hidden sm:inline">{t('Resolve')}</span>
-                                </Button>
+                            <Button variant="ghost" size="icon" className="size-8" onClick={() => patch({ starred: !active.starred })} aria-label={active.starred ? t('Unstar') : t('Star')} aria-pressed={active.starred}>
+                                <Star className={cn('size-4', active.starred && 'fill-[var(--tile-amber)] text-[var(--tile-amber)]')} />
+                            </Button>
+                            <Button variant="outline" size="sm" className="hidden md:inline-flex" onClick={() => setTransferring(true)} title={t('Transfer')}>
+                                <ArrowRightLeft className="size-3.5" />
+                                <span className="hidden 2xl:inline">{t('Transfer')}</span>
+                            </Button>
+                            {active.status !== 'resolved' ? (
+                                <div className="flex">
+                                    <Button size="sm" variant="gradient" className="rounded-r-none" onClick={() => patch({ status: 'resolved' })}>
+                                        <CheckCircle2 className="size-3.5" />
+                                        <span className="hidden sm:inline">{t('Resolve')}</span>
+                                    </Button>
+                                    <DropdownMenu>
+                                        <DropdownMenuTrigger asChild>
+                                            <Button size="sm" variant="gradient" className="rounded-l-none border-l border-white/20 px-1.5" aria-label={t('More statuses')}>
+                                                <ChevronDown className="size-3.5" />
+                                            </Button>
+                                        </DropdownMenuTrigger>
+                                        <DropdownMenuContent align="end">
+                                            {active.status !== 'open' && <DropdownMenuItem onSelect={() => patch({ status: 'open' })}>{t('Mark open')}</DropdownMenuItem>}
+                                            {active.status !== 'pending' && <DropdownMenuItem onSelect={() => patch({ status: 'pending' })}><Hourglass className="mr-2 size-4" />{t('Pending (waiting on customer)')}</DropdownMenuItem>}
+                                            <DropdownMenuLabel className="text-xs text-muted-foreground">{t('Snooze until')}</DropdownMenuLabel>
+                                            {snoozeOptions().map((o) => (
+                                                <DropdownMenuItem key={o.label} onSelect={() => patch({ status: 'snoozed', snoozed_until: o.at })}>
+                                                    <AlarmClock className="mr-2 size-4" />
+                                                    {o.label}
+                                                </DropdownMenuItem>
+                                            ))}
+                                            <DropdownMenuItem onSelect={() => setSnoozing(true)}>{t('Pick date & time…')}</DropdownMenuItem>
+                                        </DropdownMenuContent>
+                                    </DropdownMenu>
+                                </div>
                             ) : (
                                 <Button size="sm" variant="outline" onClick={() => patch({ status: 'open' })}>
                                     <RotateCcw className="size-3.5" />
@@ -478,7 +673,16 @@ export default function InboxPage(props: Props) {
                                                 </div>
                                             )}
                                             {item.kind === 'msg' ? (
-                                                <MessageBubble m={item.m} quoted={item.m.reply_to ? byId.get(item.m.reply_to) : null} onReply={setReplyTo} time={new Intl.DateTimeFormat(locale === 'hi' ? 'hi-IN' : 'en-IN', { timeStyle: 'short' }).format(new Date(item.m.created_at))} />
+                                                <div className="grid gap-0.5">
+                                                    <MessageBubble m={item.m} quoted={item.m.reply_to ? byId.get(item.m.reply_to) : null} onReply={setReplyTo} time={new Intl.DateTimeFormat(locale === 'hi' ? 'hi-IN' : 'en-IN', { timeStyle: 'short' }).format(new Date(item.m.created_at))} />
+                                                    {item.m.direction === 'in' && item.m.body && props.aiReady && (
+                                                        translations[item.m.id] ? (
+                                                            <p className="max-w-[80%] rounded-lg bg-[color-mix(in_oklab,var(--ai-from)_10%,var(--card))] px-2.5 py-1.5 text-xs"><Languages className="mr-1 inline size-3 text-ai" />{translations[item.m.id]}</p>
+                                                        ) : (
+                                                            <button type="button" className="w-fit px-1 text-[11px] text-muted-foreground hover:text-ai" onClick={() => translate(item.m.id)}>{t('Translate')}</button>
+                                                        )
+                                                    )}
+                                                </div>
                                             ) : (
                                                 <div className="mx-auto max-w-[85%] rounded-xl border border-[color-mix(in_oklab,var(--tile-amber)_40%,transparent)] bg-[color-mix(in_oklab,var(--tile-amber)_12%,var(--card))] px-3 py-2 text-sm">
                                                     <p className="mb-0.5 flex items-center gap-1 text-[11px] font-medium text-[color-mix(in_oklab,var(--tile-amber)_80%,var(--foreground))]">
@@ -548,6 +752,11 @@ export default function InboxPage(props: Props) {
                                     <div className="flex">
                                         <EmojiPicker onPick={(e) => setText((x) => x + e)} />
                                         {mode === 'reply' && <AiAssistMenu text={text} onResult={setText} onError={setError} />}
+                                        {mode === 'reply' && props.aiReady && (
+                                            <Button type="button" variant="ghost" size="icon" className="size-8 text-ai" onClick={suggest} disabled={suggesting} aria-label={t('Suggest a reply (AI)')} title={t('Suggest a reply (AI)')}>
+                                                {suggesting ? <Loader2 className="size-4 animate-spin" /> : <WandSparkles className="size-4" />}
+                                            </Button>
+                                        )}
                                         {mode === 'reply' && (
                                             <>
                                                 <Button type="button" variant="ghost" size="icon" className="size-8" onClick={() => setPicking(true)} aria-label={t('Attach')}>
@@ -578,7 +787,7 @@ export default function InboxPage(props: Props) {
                                     onChange={(e) => onType(e.target.value)}
                                     onKeyDown={onKey}
                                     rows={2}
-                                    placeholder={mode === 'note' ? t('Internal note (only your team sees this)') : t('Type a message — / for quick replies')}
+                                    placeholder={mode === 'note' ? t('Internal note — @name mentions a teammate') : t('Type a message — / for quick replies')}
                                     className="max-h-40 min-h-[52px] flex-1 resize-none border-0 bg-transparent shadow-none focus-visible:ring-0"
                                     aria-label={mode === 'note' ? t('Internal note') : t('Message')}
                                 />
@@ -597,51 +806,10 @@ export default function InboxPage(props: Props) {
 
                 {/* Contact pane */}
                 {active && profile && (
-                    <aside className="hidden w-72 shrink-0 flex-col gap-4 overflow-y-auto border-l bg-card/40 p-4 lg:flex" aria-label={t('Contact details')}>
-                        <div className="flex flex-col items-center gap-2 text-center">
-                            <span className="flex size-16 items-center justify-center rounded-2xl bg-[color-mix(in_oklab,var(--tile-sky)_20%,transparent)] text-lg font-semibold">{initials(active.name, active.phone)}</span>
-                            <p className="font-semibold">{active.name || t('Unnamed')}</p>
-                            <p className="text-sm text-muted-foreground tabular">{formatPhone(active.phone)}</p>
-                            {active.contact?.opted_out && <Badge variant="destructive">{t('Opted out')}</Badge>}
-                        </div>
+                    <aside className="hidden w-80 shrink-0 flex-col gap-4 overflow-y-auto border-l bg-card/40 p-4 lg:flex" aria-label={t('Contact details')}>
+                        {active.contact?.opted_out && <Badge variant="destructive" className="w-fit">{t('Opted out')}</Badge>}
                         {active.contact ? (
-                            <>
-                                <div className="grid gap-1.5">
-                                    <span className="text-xs text-muted-foreground">{t('Stage')}</span>
-                                    <Select value={active.contact.stage ? String(active.contact.stage.id) : 'none'} onValueChange={(v) => router.post(`/contacts/${active.contact!.id}/stage`, { stage: v }, { preserveScroll: true, preserveState: true, only: ['active'] })}>
-                                        <SelectTrigger className="h-8" aria-label={t('Stage')}>
-                                            <SelectValue />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="none">{t('No stage')}</SelectItem>
-                                            {stages.map((s) => (
-                                                <SelectItem key={s.id} value={String(s.id)}>
-                                                    <StageDot color={s.color} />
-                                                    {s.name}
-                                                </SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-                                {active.contact.tags.length > 0 && (
-                                    <div className="flex flex-wrap gap-1">
-                                        {active.contact.tags.map((tg) => (
-                                            <TagPill key={tg.id} tag={tg} />
-                                        ))}
-                                    </div>
-                                )}
-                                <DetailList
-                                    className="gap-1.5"
-                                    items={[
-                                        ...(active.contact.email ? [{ label: t('Email'), value: active.contact.email }] : []),
-                                        ...(active.contact.company ? [{ label: t('Company'), value: active.contact.company }] : []),
-                                        { label: t('Contact since'), value: (active.contact.created_at ? relativeTime(active.contact.created_at, locale) : null) ?? '—' },
-                                    ]}
-                                />
-                                <Button variant="outline" size="sm" asChild>
-                                    <Link href={`/contacts/${active.contact.id}`}>{t('Open full profile')}</Link>
-                                </Button>
-                            </>
+                            <CrmPanel contact={active.contact} lookups={{ stages, members, tags: props.tags, fields: props.fields, companies: props.companies, pipeline: props.pipeline }} />
                         ) : (
                             <p className="text-sm text-muted-foreground">{t('Not saved as a contact (plan limit or deleted).')}</p>
                         )}
@@ -652,6 +820,8 @@ export default function InboxPage(props: Props) {
                 )}
             </div>
             <MediaPicker open={picking} onOpenChange={setPicking} kinds={['image', 'video', 'audio', 'document']} onPick={setMedia} />
+            {transferring && active && <TransferDialog members={members} current={active.assigned_to?.id ?? null} onClose={() => setTransferring(false)} onSubmit={(to, note) => { patch({ assigned_to: to, note }); setTransferring(false); }} />}
+            {snoozing && active && <SnoozeDialog onClose={() => setSnoozing(false)} onSubmit={(at) => { patch({ status: 'snoozed', snoozed_until: at }); setSnoozing(false); }} />}
         </>
     );
 }

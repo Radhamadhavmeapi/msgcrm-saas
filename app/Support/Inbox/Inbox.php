@@ -3,6 +3,9 @@
 namespace App\Support\Inbox;
 
 use App\Events\InboxUpdated;
+use App\Jobs\SendCsatThanks;
+use App\Support\Crm\Assignment;
+use App\Support\Crm\CrmSettings;
 use App\Models\Contact;
 use App\Models\Conversation;
 use App\Models\Message;
@@ -20,14 +23,25 @@ class Inbox
         return mb_substr($icon.($text !== '' ? $text : ($icon ? ucfirst($m->type) : '')), 0, 200);
     }
 
-    /** Incoming message: open (or reopen) the thread and count it as unread. */
+    /**
+     * Incoming message: open (or reopen) the thread and count it as unread. A new open period starts
+     * the SLA clocks; pending/snoozed/resolved chats reopen. A 1-5 reply to a CSAT question is stored
+     * as the rating instead (the chat stays resolved). New chats can be auto-assigned (round robin).
+     */
     public static function incoming(WaNumber $number, Message $m, ?Contact $contact, ?string $pushName): Conversation
     {
         $c = Conversation::firstOrNew(['wa_number_id' => $number->id, 'phone' => $m->remote_phone]);
+
+        if ($c->exists && self::csatAnswer($c, $m)) {
+            return $c;
+        }
+
+        $newPeriod = ! $c->exists || $c->status !== 'open';
         $c->fill([
             'contact_id' => $contact?->id ?? $c->contact_id,
             'name' => $pushName ? mb_substr($pushName, 0, 150) : $c->name,
             'status' => 'open',
+            'snoozed_until' => null,
             'resolved_at' => null,
             'resolved_by' => null,
             'unread_count' => ($c->unread_count ?? 0) + 1,
@@ -35,11 +49,33 @@ class Inbox
             'last_message_preview' => self::preview($m),
             'last_direction' => 'in',
             'awaiting_since' => $c->awaiting_since ?? $m->created_at,
-        ])->save();
+        ]);
+        if ($newPeriod) {
+            $c->forceFill(['opened_at' => $m->created_at ?? now(), 'first_response_at' => null, 'first_response_seconds' => null, 'resolution_seconds' => null, 'csat_requested_at' => null]);
+        }
+        $c->save();
+
+        if (! $c->assigned_to && CrmSettings::get($number->workspace, 'round_robin.enabled') && ($agent = Assignment::next($number->workspace))) {
+            $c->forceFill(['assigned_to' => $agent->id, 'assigned_at' => now()])->save();
+            Assignment::touch($number->workspace, $agent->id);
+        }
 
         self::push($c, $m);
 
         return $c;
+    }
+
+    /** A "1".."5" reply within 2 days of the CSAT question is the rating. */
+    private static function csatAnswer(Conversation $c, Message $m): bool
+    {
+        if (! $c->csat_requested_at || $c->csat_score || $c->csat_requested_at->lt(now()->subDays(2)) || ! preg_match('/^\s*([1-5])\s*(?:⭐|\*|stars?)?\s*$/iu', (string) $m->body, $match)) {
+            return false;
+        }
+        $c->forceFill(['csat_score' => (int) $match[1], 'csat_at' => now(), 'last_message_at' => $m->created_at, 'last_message_preview' => self::preview($m), 'last_direction' => 'in'])->save();
+        SendCsatThanks::dispatch($c->id);
+        self::push($c, $m);
+
+        return true;
     }
 
     /** Outgoing message (inbox reply, quick send, campaign): update the thread if one exists. */

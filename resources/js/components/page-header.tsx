@@ -47,7 +47,7 @@ export function PageHeader({
                 {actions && <div className="flex shrink-0 flex-wrap gap-2">{actions}</div>}
             </div>
             {stats && stats.length > 0 && (
-                <dl className="mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border bg-border sm:grid-cols-4">
+                <dl className={cn('mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border bg-border', stats.length === 1 ? 'grid-cols-1' : stats.length === 2 ? 'sm:grid-cols-2' : stats.length === 3 ? 'grid-cols-3' : 'sm:grid-cols-4')}>
                     {stats.map((s) => (
                         <div key={s.label} className="min-w-0 bg-card/85 px-4 py-3 backdrop-blur-sm">
                             <dt className="truncate text-xs text-muted-foreground">{s.label}</dt>

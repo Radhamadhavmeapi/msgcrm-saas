@@ -43,7 +43,7 @@ type Plan = {
 
 const blank = { name: '', price: '0', price_yearly: '', interval: 'month', max_numbers: '', max_messages_month: '', max_contacts: '', max_storage_mb: '', max_ai_tokens_month: '', max_agents: '', max_campaigns_month: '', max_flows: '', max_api_calls_month: '', features: [] as string[], is_public: true, is_active: true, sort: '0' };
 
-const featureLabels: Record<string, string> = { api: 'Developer API', webhooks: 'Webhooks', chatbot: 'Chatbot', flow_builder: 'Flow builder', ai: 'AI features', group_tools: 'Group tools', white_label: 'White-label' };
+const featureLabels: Record<string, string> = { api: 'Developer API', webhooks: 'Webhooks', chatbot: 'Chatbot', flow_builder: 'Flow builder', ai: 'AI features', group_tools: 'Group tools', white_label: 'White-label', crm_pipeline: 'CRM pipeline' };
 
 function PlanDialog({ plan, open, onOpenChange, featureList }: { plan: Plan | null; open: boolean; onOpenChange: (o: boolean) => void; featureList: string[] }) {
     const { t } = useTrans();

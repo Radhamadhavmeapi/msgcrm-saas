@@ -104,7 +104,7 @@ test('browsers subscribe and unsubscribe; alert settings are validated; shared p
     expect(PushSubscription::where('user_id', $this->owner->id)->count())->toBe(1);
 
     $this->actingAs($this->owner)->put('/settings/chat-alerts', ['scope' => 'everyone', 'sound' => true, 'sound_name' => 'chime', 'push' => true])->assertSessionHasErrors('scope');
-    $this->actingAs($this->owner)->put('/settings/chat-alerts', ['scope' => 'assigned', 'sound' => true, 'sound_name' => 'bell', 'push' => false])->assertSessionHasNoErrors();
+    $this->actingAs($this->owner)->put('/settings/chat-alerts', ['scope' => 'assigned', 'sound' => true, 'sound_name' => 'bell', 'push' => false])->assertRedirect()->assertSessionHasNoErrors();
 
     $this->actingAs($this->owner)->get('/dashboard')->assertInertia(fn (Assert $p) => $p
         ->where('chat.unread', 1)->where('chat.alerts', ['scope' => 'assigned', 'sound' => true, 'sound_name' => 'bell', 'push' => false])

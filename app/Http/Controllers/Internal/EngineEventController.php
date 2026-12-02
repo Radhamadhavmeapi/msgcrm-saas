@@ -9,6 +9,8 @@ use App\Models\Campaign;
 use App\Models\CampaignRecipient;
 use App\Models\Contact;
 use App\Jobs\SendChatPush;
+use App\Support\Crm\LeadScore;
+use App\Support\Crm\LeadSource;
 use App\Models\Conversation;
 use App\Models\Media;
 use App\Models\Message;
@@ -222,7 +224,9 @@ class EngineEventController extends Controller
         if ($contact) {
             $message->contact_id ??= $contact->id;
             $message->save();
-            $contact->forceFill(['last_message_at' => now(), 'on_whatsapp' => true])->save();
+            $contact->wasRecentlyCreated && $body !== '' && LeadSource::attribute($contact, $body);
+            $contact->forceFill(['last_message_at' => now(), 'last_incoming_at' => now(), 'on_whatsapp' => true])->save();
+            $message->wasRecentlyCreated && LeadScore::recalc($contact);
         }
 
         if ($phone && $message->wasRecentlyCreated) {

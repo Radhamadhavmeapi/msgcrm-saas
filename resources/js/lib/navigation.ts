@@ -1,5 +1,7 @@
 import {
     Bot,
+    KanbanSquare,
+    ListTodo,
     Code2,
     CreditCard,
     HardDrive,
@@ -24,13 +26,17 @@ import type { NavGroup, NavItem } from '@/types';
 export const navGroups: NavGroup[] = [
     {
         label: 'Overview',
-        items: [{ title: 'Dashboard', href: '/dashboard', icon: LayoutDashboard }],
+        items: [
+            { title: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
+            { title: 'My tasks', href: '/tasks', icon: ListTodo, module: 'contacts' },
+        ],
     },
     {
         label: 'Messaging',
         items: [
             { title: 'Numbers', href: '/numbers', icon: Smartphone, module: 'numbers' },
             { title: 'Contacts', href: '/contacts', icon: Users, module: 'contacts' },
+            { title: 'Pipeline', href: '/pipeline', icon: KanbanSquare, module: 'pipeline' },
             { title: 'Templates', href: '/templates', icon: LayoutTemplate, module: 'templates' },
             { title: 'Media', href: '/media', icon: HardDrive, module: 'templates' },
             { title: 'Quick Send', href: '/quick-send', icon: Zap, module: 'quick_send' },

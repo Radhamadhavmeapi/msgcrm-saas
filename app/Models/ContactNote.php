@@ -10,7 +10,7 @@ class ContactNote extends Model
 {
     use BelongsToWorkspace;
 
-    protected $fillable = ['workspace_id', 'contact_id', 'user_id', 'body'];
+    protected $fillable = ['workspace_id', 'contact_id', 'deal_id', 'user_id', 'body'];
 
     public function user(): BelongsTo
     {

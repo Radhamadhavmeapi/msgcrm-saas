@@ -2,6 +2,8 @@
 
 namespace App\Support\Contacts;
 
+use App\Support\Crm\CrmSettings;
+use App\Support\Tenancy\CurrentWorkspace;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -14,7 +16,8 @@ use Illuminate\Support\Facades\DB;
  */
 class ContactFilter
 {
-    public const KEYS = ['search', 'tags', 'stage', 'owner', 'status', 'whatsapp', 'last_message', 'replied', 'field', 'field_value', 'created_from', 'created_to'];
+    public const KEYS = ['search', 'tags', 'stage', 'owner', 'status', 'whatsapp', 'last_message', 'replied', 'field', 'field_value', 'created_from', 'created_to',
+        'not_replied_days', 'heat', 'no_deal', 'has_open_deal', 'overdue_tasks', 'source', 'company_id', 'score_min'];
 
     /** @param array<string, mixed> $f */
     public static function apply(Builder $q, array $f): Builder
@@ -83,6 +86,35 @@ class ContactFilter
         if (! empty($f['created_to']) && strtotime((string) $f['created_to'])) {
             $q->where('contacts.created_at', '<=', date('Y-m-d 23:59:59', strtotime((string) $f['created_to'])));
         }
+
+        // Smart filters (Batch B).
+        if (is_numeric($f['not_replied_days'] ?? null) && (int) $f['not_replied_days'] > 0) {
+            $since = now()->subDays((int) $f['not_replied_days']);
+            $q->where(fn ($w) => $w->whereNull('last_incoming_at')->orWhere('last_incoming_at', '<', $since));
+        }
+        if (in_array($f['heat'] ?? null, ['hot', 'warm', 'cold'], true)) {
+            $ws = app(CurrentWorkspace::class)->get();
+            $rules = $ws ? CrmSettings::get($ws, 'score') : CrmSettings::DEFAULTS['score'];
+            match ($f['heat']) {
+                'hot' => $q->where('score', '>=', (int) $rules['hot']),
+                'warm' => $q->where('score', '>=', (int) $rules['warm'])->where('score', '<', (int) $rules['hot']),
+                default => $q->where('score', '<', (int) $rules['warm']),
+            };
+        }
+        is_numeric($f['score_min'] ?? null) && $q->where('score', '>=', (int) $f['score_min']);
+        if (! empty($f['no_deal'])) {
+            $q->whereNotExists(fn ($s) => $s->select(DB::raw(1))->from('deals')->whereColumn('deals.contact_id', 'contacts.id')->whereNull('deals.deleted_at'));
+        }
+        if (! empty($f['has_open_deal'])) {
+            $q->whereExists(fn ($s) => $s->select(DB::raw(1))->from('deals')->whereColumn('deals.contact_id', 'contacts.id')->where('deals.status', 'open')->whereNull('deals.deleted_at'));
+        }
+        if (! empty($f['overdue_tasks'])) {
+            $q->whereExists(fn ($s) => $s->select(DB::raw(1))->from('contact_tasks')->whereColumn('contact_tasks.contact_id', 'contacts.id')->whereNull('contact_tasks.done_at')->where('contact_tasks.due_at', '<', now()));
+        }
+        if (! empty($f['source']) && preg_match('/^[a-z_]{1,32}$/', (string) $f['source'])) {
+            $q->where('source', $f['source']);
+        }
+        is_numeric($f['company_id'] ?? null) && $q->where('company_id', (int) $f['company_id']);
 
         return $q;
     }

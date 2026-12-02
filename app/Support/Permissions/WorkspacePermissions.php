@@ -20,7 +20,7 @@ class WorkspacePermissions
 
     /** module => label (translated in the UI). */
     public const MODULES = [
-        'numbers' => 'Numbers', 'contacts' => 'Contacts', 'templates' => 'Templates & media', 'quick_send' => 'Quick Send',
+        'numbers' => 'Numbers', 'contacts' => 'Contacts', 'pipeline' => 'Pipeline & deals', 'templates' => 'Templates & media', 'quick_send' => 'Quick Send',
         'campaigns' => 'Campaigns', 'inbox' => 'Live Chat', 'groups' => 'Groups', 'links' => 'Links & QR', 'automation' => 'Automation',
         'flows' => 'Chatbot flows', 'ai' => 'AI', 'reports' => 'Reports', 'developer' => 'Developer API', 'integrations' => 'Integrations',
         'billing' => 'Billing', 'settings' => 'Workspace & team',
@@ -29,7 +29,7 @@ class WorkspacePermissions
     /** Default levels per role (owner: manage everything). */
     public const DEFAULTS = [
         'admin' => ['*' => self::MANAGE, 'billing' => null], // billing stays with the owner unless granted
-        'agent' => ['*' => self::VIEW, 'developer' => null, 'integrations' => null, 'billing' => null, 'reports' => null, 'contacts' => self::MANAGE, 'templates' => self::MANAGE, 'quick_send' => self::MANAGE, 'inbox' => self::MANAGE, 'groups' => self::MANAGE, 'ai' => self::MANAGE],
+        'agent' => ['*' => self::VIEW, 'developer' => null, 'integrations' => null, 'billing' => null, 'reports' => null, 'pipeline' => self::MANAGE, 'contacts' => self::MANAGE, 'templates' => self::MANAGE, 'quick_send' => self::MANAGE, 'inbox' => self::MANAGE, 'groups' => self::MANAGE, 'ai' => self::MANAGE],
         'viewer' => ['*' => self::VIEW, 'developer' => null, 'integrations' => null, 'billing' => null, 'reports' => null],
     ];
 
@@ -39,11 +39,12 @@ class WorkspacePermissions
         'quick-send' => 'quick_send', 'campaigns' => 'campaigns', 'inbox' => 'inbox', 'groups' => 'groups', 'group-posts' => 'groups',
         'links' => 'links', 'chat-links' => 'links', 'chat-widgets' => 'links', 'chat-forms' => 'links', 'automation' => 'automation',
         'flows' => 'flows', 'ai' => 'ai', 'reports' => 'reports', 'developer' => 'developer', 'integrations' => 'integrations',
-        'billing' => 'billing', 'workspace' => 'settings', 'members' => 'settings', 'invitations' => 'settings', 'roles' => 'settings',
+        'billing' => 'billing', 'pipeline' => 'pipeline', 'deals' => 'pipeline', 'products' => 'pipeline', 'pipelines' => 'pipeline', 'crm' => 'pipeline',
+        'companies' => 'contacts', 'tasks' => 'contacts', 'workspace' => 'settings', 'members' => 'settings', 'invitations' => 'settings', 'roles' => 'settings',
     ];
 
     /** Requests that only read although they are not GET (previews, calculations). */
-    public const READS = ['billing.quote', 'campaigns.estimate', 'flows.simulate'];
+    public const READS = ['billing.quote', 'campaigns.estimate', 'flows.simulate', 'inbox.ai-suggest', 'inbox.translate'];
 
     /** @return array<string, 'manage'|'view'|null> module => level for a role in a workspace. */
     public static function matrix(Workspace $workspace, WorkspaceRole|string $role): array

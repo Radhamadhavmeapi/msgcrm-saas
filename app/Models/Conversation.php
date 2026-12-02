@@ -19,11 +19,13 @@ class Conversation extends Model
 {
     use BelongsToWorkspace;
 
-    protected $fillable = ['workspace_id', 'wa_number_id', 'contact_id', 'phone', 'name', 'status', 'assigned_to', 'unread_count', 'last_message_at', 'last_message_preview', 'last_direction', 'awaiting_since', 'resolved_at', 'resolved_by'];
+    public const STATUSES = ['open', 'pending', 'snoozed', 'resolved'];
+
+    protected $fillable = ['workspace_id', 'wa_number_id', 'contact_id', 'phone', 'name', 'status', 'assigned_to', 'unread_count', 'last_message_at', 'last_message_preview', 'last_direction', 'awaiting_since', 'resolved_at', 'resolved_by', 'starred', 'snoozed_until', 'opened_at', 'first_response_at', 'first_response_seconds', 'resolution_seconds', 'assigned_at', 'csat_requested_at', 'csat_score', 'csat_at'];
 
     protected function casts(): array
     {
-        return ['last_message_at' => 'datetime', 'awaiting_since' => 'datetime', 'resolved_at' => 'datetime'];
+        return ['starred' => 'boolean', 'snoozed_until' => 'datetime', 'opened_at' => 'datetime', 'first_response_at' => 'datetime', 'assigned_at' => 'datetime', 'csat_requested_at' => 'datetime', 'csat_at' => 'datetime', 'last_message_at' => 'datetime', 'awaiting_since' => 'datetime', 'resolved_at' => 'datetime'];
     }
 
     public function number(): BelongsTo
@@ -76,6 +78,30 @@ class Conversation extends Model
             'awaiting_since' => $this->awaiting_since?->toIso8601String(),
             'labels' => $this->labels->map->only(['id', 'name', 'color'])->values(),
             'opted_out' => (bool) $this->contact?->opted_out_at,
+            'starred' => (bool) $this->starred,
+            'snoozed_until' => $this->snoozed_until?->toIso8601String(),
+            'opened_at' => $this->opened_at?->toIso8601String(),
+            'csat' => $this->csat_score,
+            'sla' => $this->sla(),
         ];
+    }
+
+    /**
+     * SLA clocks for the current open period: first response due (while nobody has replied yet) and
+     * resolution due. `overdue` when either deadline has passed.
+     *
+     * @return array{first_due: ?string, resolve_due: ?string, overdue: bool}|null
+     */
+    public function sla(): ?array
+    {
+        if ($this->status !== 'open' || ! $this->opened_at) {
+            return null;
+        }
+        $ws = $this->relationLoaded('workspace') ? $this->workspace : Workspace::find($this->workspace_id);
+        $t = \App\Support\Crm\CrmSettings::get($ws, 'sla');
+        $first = $this->first_response_at ? null : $this->opened_at->copy()->addMinutes((int) $t['first_response_minutes']);
+        $resolve = $this->opened_at->copy()->addHours((int) $t['resolution_hours']);
+
+        return ['first_due' => $first?->toIso8601String(), 'resolve_due' => $resolve->toIso8601String(), 'overdue' => ($first && $first->isPast()) || $resolve->isPast()];
     }
 }

@@ -52,6 +52,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'not-impersonating' => EnsureNotImpersonating::class,
             'admin-security' => AdminSecurity::class,
             'api.scope' => RequireScope::class,
+            'plan-feature' => \App\Http\Middleware\RequirePlanFeature::class,
         ]);
 
         // Brand first: unknown hosts are rejected before sessions or auth run.

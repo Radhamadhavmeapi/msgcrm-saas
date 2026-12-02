@@ -1,5 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
-import { Copy, KanbanSquare, List, Settings2, Upload, UsersRound } from 'lucide-react';
+import { Building2, Copy, KanbanSquare, List, Settings2, Upload, UsersRound } from 'lucide-react';
 import { useTrans } from '@/hooks/use-trans';
 
 /** Sub-navigation shared by every Contacts page. */
@@ -8,7 +8,8 @@ export function ContactsNav({ canManage }: { canManage: boolean }) {
     const path = usePage().url.split('?')[0];
     const items = [
         { href: '/contacts', label: t('All contacts'), icon: List, exact: true },
-        { href: '/contacts/pipeline', label: t('Pipeline'), icon: KanbanSquare },
+        { href: '/contacts/pipeline', label: t('Stages board'), icon: KanbanSquare },
+        { href: '/companies', label: t('Companies'), icon: Building2 },
         { href: '/contacts/segments', label: t('Segments'), icon: UsersRound },
         ...(canManage
             ? [

@@ -93,15 +93,15 @@ test('super admin promotes and revokes; the last super admin cannot be demoted',
     $role = AdminRole::create(['name' => 'Support', 'permissions' => ['users.view']]);
     $u = User::factory()->create();
 
-    $this->actingAs($this->super)->post("/admin/users/{$u->id}/platform-role", ['role' => 'sub_admin', 'admin_role_id' => $role->id])->assertSessionHasNoErrors();
+    $this->actingAs($this->super)->post("/admin/users/{$u->id}/platform-role", ['role' => 'sub_admin', 'admin_role_id' => $role->id])->assertRedirect()->assertSessionHasNoErrors();
     expect($u->fresh())->admin_role_id->toBe($role->id)->is_super_admin->toBeFalse();
     $this->actingAs($u->fresh())->get('/admin/users')->assertOk();
 
-    $this->actingAs($this->super)->post("/admin/users/{$u->id}/platform-role", ['role' => 'super_admin'])->assertSessionHasNoErrors();
+    $this->actingAs($this->super)->post("/admin/users/{$u->id}/platform-role", ['role' => 'super_admin'])->assertRedirect()->assertSessionHasNoErrors();
     expect($u->fresh())->is_super_admin->toBeTrue()->admin_role_id->toBeNull();
 
     // Two supers: one may step down. Then the remaining one is the last and is protected.
-    $this->actingAs($u->fresh())->post("/admin/users/{$this->super->id}/platform-role", ['role' => 'none'])->assertSessionHasNoErrors();
+    $this->actingAs($u->fresh())->post("/admin/users/{$this->super->id}/platform-role", ['role' => 'none'])->assertRedirect()->assertSessionHasNoErrors();
     expect($this->super->fresh()->is_super_admin)->toBeFalse();
     $this->actingAs($u->fresh())->post("/admin/users/{$u->id}/platform-role", ['role' => 'none'])->assertSessionHasErrors('role');
     expect($u->fresh()->is_super_admin)->toBeTrue();
@@ -111,7 +111,7 @@ test('super admin promotes and revokes; the last super admin cannot be demoted',
 
 test('super admin makes a user a reseller and revokes it', function () {
     $u = User::factory()->create();
-    $this->actingAs($this->super)->post("/admin/users/{$u->id}/reseller", ['name' => 'Acme Digital'])->assertSessionHasNoErrors();
+    $this->actingAs($this->super)->post("/admin/users/{$u->id}/reseller", ['name' => 'Acme Digital'])->assertRedirect()->assertSessionHasNoErrors();
     $reseller = Reseller::firstWhere('owner_user_id', $u->id);
     expect($reseller)->slug->toBe('acme-digital')->status->toBe('active')->and($reseller->branding)->not->toBeNull();
     $this->actingAs($u->fresh())->get('/reseller')->assertOk();
@@ -120,7 +120,7 @@ test('super admin makes a user a reseller and revokes it', function () {
     expect($reseller->fresh()->status)->toBe('suspended');
     $this->actingAs($u->fresh())->get('/reseller')->assertForbidden();
 
-    $this->actingAs($this->super)->post("/admin/users/{$u->id}/reseller")->assertSessionHasNoErrors();
+    $this->actingAs($this->super)->post("/admin/users/{$u->id}/reseller")->assertRedirect()->assertSessionHasNoErrors();
     expect($reseller->fresh()->status)->toBe('active');
     expect(AuditLog::where('action', 'admin.reseller_granted')->count())->toBe(2)->and(AuditLog::where('action', 'admin.reseller_revoked')->count())->toBe(1);
 
@@ -197,8 +197,8 @@ test('admins invite and manage agents and viewers, but not other admins', functi
     $other = ($this->member)(WorkspaceRole::Admin);
     $agent = ($this->member)(WorkspaceRole::Agent);
 
-    $this->actingAs($admin)->post('/settings/invitations', ['email' => 'v@example.com', 'role' => 'viewer'])->assertSessionHasNoErrors();
-    $this->actingAs($admin)->patch("/settings/members/{$agent->id}", ['role' => 'viewer'])->assertSessionHasNoErrors();
+    $this->actingAs($admin)->post('/settings/invitations', ['email' => 'v@example.com', 'role' => 'viewer'])->assertRedirect()->assertSessionHasNoErrors();
+    $this->actingAs($admin)->patch("/settings/members/{$agent->id}", ['role' => 'viewer'])->assertRedirect()->assertSessionHasNoErrors();
     expect($agent->roleIn($this->ws))->toBe(WorkspaceRole::Viewer);
     $this->actingAs($admin)->patch("/settings/members/{$other->id}", ['role' => 'viewer'])->assertForbidden();
     $this->actingAs($admin)->patch("/settings/members/{$agent->id}", ['role' => 'admin'])->assertSessionHasErrors('role');
