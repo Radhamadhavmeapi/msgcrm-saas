@@ -153,5 +153,6 @@ test('the WhatsApp profile photo is stored locally, only from WhatsApp\'s CDN', 
     engineEvent($this, 'connected', ['phone' => '919876543210', 'avatar_url' => 'http://169.254.169.254/latest/meta-data'], ts: time() - 1);
     engineEvent($this, 'connected', ['phone' => '919876543210', 'avatar_url' => 'https://evil.example.com/x.jpg'], ts: time() - 2);
     expect($this->number->fresh()->avatar_path)->toBe($path);
-    Http::assertSentCount(1);
+    // Only the one WhatsApp CDN fetch (the engine's own profile refresh aside).
+    expect(collect(Http::recorded())->reject(fn ($p) => str_ends_with(parse_url($p[0]->url(), PHP_URL_PATH), '/profile'))->count())->toBe(1);
 });

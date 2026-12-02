@@ -5,21 +5,25 @@ namespace App\Http\Controllers\Internal;
 use App\Enums\WorkspaceRole;
 use App\Events\NumberUpdated;
 use App\Http\Controllers\Controller;
+use App\Jobs\SendChatPush;
 use App\Models\Campaign;
 use App\Models\CampaignRecipient;
 use App\Models\Contact;
-use App\Jobs\SendChatPush;
-use App\Support\Crm\LeadScore;
-use App\Support\Crm\LeadSource;
 use App\Models\Conversation;
 use App\Models\Media;
 use App\Models\Message;
 use App\Models\WaNumber;
+use App\Models\WaNumberEvent;
 use App\Notifications\NumberDisconnectedNotification;
 use App\Services\Campaigns\CampaignRunner;
 use App\Support\Audit;
 use App\Support\Automation\Automation;
+use App\Support\Crm\LeadScore;
+use App\Support\Crm\LeadSource;
+use App\Support\Groups\GroupEvents;
+use App\Support\Groups\GroupWatch;
 use App\Support\Inbox\Inbox;
+use App\Support\Numbers\NumberProfile;
 use App\Support\Settings\Settings;
 use App\Support\Tenancy\CurrentWorkspace;
 use App\Support\Usage;
@@ -68,8 +72,8 @@ class EngineEventController extends Controller
             'message.status' => $this->messageStatus($number, $payload),
             'message.media' => $this->incomingMedia($number, $payload),
             'call.incoming' => $this->call($number, $payload),
-            'group.participants' => \App\Support\Groups\GroupEvents::participants($number, $payload),
-            'group.message' => \App\Support\Groups\GroupEvents::message($number, $payload),
+            'group.participants' => GroupEvents::participants($number, $payload),
+            'group.message' => GroupEvents::message($number, $payload),
         });
 
         return response()->json(['ok' => true]);
@@ -112,9 +116,14 @@ class EngineEventController extends Controller
         ]);
 
         Audit::log('number.connected', $number, ['phone' => $number->phone], actor: null, workspaceId: $number->workspace_id);
+        WaNumberEvent::record($number, 'connected');
+        if (! $number->first_linked_at) {
+            $number->forceFill(['first_linked_at' => now()])->save();
+        }
+        NumberProfile::refreshLater($number);
         // Re-arm group moderation / keyword replies (the engine keeps the watch list in memory).
         $ws = $number->workspace;
-        \Illuminate\Support\defer(fn () => app(CurrentWorkspace::class)->runAs($ws, fn () => \App\Support\Groups\GroupWatch::push($number->fresh())));
+        \Illuminate\Support\defer(fn () => app(CurrentWorkspace::class)->runAs($ws, fn () => GroupWatch::push($number->fresh())));
 
         if (! empty($p['avatar_url'])) {
             $this->storeAvatar($number, (string) $p['avatar_url']);
@@ -162,6 +171,7 @@ class EngineEventController extends Controller
         $reason = mb_substr((string) ($p['reason'] ?? 'unknown'), 0, 100);
 
         $this->status($number, $gaveUp ? 'disconnected' : 'connecting', [], ['last_error' => $reason]);
+        WaNumberEvent::record($number, $gaveUp ? 'disconnected' : 'reconnecting', $reason);
 
         if ($gaveUp && ! in_array($reason, ['qr_timeout', 'pairing_timeout', 'admin_disconnect'], true)) {
             Audit::log('number.disconnected', $number, ['reason' => $reason], actor: null, workspaceId: $number->workspace_id);
@@ -177,6 +187,7 @@ class EngineEventController extends Controller
     {
         $this->status($number, 'logged_out', [], ['last_error' => mb_substr((string) ($p['reason'] ?? 'logged_out'), 0, 100), 'connected_at' => null]);
         Audit::log('number.logged_out', $number, ['reason' => $p['reason'] ?? null], actor: null, workspaceId: $number->workspace_id);
+        WaNumberEvent::record($number, 'logged_out', (string) ($p['reason'] ?? 'logged_out'));
     }
 
     private function incoming(WaNumber $number, array $p): void

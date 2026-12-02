@@ -44,5 +44,11 @@
     "col.open_deals": "Open deals",
     "col.last_message_at": "Last message",
     "col.last_incoming_at": "Last reply from contact",
-    "col.created_at": "Created"
+    "col.created_at": "Created",
+    "numev.connected": "Connected",
+    "numev.reconnecting": "Connection dropped, reconnecting",
+    "numev.disconnected": "Disconnected",
+    "numev.logged_out": "Logged out",
+    "numev.paused": "Sending paused",
+    "numev.resumed": "Sending resumed"
 }

@@ -83,7 +83,7 @@ class CampaignRunner
             return null;
         }
 
-        $numbers = WaNumber::whereIn('id', $c->number_ids ?? [])->where('status', 'connected')->get();
+        $numbers = WaNumber::whereIn('id', $c->number_ids ?? [])->where('status', 'connected')->whereNull('sending_paused_at')->get();
         if ($numbers->isEmpty()) {
             $this->reason($c, 'waiting_for_number');
 

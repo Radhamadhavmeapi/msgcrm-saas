@@ -31,6 +31,10 @@ class DirectSender
             throw new SendRefused('number_not_connected', 'The number is not connected.');
         }
 
+        if ($number->sendingPaused()) {
+            throw new SendRefused('number_paused', 'Sending is paused on this number.');
+        }
+
         $out = fn ($since) => Message::where('wa_number_id', $number->id)->where('direction', 'out')->where('created_at', '>=', $since)->count();
         if (($number->hourly_cap && $out(now()->subHour()) >= $number->hourly_cap) || ($number->daily_cap && $out(now()->startOfDay()) >= $number->daily_cap)) {
             throw new SendRefused('number_cap_reached', 'This number reached its hourly or daily cap.');

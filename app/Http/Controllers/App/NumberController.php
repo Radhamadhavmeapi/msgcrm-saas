@@ -2,14 +2,19 @@
 
 namespace App\Http\Controllers\App;
 
+use App\Events\NumberUpdated;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Internal\EngineEventController;
+use App\Models\AuditLog;
 use App\Models\Message;
 use App\Models\WaNumber;
+use App\Models\WaNumberEvent;
 use App\Services\EngineException;
 use App\Services\WhatsAppEngine;
 use App\Support\Audit;
 use App\Support\NumberHealth;
+use App\Support\Numbers\NumberInsights;
+use App\Support\Numbers\NumberProfile;
 use App\Support\Settings\Settings;
 use App\Support\Tenancy\CurrentWorkspace;
 use Illuminate\Http\RedirectResponse;
@@ -32,12 +37,13 @@ class NumberController extends Controller
         $numbers = WaNumber::query()->latest()->get();
         $limit = $workspace->planLimits()['max_numbers'];
         $health = NumberHealth::for($numbers);
+        $cards = NumberInsights::forCards($numbers, $workspace->timezone ?: 'Asia/Kolkata');
 
         $linkingId = (int) ($request->query('linking') ?: session('linking'));
         $linking = $linkingId ? $numbers->firstWhere('id', $linkingId) : null;
 
         return Inertia::render('numbers/index', [
-            'numbers' => $numbers->map(fn (WaNumber $n) => [...$n->toCard(), ...($health[$n->id] ?? [])]),
+            'numbers' => $numbers->map(fn (WaNumber $n) => [...$n->toCard(), ...($health[$n->id] ?? []), ...($cards[$n->id] ?? [])]),
             'linking' => $linking ? ['number' => $linking->toCard(), ...(Cache::get(EngineEventController::linkingKey($linking->id)) ?? [])] : null,
             'limit' => $limit,
             'canAdd' => $limit === null || $numbers->count() < $limit,
@@ -49,6 +55,13 @@ class NumberController extends Controller
     public function show(Request $request, CurrentWorkspace $current, int $number): Response
     {
         $row = WaNumber::findOrFail($number);
+        $workspace = $current->get();
+
+        if (NumberProfile::stale($row)) {
+            NumberProfile::refreshLater($row);
+        }
+
+        $insights = new NumberInsights($row, $workspace->timezone ?: 'Asia/Kolkata');
 
         return Inertia::render('numbers/show', [
             'number' => $row->toCard(),
@@ -59,6 +72,11 @@ class NumberController extends Controller
                 'received_today' => $row->messages()->where('direction', 'in')->where('created_at', '>=', now()->startOfDay())->count(),
                 'sent_today' => $row->messages()->where('direction', 'out')->where('created_at', '>=', now()->startOfDay())->count(),
             ],
+            'insights' => $insights->all(),
+            'logs' => Inertia::optional(fn () => AuditLog::where('subject_type', 'WaNumber')->where('subject_id', $row->id)->with('actor:id,name')
+                ->latest('id')->limit(50)->get()->map(fn (AuditLog $a) => [
+                    'id' => $a->id, 'action' => $a->action, 'actor' => $a->actor?->name, 'at' => $a->created_at->toIso8601String(),
+                ])),
             'recent' => $row->messages()->latest('id')->limit(15)->get()->map(fn (Message $m) => [
                 'id' => $m->id,
                 'direction' => $m->direction,
@@ -69,9 +87,28 @@ class NumberController extends Controller
                 'status' => $m->status,
                 'created_at' => $m->created_at->toIso8601String(),
             ]),
-            'canManage' => $request->user()->can('update', $current->get()),
+            'timezone' => $workspace->timezone ?: 'Asia/Kolkata',
+            'canManage' => $request->user()->can('update', $workspace),
             'workspaceId' => $current->id(),
         ]);
+    }
+
+    /** Pause or resume sending from this number (campaigns, Quick Send, API, automations, posts). Live Chat replies still go. */
+    public function pause(Request $request, CurrentWorkspace $current, int $number): RedirectResponse
+    {
+        $this->authorize('update', $current->get());
+        $row = WaNumber::findOrFail($number);
+        $pause = $request->boolean('paused');
+
+        if ($pause !== $row->sendingPaused()) {
+            $row->forceFill(['sending_paused_at' => $pause ? now() : null])->save();
+            WaNumberEvent::record($row, $pause ? 'paused' : 'resumed');
+            Audit::log($pause ? 'number.sending_paused' : 'number.sending_resumed', $row, ['phone' => $row->phone]);
+            rescue(fn () => broadcast(new NumberUpdated($row)), null, false);
+        }
+        $this->toast($pause ? __('Sending paused on this number. Live Chat replies still go out.') : __('Sending resumed.'));
+
+        return back();
     }
 
     public function store(Request $request, CurrentWorkspace $current): RedirectResponse

@@ -24,6 +24,9 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $last_seen_at
  * @property int|null $hourly_cap
  * @property int|null $daily_cap
+ * @property Carbon|null $first_linked_at
+ * @property Carbon|null $sending_paused_at
+ * @property array<string, mixed>|null $wa_profile
  */
 class WaNumber extends Model
 {
@@ -32,13 +35,16 @@ class WaNumber extends Model
 
     public const STATUSES = ['pending', 'qr', 'pairing', 'connecting', 'connected', 'disconnected', 'logged_out'];
 
-    protected $fillable = ['workspace_id', 'connect_method', 'phone', 'name', 'avatar_path', 'status', 'last_error', 'connected_at', 'last_seen_at', 'hourly_cap', 'daily_cap', 'health_score'];
+    protected $fillable = ['workspace_id', 'connect_method', 'phone', 'name', 'avatar_path', 'status', 'last_error', 'connected_at', 'last_seen_at', 'hourly_cap', 'daily_cap', 'health_score', 'first_linked_at', 'sending_paused_at', 'wa_profile'];
 
     protected function casts(): array
     {
         return [
             'connected_at' => 'datetime',
             'last_seen_at' => 'datetime',
+            'first_linked_at' => 'datetime',
+            'sending_paused_at' => 'datetime',
+            'wa_profile' => 'array',
             'hourly_cap' => 'integer',
             'daily_cap' => 'integer',
             'health_score' => 'integer',
@@ -48,6 +54,17 @@ class WaNumber extends Model
     public function messages(): HasMany
     {
         return $this->hasMany(Message::class);
+    }
+
+    public function events(): HasMany
+    {
+        return $this->hasMany(WaNumberEvent::class);
+    }
+
+    /** Sending switched off by the workspace (campaigns, automations, API, posts). Live Chat replies still go. */
+    public function sendingPaused(): bool
+    {
+        return $this->sending_paused_at !== null;
     }
 
     public function isConnected(): bool
@@ -73,6 +90,7 @@ class WaNumber extends Model
             'hourly_cap' => $this->hourly_cap,
             'daily_cap' => $this->daily_cap,
             'health_score' => $this->health_score,
+            'sending_paused' => $this->sending_paused_at !== null,
         ];
     }
 }

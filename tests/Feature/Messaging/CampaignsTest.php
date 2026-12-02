@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Models\WaNumber;
 use App\Services\Campaigns\CampaignRunner;
 use App\Support\Engine\Signature;
+use App\Support\Messaging\Interactive;
 use App\Support\Tenancy\CurrentWorkspace;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Bus;
@@ -329,11 +330,11 @@ test('interactive templates (beta): validated, normalised, sent with an automati
     expect($tpl->payload)->toBe(['footer' => 'Patel Sweets', 'buttons' => [['id' => '1', 'title' => 'Yes'], ['id' => '2', 'title' => 'No']]]);
 
     $this->actingAs($this->owner)->post('/templates', ['name' => 'Visit', 'type' => 'cta', 'body' => 'Order online or call us', 'payload' => ['buttons' => [['type' => 'url', 'title' => 'Order', 'url' => 'https://patelsweets.in'], ['type' => 'call', 'title' => 'Call', 'phone' => '+91 98765 43210']]]])->assertSessionHasNoErrors();
-    expect(App\Support\Messaging\Interactive::fallback('cta', 'Order online or call us', MessageTemplate::withoutGlobalScopes()->firstWhere('name', 'Visit')->payload))
+    expect(Interactive::fallback('cta', 'Order online or call us', MessageTemplate::withoutGlobalScopes()->firstWhere('name', 'Visit')->payload))
         ->toBe("Order online or call us\n\n🔗 Order: https://patelsweets.in\n📞 Call: +919876543210");
 
     $this->actingAs($this->owner)->post('/templates', ['name' => 'Menu', 'type' => 'list', 'body' => 'Our sweets', 'payload' => ['button_text' => 'View', 'sections' => [['title' => 'Bestsellers', 'rows' => [['title' => 'Kaju katli', 'description' => '₹900/kg'], ['title' => 'Rasgulla']]]]]])->assertSessionHasNoErrors();
-    expect(App\Support\Messaging\Interactive::fallback('list', 'Our sweets', MessageTemplate::withoutGlobalScopes()->firstWhere('name', 'Menu')->payload))
+    expect(Interactive::fallback('list', 'Our sweets', MessageTemplate::withoutGlobalScopes()->firstWhere('name', 'Menu')->payload))
         ->toBe("Our sweets\n\n*Bestsellers*\n1. Kaju katli – ₹900/kg\n2. Rasgulla\n\nReply with the number of your choice.");
 
     // Sending: the engine gets the interactive message AND its fallback; the message row shows the fallback.
@@ -343,4 +344,20 @@ test('interactive templates (beta): validated, normalised, sent with an automati
         ->and($this->sent[0]['interactive'])->toMatchArray(['kind' => 'buttons', 'body' => 'Hi Asha, confirm your order?', 'footer' => 'Patel Sweets'])
         ->and($this->sent[0]['fallback'])->toBe("Hi Asha, confirm your order?\n\n1. Yes\n2. No\n\nReply with the number of your choice.\n_Patel Sweets_");
     expect(Message::withoutGlobalScopes()->latest('id')->first()->body)->toStartWith('Hi Asha, confirm your order?');
+});
+
+test('a number with sending paused is skipped; the campaign uses the other number or waits', function () {
+    $second = ($this->ws)(fn () => WaNumber::factory()->create(['workspace_id' => $this->workspace->id, 'status' => 'connected', 'name' => 'Backup']));
+    $this->number->forceFill(['sending_paused_at' => now()])->save();
+    launch($this, ['number_ids' => [$this->number->id, $second->id]])->assertRedirect();
+
+    tickCampaign($this);
+    expect($this->sent)->toHaveCount(1);
+    expect(Message::withoutGlobalScopes()->where('direction', 'out')->pluck('wa_number_id')->unique()->all())->toBe([$second->id]);
+
+    $second->forceFill(['sending_paused_at' => now()])->save();
+    $this->travel(20)->seconds();
+    expect(tickCampaign($this))->toBe(60);
+    expect(Campaign::withoutGlobalScopes()->latest('id')->first()->status_reason)->toBe('waiting_for_number');
+    expect($this->sent)->toHaveCount(1);
 });

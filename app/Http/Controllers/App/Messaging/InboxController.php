@@ -2,45 +2,48 @@
 
 namespace App\Http\Controllers\App\Messaging;
 
+use App\Http\Controllers\App\Crm\DealController;
+use App\Http\Controllers\App\Crm\PipelineController;
 use App\Http\Controllers\Controller;
-use Illuminate\Support\Carbon;
-use Illuminate\Support\Arr;
-use App\Support\Permissions\WorkspacePermissions;
-use App\Support\Crm\LeadScore;
-use App\Support\Crm\CrmSettings;
-use App\Support\Crm\Assignment;
-use App\Support\Ai\Ai;
-use App\Models\Tag;
-use App\Models\SavedView;
-use App\Models\Pipeline;
-use App\Models\Deal;
-use App\Models\CustomField;
-use App\Models\ContactTask;
-use App\Models\Company;
+use App\Http\Controllers\ExportController;
+use App\Jobs\SendChatPush;
 use App\Jobs\SendCsatThanks;
 use App\Models\ChatLabel;
-use App\Jobs\SendChatPush;
+use App\Models\Company;
 use App\Models\Contact;
 use App\Models\ContactNote;
+use App\Models\ContactTask;
 use App\Models\Conversation;
 use App\Models\ConversationNote;
+use App\Models\CustomField;
+use App\Models\Deal;
 use App\Models\LifecycleStage;
 use App\Models\Media;
 use App\Models\Message;
 use App\Models\MessageTemplate;
+use App\Models\Pipeline;
 use App\Models\QuickReply;
+use App\Models\SavedView;
+use App\Models\Tag;
 use App\Models\User;
 use App\Models\WaNumber;
 use App\Services\EngineException;
 use App\Services\WhatsAppEngine;
+use App\Support\Ai\Ai;
 use App\Support\Audit;
+use App\Support\Crm\Assignment;
+use App\Support\Crm\CrmSettings;
+use App\Support\Crm\LeadScore;
 use App\Support\Inbox\Inbox;
 use App\Support\Messaging\OutboundPayload;
+use App\Support\Permissions\WorkspacePermissions;
 use App\Support\Tenancy\CurrentWorkspace;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -103,16 +106,16 @@ class InboxController extends Controller
         }
         $p = Pipeline::ensureDefault()->load('stages');
 
-        return ['id' => $p->id, 'stages' => $p->stages->map->only(['id', 'name', 'color', 'probability', 'type']), 'currency' => CrmSettings::get($ws, 'currency'), 'sources' => \App\Http\Controllers\App\Crm\PipelineController::SOURCES];
+        return ['id' => $p->id, 'stages' => $p->stages->map->only(['id', 'name', 'color', 'probability', 'type']), 'currency' => CrmSettings::get($ws, 'currency'), 'sources' => PipelineController::SOURCES];
     }
 
     /** Chat transcript as PDF (default) or TXT; very long chats are built in the background. */
     public function transcript(Request $request, int $conversation): \Symfony\Component\HttpFoundation\Response
     {
         $c = Conversation::findOrFail($conversation);
-        \App\Support\Audit::log('conversation.exported', $c, ['format' => $request->query('format', 'pdf')]);
+        Audit::log('conversation.exported', $c, ['format' => $request->query('format', 'pdf')]);
 
-        return \App\Http\Controllers\ExportController::respond($request, 'transcript', ['conversation_id' => $c->id]);
+        return ExportController::respond($request, 'transcript', ['conversation_id' => $c->id]);
     }
 
     /** Older messages (infinite scroll). */
@@ -154,7 +157,7 @@ class InboxController extends Controller
         }
 
         try {
-            $waId = $this->engine->send($c->number, $c->phone, $payload);
+            $waId = $this->engine->send($c->number, $c->phone, $payload, human: true);
         } catch (EngineException $e) {
             throw ValidationException::withMessages(['text' => $e->getCode() === 409 ? __('This number is not connected. Reconnect it to reply.') : __('WhatsApp did not accept the message (:reason).', ['reason' => $e->getMessage()])]);
         }
@@ -560,7 +563,7 @@ class InboxController extends Controller
                 'opted_out' => $contact->opted_out_at !== null, 'created_at' => $contact->created_at?->toIso8601String(),
                 'conversations' => Conversation::where('contact_id', $contact->id)->count(),
                 'deals' => Deal::where('contact_id', $contact->id)->where(fn ($q) => $q->where('status', 'open')->orWhere('closed_at', '>=', now()->subDays(30)))->with(['stage', 'owner:id,name', 'tags'])->latest('id')->limit(5)->get()->map->toCard(),
-                'tasks' => $contact->tasks()->whereNull('done_at')->with('assignee:id,name')->orderBy('due_at')->limit(10)->get()->map(fn (ContactTask $t) => \App\Http\Controllers\App\Crm\DealController::taskCard($t)),
+                'tasks' => $contact->tasks()->whereNull('done_at')->with('assignee:id,name')->orderBy('due_at')->limit(10)->get()->map(fn (ContactTask $t) => DealController::taskCard($t)),
                 'notes' => $contact->notes()->with('user:id,name')->latest()->limit(5)->get()->map(fn (ContactNote $n) => ['id' => $n->id, 'body' => $n->body, 'user' => $n->user?->name, 'created_at' => $n->created_at->toIso8601String()]),
             ] : null,
         ];

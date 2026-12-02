@@ -16,6 +16,10 @@ export type WaNumberCard = {
     health?: number;
     sent_today?: number;
     received_today?: number;
+    sending_paused?: boolean;
+    uptime_7d?: number | null;
+    disconnects_week?: number;
+    sent_hour?: number;
 };
 
 export type Linking = {

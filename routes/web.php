@@ -3,14 +3,13 @@
 use App\Http\Controllers\App\Ai\AiController;
 use App\Http\Controllers\App\Automation\AutomationController;
 use App\Http\Controllers\App\Automation\FlowController;
-use App\Http\Controllers\App\Channels\ChannelController;
 use App\Http\Controllers\App\BillingController;
+use App\Http\Controllers\App\Channels\ChannelController;
 use App\Http\Controllers\App\Contacts\ContactActivityController;
 use App\Http\Controllers\App\Contacts\ContactController;
 use App\Http\Controllers\App\Contacts\ContactImportController;
 use App\Http\Controllers\App\Contacts\ContactSettingsController;
 use App\Http\Controllers\App\Contacts\SegmentController;
-use App\Http\Controllers\App\DashboardController;
 use App\Http\Controllers\App\Crm\CompanyController;
 use App\Http\Controllers\App\Crm\DealController;
 use App\Http\Controllers\App\Crm\PipelineController;
@@ -18,12 +17,13 @@ use App\Http\Controllers\App\Crm\PipelineSettingsController;
 use App\Http\Controllers\App\Crm\ProductController;
 use App\Http\Controllers\App\Crm\SavedViewController;
 use App\Http\Controllers\App\Crm\TaskController;
+use App\Http\Controllers\App\DashboardController;
 use App\Http\Controllers\App\DeveloperController;
 use App\Http\Controllers\App\DeveloperToolsController;
 use App\Http\Controllers\App\Groups\GroupController;
 use App\Http\Controllers\App\IntegrationController;
-use App\Http\Controllers\App\Library\MediaController;
 use App\Http\Controllers\App\Library\GalleryController;
+use App\Http\Controllers\App\Library\MediaController;
 use App\Http\Controllers\App\Library\TemplateController;
 use App\Http\Controllers\App\Links\LinkController;
 use App\Http\Controllers\App\Messaging\CampaignController;
@@ -32,14 +32,18 @@ use App\Http\Controllers\App\Messaging\QuickSendController;
 use App\Http\Controllers\App\NumberController;
 use App\Http\Controllers\App\NumberToolsController;
 use App\Http\Controllers\App\ReportController;
+use App\Http\Controllers\App\SupportController;
+use App\Http\Controllers\ExportController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\LocaleController;
+use App\Http\Controllers\ManifestController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\PublicDocsController;
 use App\Http\Controllers\PublicLinkController;
 use App\Http\Controllers\Settings\MemberController;
 use App\Http\Controllers\Settings\WorkspaceSettingsController;
+use App\Http\Controllers\WhatsNewController;
 use App\Http\Controllers\WorkspaceController;
-use App\Http\Controllers\ManifestController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('manifest.webmanifest', ManifestController::class)->name('manifest');
@@ -53,11 +57,11 @@ Route::get('invitations/{token}', [InvitationController::class, 'show'])->name('
 
 // Public click-to-chat, widget script and chat forms (work order §13): no login.
 // Public docs (no login): help centre + API reference, English / Hindi (?lang=hi).
-Route::get('docs', [\App\Http\Controllers\PublicDocsController::class, 'index'])->name('docs');
-Route::get('docs/api', [\App\Http\Controllers\PublicDocsController::class, 'api'])->name('docs.api');
-Route::get('docs/{article}', [\App\Http\Controllers\PublicDocsController::class, 'article'])->where('article', '[a-z0-9-]{2,40}')->name('docs.article');
-Route::get('sitemap.xml', [\App\Http\Controllers\PublicDocsController::class, 'sitemap'])->name('sitemap');
-Route::get('robots.txt', [\App\Http\Controllers\PublicDocsController::class, 'robots'])->name('robots');
+Route::get('docs', [PublicDocsController::class, 'index'])->name('docs');
+Route::get('docs/api', [PublicDocsController::class, 'api'])->name('docs.api');
+Route::get('docs/{article}', [PublicDocsController::class, 'article'])->where('article', '[a-z0-9-]{2,40}')->name('docs.article');
+Route::get('sitemap.xml', [PublicDocsController::class, 'sitemap'])->name('sitemap');
+Route::get('robots.txt', [PublicDocsController::class, 'robots'])->name('robots');
 
 Route::get('c/{slug}', [PublicLinkController::class, 'redirect'])->where('slug', '[a-z0-9-]{3,40}')->middleware('throttle:120,1')->name('public.link');
 Route::get('w/{key}.js', [PublicLinkController::class, 'widget'])->where('key', '[a-z0-9]{20}')->middleware('throttle:300,1')->name('public.widget');
@@ -76,9 +80,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('workspaces/{workspace}/leave', [WorkspaceController::class, 'leave'])->name('workspaces.leave');
 
     Route::get('notifications', [NotificationController::class, 'index'])->name('notifications.index');
-    Route::get('exports', [\App\Http\Controllers\ExportController::class, 'index'])->name('exports.index');
-    Route::get('whats-new', \App\Http\Controllers\WhatsNewController::class)->name('whats-new');
-    Route::get('exports/{export}/download', [\App\Http\Controllers\ExportController::class, 'download'])->whereNumber('export')->name('exports.download');
+    Route::get('exports', [ExportController::class, 'index'])->name('exports.index');
+    Route::get('whats-new', WhatsNewController::class)->name('whats-new');
+    Route::get('exports/{export}/download', [ExportController::class, 'download'])->whereNumber('export')->name('exports.download');
     Route::post('notifications/read', [NotificationController::class, 'markAllRead'])->name('notifications.read');
 
     // Customer app: needs an active current workspace.
@@ -101,6 +105,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('numbers/{number}', [NumberController::class, 'show'])->whereNumber('number')->name('numbers.show');
         Route::patch('numbers/{number}', [NumberController::class, 'update'])->whereNumber('number')->name('numbers.update');
         Route::post('numbers/{number}/connect', [NumberController::class, 'connect'])->whereNumber('number')->middleware('throttle:20,1')->name('numbers.connect');
+        Route::post('numbers/{number}/pause', [NumberController::class, 'pause'])->whereNumber('number')->middleware('throttle:20,1')->name('numbers.pause');
         Route::post('numbers/{number}/reconnect', [NumberController::class, 'reconnect'])->whereNumber('number')->name('numbers.reconnect');
         Route::post('numbers/{number}/logout', [NumberController::class, 'logout'])->whereNumber('number')->name('numbers.logout');
         Route::delete('numbers/{number}', [NumberController::class, 'destroy'])->whereNumber('number')->name('numbers.destroy');
@@ -240,12 +245,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
         // Live Chat (work order §7)
         // Help → Contact support
-        Route::get('support', [\App\Http\Controllers\App\SupportController::class, 'index'])->name('support.index');
-        Route::post('support', [\App\Http\Controllers\App\SupportController::class, 'store'])->middleware('throttle:10,1')->name('support.store');
-        Route::get('support/{ticket}', [\App\Http\Controllers\App\SupportController::class, 'show'])->whereNumber('ticket')->name('support.show');
-        Route::post('support/{ticket}/reply', [\App\Http\Controllers\App\SupportController::class, 'reply'])->whereNumber('ticket')->middleware('throttle:30,1')->name('support.reply');
-        Route::post('support/{ticket}/close', [\App\Http\Controllers\App\SupportController::class, 'close'])->whereNumber('ticket')->name('support.close');
-        Route::get('support/{ticket}/messages/{message}/files/{index}', [\App\Http\Controllers\App\SupportController::class, 'file'])->whereNumber(['ticket', 'message', 'index'])->name('support.file');
+        Route::get('support', [SupportController::class, 'index'])->name('support.index');
+        Route::post('support', [SupportController::class, 'store'])->middleware('throttle:10,1')->name('support.store');
+        Route::get('support/{ticket}', [SupportController::class, 'show'])->whereNumber('ticket')->name('support.show');
+        Route::post('support/{ticket}/reply', [SupportController::class, 'reply'])->whereNumber('ticket')->middleware('throttle:30,1')->name('support.reply');
+        Route::post('support/{ticket}/close', [SupportController::class, 'close'])->whereNumber('ticket')->name('support.close');
+        Route::get('support/{ticket}/messages/{message}/files/{index}', [SupportController::class, 'file'])->whereNumber(['ticket', 'message', 'index'])->name('support.file');
 
         Route::get('live-chat', [InboxController::class, 'index'])->name('inbox');
         Route::get('live-chat/stats', [InboxController::class, 'stats'])->name('inbox.stats');

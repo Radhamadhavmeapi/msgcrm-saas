@@ -61,6 +61,7 @@ class WhatsAppEngine
     public function sendText(WaNumber $number, string $to, string $text): ?string
     {
         $this->guardBilling($number);
+        $this->guardPaused($number);
 
         return $this->call('POST', "/numbers/{$number->id}/messages", ['to' => $to, 'text' => $text])['wa_message_id'] ?? null;
     }
@@ -70,11 +71,26 @@ class WhatsAppEngine
      *
      * @param  array<string, mixed>  $payload
      */
-    public function send(WaNumber $number, string $to, array $payload): ?string
+    public function send(WaNumber $number, string $to, array $payload, bool $human = false): ?string
     {
         $this->guardBilling($number);
+        if (! $human) {
+            $this->guardPaused($number);
+        }
 
         return $this->call('POST', "/numbers/{$number->id}/messages", ['to' => $to, ...$payload])['wa_message_id'] ?? null;
+    }
+
+    /**
+     * The workspace paused sending on this number. Code 409 = "number unavailable", so campaigns
+     * hand the message to another number instead of failing it. Replies typed by a person in Live
+     * Chat pass ($human), everything automated stops.
+     */
+    private function guardPaused(WaNumber $number): void
+    {
+        if ($number->sending_paused_at !== null) {
+            throw new EngineException('number_paused', 409);
+        }
     }
 
     /** Plan expired and grace period over: sending is paused, everything else keeps working. */
@@ -157,6 +173,8 @@ class WhatsAppEngine
     /** @param list<string> $mentions member JIDs mentioned as "@<number>" in the text */
     public function sendToGroup(WaNumber $number, string $jid, array $payload, array $mentions = []): ?string
     {
+        $this->guardPaused($number);
+
         return $this->call('POST', "/numbers/{$number->id}/groups/{$jid}/messages", $mentions ? [...$payload, 'mentions' => array_values($mentions)] : $payload)['wa_message_id'] ?? null;
     }
 
@@ -211,6 +229,8 @@ class WhatsAppEngine
     /** @param array<string, mixed> $payload text | image | video */
     public function sendToChannel(WaNumber $number, string $jid, array $payload): ?string
     {
+        $this->guardPaused($number);
+
         return $this->call('POST', "/numbers/{$number->id}/channels/{$jid}/messages", $payload)['wa_message_id'] ?? null;
     }
 
@@ -241,6 +261,8 @@ class WhatsAppEngine
     /** @param array<string, mixed> $payload @param list<string> $recipients */
     public function postStatus(WaNumber $number, array $payload, array $recipients, string $background): ?string
     {
+        $this->guardPaused($number);
+
         return $this->call('POST', "/numbers/{$number->id}/status-post", [...$payload, 'recipients' => array_values($recipients), 'background' => $background])['wa_message_id'] ?? null;
     }
 

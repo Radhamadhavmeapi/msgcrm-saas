@@ -40,7 +40,7 @@ class WarmupRunner
             return;
         }
 
-        $numbers = WaNumber::whereIn('id', $w->number_ids)->where('status', 'connected')->whereNotNull('phone')->get();
+        $numbers = WaNumber::whereIn('id', $w->number_ids)->where('status', 'connected')->whereNull('sending_paused_at')->whereNotNull('phone')->get();
         if ($numbers->count() < 2 || $w->sent_today >= $w->targetPerNumber() * $numbers->count()) {
             return;
         }

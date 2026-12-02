@@ -111,7 +111,14 @@ export function createApi(manager: SessionManager, secret: string, log: Logger, 
                     const st = await guard(async () => (sock.fetchStatus ? await sock.fetchStatus(own) : null)).catch(() => null);
                     const about = Array.isArray(st) ? (st[0]?.status?.status ?? null) : (st?.status ?? null);
 
-                    return send(res, 200, { name: sock.user?.name ?? null, about, phone: phoneFromJidSafe(own) });
+                    // Business vs personal: the primary phone's app ("smba"/"smbi" = WhatsApp Business),
+                    // confirmed by a business profile when WhatsApp returns one.
+                    const loose = sock as unknown as { authState?: { creds?: { platform?: string } }; getBusinessProfile?: (jid: string) => Promise<{ category?: string } | void> };
+                    const platform = loose.authState?.creds?.platform ?? null;
+                    const biz = loose.getBusinessProfile ? await loose.getBusinessProfile(own).catch(() => undefined) : undefined;
+                    const business = biz ? true : platform ? /^smb/i.test(platform) : null;
+
+                    return send(res, 200, { name: sock.user?.name ?? null, about, phone: phoneFromJidSafe(own), business, category: biz?.category ?? null, platform });
                 }
                 if (op === 'profile' && method === 'POST') {
                     if (typeof json.name === 'string' && json.name.trim()) {
