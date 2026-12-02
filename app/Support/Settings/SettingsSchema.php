@@ -17,10 +17,11 @@ class SettingsSchema
 
         return [
             // General
-            'general.platform_name' => $f('general', 'string', config('app.name')),
-            'general.logo_light' => $f('general', 'path'),
-            'general.logo_dark' => $f('general', 'path'),
-            'general.favicon' => $f('general', 'path'),
+            'general.platform_name' => $f('general', 'string', config('msgsaas.brand.app_name', 'MsgCRM')),
+            // Defaults: the MsgCRM brand kit in public/brand (uploads replace them; resellers use their own).
+            'general.logo_light' => $f('general', 'path', \App\Support\Branding\Brand::DEFAULT_LOGO),
+            'general.logo_dark' => $f('general', 'path', \App\Support\Branding\Brand::DEFAULT_LOGO_DARK),
+            'general.favicon' => $f('general', 'path', \App\Support\Branding\Brand::DEFAULT_ICON),
             'general.support_email' => $f('general', 'string', config('msgsaas.brand.support_email')),
             'general.support_phone' => $f('general', 'string', config('msgsaas.brand.support_phone')),
             'general.support_whatsapp' => $f('general', 'string'),

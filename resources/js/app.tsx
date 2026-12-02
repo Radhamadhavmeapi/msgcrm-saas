@@ -17,7 +17,7 @@ configureEcho({
 const appName =
     document.querySelector<HTMLMetaElement>('meta[name="application-name"]')?.content ||
     import.meta.env.VITE_APP_NAME ||
-    'MsgCrm';
+    'MsgCRM';
 
 void createInertiaApp({
     title: (title) => (title ? `${title} - ${appName}` : appName),

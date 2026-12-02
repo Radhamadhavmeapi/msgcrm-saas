@@ -14,7 +14,7 @@ const buttonVariants = cva(
         gradient:
           "bg-brand-gradient text-primary-foreground font-semibold shadow-[0_8px_24px_-10px_color-mix(in_oklab,var(--brand-from)_70%,transparent)] hover:brightness-110",
         ai:
-          "bg-ai-gradient text-white font-semibold shadow-[0_8px_24px_-10px_color-mix(in_oklab,var(--ai-from)_70%,transparent)] hover:brightness-110",
+          "bg-ai-gradient text-[var(--ai-foreground)] font-semibold shadow-[0_8px_24px_-10px_color-mix(in_oklab,var(--ai-from)_70%,transparent)] hover:brightness-110",
         destructive:
           "bg-destructive text-white shadow-xs hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40",
         outline:

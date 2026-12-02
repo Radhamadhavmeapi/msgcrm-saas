@@ -11,6 +11,7 @@ class ManifestController extends Controller
     public function __invoke(Brand $brand): JsonResponse
     {
         $name = $brand->appName;
+        $p = $brand->isPlatform() ? '' : 'neutral-'; // white-label domains never get the MsgCRM icons
 
         return response()->json([
             'name' => $name,
@@ -19,12 +20,12 @@ class ManifestController extends Controller
             'start_url' => '/live-chat?source=pwa',
             'scope' => '/',
             'display' => 'standalone',
-            'background_color' => '#0b141a',
-            'theme_color' => '#0f9f6e',
+            'background_color' => '#0a1f1a',
+            'theme_color' => $brand->isPlatform() ? '#16bf8b' : ($brand->primaryColor ?: '#0f9f6e'),
             'icons' => [
-                ['src' => '/icons/icon-192.png', 'sizes' => '192x192', 'type' => 'image/png'],
-                ['src' => '/icons/icon-512.png', 'sizes' => '512x512', 'type' => 'image/png'],
-                ['src' => '/icons/maskable-512.png', 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'maskable'],
+                ['src' => '/icons/'.$p.'icon-192.png', 'sizes' => '192x192', 'type' => 'image/png'],
+                ['src' => '/icons/'.$p.'icon-512.png', 'sizes' => '512x512', 'type' => 'image/png'],
+                ['src' => '/icons/'.$p.'maskable-512.png', 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'maskable'],
             ],
             'shortcuts' => [
                 ['name' => __('Live Chat'), 'url' => '/live-chat'],

@@ -44,7 +44,7 @@ export function playSound(name: SoundName = 'chime'): void {
 
 const TITLE_PREFIX = /^\(\d+\+?\) /;
 
-/** "(3) Live Chat - MsgCrm": keeps the count when Inertia changes the title. */
+/** "(3) Live Chat - MsgCRM": keeps the count when Inertia changes the title. */
 export function setTitleCount(count: number): void {
     const base = document.title.replace(TITLE_PREFIX, '');
     const next = count > 0 ? `(${count > 99 ? '99+' : count}) ${base}` : base;

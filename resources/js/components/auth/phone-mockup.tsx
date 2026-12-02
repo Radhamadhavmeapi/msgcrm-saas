@@ -89,7 +89,7 @@ export function PhoneMockup() {
                     <div className="flex items-center gap-2.5 bg-[#1f2c34] px-4 pt-9 pb-3">
                         <LogoMark className="size-8" />
                         <div className="grid leading-tight">
-                            <span className="text-sm font-medium text-white">{brand?.app_name ?? 'MsgCrm'}</span>
+                            <span className="text-sm font-medium text-white">{brand?.app_name ?? 'MsgCRM'}</span>
                             <span className="flex items-center gap-1 text-[11px] text-emerald-300">
                                 <Bot className="size-3" />
                                 {typing ? t('typing…') : t('online')}

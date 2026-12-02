@@ -23,18 +23,29 @@
 
         {{-- Inline style to set the HTML background color based on our theme in app.css --}}
         <style>
-            html { background-color: #f6f8fa; }
-            html.dark { background-color: #0a0f14; }
+            html { background-color: #eef5f1; }
+            html.dark { background-color: #0a1f1a; }
         </style>
 
-        @if($brand->faviconPath)
-            <link rel="icon" href="{{ \App\Support\Branding\Brand::assetUrl($brand->faviconPath) }}">
+        @if($brand->isPlatform())
+            {{-- MsgCRM brand kit (or an icon uploaded in Admin -> Settings -> General) --}}
+            <link rel="icon" href="{{ $brand->faviconPath === \App\Support\Branding\Brand::DEFAULT_ICON ? '/favicon.svg' : \App\Support\Branding\Brand::assetUrl($brand->faviconPath) }}" type="image/svg+xml">
+            <link rel="icon" href="/favicon.ico" sizes="48x48">
+            <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+            <meta property="og:site_name" content="{{ $brand->appName }}">
+            <meta property="og:title" content="{{ $brand->appName }} — WhatsApp CRM">
+            <meta property="og:description" content="Live Chat, campaigns, pipeline and automation for WhatsApp.">
+            <meta property="og:image" content="{{ url(\App\Support\Branding\Brand::DEFAULT_OG_IMAGE) }}">
+            <meta property="og:image:width" content="1200">
+            <meta property="og:image:height" content="630">
+            <meta name="twitter:card" content="summary_large_image">
         @else
-            <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+            {{-- White-label: the reseller's icon, or a neutral one (never the MsgCRM brand) --}}
+            <link rel="icon" href="{{ $brand->faviconPath ? \App\Support\Branding\Brand::assetUrl($brand->faviconPath) : '/favicon-neutral.svg' }}">
+            <link rel="apple-touch-icon" href="/apple-touch-icon-neutral.png">
         @endif
-        <link rel="apple-touch-icon" href="/apple-touch-icon.png">
         <link rel="manifest" href="/manifest.webmanifest">
-        <meta name="theme-color" content="#0f9f6e">
+        <meta name="theme-color" content="{{ $brand->isPlatform() ? '#16bf8b' : ($brand->primaryColor ?: '#0f9f6e') }}">
         <meta name="mobile-web-app-capable" content="yes">
         <meta name="apple-mobile-web-app-capable" content="yes">
         <meta name="apple-mobile-web-app-title" content="{{ $brand->appName }}">

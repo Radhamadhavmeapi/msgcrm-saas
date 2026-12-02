@@ -52,4 +52,5 @@ table{width:100%;border-collapse:collapse}
 @endif
 </table>
 @if($terms)<div class="terms"><strong>{{ __('Terms') }}</strong><br>{!! nl2br(e($terms)) !!}</div>@endif
+@if(!empty($poweredBy))<div style="margin-top:28px;text-align:center;color:#9ca3af;font-size:8.5px">{{ __('Created with') }} <img src="{{ $poweredBy }}" style="height:11px;width:auto;vertical-align:middle"></div>@endif
 </body></html>

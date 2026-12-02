@@ -15,10 +15,20 @@ class InvoicePdf
         $options->set('isRemoteEnabled', false);
         $options->set('defaultFont', 'DejaVu Sans'); // has the ₹ glyph
         $pdf = new Dompdf($options);
-        $pdf->loadHtml(view('billing.invoice', ['i' => $invoice])->render());
+        // Platform invoices (seller = MsgCRM) carry the MsgCRM logo; reseller invoices stay white-label.
+        $logo = $invoice->reseller_id ? null : self::platformLogo();
+        $pdf->loadHtml(view('billing.invoice', ['i' => $invoice, 'logo' => $logo])->render());
         $pdf->setPaper('A4');
         $pdf->render();
 
         return (string) $pdf->output();
+    }
+
+    /** The MsgCRM PNG logo as a data URI (dompdf has remote loading off). */
+    public static function platformLogo(): ?string
+    {
+        $file = public_path(ltrim(\App\Support\Branding\Brand::DEFAULT_LOGO_PNG, '/'));
+
+        return is_file($file) ? 'data:image/png;base64,'.base64_encode((string) file_get_contents($file)) : null;
     }
 }

@@ -28,7 +28,7 @@ return [
 
     // Platform brand (login.msgcrm.in).
     'brand' => [
-        'app_name' => env('APP_NAME', 'MsgCrm'),
+        'app_name' => env('APP_NAME', 'MsgCRM'),
         'primary_color' => null,
         'support_email' => env('SUPPORT_EMAIL', 'support@msgcrm.in'),
         'support_phone' => env('SUPPORT_PHONE'),

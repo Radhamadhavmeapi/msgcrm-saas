@@ -10,7 +10,7 @@ import { useCurrentUrl } from '@/hooks/use-current-url';
 import { useTrans } from '@/hooks/use-trans';
 import type { NavItem } from '@/types';
 
-/** One sidebar group. Active item = tinted pill + left bar + bold label + coloured icon (.nav-item in app.css; violet for AI entries). */
+/** One sidebar group. Active item = tinted pill + left bar + bold label + coloured icon (.nav-item in app.css; lime for AI entries). */
 export function NavMain({ items, label }: { items: NavItem[]; label?: string }) {
     const { isCurrentUrl, isCurrentOrParentUrl } = useCurrentUrl();
     // A page may name the section it belongs to (e.g. a Quick Send result shown at /campaigns/{id}).
@@ -42,7 +42,7 @@ export function NavMain({ items, label }: { items: NavItem[]; label?: string }) 
                                     {item.icon && <item.icon />}
                                     <span>{t(item.title)}</span>
                                     {ai && !active && (
-                                        <span className="ml-auto rounded-full bg-ai-gradient px-1.5 py-px text-[9px] font-semibold tracking-wide text-white group-data-[collapsible=icon]:hidden">
+                                        <span className="ml-auto rounded-full bg-ai-gradient px-1.5 py-px text-[9px] font-semibold tracking-wide text-[var(--ai-foreground)] group-data-[collapsible=icon]:hidden">
                                             AI
                                         </span>
                                     )}

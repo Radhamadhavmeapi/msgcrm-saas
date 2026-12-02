@@ -209,7 +209,7 @@ export default function NumberShow({ number: initial, linking: initialLinking, s
                                             </div>
                                             <div className="grid gap-2">
                                                 <Label htmlFor="text">{t('Message')}</Label>
-                                                <Textarea id="text" name="text" rows={3} maxLength={1000} defaultValue={t('Hello from :app 👋', { app: 'MsgCrm' })} required />
+                                                <Textarea id="text" name="text" rows={3} maxLength={1000} defaultValue={t('Hello from :app 👋', { app: 'MsgCRM' })} required />
                                                 <InputError message={errors.text} />
                                             </div>
                                             <Button variant="gradient" disabled={processing || !connected} className="w-fit">

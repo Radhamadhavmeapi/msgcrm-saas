@@ -5,8 +5,8 @@ import { homedir } from 'node:os';
 const BASE = process.env.SMOKE_BASE ?? 'http://127.0.0.1:8098';
 const [role, out, ...paths] = process.argv.slice(2);
 const pick = { admin: 'admin@', reseller: 'reseller@', customer: 'diya.patel@' }[role];
-const line = readFileSync(`${homedir()}/.secrets-dev`, 'utf8').split('\n').find((l) => l.startsWith(pick));
-const [email, password] = line.split('=');
+const line = role === 'guest' ? null : readFileSync(`${homedir()}/.secrets-dev`, 'utf8').split('\n').find((l) => l.startsWith(pick));
+const [email, password] = line ? line.split('=') : [null, null];
 mkdirSync(out, { recursive: true });
 const b = await chromium.launch({ args: ['--no-sandbox'] });
 for (const theme of ['light', 'dark']) {
@@ -14,9 +14,11 @@ for (const theme of ['light', 'dark']) {
     await ctx.addInitScript((t) => localStorage.setItem('appearance', t), theme);
     await ctx.addCookies([{ name: 'appearance', value: theme, url: BASE }]);
     const p = await ctx.newPage();
-    await p.goto(BASE + '/login');
-    await p.fill('input[name=email]', email); await p.fill('input[name=password]', password);
-    await Promise.all([p.waitForURL((u) => !u.pathname.startsWith('/login')), p.click('button[type=submit]')]);
+    if (email) {
+        await p.goto(BASE + '/login');
+        await p.fill('input[name=email]', email); await p.fill('input[name=password]', password);
+        await Promise.all([p.waitForURL((u) => !u.pathname.startsWith('/login')), p.click('button[type=submit]')]);
+    }
     for (const path of paths) {
         await p.goto(BASE + path, { waitUntil: 'networkidle' });
         await p.waitForTimeout(600);

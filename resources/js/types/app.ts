@@ -11,6 +11,10 @@ export type Brand = {
     terms_url?: string | null;
     privacy_url?: string | null;
     is_platform: boolean;
+    logo_is_wordmark?: boolean;
+    icon_url?: string | null;
+    stacked_url?: string | null;
+    stacked_dark_url?: string | null;
 };
 
 export type WorkspaceRole = 'owner' | 'admin' | 'agent' | 'viewer';

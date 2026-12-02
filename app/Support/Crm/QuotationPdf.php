@@ -38,6 +38,7 @@ class QuotationPdf
             'seller' => ['name' => $profile['name'] ?? $ws->name, 'address' => $profile['address'] ?? null, 'gstin' => $profile['gstin'] ?? null, 'email' => $profile['email'] ?? null, 'phone' => $profile['phone'] ?? null],
             'totals' => Deals::totals($deal),
             'logo' => self::logo($crm['quotation']['logo_media_id'] ?? null),
+            'poweredBy' => $ws->reseller_id ? null : \App\Support\Billing\InvoicePdf::platformLogo(),
         ])->render());
         $pdf->setPaper('A4');
         $pdf->render();

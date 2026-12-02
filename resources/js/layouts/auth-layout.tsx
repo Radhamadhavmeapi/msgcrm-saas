@@ -1,6 +1,6 @@
 import { Link, usePage } from '@inertiajs/react';
 import { PhoneMockup } from '@/components/auth/phone-mockup';
-import { LogoMark } from '@/components/app-logo';
+import { LogoMark, StackedLogo, Wordmark } from '@/components/app-logo';
 import { LanguageSwitcher } from '@/components/language-switcher';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { AppBackground } from '@/components/ui/app-background';
@@ -17,9 +17,17 @@ export default function AuthLayout({ title = '', description = '', children }: {
             <AppBackground />
             <div className="flex flex-col px-5 py-6 sm:px-10">
                 <header className="flex items-center justify-between">
-                    <Link href="/" className="flex items-center gap-2.5 font-semibold tracking-tight">
-                        <LogoMark />
-                        <span>{brand.app_name}</span>
+                    <Link href="/" className="flex items-center gap-2.5 font-semibold tracking-tight" aria-label={brand.app_name}>
+                        {brand.logo_is_wordmark ? (
+                            <span className="block h-7">
+                                <Wordmark className="h-7" />
+                            </span>
+                        ) : (
+                            <>
+                                <LogoMark />
+                                <span>{brand.app_name}</span>
+                            </>
+                        )}
                     </Link>
                     <div className="flex items-center gap-1">
                         <ThemeToggle />
@@ -28,6 +36,11 @@ export default function AuthLayout({ title = '', description = '', children }: {
                 </header>
                 <main id="main" className="flex flex-1 items-center justify-center py-10">
                     <PageTransition key={url.split('?')[0]} className="w-full max-w-sm">
+                        {(url.startsWith('/login') || url.startsWith('/register')) && brand.stacked_url && (
+                            <div className="mb-6 flex justify-center">
+                                <StackedLogo className="h-24" />
+                            </div>
+                        )}
                         <div className="mb-8 space-y-2">
                             <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{t(title)}</h1>
                             {description && <p className="text-sm text-muted-foreground">{t(description)}</p>}

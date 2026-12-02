@@ -31,7 +31,8 @@ test('a verified reseller domain shows the reseller brand and nothing of the pla
     expect($response->getContent())
         ->toContain('<meta name="application-name" content="AcmeChat">')
         ->toContain('--brand-primary: #ff5500')
-        ->not->toContain('MsgCrm');
+        ->not->toContain('MsgCRM')
+        ->not->toContain('/brand/msgcrm');
 });
 
 test('the slug subdomain fallback resolves the reseller', function () {

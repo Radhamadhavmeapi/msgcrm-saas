@@ -1,6 +1,6 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
-@import '@fontsource-variable/geist';
+@import '@fontsource-variable/plus-jakarta-sans';
 @import '@fontsource-variable/noto-sans-devanagari';
 
 @source '../views';
@@ -15,7 +15,7 @@
  */
 @theme {
     --font-sans:
-        'Geist Variable', 'Noto Sans Devanagari Variable', 'Noto Sans Devanagari', ui-sans-serif, system-ui, sans-serif,
+        'Plus Jakarta Sans Variable', 'Noto Sans Devanagari Variable', 'Noto Sans Devanagari', ui-sans-serif, system-ui, sans-serif,
         'Apple Color Emoji', 'Segoe UI Emoji';
     --font-mono: ui-monospace, 'SFMono-Regular', Menlo, monospace;
 
@@ -93,93 +93,107 @@
 :root {
     --radius: 1rem;
 
-    --brand-from: #25d366;
-    --brand-to: #10b981;
-    --brand-teal: #14b8a6;
-    --ai-from: #7c3aed;
-    --ai-to: #6366f1;
+    /* MsgCRM brand (MeAPI family): primary #16BF8B, deep green #058515, lime accent, ink #0A1F1A. */
+    --ink: #0a1f1a;
+    --brand-from: #16bf8b;
+    --brand-to: #058515;
+    --brand-teal: #3fd6a4;
+    --ai-from: #8ee500;
+    --ai-to: #c6f135;
+    --ai-foreground: #0a1f1a; /* text on lime fills */
+    /* Gradient headings: darker stops in light mode so large text keeps >= 3:1. */
+    --brand-text-from: #046b12;
+    --brand-text-to: #0a6e52;
+    --ai-text-from: #3f6212;
+    --ai-text-to: #4d7c0f;
 
-    /* Light mode is tinted (cool slate with an emerald hint), never flat white. */
-    --background: #eef3f1;
-    --foreground: #0b1220;
+    /* Light mode is tinted (mint hint), never flat white. */
+    --background: #eef5f1;
+    --foreground: #202123;
     --surface: #ffffff;
-    --surface-2: #e9f0ed;
+    --surface-2: #e8f1ec;
     --card: #ffffff;
-    --card-foreground: #0b1220;
+    --card-foreground: #202123;
     --popover: #ffffff;
-    --popover-foreground: #0b1220;
+    --popover-foreground: #202123;
 
-    /* Primary fill is emerald with dark text (AA in both themes). */
-    --primary: #10b981;
-    --primary-foreground: #03140d;
-    --brand-text: #047857; /* emerald as text on light surfaces: 5.5:1 */
-    --ai-text: #6d28d9;
+    /* Primary fill with ink text (AA in both themes). */
+    --primary: #16bf8b;
+    --primary-hover: #058515;
+    --primary-foreground: #0a1f1a;
+    --brand-text: #046b12; /* deep green as text on light + tinted surfaces (>= 4.5:1) */
+    --ai-text: #3f6212; /* lime family, dark enough for text on light surfaces */
 
-    --secondary: #eef2f6;
-    --secondary-foreground: #0b1220;
-    --muted: #eef2f6;
-    --muted-foreground: #556070; /* 5.9:1 on white */
-    --accent: rgb(15 23 42 / 0.05);
-    --accent-foreground: #0b1220;
+    --secondary: #edf3f0;
+    --secondary-foreground: #202123;
+    --muted: #edf3f0;
+    --muted-foreground: #52605a;
+    --accent: rgb(10 31 26 / 0.05);
+    --accent-foreground: #202123;
     --destructive: #dc2626;
     --destructive-foreground: #b91c1c;
     --success: #059669;
     --warning: #b45309;
     --info: #0369a1;
 
-    --border: rgb(15 23 42 / 0.09);
-    --border-strong: rgb(15 23 42 / 0.16);
-    --input: rgb(15 23 42 / 0.14);
-    --ring: #10b981;
+    --border: rgb(10 31 26 / 0.1);
+    --border-strong: rgb(10 31 26 / 0.17);
+    --input: rgb(10 31 26 / 0.15);
+    --ring: #058515; /* focus rings need 3:1 on white; #16bf8b is 2.4:1 */
 
-    --chart-1: #10b981;
+    --chart-1: #16bf8b;
     --chart-2: #6366f1;
     --chart-3: #14b8a6;
     --chart-4: #f59e0b;
     --chart-5: #ef4444;
     /* Report series (validated: lightness band, CVD separation; light mode needs labels/tables) */
-    --viz-1: #10b981;
+    --viz-1: #16bf8b;
     --viz-2: #6366f1;
     --viz-3: #f59e0b;
 
     --sidebar: rgb(248 252 250 / 0.75);
-    --sidebar-foreground: #334155;
-    --sidebar-primary: #10b981;
-    --sidebar-primary-foreground: #03140d;
-    --sidebar-accent: rgb(15 23 42 / 0.05);
-    --sidebar-accent-foreground: #0b1220;
-    --sidebar-border: rgb(15 23 42 / 0.08);
-    --sidebar-ring: #10b981;
+    --sidebar-foreground: #2f3a36;
+    --sidebar-primary: #16bf8b;
+    --sidebar-primary-foreground: #0a1f1a;
+    --sidebar-accent: rgb(10 31 26 / 0.05);
+    --sidebar-accent-foreground: #202123;
+    --sidebar-border: rgb(10 31 26 / 0.08);
+    --sidebar-ring: #058515;
 
-    --dot-color: rgb(15 23 42 / 0.08);
+    --dot-color: rgb(10 31 26 / 0.08);
     --orb-opacity: 0.55;
     --noise-opacity: 0.025;
-    --glow: 0 0 0 1px rgb(16 185 129 / 0.25), 0 10px 40px -12px rgb(16 185 129 / 0.35);
-    --glow-ai: 0 0 0 1px rgb(99 102 241 / 0.25), 0 10px 40px -12px rgb(124 58 237 / 0.35);
+    --glow: 0 0 0 1px rgb(22 191 139 / 0.25), 0 10px 40px -12px rgb(22 191 139 / 0.35);
+    --glow-ai: 0 0 0 1px rgb(142 229 0 / 0.3), 0 10px 40px -12px rgb(142 229 0 / 0.35);
 }
 
 /* ---------- Dark theme (default) ---------- */
 .dark {
-    --background: #0a0f14;
-    --foreground: #e7edf3;
-    --surface: #0f161d;
-    --surface-2: #141c25;
-    --card: #0f161d;
-    --card-foreground: #e7edf3;
-    --popover: #121a23;
-    --popover-foreground: #e7edf3;
+    --background: #0a1f1a;
+    --foreground: #e8f2ee;
+    --surface: #0e2721;
+    --surface-2: #123029;
+    --card: #0e2721;
+    --card-foreground: #e8f2ee;
+    --popover: #102b24;
+    --popover-foreground: #e8f2ee;
 
-    --primary: #10b981;
-    --primary-foreground: #03140d;
-    --brand-text: #34d399;
-    --ai-text: #a78bfa;
+    --primary: #16bf8b;
+    --primary-hover: #3fd6a4;
+    --primary-foreground: #0a1f1a;
+    --brand-text: #3fd6a4;
+    --ai-text: #c6f135;
+    --brand-text-from: #16bf8b;
+    --brand-text-to: #8ee500;
+    --ai-text-from: #8ee500;
+    --ai-text-to: #c6f135;
 
-    --secondary: #17202a;
-    --secondary-foreground: #e7edf3;
-    --muted: #151d26;
-    --muted-foreground: #8b98a7; /* 6.6:1 on #0a0f14 */
+    --secondary: #14322b;
+    --secondary-foreground: #e8f2ee;
+    --muted: #122d26;
+    --muted-foreground: #93aba3;
     --accent: rgb(255 255 255 / 0.05);
-    --accent-foreground: #f1f5f9;
+    --accent-foreground: #f1f7f4;
     --destructive: #ef4444;
     --destructive-foreground: #f87171;
     --success: #34d399;
@@ -189,9 +203,9 @@
     --border: rgb(255 255 255 / 0.07);
     --border-strong: rgb(255 255 255 / 0.12);
     --input: rgb(255 255 255 / 0.1);
-    --ring: #10b981;
+    --ring: #16bf8b;
 
-    --chart-1: #10b981;
+    --chart-1: #16bf8b;
     --chart-2: #818cf8;
     --chart-3: #2dd4bf;
     --chart-4: #fbbf24;
@@ -200,14 +214,14 @@
     --viz-2: #6366f1;
     --viz-3: #d97706;
 
-    --sidebar: rgb(10 15 20 / 0.6);
-    --sidebar-foreground: #b6c2cf;
-    --sidebar-primary: #10b981;
-    --sidebar-primary-foreground: #03140d;
+    --sidebar: rgb(10 31 26 / 0.6);
+    --sidebar-foreground: #b9cbc4;
+    --sidebar-primary: #16bf8b;
+    --sidebar-primary-foreground: #0a1f1a;
     --sidebar-accent: rgb(255 255 255 / 0.05);
-    --sidebar-accent-foreground: #f1f5f9;
+    --sidebar-accent-foreground: #f1f7f4;
     --sidebar-border: rgb(255 255 255 / 0.06);
-    --sidebar-ring: #10b981;
+    --sidebar-ring: #16bf8b;
 
     --dot-color: rgb(255 255 255 / 0.05);
     --orb-opacity: 0.5;
@@ -264,7 +278,7 @@
 
 /* Per-module accent tiles (icon backgrounds) */
 :root {
-    --tile-emerald: #10b981;
+    --tile-emerald: #16bf8b;
     --tile-violet: #8b5cf6;
     --tile-sky: #0ea5e9;
     --tile-amber: #f59e0b;
@@ -279,13 +293,13 @@
     }
 
     .text-gradient {
-        background-image: linear-gradient(100deg, var(--brand-from), var(--brand-to) 45%, var(--brand-teal));
+        background-image: linear-gradient(100deg, var(--brand-text-from), var(--brand-text-to));
         -webkit-background-clip: text;
         background-clip: text;
         color: transparent;
     }
     .text-gradient-ai {
-        background-image: linear-gradient(100deg, var(--ai-from), var(--ai-to));
+        background-image: linear-gradient(100deg, var(--ai-text-from), var(--ai-text-to));
         -webkit-background-clip: text;
         background-clip: text;
         color: transparent;
@@ -421,7 +435,7 @@
     background: var(--nav-fill);
 }
 .nav-item:focus-visible {
-    outline: 2px solid var(--nav-fill);
+    outline: 2px solid var(--ring);
     outline-offset: 1px;
 }
 @media (prefers-reduced-motion: reduce) {
