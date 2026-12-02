@@ -1,5 +1,5 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
-import { AlertTriangle, BellRing, CheckCircle2, CreditCard, Eye, Globe, HardDrive, ImageUp, KeyRound, Landmark, Lock, Mail, MessageSquare, RotateCcw, Send, Settings, ShieldCheck, Smartphone, Sparkles, UserPlus, Wrench, X, XCircle } from 'lucide-react';
+import { AlertTriangle, BellRing, CheckCircle2, CreditCard, Eye, Globe, HardDrive, ImageUp, KeyRound, Landmark, Lock, Mail, MessageSquare, RotateCcw, Send, Settings, ShieldCheck, Siren, Smartphone, Sparkles, UserPlus, Wrench, X, XCircle } from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
 import { useRef, useState } from 'react';
 import InputError from '@/components/input-error';
@@ -30,6 +30,8 @@ type Props = {
     locales: Record<string, string>;
     yourIp: string;
     mailUsesSettings: boolean;
+    alertNumbers?: { id: number; name: string | null; phone: string | null; status: string; workspace: string | null }[];
+    activeAlerts?: { id: number; key: string; level: string; title: string; status: string; first_seen_at: string; resolved_at: string | null }[];
 };
 
 const TABS = [
@@ -42,6 +44,7 @@ const TABS = [
     { key: 'push', label: 'Push notifications', icon: BellRing },
     { key: 'ai', label: 'AI provider', icon: Sparkles },
     { key: 'storage', label: 'Storage', icon: HardDrive },
+    { key: 'alerts', label: 'Alerts', icon: Siren },
     { key: 'security', label: 'Security', icon: ShieldCheck },
     { key: 'maintenance', label: 'Maintenance', icon: Wrench },
 ];
@@ -134,7 +137,7 @@ export default function AdminSettings(props: Props) {
     );
 }
 
-function SettingsForm({ tab, sections, values, secretsSet, timezones, plans, locales, yourIp, mailUsesSettings }: Props) {
+function SettingsForm({ tab, sections, values, secretsSet, timezones, plans, locales, yourIp, mailUsesSettings, alertNumbers, activeAlerts }: Props) {
     const { t } = useTrans();
     const ask = useAsk();
     const initial: Record<string, unknown> = Object.fromEntries(Object.entries(values).map(([k, v]) => [f(k), FILE_KEYS.includes(k) ? null : (v ?? (typeof v === 'boolean' ? false : ''))]));
@@ -436,6 +439,60 @@ function SettingsForm({ tab, sections, values, secretsSet, timezones, plans, loc
                             {text('storage.s3_endpoint', t('Endpoint (R2 / custom)'), { type: 'url', placeholder: 'https://<account>.r2.cloudflarestorage.com' })}
                             {text('storage.s3_url', t('Public URL'), { type: 'url', placeholder: 'https://cdn.example.com' })}
                         </>
+                    )}
+                </Card>
+            )}
+
+            {tab === 'alerts' && (
+                <Card
+                    title={t('Alerts to the platform admin')}
+                    description={t('A watchdog checks every minute: sites and API, WhatsApp engine, stuck queue, failed-job spikes, disk, numbers disconnected for long, backups and SSL. You get one message when a problem starts, reminders while it lasts, and one when it is resolved.')}
+                    icon={Siren}
+                    footer={
+                        <div className="flex flex-wrap gap-2">
+                            {save}
+                            <Button type="button" variant="outline" onClick={() => router.post('/admin/settings/alerts/test', {}, { preserveScroll: true })}>
+                                <Send />
+                                {t('Send test alert')}
+                            </Button>
+                        </div>
+                    }
+                    onSubmit={submit}
+                >
+                    {toggle('alerts.enabled', t('Send alerts'))}
+                    <div className="grid gap-5 sm:grid-cols-2">
+                        {text('alerts.emails', t('Email to'), { placeholder: 'you@example.com, ops@example.com', hint: t('Comma separated. Empty: every super admin.') })}
+                        {text('alerts.whatsapp_to', t('WhatsApp to'), { placeholder: '+91 98765 43210', hint: t('Your own phone(s) with country code, comma separated.') })}
+                        {select(
+                            'alerts.whatsapp_number_id',
+                            t('Platform alerts number (sends the WhatsApp alerts)'),
+                            [['', t('None (no WhatsApp alerts)')], ...(alertNumbers ?? []).map((n) => [String(n.id), `${n.name || t('Number')} ${n.phone ? '+' + n.phone : ''} · ${n.workspace ?? ''}${n.status === 'connected' ? '' : ' (' + t('not connected') + ')'}`] as [string, string])],
+                            t('One of your own connected numbers. If the engine itself is down, email and push still go.'),
+                        )}
+                        {toggle('alerts.push', t('Browser push to super admins'), t('Uses the Web Push keys from Push notifications.'))}
+                    </div>
+                    <div className="grid gap-5 sm:grid-cols-3">
+                        {text('alerts.queue_stuck_jobs', t('Queue stuck: jobs older than 5 min'), { type: 'number' })}
+                        {text('alerts.failed_jobs_spike', t('Failed jobs in 15 min'), { type: 'number' })}
+                        {text('alerts.disk_pct', t('Disk use above (%)'), { type: 'number' })}
+                        {text('alerts.number_down_minutes', t('Number disconnected for (minutes)'), { type: 'number' })}
+                        {text('alerts.ssl_days', t('SSL expires within (days)'), { type: 'number' })}
+                        {text('alerts.remind_hours', t('Remind every (hours, 0 = never)'), { type: 'number' })}
+                    </div>
+                    {text('alerts.extra_ssl_hosts', t('Other domains to check SSL for'), { placeholder: 'msgcrm.in', hint: t('Comma separated. The app and API domains are always checked.') })}
+                    <p className="text-xs text-muted-foreground">{t('The watchdog runs on this server, so it cannot tell you when the whole server is down. Add a free external monitor for /health (see docs/MONITORING.md).')}</p>
+                    {(activeAlerts?.length ?? 0) > 0 && (
+                        <ul className="grid gap-1.5 border-t pt-3 text-sm" data-test="alerts-list">
+                            {activeAlerts!.map((a) => (
+                                <li key={a.id} className="flex items-center justify-between gap-2">
+                                    <span className="flex min-w-0 items-center gap-2">
+                                        {a.status === 'resolved' ? <CheckCircle2 className="size-4 shrink-0 text-success" /> : <AlertTriangle className={a.level === 'critical' ? 'size-4 shrink-0 text-destructive-foreground' : 'size-4 shrink-0 text-warning'} />}
+                                        <span className="truncate">{a.title}</span>
+                                    </span>
+                                    <span className="shrink-0 text-xs text-muted-foreground">{a.status === 'resolved' ? t('resolved') : t('active')}</span>
+                                </li>
+                            ))}
+                        </ul>
                     )}
                 </Card>
             )}

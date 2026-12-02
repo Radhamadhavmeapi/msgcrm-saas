@@ -314,6 +314,12 @@ function LivePanels({ live }: { live: Live }) {
                               : t('Off-server backup: no success yet')}
                     </div>
                 )}
+                {live.remoteBackup && (
+                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground" data-test="remote-backup-info">
+                        <CloudUpload className="size-3.5" />
+                        {!live.remoteBackup.configured ? t('Off-server backup: not set up') : live.remoteBackup.last_success ? t('Off-server backup: last success :when', { when: relativeTime(live.remoteBackup.last_success, locale) ?? '' }) : t('Off-server backup: no success yet')}
+                    </div>
+                )}
                 <Button asChild variant="ghost" size="sm" className="w-fit"><Link href="/admin/backups">{t('Backups')}</Link></Button>
             </Panel>
         </div>

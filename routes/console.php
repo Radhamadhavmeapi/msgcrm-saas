@@ -38,3 +38,6 @@ Schedule::call(function () {
 
 // Off-server backup (encrypted, S3-compatible) once a day at 03:10 IST, when remote storage is set up.
 Schedule::command('backup:remote --if-configured')->dailyAt('21:40')->withoutOverlapping(180)->runInBackground();
+
+// Watchdog: alerts the platform admin about outages (email + WhatsApp + push), de-duplicated.
+Schedule::command('platform:watchdog')->everyMinute()->withoutOverlapping(5)->runInBackground();

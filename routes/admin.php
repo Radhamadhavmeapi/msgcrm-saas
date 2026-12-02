@@ -130,6 +130,7 @@ Route::middleware(['auth', 'verified', 'super-admin', 'not-impersonating', 'admi
     Route::get('settings/{tab}', [SettingsController::class, 'show'])->name('settings.show');
     Route::post('settings/push/generate', [SettingsController::class, 'generateVapid'])->name('settings.push-generate');
     Route::post('settings/email/test', [SettingsController::class, 'testMail'])->middleware('throttle:6,1')->name('settings.test-mail');
+    Route::post('settings/alerts/test', [SettingsController::class, 'testAlert'])->middleware('throttle:5,1')->name('settings.test-alert');
     Route::post('settings/templates/preview', [SettingsController::class, 'previewTemplate'])->name('settings.preview');
     Route::post('settings/{tab}', [SettingsController::class, 'update'])->name('settings.update');
 

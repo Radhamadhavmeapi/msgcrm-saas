@@ -1,19 +1,16 @@
-import { Badge } from "@/components/ui/badge";
-import { LiveDot } from "@/components/ui/live-dot";
-import { useTrans } from "@/hooks/use-trans";
-import type { NumberStatus } from "@/types";
+import { Badge } from '@/components/ui/badge';
+import { LiveDot } from '@/components/ui/live-dot';
+import { useTrans } from '@/hooks/use-trans';
+import type { NumberStatus } from '@/types';
 
-const variant: Record<
-    NumberStatus,
-    "success" | "warning" | "danger" | "muted" | "brand"
-> = {
-    connected: "success",
-    connecting: "warning",
-    qr: "brand",
-    pairing: "brand",
-    pending: "muted",
-    disconnected: "danger",
-    logged_out: "muted",
+const variant: Record<NumberStatus, 'success' | 'warning' | 'danger' | 'muted' | 'brand'> = {
+    connected: 'success',
+    connecting: 'warning',
+    qr: 'brand',
+    pairing: 'brand',
+    pending: 'muted',
+    disconnected: 'danger',
+    logged_out: 'muted',
 };
 
 export function NumberStatusBadge({ status }: { status: NumberStatus }) {

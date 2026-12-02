@@ -1,0 +1,206 @@
+<?php
+
+namespace App\Support\Alerts;
+
+use App\Models\RemoteBackupRun;
+use App\Models\WaNumber;
+use App\Models\WaNumberEvent;
+use App\Services\WhatsAppEngine;
+use App\Support\Admin\Backups;
+use App\Support\Backups\RemoteBackup;
+use App\Support\Branding\SslChecker;
+use App\Support\Settings\Settings;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Redis;
+use Throwable;
+
+/**
+ * Platform checks run every minute by `platform:watchdog`. Each check returns the problems it sees
+ * right now as [key => [level, title, detail]]; AlertDispatcher turns changes into notifications
+ * (first time, reminders, resolved). A check that cannot run reports nothing rather than guessing.
+ *
+ * It cannot report its own server being down (no cron, no mail): docs/MONITORING.md sets up a free
+ * external monitor for that.
+ */
+class Watchdog
+{
+    /** Reasons that end a connection on purpose (not an outage). */
+    private const INTENTIONAL = ['qr_timeout', 'pairing_timeout', 'admin_disconnect', 'user_logout'];
+
+    /** Checks needing two failing runs in a row before anyone is told (avoid alerting on a blip). */
+    public const CONFIRM_TWICE = ['site_down', 'engine_down', 'queue_stuck'];
+
+    public function __construct(private readonly WhatsAppEngine $engine) {}
+
+    /** @return array<string, array{level: string, title: string, detail: ?string}> */
+    public function run(): array
+    {
+        $problems = [];
+        foreach (['sites', 'engine', 'queue', 'failedJobs', 'disk', 'numbers', 'backups', 'ssl'] as $check) {
+            try {
+                $problems += $this->{$check}();
+            } catch (Throwable $e) {
+                report($e); // a broken check must never stop the others
+            }
+        }
+
+        return $problems;
+    }
+
+    /** Our own sites, through nginx on this server (like deploy.sh) so DNS hiccups elsewhere don't count. */
+    public function sites(): array
+    {
+        $out = [];
+        foreach (array_filter([config('msgsaas.platform_host'), config('msgsaas.api_host')]) as $host) {
+            $error = null;
+            try {
+                $r = Http::timeout(10)->withOptions(['curl' => [CURLOPT_RESOLVE => ["{$host}:443:127.0.0.1"]]])->get("https://{$host}/up");
+                if (! $r->successful()) {
+                    $error = 'HTTP '.$r->status();
+                }
+            } catch (Throwable $e) {
+                $error = mb_substr($e->getMessage(), 0, 160);
+            }
+            if ($error) {
+                $out["site_down:{$host}"] = ['level' => 'critical', 'title' => "{$host} is down", 'detail' => "https://{$host}/up failed: {$error}"];
+            }
+        }
+
+        return $out;
+    }
+
+    public function engine(): array
+    {
+        try {
+            $h = $this->engine->health();
+            if (! empty($h['ok'])) {
+                return [];
+            }
+            $why = 'unhealthy response';
+        } catch (Throwable $e) {
+            $why = mb_substr($e->getMessage(), 0, 160);
+        }
+
+        return ['engine_down' => ['level' => 'critical', 'title' => 'WhatsApp engine is down', 'detail' => "Engine health check failed ({$why}). No messages are sent or received until it is back."]];
+    }
+
+    /** Jobs waiting longer than 5 minutes (Horizon stamps pushedAt on every job). */
+    public function queue(): array
+    {
+        $limit = max(1, (int) Settings::get('alerts.queue_stuck_jobs'));
+        $cutoff = now()->subMinutes(5)->getTimestamp();
+        $old = 0;
+        $conn = Redis::connection(config('queue.connections.redis.connection', 'default'));
+        foreach ((array) config('horizon.defaults.supervisor-1.queue', ['default']) as $q) {
+            foreach ((array) $conn->lrange("queues:{$q}", 0, 999) as $payload) {
+                $at = (float) (json_decode((string) $payload, true)['pushedAt'] ?? 0);
+                if ($at > 0 && $at < $cutoff) {
+                    $old++;
+                }
+            }
+            // Delayed jobs that are due for more than 5 minutes but were never picked up.
+            $old += (int) $conn->zcount("queues:{$q}:delayed", '-inf', (string) $cutoff);
+        }
+
+        return $old > $limit ? ['queue_stuck' => ['level' => 'critical', 'title' => 'Queue is stuck', 'detail' => "{$old} jobs have waited more than 5 minutes (alert above {$limit}). Check Horizon: Admin → System."]] : [];
+    }
+
+    public function failedJobs(): array
+    {
+        $limit = max(1, (int) Settings::get('alerts.failed_jobs_spike'));
+        $n = DB::table('failed_jobs')->where('failed_at', '>=', now()->subMinutes(15))->count();
+        if ($n < $limit) {
+            return [];
+        }
+        $last = DB::table('failed_jobs')->latest('failed_at')->first(['payload', 'exception']);
+        $what = $last ? class_basename(json_decode($last->payload, true)['displayName'] ?? 'Job').': '.mb_substr(strtok((string) $last->exception, "\n"), 0, 200) : '';
+
+        return ['failed_jobs' => ['level' => 'warning', 'title' => "{$n} jobs failed in 15 minutes", 'detail' => "Latest: {$what}"]];
+    }
+
+    public function disk(): array
+    {
+        $free = @disk_free_space(base_path());
+        $total = @disk_total_space(base_path());
+        if (! $free || ! $total) {
+            return [];
+        }
+        $used = (int) round(100 * (1 - $free / $total));
+        $limit = (int) Settings::get('alerts.disk_pct');
+
+        return $used > $limit ? ['disk' => ['level' => $used >= 95 ? 'critical' : 'warning', 'title' => "Disk {$used}% full", 'detail' => sprintf('%.1f GB free of %.1f GB (alert above %d%%).', $free / 1024 ** 3, $total / 1024 ** 3, $limit)]] : [];
+    }
+
+    /** Numbers that lost their connection (not on purpose) more than N minutes ago and are still down. */
+    public function numbers(): array
+    {
+        $minutes = max(1, (int) Settings::get('alerts.number_down_minutes'));
+        $out = [];
+        $down = WaNumber::withoutGlobalScopes()->whereNull('deleted_at')->whereIn('status', ['disconnected', 'connecting', 'logged_out'])->with('workspace:id,name')->get();
+        foreach ($down as $n) {
+            $last = WaNumberEvent::withoutGlobalScopes()->where('wa_number_id', $n->id)->whereNotIn('type', ['paused', 'resumed'])->latest('id')->first();
+            if (! $last || ! in_array($last->type, WaNumberEvent::DOWN, true) || in_array($last->reason, self::INTENTIONAL, true)) {
+                continue;
+            }
+            if ($last->created_at->gt(now()->subMinutes($minutes))) {
+                continue;
+            }
+            $label = trim(($n->name ?: 'Number').' +'.$n->phone);
+            $out["number_down:{$n->id}"] = ['level' => 'warning', 'title' => "{$label} disconnected", 'detail' => sprintf('Workspace "%s": down since %s (%s). Reason: %s.', $n->workspace?->name ?? '#'.$n->workspace_id, $last->created_at->toDayDateTimeString(), $last->created_at->diffForHumans(), $last->reason ?: 'unknown')];
+        }
+
+        return $out;
+    }
+
+    public function backups(): array
+    {
+        $out = [];
+        // Local nightly backup (scripts/backup.sh); the scan is cached by the scheduler.
+        $local = Backups::cached()['items'][0]['at'] ?? null;
+        if ($local && Carbon::parse($local)->lt(now()->subHours(26))) {
+            $out['backup_local'] = ['level' => 'warning', 'title' => 'No local backup in 26 hours', 'detail' => 'Newest local backup: '.Carbon::parse($local)->toDayDateTimeString().'. Check ~/logs/backup.log.'];
+        }
+        if (RemoteBackup::configured()) {
+            $ok = RemoteBackupRun::lastSuccess()?->finished_at;
+            $lastRun = RemoteBackupRun::latest('id')->first();
+            $configuredLongAgo = $lastRun && $lastRun->started_at->lt(now()->subHours(26));
+            if ($lastRun?->status === 'failed') {
+                $out['backup_remote_failed'] = ['level' => 'critical', 'title' => 'Off-server backup failed', 'detail' => mb_substr((string) $lastRun->error, 0, 400)];
+            }
+            if (($ok && $ok->lt(now()->subHours(26))) || (! $ok && $configuredLongAgo)) {
+                $out['backup_remote_stale'] = ['level' => 'critical', 'title' => 'No successful off-server backup in 26 hours', 'detail' => $ok ? 'Last success: '.$ok->toDayDateTimeString().'.' : 'No remote backup has succeeded yet.'];
+            }
+        }
+
+        return $out;
+    }
+
+    /** Certificates of our hosts; probed at most once an hour (the result is cached). */
+    public function ssl(): array
+    {
+        $days = max(1, (int) Settings::get('alerts.ssl_days'));
+        $out = [];
+        $hosts = array_unique(array_filter([config('msgsaas.platform_host'), config('msgsaas.api_host'), ...array_map('trim', explode(',', (string) Settings::get('alerts.extra_ssl_hosts')))]));
+        foreach ($hosts as $host) {
+            if (! preg_match('/^[a-z0-9.-]+\.[a-z]{2,}$/i', $host)) {
+                continue;
+            }
+            $r = Cache::remember("watchdog:ssl:{$host}", 3600, function () use ($host) {
+                $p = SslChecker::probe($host);
+
+                return ['until' => $p['valid_until']?->toIso8601String(), 'error' => $p['error']];
+            });
+            if ($r['error']) {
+                $out["ssl:{$host}"] = ['level' => 'critical', 'title' => "SSL problem on {$host}", 'detail' => $r['error']];
+            } elseif ($r['until'] && Carbon::parse($r['until'])->lt(now()->addDays($days))) {
+                $left = (int) round(now()->diffInDays(Carbon::parse($r['until']), true));
+                $out["ssl:{$host}"] = ['level' => $left <= 3 ? 'critical' : 'warning', 'title' => "SSL certificate for {$host} expires in {$left} days", 'detail' => 'Valid until '.Carbon::parse($r['until'])->toDayDateTimeString().'. Check certbot / aaPanel renewal.'];
+            }
+        }
+
+        return $out;
+    }
+}

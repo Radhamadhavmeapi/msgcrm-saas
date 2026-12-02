@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { cn } from "@/lib/utils";
+import { useState } from 'react';
+import { cn } from '@/lib/utils';
 
 export type MiniBarPoint = {
     label: string;
@@ -12,37 +12,15 @@ export type MiniBarPoint = {
  * bars, hover tooltip per bar (hit target = full column), recessive baseline. Empty days (null)
  * show as a faint stub so "no data" is not read as zero.
  */
-export function MiniBars({
-    points,
-    max,
-    highlight,
-    className,
-    ariaLabel,
-}: {
-    points: MiniBarPoint[];
-    max?: number;
-    highlight?: (i: number) => boolean;
-    className?: string;
-    ariaLabel: string;
-}) {
+export function MiniBars({ points, max, highlight, className, ariaLabel }: { points: MiniBarPoint[]; max?: number; highlight?: (i: number) => boolean; className?: string; ariaLabel: string }) {
     const [hover, setHover] = useState<number | null>(null);
     const top = max ?? Math.max(1, ...points.map((p) => p.value ?? 0));
 
     return (
-        <div
-            className={cn("relative", className)}
-            role="img"
-            aria-label={ariaLabel}
-        >
+        <div className={cn('relative', className)} role="img" aria-label={ariaLabel}>
             <div className="flex h-14 items-end gap-0.5 border-b border-border/70">
                 {points.map((p, i) => {
-                    const h =
-                        p.value === null
-                            ? 0
-                            : Math.max(
-                                  p.value > 0 ? 6 : 0,
-                                  (p.value / top) * 100,
-                              );
+                    const h = p.value === null ? 0 : Math.max(p.value > 0 ? 6 : 0, (p.value / top) * 100);
 
                     return (
                         <div
@@ -53,24 +31,16 @@ export function MiniBars({
                             onFocus={() => setHover(i)}
                             onBlur={() => setHover(null)}
                             tabIndex={0}
-                            aria-label={`${p.label}: ${p.display ?? p.value ?? "—"}`}
+                            aria-label={`${p.label}: ${p.display ?? p.value ?? '—'}`}
                         >
                             {p.value === null ? (
                                 <div className="h-0.5 w-full rounded-full bg-muted" />
                             ) : (
                                 <div
-                                    className={cn(
-                                        "w-full rounded-t-[4px] transition-opacity",
-                                        hover !== null &&
-                                            hover !== i &&
-                                            "opacity-50",
-                                    )}
+                                    className={cn('w-full rounded-t-[4px] transition-opacity', hover !== null && hover !== i && 'opacity-50')}
                                     style={{
                                         height: `${h}%`,
-                                        background:
-                                            highlight?.(i) === false
-                                                ? "var(--series-other)"
-                                                : "var(--series-1)",
+                                        background: highlight?.(i) === false ? 'var(--series-other)' : 'var(--series-1)',
                                     }}
                                 />
                             )}
@@ -85,12 +55,7 @@ export function MiniBars({
                         left: `${((hover + 0.5) / points.length) * 100}%`,
                     }}
                 >
-                    <span className="text-muted-foreground">
-                        {points[hover].label}
-                    </span>{" "}
-                    <span className="font-semibold tabular">
-                        {points[hover].display ?? points[hover].value ?? "—"}
-                    </span>
+                    <span className="text-muted-foreground">{points[hover].label}</span> <span className="font-semibold tabular">{points[hover].display ?? points[hover].value ?? '—'}</span>
                 </div>
             )}
         </div>

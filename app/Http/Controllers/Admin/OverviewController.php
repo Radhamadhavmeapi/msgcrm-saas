@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Message;
 use App\Models\Payment;
+use App\Models\PlatformAlert;
 use App\Models\RemoteBackupRun;
 use App\Models\SupportTicket;
 use App\Models\User;
@@ -146,7 +147,11 @@ class OverviewController extends Controller
         $remoteOk = RemoteBackupRun::lastSuccess()?->finished_at;
         $remoteStale = RemoteBackup::configured() && (! $remoteOk || $remoteOk->lt(now()->subHours(26)));
 
+        $watchdog = PlatformAlert::where('status', 'active')->latest('id')->limit(5)->get()
+            ->map(fn ($a) => ['level' => $a->level === 'critical' ? 'danger' : 'warning', 'text' => $a->title, 'detail' => $a->detail, 'href' => '/admin/settings/alerts'])->all();
+
         return array_values(array_filter([
+            ...$watchdog,
             $disconnected > 0 ? ['level' => 'warning', 'text' => trans_choice(':count number is disconnected.|:count numbers are disconnected.', $disconnected, ['count' => $disconnected]), 'href' => '/admin/numbers?status=disconnected'] : null,
             $failed > 0 ? ['level' => 'danger', 'text' => trans_choice(':count queued job failed.|:count queued jobs failed.', $failed, ['count' => $failed]), 'detail' => $failedDetail, 'action' => __('Review and retry'), 'href' => '/admin/system#failed-jobs'] : null,
             $abuse > 0 ? ['level' => 'danger', 'text' => trans_choice(':count workspace shows abuse signals.|:count workspaces show abuse signals.', $abuse, ['count' => $abuse]), 'action' => __('Review'), 'href' => '/admin/abuse'] : null,

@@ -3,28 +3,34 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\PushSubscription;
-use Minishlink\WebPush\VAPID;
+use App\Jobs\GenerateEmailLogos;
 use App\Mail\TestMail;
 use App\Models\Plan;
+use App\Models\PlatformAlert;
+use App\Models\PushSubscription;
+use App\Models\User;
+use App\Models\WaNumber;
+use App\Support\Alerts\AlertDispatcher;
 use App\Support\Audit;
 use App\Support\Branding\Brand;
 use App\Support\Settings\MailTemplates;
 use App\Support\Settings\RuntimeConfig;
 use App\Support\Settings\Settings;
 use App\Support\Settings\SettingsSchema;
+use App\Support\Uploads\BrandImage;
 use DateTimeZone;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
-use App\Support\Uploads\BrandImage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Minishlink\WebPush\VAPID;
 use Symfony\Component\HttpFoundation\IpUtils;
 use Throwable;
 
@@ -34,7 +40,7 @@ use Throwable;
  */
 class SettingsController extends Controller
 {
-    public const TABS = ['general', 'email', 'templates', 'registration', 'whatsapp', 'payments', 'push', 'ai', 'storage', 'security', 'maintenance'];
+    public const TABS = ['general', 'email', 'templates', 'registration', 'whatsapp', 'payments', 'push', 'ai', 'storage', 'alerts', 'security', 'maintenance'];
 
     /**
      * Tabs with several cards: each card's "Save changes" posts `section` and only its own fields,
@@ -90,6 +96,10 @@ class SettingsController extends Controller
                 'defaults' => ['subject' => $t['subject'], 'body' => $t['body'], 'action' => $t['action'] ?? null],
             ])->values() : [],
             'timezones' => $tab === 'general' ? DateTimeZone::listIdentifiers() : [],
+            'alertNumbers' => $tab === 'alerts' ? WaNumber::withoutGlobalScopes()->whereNull('deleted_at')->with('workspace:id,name')
+                ->whereIn('workspace_id', DB::table('workspace_user')->whereIn('user_id', User::where('is_super_admin', true)->select('id'))->select('workspace_id'))
+                ->get(['id', 'workspace_id', 'name', 'phone', 'status'])->map(fn (WaNumber $n) => [...$n->only(['id', 'name', 'phone', 'status']), 'workspace' => $n->workspace?->name]) : [],
+            'activeAlerts' => $tab === 'alerts' ? PlatformAlert::whereIn('status', ['active', 'resolved'])->latest('id')->limit(15)->get(['id', 'key', 'level', 'title', 'status', 'first_seen_at', 'resolved_at']) : [],
             'plans' => $tab === 'registration' ? Plan::whereNull('reseller_id')->orderBy('sort')->get(['id', 'name']) : [],
             'locales' => config('msgsaas.locales'),
             'yourIp' => $request->ip(),
@@ -150,7 +160,7 @@ class SettingsController extends Controller
 
         // New or removed logo: (re)build the PNG copies emails and PDFs use.
         if ($tab === 'general' && collect(['general__logo_light', 'general__logo_dark'])->contains(fn ($f) => $request->hasFile($f) || $request->boolean("remove_{$f}"))) {
-            \App\Jobs\GenerateEmailLogos::dispatch();
+            GenerateEmailLogos::dispatch();
         }
 
         $this->toast($changed === [] ? __('Nothing changed.') : __('Settings saved.'));
@@ -193,6 +203,28 @@ class SettingsController extends Controller
                 : __('No SMTP host is set, so the email went to the :mailer mailer (not delivered).', ['mailer' => config('mail.default')]),
             'mailer' => config('mail.default'),
         ]);
+    }
+
+    /** Send a test alert through every configured channel (email, WhatsApp, push). */
+    public function testAlert(Request $request): RedirectResponse
+    {
+        $alert = new PlatformAlert(['key' => 'test', 'level' => 'warning', 'title' => 'Test alert', 'detail' => 'This is a test from Admin → Settings → Alerts. If you got it, this channel works.',
+            'status' => 'active', 'first_seen_at' => now(), 'last_seen_at' => now()]);
+        $channels = array_filter([
+            AlertDispatcher::emails() ? 'email' : null,
+            AlertDispatcher::alertNumber() && AlertDispatcher::phones() ? 'WhatsApp' : null,
+            Settings::get('alerts.push') ? 'push' : null,
+        ]);
+        if (! Settings::get('alerts.enabled')) {
+            $this->toast(__('Alerts are switched off. Turn them on and save first.'), 'error');
+
+            return back();
+        }
+        app(AlertDispatcher::class)->notify('alert', $alert);
+        Audit::log('settings.test_alert_sent', null, ['channels' => array_values($channels)]);
+        $this->toast(__('Test alert sent by :channels.', ['channels' => implode(', ', $channels) ?: '—']));
+
+        return back();
     }
 
     public function previewTemplate(Request $request): JsonResponse
@@ -322,6 +354,26 @@ class SettingsController extends Controller
                 $k('storage.s3_bucket') => ['nullable', 'required_if:storage__driver,s3', 'string', 'max:100'],
                 $k('storage.s3_endpoint') => ['nullable', 'url', 'max:255'],
                 $k('storage.s3_url') => ['nullable', 'url', 'max:255'],
+            ],
+            'alerts' => [
+                $k('alerts.enabled') => $bool,
+                $k('alerts.emails') => ['nullable', 'string', 'max:500', function ($attr, $value, $fail) {
+                    foreach (array_filter(array_map('trim', explode(',', (string) $value))) as $e) {
+                        if (! filter_var($e, FILTER_VALIDATE_EMAIL)) {
+                            $fail(__(':email is not a valid email address.', ['email' => $e]));
+                        }
+                    }
+                }],
+                $k('alerts.whatsapp_number_id') => ['nullable', 'integer', Rule::exists('wa_numbers', 'id')->whereNull('deleted_at')],
+                $k('alerts.whatsapp_to') => ['nullable', 'string', 'max:200', 'regex:/^[\d\s+,()-]*$/'],
+                $k('alerts.push') => $bool,
+                $k('alerts.remind_hours') => ['required', 'integer', 'min:0', 'max:168'],
+                $k('alerts.queue_stuck_jobs') => ['required', 'integer', 'min:1', 'max:100000'],
+                $k('alerts.failed_jobs_spike') => ['required', 'integer', 'min:1', 'max:10000'],
+                $k('alerts.disk_pct') => ['required', 'integer', 'min:50', 'max:99'],
+                $k('alerts.number_down_minutes') => ['required', 'integer', 'min:1', 'max:1440'],
+                $k('alerts.ssl_days') => ['required', 'integer', 'min:1', 'max:60'],
+                $k('alerts.extra_ssl_hosts') => ['nullable', 'string', 'max:300', 'regex:/^[a-z0-9.,\s-]*$/i'],
             ],
             'security' => [
                 $k('security.force_admin_2fa') => $bool,

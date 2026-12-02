@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Internal\EngineEventController;
 use App\Http\Controllers\Internal\FlowWebhookController;
+use App\Http\Controllers\Internal\HealthController;
 use App\Http\Controllers\Internal\IntegrationHookController;
 use App\Http\Controllers\Internal\RazorpayWebhookController;
 use App\Http\Middleware\VerifyEngineSignature;
@@ -11,6 +12,9 @@ use Illuminate\Support\Facades\Route;
 Route::post('internal/engine/events', EngineEventController::class)
     ->middleware([VerifyEngineSignature::class, 'throttle:600,1'])
     ->name('internal.engine.events');
+
+// Health check for external uptime monitors (docs/MONITORING.md). No session; cached 15 s.
+Route::get('health', HealthController::class)->middleware('throttle:120,1')->name('health');
 
 // Chatbot webhook trigger (work order §9): the secret token in the URL is the auth.
 Route::post('hooks/flows/{token}', FlowWebhookController::class)

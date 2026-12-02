@@ -127,6 +127,20 @@ class SettingsSchema
             'backup.s3_prefix' => $f('backup', 'string', 'msgcrm'),
             'backup.key_revealed_at' => $f('backup', 'string'),
 
+            // Watchdog alerts to the platform admin (platform:watchdog, every minute).
+            'alerts.enabled' => $f('alerts', 'bool', true),
+            'alerts.emails' => $f('alerts', 'string'),           // comma separated; empty = every super admin
+            'alerts.whatsapp_number_id' => $f('alerts', 'int'),  // a connected number that sends the alerts
+            'alerts.whatsapp_to' => $f('alerts', 'string'),      // comma separated phones with country code
+            'alerts.push' => $f('alerts', 'bool', true),
+            'alerts.remind_hours' => $f('alerts', 'int', 6),
+            'alerts.queue_stuck_jobs' => $f('alerts', 'int', 20),
+            'alerts.failed_jobs_spike' => $f('alerts', 'int', 5),
+            'alerts.disk_pct' => $f('alerts', 'int', 85),
+            'alerts.number_down_minutes' => $f('alerts', 'int', 10),
+            'alerts.ssl_days' => $f('alerts', 'int', 14),
+            'alerts.extra_ssl_hosts' => $f('alerts', 'string', 'msgcrm.in'),
+
             // Security
             'security.force_admin_2fa' => $f('security', 'bool', false),
             'security.session_lifetime' => $f('security', 'int', (int) config('msgsaas.env_defaults.session_lifetime', 120)),
