@@ -53,12 +53,13 @@ class WebPushSender
         return $ok;
     }
 
-    protected function client(): WebPush
+    public function client(): WebPush
     {
         return new WebPush(['VAPID' => [
             'subject' => Settings::get('push.subject') ?: 'mailto:no-reply@msgcrm.in',
             'publicKey' => Settings::get('push.vapid_public'),
             'privateKey' => Settings::get('push.vapid_private'),
-        ]], ['TTL' => 3600], 10);
+        ]], ['TTL' => 3600], new \GuzzleHttp\Client(['timeout' => 10, 'connect_timeout' => 5]));
+        // web-push v11: the 3rd argument is a PSR-18 client (it used to be the timeout in seconds).
     }
 }

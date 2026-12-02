@@ -36,6 +36,7 @@ PAIRS = [  # (text, background, tint alpha of background over card or None, mini
     ('foreground', 'primary', 0.14, 4.5),  # active nav pill label
     ('brand-text-from', 'background', None, 3.0), ('brand-text-to', 'background', None, 3.0),  # gradient headings (large)
     ('ai-text-from', 'background', None, 3.0), ('ai-text-to', 'background', None, 3.0),
+    ('panel-admin-text', 'panel-admin', 0.12, 4.5), ('panel-reseller-text', 'panel-reseller', 0.12, 4.5),  # panel pills
     ('ring', 'card', None, 3.0), ('ring', 'background', None, 3.0),  # focus rings
 ]
 

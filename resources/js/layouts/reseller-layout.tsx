@@ -21,7 +21,7 @@ export default function ResellerLayout({
     breadcrumbs?: Crumbs;
 }) {
     return (
-        <PanelLayout title="Reseller panel" items={items} breadcrumbs={breadcrumbs} badge={{ label: 'Reseller', tone: 'warning' }}>
+        <PanelLayout title="Reseller panel" items={items} breadcrumbs={breadcrumbs} badge={{ label: 'Reseller', tone: 'reseller' }}>
             {children}
         </PanelLayout>
     );

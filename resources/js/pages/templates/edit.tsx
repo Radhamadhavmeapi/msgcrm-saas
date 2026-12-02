@@ -25,24 +25,27 @@ import { cn } from '@/lib/utils';
 
 type Template = { id: number; name: string; type: string; body: string | null; payload: Record<string, any>; media: MediaItem | null };
 
-type Props = { template: Template | null; type: string; types: string[]; fields: { key: string; label: string }[] };
+type Prefill = { name: string; type: string; body: string | null; payload: Record<string, unknown>; media: null; media_type: string | null };
+type Props = { template: Template | null; type: string; types: string[]; fields: { key: string; label: string }[]; prefill?: Prefill | null };
 
 const TYPE_ICON: Record<string, typeof FileText> = { text: MessageSquareText, image: ImageIcon, video: Video, audio: Mic, document: FileText, location: MapPin, contact: UserRound, poll: BarChart3, buttons: Reply, cta: ExternalLink, list: List };
 type CtaButton = { type: 'url' | 'call'; title: string; url: string; phone: string };
 type Section = { title: string; rows: { title: string; description: string }[] };
 
-export default function TemplateEdit({ template, type, types, fields }: Props) {
+export default function TemplateEdit({ template, type, types, fields, prefill = null }: Props) {
+    // A gallery template with a media placeholder opens here prefilled; saving creates the copy.
+    const src = (template ?? prefill) as Template | null;
     const { t } = useTrans();
     const [picking, setPicking] = useState(false);
-    const [media, setMedia] = useState<MediaItem | null>(template?.media ?? null);
+    const [media, setMedia] = useState<MediaItem | null>(src?.media ?? null);
     const [seed, setSeed] = useState(0);
     const area = useRef<HTMLTextAreaElement>(null);
-    const p = template?.payload ?? {};
+    const p = src?.payload ?? {};
     const form = useForm({
-        name: template?.name ?? '',
-        type: template?.type ?? type,
-        body: template?.body ?? '',
-        media_id: template?.media?.id ?? (null as number | null),
+        name: src?.name ?? '',
+        type: src?.type ?? type,
+        body: src?.body ?? '',
+        media_id: src?.media?.id ?? (null as number | null),
         lat: String(p.lat ?? ''),
         lng: String(p.lng ?? ''),
         loc_name: String(p.name ?? ''),
@@ -54,10 +57,10 @@ export default function TemplateEdit({ template, type, types, fields }: Props) {
         multi: Number(p.selectable ?? 1) !== 1,
         ia_header: String(p.header ?? ''),
         ia_footer: String(p.footer ?? ''),
-        reply_buttons: template?.type === 'buttons' ? ((p.buttons as { title: string }[]) ?? []).map((b) => b.title) : ['', ''],
-        cta_buttons: template?.type === 'cta' ? ((p.buttons as CtaButton[]) ?? []).map((b) => ({ type: b.type, title: b.title, url: b.url ?? '', phone: b.phone ? `+${b.phone}` : '' })) : ([{ type: 'url', title: '', url: '', phone: '' }] as CtaButton[]),
+        reply_buttons: src?.type === 'buttons' ? ((p.buttons as { title: string }[]) ?? []).map((b) => b.title) : ['', ''],
+        cta_buttons: src?.type === 'cta' ? ((p.buttons as CtaButton[]) ?? []).map((b) => ({ type: b.type, title: b.title, url: b.url ?? '', phone: b.phone ? `+${b.phone}` : '' })) : ([{ type: 'url', title: '', url: '', phone: '' }] as CtaButton[]),
         list_button: String(p.button_text ?? ''),
-        sections: template?.type === 'list' ? ((p.sections as Section[]) ?? []).map((x) => ({ title: x.title ?? '', rows: x.rows.map((r) => ({ title: r.title, description: r.description ?? '' })) })) : ([{ title: '', rows: [{ title: '', description: '' }, { title: '', description: '' }] }] as Section[]),
+        sections: src?.type === 'list' ? ((p.sections as Section[]) ?? []).map((x) => ({ title: x.title ?? '', rows: x.rows.map((r) => ({ title: r.title, description: r.description ?? '' })) })) : ([{ title: '', rows: [{ title: '', description: '' }, { title: '', description: '' }] }] as Section[]),
     });
     const d = form.data;
     const isMedia = ['image', 'video', 'audio', 'document'].includes(d.type);
@@ -129,6 +132,12 @@ export default function TemplateEdit({ template, type, types, fields }: Props) {
                     <ArrowLeft className="size-4" />
                     {t('Templates')}
                 </Link>
+                {prefill && (
+                    <div className="flex items-start gap-3 rounded-xl border border-[color-mix(in_oklab,var(--primary)_35%,transparent)] bg-[color-mix(in_oklab,var(--primary)_8%,transparent)] p-3 text-sm" data-test="gallery-prefill">
+                        <ImageIcon className="mt-0.5 size-4 shrink-0 text-brand" />
+                        <span>{t('From the gallery: choose your :media below, check the text, then save to add it to your templates.', { media: t(prefill.media_type ?? 'image') })}</span>
+                    </div>
+                )}
                 <form onSubmit={submit} className="grid gap-8 lg:grid-cols-[1fr_380px]">
                     <div className="grid content-start gap-6">
                         <div className="flex flex-wrap items-end gap-3">

@@ -29,6 +29,10 @@ const badgeVariants = cva(
           "border-[color-mix(in_oklab,var(--destructive)_35%,transparent)] bg-[color-mix(in_oklab,var(--destructive)_12%,transparent)] text-destructive-foreground",
         muted:
           "border-border bg-muted text-muted-foreground",
+        admin:
+          "border-[color-mix(in_oklab,var(--panel-admin)_40%,transparent)] bg-[color-mix(in_oklab,var(--panel-admin)_12%,transparent)] text-[var(--panel-admin-text)]",
+        reseller:
+          "border-[color-mix(in_oklab,var(--panel-reseller)_40%,transparent)] bg-[color-mix(in_oklab,var(--panel-reseller)_12%,transparent)] text-[var(--panel-reseller-text)]",
       },
     },
     defaultVariants: {

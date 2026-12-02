@@ -54,6 +54,8 @@ class HandleInertiaRequests extends Middleware
                 'modules' => ($ws = app(CurrentWorkspace::class)->get()) && $user && ($role = $user->roleIn($ws)) ? WorkspacePermissions::matrix($ws, $role) : null,
                 'reseller' => $user ? $user->ownedReseller()->exists() : false,
             ],
+            // Panels this user can switch between (the top-bar pill only shows with 2+).
+            'panels' => fn () => \App\Support\Panels\Panels::for($user),
             'auth' => [
                 'user' => $user,
             ],

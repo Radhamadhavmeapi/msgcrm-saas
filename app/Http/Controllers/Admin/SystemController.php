@@ -41,7 +41,7 @@ class SystemController extends Controller
                 'uuid' => $j->uuid,
                 'queue' => $j->queue,
                 'job' => json_decode($j->payload, true)['displayName'] ?? 'job',
-                'error' => Str::limit(strtok((string) $j->exception, "\n"), 200),
+                'error' => Str::limit(strtok((string) $j->exception, "\n"), 400),
                 'failed_at' => $j->failed_at,
             ])->all(), []),
             'engine' => $safe(fn () => $engine->health(), null),

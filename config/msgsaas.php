@@ -27,6 +27,18 @@ return [
     ],
 
     // Platform brand (login.msgcrm.in).
+    // .env fallbacks for Admin -> Settings (read here so they survive `config:cache`; never call
+    // env() outside config/). SMTP settings saved in the admin take precedence at runtime.
+    'env_defaults' => [
+        'mail_host' => env('MAIL_MAILER') === 'smtp' ? env('MAIL_HOST') : null,
+        'mail_port' => (int) env('MAIL_PORT', 587),
+        'mail_username' => env('MAIL_USERNAME'),
+        'mail_password' => env('MAIL_PASSWORD'),
+        'mail_from_address' => env('MAIL_FROM_ADDRESS', 'no-reply@msgcrm.in'),
+        'mail_from_name' => env('MAIL_FROM_NAME'),
+        'session_lifetime' => (int) env('SESSION_LIFETIME', 120),
+    ],
+
     'brand' => [
         'app_name' => env('APP_NAME', 'MsgCRM'),
         'primary_color' => null,

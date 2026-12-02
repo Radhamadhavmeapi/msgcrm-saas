@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\AnnouncementController;
 use App\Http\Controllers\Admin\AuditLogController;
 use App\Http\Controllers\Admin\CouponController;
+use App\Http\Controllers\Admin\GalleryController;
 use App\Http\Controllers\Admin\ImpersonationController;
 use App\Http\Controllers\Admin\InvoiceController;
 use App\Http\Controllers\Admin\NumberController;
@@ -78,6 +79,11 @@ Route::middleware(['auth', 'verified', 'super-admin', 'not-impersonating', 'admi
     Route::get('invoices', [InvoiceController::class, 'index'])->name('invoices.index');
     Route::get('invoices/{invoice}', [InvoiceController::class, 'pdf'])->whereNumber('invoice')->name('invoices.pdf');
 
+    Route::get('gallery', [GalleryController::class, 'index'])->name('gallery.index');
+    Route::post('gallery', [GalleryController::class, 'store'])->name('gallery.store');
+    Route::post('gallery/sync', [GalleryController::class, 'sync'])->name('gallery.sync');
+    Route::patch('gallery/{item}', [GalleryController::class, 'update'])->name('gallery.update');
+    Route::delete('gallery/{item}', [GalleryController::class, 'destroy'])->name('gallery.destroy');
     Route::get('announcements', [AnnouncementController::class, 'index'])->name('announcements.index');
     Route::post('announcements', [AnnouncementController::class, 'store'])->name('announcements.store');
     Route::patch('announcements/{announcement}', [AnnouncementController::class, 'update'])->name('announcements.update');
@@ -92,6 +98,8 @@ Route::middleware(['auth', 'verified', 'super-admin', 'not-impersonating', 'admi
 
     Route::get('audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
     Route::get('system', SystemController::class)->name('system');
+    Route::post('system/failed-jobs/retry-all', [SystemActionController::class, 'retryAll'])->name('system.retry-all');
+    Route::delete('system/failed-jobs', [SystemActionController::class, 'forgetAll'])->name('system.forget-all');
     Route::post('system/failed-jobs/{uuid}/retry', [SystemActionController::class, 'retry'])->name('system.retry');
     Route::delete('system/failed-jobs/{uuid}', [SystemActionController::class, 'forget'])->name('system.forget');
 });

@@ -1,4 +1,4 @@
-import { Form } from '@inertiajs/react';
+import { Form, router } from '@inertiajs/react';
 import { ShieldCheck } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import Heading from '@/components/heading';
@@ -32,6 +32,14 @@ export default function ManageTwoFactor(props: Props) {
         errors,
     } = useTwoFactorAuth();
     const [showSetupModal, setShowSetupModal] = useState<boolean>(false);
+
+    // Deep link from the admin alert (?setup=2fa): start the Enable 2FA flow straight away.
+    useEffect(() => {
+        if (twoFactorEnabled || !props.canManageTwoFactor || !new URLSearchParams(window.location.search).has('setup')) return;
+        document.getElementById('two-factor')?.scrollIntoView({ block: 'start' });
+        router.post(enable.url(), {}, { preserveScroll: true, onSuccess: () => setShowSetupModal(true) });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
     const prevTwoFactorEnabled = useRef(twoFactorEnabled);
 
     useEffect(() => {
@@ -47,7 +55,7 @@ export default function ManageTwoFactor(props: Props) {
     }
 
     return (
-        <div className="space-y-6">
+        <div id="two-factor" className="scroll-mt-20 space-y-6">
             <Heading
                 variant="small"
                 title="Two-factor authentication"

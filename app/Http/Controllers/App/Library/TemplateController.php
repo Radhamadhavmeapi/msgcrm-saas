@@ -37,6 +37,18 @@ class TemplateController extends Controller
     {
         $type = in_array($request->query('type'), MessageTemplate::TYPES, true) ? $request->query('type') : 'text';
 
+        // From the gallery (media templates): open the editor prefilled; saving creates the copy.
+        $item = $request->integer('gallery') ? \App\Models\GalleryItem::where('kind', 'template')->where('is_active', true)->find($request->integer('gallery')) : null;
+        if ($item) {
+            $lang = in_array($request->query('lang'), $item->languages(), true) ? (string) $request->query('lang') : 'en';
+            $c = $item->in($lang);
+
+            return $this->editor(null, $item->type, [
+                'name' => mb_substr(__($item->title).($lang === 'en' ? '' : ' ('.\App\Support\Gallery\GalleryCatalog::LANGS[$lang].')'), 0, 120),
+                'type' => $item->type, 'body' => $c['body'] ?? null, 'payload' => (object) ($c['payload'] ?? []), 'media' => null, 'media_type' => $item->media_type,
+            ]);
+        }
+
         return $this->editor(null, $type);
     }
 
@@ -85,9 +97,11 @@ class TemplateController extends Controller
         return back()->with('success', __('Template deleted.'));
     }
 
-    private function editor(?MessageTemplate $row, string $type): Response
+    /** @param array<string, mixed>|null $prefill */
+    private function editor(?MessageTemplate $row, string $type, ?array $prefill = null): Response
     {
         return Inertia::render('templates/edit', [
+            'prefill' => $prefill,
             'template' => $row?->toCard(),
             'type' => $type,
             'types' => MessageTemplate::TYPES,

@@ -1,5 +1,5 @@
 import { usePage } from '@inertiajs/react';
-import { Activity, Building2, CreditCard, FileText, Gauge, Layers, Mail, Megaphone, ScrollText, Settings, ShieldCheck, Smartphone, Store, TicketPercent, Users } from 'lucide-react';
+import { Activity, Building2, CreditCard, FileText, Gauge, Layers, LayoutTemplate, Mail, Megaphone, ScrollText, Settings, ShieldCheck, Smartphone, Store, TicketPercent, Users } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { PanelLayout } from '@/layouts/panel-layout';
 import type { NavItem } from '@/types';
@@ -18,6 +18,7 @@ const items: NavItem[] = [
     { title: 'Settings', href: '/admin/settings', icon: Settings, module: 'settings' },
     { title: 'Email templates', href: '/admin/settings/templates', icon: Mail, exact: true, module: 'settings' },
     { title: 'Announcements', href: '/admin/announcements', icon: Megaphone, module: 'announcements' },
+    { title: 'Template gallery', href: '/admin/gallery', icon: LayoutTemplate, module: 'gallery' },
     { title: 'Roles & admins', href: '/admin/roles', icon: ShieldCheck, module: 'super' },
     { title: 'Audit logs', href: '/admin/audit-logs', icon: ScrollText, module: 'audit' },
     { title: 'System', href: '/admin/system', icon: Activity, module: 'system' },
@@ -29,7 +30,7 @@ export default function AdminLayout({ children, breadcrumbs = [] }: { children: 
     const visible = items.filter((i) => access.superAdmin || (i.module && i.module !== 'super' && access.adminModules[i.module]));
 
     return (
-        <PanelLayout title="Admin panel" items={visible} breadcrumbs={breadcrumbs} badge={{ label: 'Admin', tone: 'ai' }}>
+        <PanelLayout title="Admin panel" items={visible} breadcrumbs={breadcrumbs} badge={{ label: 'Admin', tone: 'admin' }}>
             {children}
         </PanelLayout>
     );

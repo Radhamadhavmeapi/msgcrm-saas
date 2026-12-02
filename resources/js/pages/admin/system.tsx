@@ -143,8 +143,20 @@ export default function AdminSystem({ horizon, queues, failedJobs, failedList, e
                     </StaggerItem>
                 </Stagger>
 
-                <section className="rounded-2xl border bg-card/80 p-5 shadow-soft">
-                    <h2 className="mb-3 text-sm font-semibold">{t('Failed jobs')}</h2>
+                <section id="failed-jobs" className="scroll-mt-20 rounded-2xl border bg-card/80 p-5 shadow-soft">
+                    <div className="mb-3 flex flex-wrap items-center gap-2">
+                        <h2 className="flex-1 text-sm font-semibold">{t('Failed jobs')}</h2>
+                        {failedList.length > 1 && (
+                            <>
+                                <Button size="sm" variant="outline" onClick={() => router.post('/admin/system/failed-jobs/retry-all', {}, { preserveScroll: true })}>
+                                    {t('Retry all')}
+                                </Button>
+                                <Button size="sm" variant="ghost" onClick={() => confirm(t('Remove all failed jobs?')) && router.delete('/admin/system/failed-jobs', { preserveScroll: true })}>
+                                    {t('Clear all')}
+                                </Button>
+                            </>
+                        )}
+                    </div>
                     {failedList.length === 0 ? (
                         <p className="text-sm text-muted-foreground">{t('No failed jobs. 🎉')}</p>
                     ) : (
@@ -153,7 +165,7 @@ export default function AdminSystem({ horizon, queues, failedJobs, failedList, e
                                 <li key={j.uuid} className="flex flex-wrap items-center gap-3 py-3 text-sm">
                                     <div className="grid min-w-0 flex-1 gap-0.5">
                                         <span className="font-medium">{j.job}</span>
-                                        <span className="truncate font-mono text-xs text-muted-foreground">{j.error}</span>
+                                        <span className="font-mono text-xs break-words text-muted-foreground">{j.error}</span>
                                         <span className="text-xs text-muted-foreground">
                                             {j.queue} · {j.failed_at}
                                         </span>

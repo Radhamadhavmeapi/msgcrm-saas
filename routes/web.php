@@ -22,6 +22,7 @@ use App\Http\Controllers\App\DeveloperToolsController;
 use App\Http\Controllers\App\Groups\GroupController;
 use App\Http\Controllers\App\IntegrationController;
 use App\Http\Controllers\App\Library\MediaController;
+use App\Http\Controllers\App\Library\GalleryController;
 use App\Http\Controllers\App\Library\TemplateController;
 use App\Http\Controllers\App\Links\LinkController;
 use App\Http\Controllers\App\Messaging\CampaignController;
@@ -195,6 +196,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         // Templates & media (work order §4)
         Route::get('templates', [TemplateController::class, 'index'])->name('templates.index');
         Route::get('templates/create', [TemplateController::class, 'create'])->name('templates.create');
+        Route::get('templates/gallery', [GalleryController::class, 'index'])->name('templates.gallery');
+        Route::post('templates/gallery/{item}/use', [GalleryController::class, 'useTemplate'])->whereNumber('item')->name('templates.gallery.use');
         Route::post('templates', [TemplateController::class, 'store'])->name('templates.store');
         Route::get('templates/{template}/edit', [TemplateController::class, 'edit'])->whereNumber('template')->name('templates.edit');
         Route::patch('templates/{template}', [TemplateController::class, 'update'])->whereNumber('template')->name('templates.update');
@@ -265,6 +268,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         // Chatbot & Flow Builder (work order §9)
         Route::get('flows', [FlowController::class, 'index'])->name('flows.index');
         Route::post('flows', [FlowController::class, 'store'])->name('flows.store');
+        Route::post('flows/gallery/{item}/use', [GalleryController::class, 'useFlow'])->whereNumber('item')->name('flows.gallery.use');
         Route::get('flows/{flow}', [FlowController::class, 'edit'])->whereNumber('flow')->name('flows.edit');
         Route::patch('flows/{flow}', [FlowController::class, 'update'])->whereNumber('flow')->middleware('throttle:120,1')->name('flows.update');
         Route::post('flows/{flow}/publish', [FlowController::class, 'publish'])->whereNumber('flow')->name('flows.publish');

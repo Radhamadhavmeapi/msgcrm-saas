@@ -21,6 +21,7 @@ import {
     DropdownMenuSubContent,
     DropdownMenuSubTrigger,
 } from '@/components/ui/dropdown-menu';
+import { PanelItem, usePanels } from '@/components/panel-switcher';
 import { UserInfo } from '@/components/user-info';
 import { useAppearance } from '@/hooks/use-appearance';
 import type { Appearance } from '@/hooks/use-appearance';
@@ -36,6 +37,7 @@ export function UserMenuContent({ user }: Props) {
     const cleanup = useMobileNavigation();
     const { access, locales, locale } = usePage().props;
     const { appearance, updateAppearance } = useAppearance();
+    const { panels, current } = usePanels();
     const { t } = useTrans();
 
     const handleLogout = () => {
@@ -57,6 +59,17 @@ export function UserMenuContent({ user }: Props) {
                 </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
+            {panels.length > 0 && (
+                <>
+                    <DropdownMenuGroup data-test="profile-panels">
+                        <DropdownMenuLabel className="py-1 text-[11px] font-medium text-muted-foreground">{t('Switch panel')}</DropdownMenuLabel>
+                        {panels.map((p) => (
+                            <PanelItem key={p.key} panel={p} active={p.key === current} onSelect={cleanup} />
+                        ))}
+                    </DropdownMenuGroup>
+                    <DropdownMenuSeparator />
+                </>
+            )}
             <DropdownMenuGroup>
                 <DropdownMenuItem asChild>
                     <Link className="block w-full cursor-pointer" href="/settings/profile" prefetch onClick={cleanup}>
@@ -76,7 +89,8 @@ export function UserMenuContent({ user }: Props) {
                         {t('Help centre')}
                     </Link>
                 </DropdownMenuItem>
-                {access?.reseller && (
+                {/* Single-panel staff (e.g. a reseller with no workspace) still reach their panel here. */}
+                {panels.length === 0 && access?.reseller && current !== 'reseller' && (
                     <DropdownMenuItem asChild>
                         <Link className="block w-full cursor-pointer" href="/reseller" onClick={cleanup}>
                             <Store className="mr-2" />
@@ -84,7 +98,7 @@ export function UserMenuContent({ user }: Props) {
                         </Link>
                     </DropdownMenuItem>
                 )}
-                {access?.admin && (
+                {panels.length === 0 && access?.admin && current !== 'admin' && (
                     <DropdownMenuItem asChild>
                         <Link className="block w-full cursor-pointer" href="/admin" onClick={cleanup}>
                             <ShieldCheck className="mr-2" />

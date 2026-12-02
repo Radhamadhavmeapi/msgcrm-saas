@@ -42,6 +42,8 @@ class OverviewController extends Controller
 
         $disk = self::disk();
         $failed = rescue(fn () => DB::table('failed_jobs')->count(), 0, false);
+        $lastFailed = $failed ? rescue(fn () => DB::table('failed_jobs')->latest('failed_at')->first(['payload', 'exception']), null, false) : null;
+        $failedDetail = $lastFailed ? class_basename(json_decode($lastFailed->payload, true)['displayName'] ?? 'Job').': '.\Illuminate\Support\Str::limit(strtok((string) $lastFailed->exception, "\n"), 160) : null;
         $disconnected = (clone $numbers)->where('status', 'disconnected')->count();
 
         return Inertia::render('admin/overview', [
@@ -63,9 +65,9 @@ class OverviewController extends Controller
             ],
             'alerts' => array_values(array_filter([
                 $disconnected > 0 ? ['level' => 'warning', 'text' => trans_choice(':count number is disconnected.|:count numbers are disconnected.', $disconnected, ['count' => $disconnected]), 'href' => '/admin/numbers?status=disconnected'] : null,
-                $failed > 0 ? ['level' => 'danger', 'text' => trans_choice(':count queued job failed.|:count queued jobs failed.', $failed, ['count' => $failed]), 'href' => '/admin/system'] : null,
+                $failed > 0 ? ['level' => 'danger', 'text' => trans_choice(':count queued job failed.|:count queued jobs failed.', $failed, ['count' => $failed]), 'detail' => $failedDetail, 'action' => __('Review and retry'), 'href' => '/admin/system#failed-jobs'] : null,
                 $disk && $disk['free'] / $disk['total'] < 0.1 ? ['level' => 'danger', 'text' => __('Low disk space: :gb GB free.', ['gb' => round($disk['free'] / 1024 ** 3, 1)]), 'href' => '/admin/system'] : null,
-                $request->user()->two_factor_confirmed_at === null ? ['level' => 'warning', 'text' => __('Your admin account has no two-factor authentication.'), 'href' => '/settings/security'] : null,
+                $request->user()->two_factor_confirmed_at === null ? ['level' => 'warning', 'text' => __('Your admin account has no two-factor authentication.'), 'action' => __('Enable 2FA'), 'href' => '/settings/security?setup=2fa#two-factor'] : null,
             ])),
             'recentAudit' => AuditLog::with(['actor:id,name,email', 'impersonator:id,name,email'])->latest('id')->limit(8)->get()
                 ->map(fn (AuditLog $l) => AuditLogController::present($l)),

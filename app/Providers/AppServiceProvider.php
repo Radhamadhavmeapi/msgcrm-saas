@@ -49,8 +49,12 @@ class AppServiceProvider extends ServiceProvider
 
         // Platform settings (Admin -> Settings) override .env at runtime; queue workers re-apply
         // them before a job when they changed, so queued mail uses the current SMTP settings.
+        // Never while building the config cache: that would freeze DB settings (incl. the decrypted
+        // SMTP password) into bootstrap/cache/config.php. Runtime values always come from the DB.
         Settings::forgetLocal(); // never reuse a copy from a previous app instance (tests, Octane)
-        RuntimeConfig::apply();
+        if (! RuntimeConfig::buildingConfigCache()) {
+            RuntimeConfig::apply();
+        }
         Event::listen(JobProcessing::class, fn () => RuntimeConfig::refreshIfChanged());
 
         // Transactional emails use the editable templates.

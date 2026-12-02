@@ -64,6 +64,61 @@ class FlowTemplates
                     $n('fail', 'handoff', 200, 440, ['text' => __("I couldn't find that order. A team member will check for you.")]),
                 ], 'edges' => [$e('start', 'q_order'), $e('q_order', 'lookup'), $e('lookup', 'found', 'success'), $e('lookup', 'fail', 'failure')]],
             ],
+            'feedback' => [
+                'name' => __('Feedback / CSAT'),
+                'description' => __('Asks for a 1–5 rating, thanks happy customers and hands unhappy ones to your team with their comment.'),
+                'trigger' => ['type' => 'keyword', 'match' => 'contains', 'keywords' => ['feedback', 'review', 'rate']],
+                'graph' => ['nodes' => [
+                    $n('start', 'start', 0, 0),
+                    $n('rate', 'menu', 0, 130, ['text' => __('How happy are you with us today?'), 'save_to' => 'var.csat', 'options' => [['id' => '5', 'label' => __('😍 Excellent')], ['id' => '4', 'label' => __('🙂 Good')], ['id' => '3', 'label' => __('😐 Okay')], ['id' => '2', 'label' => __('🙁 Poor')], ['id' => '1', 'label' => __('😞 Very poor')]]]),
+                    $n('thanks', 'message', -260, 330, ['text' => __('Thank you! 🙏 It would mean a lot if you shared a quick review: (your review link)')]),
+                    $n('why', 'question', 260, 330, ['text' => __("Sorry to hear that. What went wrong? We'll fix it."), 'save_to' => 'var.comment', 'validation' => 'text']),
+                    $n('tag', 'action', 260, 480, ['add_tags' => [], 'set_var' => ['key' => 'csat_issue', 'value' => '{{var.comment}}']]),
+                    $n('human', 'handoff', 260, 620, ['text' => __('Thanks for telling us. A manager will contact you shortly.')]),
+                    $n('end', 'end', -260, 480, ['text' => '']),
+                ], 'edges' => [$e('start', 'rate'), $e('rate', 'thanks', '5'), $e('rate', 'thanks', '4'), $e('rate', 'why', '3'), $e('rate', 'why', '2'), $e('rate', 'why', '1'), $e('rate', 'why', 'fallback'), $e('thanks', 'end'), $e('why', 'tag'), $e('tag', 'human')]],
+            ],
+            'catalog' => [
+                'name' => __('Catalog menu'),
+                'description' => __('A numbered product menu: each category answers with prices and a way to order or talk to sales.'),
+                'trigger' => ['type' => 'keyword', 'match' => 'contains', 'keywords' => ['catalog', 'products', 'price', 'rate list']],
+                'graph' => ['nodes' => [
+                    $n('start', 'start', 0, 0),
+                    $n('menu', 'menu', 0, 130, ['text' => __('Here is our catalog 🛍️ Pick a category:'), 'save_to' => 'var.category', 'options' => [['id' => 'new', 'label' => __('New arrivals')], ['id' => 'best', 'label' => __('Best sellers')], ['id' => 'offers', 'label' => __("Today's offers")], ['id' => 'order', 'label' => __('Place an order')]]]),
+                    $n('a_new', 'message', -420, 330, ['text' => __('New arrivals: (product 1 – ₹price), (product 2 – ₹price). Reply *order* to buy.')]),
+                    $n('a_best', 'message', -140, 330, ['text' => __('Best sellers: (product 1 – ₹price), (product 2 – ₹price). Reply *order* to buy.')]),
+                    $n('a_offers', 'message', 140, 330, ['text' => __("Today's offers: (offer details). Valid till tonight! ⏰")]),
+                    $n('q_item', 'question', 420, 330, ['text' => __('Great! Which product and how many?'), 'save_to' => 'var.order_item', 'validation' => 'text']),
+                    $n('sales', 'handoff', 420, 480, ['text' => __('Thanks! Our sales team will confirm price and delivery. 🧾')]),
+                    $n('end', 'end', -140, 480, ['text' => __('Type *catalog* to see the menu again.')]),
+                ], 'edges' => [$e('start', 'menu'), $e('menu', 'a_new', 'new'), $e('menu', 'a_best', 'best'), $e('menu', 'a_offers', 'offers'), $e('menu', 'q_item', 'order'), $e('menu', 'sales', 'fallback'), $e('a_new', 'end'), $e('a_best', 'end'), $e('a_offers', 'end'), $e('q_item', 'sales')]],
+            ],
+            'support' => [
+                'name' => __('Support ticket'),
+                'description' => __('Collects the issue type and details, gives a ticket reference and routes the chat to support.'),
+                'trigger' => ['type' => 'keyword', 'match' => 'contains', 'keywords' => ['support', 'complaint', 'problem', 'issue']],
+                'graph' => ['nodes' => [
+                    $n('start', 'start', 0, 0),
+                    $n('kind', 'menu', 0, 130, ['text' => __("Sorry you're facing a problem. What is it about?"), 'save_to' => 'var.issue_type', 'options' => [['id' => 'order', 'label' => __('An order or delivery')], ['id' => 'payment', 'label' => __('Payment or refund')], ['id' => 'product', 'label' => __('Product not working')], ['id' => 'other', 'label' => __('Something else')]]]),
+                    $n('details', 'question', 0, 300, ['text' => __('Please describe the issue (you can also send a photo).'), 'save_to' => 'var.issue', 'validation' => 'text']),
+                    $n('ticket', 'action', 0, 440, ['add_tags' => [], 'set_var' => ['key' => 'ticket', 'value' => 'SUP-{{phone}}']]),
+                    $n('handoff', 'handoff', 0, 580, ['text' => __('Ticket created: *{{var.ticket}}*. Our support team will reply here soon. 🛠️')]),
+                ], 'edges' => [$e('start', 'kind'), $e('kind', 'details', 'order'), $e('kind', 'details', 'payment'), $e('kind', 'details', 'product'), $e('kind', 'details', 'other'), $e('kind', 'details', 'fallback'), $e('details', 'ticket'), $e('ticket', 'handoff')]],
+            ],
+            'event' => [
+                'name' => __('Event registration'),
+                'description' => __('Registers people for an event: name, number of seats and session, then confirms with the details.'),
+                'trigger' => ['type' => 'keyword', 'match' => 'contains', 'keywords' => ['register', 'event', 'webinar', 'workshop']],
+                'graph' => ['nodes' => [
+                    $n('start', 'start', 0, 0),
+                    $n('hello', 'message', 0, 120, ['text' => __("Welcome! 🎟️ Let's get you registered for (event name) on (date).")]),
+                    $n('q_name', 'question', 0, 250, ['text' => __('Your full name?'), 'save_to' => 'name', 'validation' => 'text']),
+                    $n('q_seats', 'question', 0, 380, ['text' => __('How many seats? (1–10)'), 'save_to' => 'var.seats', 'validation' => 'number', 'error_text' => __('Please send a number, e.g. 2')]),
+                    $n('session', 'menu', 0, 510, ['text' => __('Which session?'), 'save_to' => 'var.session', 'options' => [['id' => 'morning', 'label' => __('Morning session')], ['id' => 'evening', 'label' => __('Evening session')]]]),
+                    $n('tag', 'action', 0, 680, ['add_tags' => [], 'set_var' => ['key' => 'registered', 'value' => 'yes']]),
+                    $n('done', 'end', 0, 820, ['text' => __("You're registered, {{first_name}}! ✅ {{var.seats}} seat(s), {{var.session}}. We'll send a reminder before the event.")]),
+                ], 'edges' => [$e('start', 'hello'), $e('hello', 'q_name'), $e('q_name', 'q_seats'), $e('q_seats', 'session'), $e('session', 'tag', 'morning'), $e('session', 'tag', 'evening'), $e('session', 'tag', 'fallback'), $e('tag', 'done')]],
+            ],
         ];
     }
 

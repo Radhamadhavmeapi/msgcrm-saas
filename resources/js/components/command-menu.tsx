@@ -1,6 +1,7 @@
 import { router, usePage } from '@inertiajs/react';
 import {
     Building2,
+    Check,
     FolderPlus,
     Languages,
     LogOut,
@@ -16,6 +17,7 @@ import {
     UserPlus,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { PANEL_META, usePanels } from '@/components/panel-switcher';
 import { Button } from '@/components/ui/button';
 import {
     CommandDialog,
@@ -37,6 +39,7 @@ export function CommandMenu() {
     const { workspaces, workspace, locales, locale, access } = usePage().props;
     const { resolvedAppearance, updateAppearance } = useAppearance();
     const { t } = useTrans();
+    const { panels, current } = usePanels();
 
     useEffect(() => {
         const onKeyDown = (e: KeyboardEvent) => {
@@ -122,25 +125,38 @@ export function CommandMenu() {
                             <UserCog />
                             {t('Profile')}
                         </CommandItem>
-                        {access?.reseller && (
-                            <CommandItem
-                                value={`reseller ${t('Reseller panel')}`}
-                                onSelect={() => run(() => router.visit('/reseller'))}
-                            >
+                        {panels.length === 0 && access?.reseller && (
+                            <CommandItem value={`reseller ${t('Reseller panel')}`} onSelect={() => run(() => router.visit('/reseller'))}>
                                 <Store />
                                 {t('Reseller panel')}
                             </CommandItem>
                         )}
-                        {access?.admin && (
-                            <CommandItem
-                                value={`admin ${t('Admin panel')}`}
-                                onSelect={() => run(() => router.visit('/admin'))}
-                            >
+                        {panels.length === 0 && access?.admin && (
+                            <CommandItem value={`admin ${t('Admin panel')}`} onSelect={() => run(() => router.visit('/admin'))}>
                                 <ShieldCheck />
                                 {t('Admin panel')}
                             </CommandItem>
                         )}
                     </CommandGroup>
+
+                    {panels.length > 0 && (
+                        <>
+                            <CommandSeparator />
+                            <CommandGroup heading={t('Switch panel')}>
+                                {panels.map((p) => {
+                                    const M = PANEL_META[p.key];
+
+                                    return (
+                                        <CommandItem key={p.key} value={`panel ${p.key} ${t(p.label)}`} onSelect={() => run(() => router.visit(p.href))} data-test={`cmdk-panel-${p.key}`}>
+                                            <M.icon />
+                                            {t(p.label)}
+                                            {p.key === current && <Check className="ml-auto" />}
+                                        </CommandItem>
+                                    );
+                                })}
+                            </CommandGroup>
+                        </>
+                    )}
 
                     {(workspaces?.length ?? 0) > 1 && (
                         <>

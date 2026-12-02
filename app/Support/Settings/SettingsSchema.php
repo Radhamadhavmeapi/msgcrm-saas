@@ -31,14 +31,14 @@ class SettingsSchema
             'general.terms_url' => $f('general', 'string'),
             'general.privacy_url' => $f('general', 'string'),
 
-            // Email (SMTP). Empty host = fall back to .env MAIL_*.
-            'mail.host' => $f('email', 'string', env('MAIL_MAILER') === 'smtp' ? env('MAIL_HOST') : null),
-            'mail.port' => $f('email', 'int', (int) env('MAIL_PORT', 587)),
+            // Email (SMTP). Empty host = fall back to .env MAIL_* (via config, so it works with config:cache).
+            'mail.host' => $f('email', 'string', config('msgsaas.env_defaults.mail_host')),
+            'mail.port' => $f('email', 'int', (int) config('msgsaas.env_defaults.mail_port', 587)),
             'mail.encryption' => $f('email', 'string', 'tls'), // none | ssl | tls
-            'mail.username' => $f('email', 'string', env('MAIL_USERNAME')),
-            'mail.password' => $f('email', 'secret', env('MAIL_PASSWORD')),
-            'mail.from_address' => $f('email', 'string', env('MAIL_FROM_ADDRESS', 'no-reply@msgcrm.in')),
-            'mail.from_name' => $f('email', 'string', env('MAIL_FROM_NAME', config('app.name'))),
+            'mail.username' => $f('email', 'string', config('msgsaas.env_defaults.mail_username')),
+            'mail.password' => $f('email', 'secret', config('msgsaas.env_defaults.mail_password')),
+            'mail.from_address' => $f('email', 'string', config('msgsaas.env_defaults.mail_from_address', 'no-reply@msgcrm.in')),
+            'mail.from_name' => $f('email', 'string', config('msgsaas.env_defaults.mail_from_name') ?: config('msgsaas.brand.app_name', 'MsgCRM')),
             'mail.reply_to' => $f('email', 'string'),
 
             // Registration
@@ -111,7 +111,7 @@ class SettingsSchema
 
             // Security
             'security.force_admin_2fa' => $f('security', 'bool', false),
-            'security.session_lifetime' => $f('security', 'int', (int) env('SESSION_LIFETIME', 120)),
+            'security.session_lifetime' => $f('security', 'int', (int) config('msgsaas.env_defaults.session_lifetime', 120)),
             'security.login_attempts_per_email' => $f('security', 'int', 5),
             'security.login_attempts_per_ip' => $f('security', 'int', 20),
             'security.admin_ip_allowlist' => $f('security', 'text', ''),

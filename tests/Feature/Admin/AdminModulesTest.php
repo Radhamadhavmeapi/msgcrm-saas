@@ -95,3 +95,15 @@ test('pending payments KPI counts payments awaiting review', function () {
     App\Models\Payment::withoutGlobalScopes()->forceCreate(['workspace_id' => $ws->id, 'purpose' => 'plan', 'subtotal' => 100, 'tax' => 18, 'total' => 118, 'method' => 'upi', 'status' => 'review']);
     $this->actingAs($this->admin)->get('/admin')->assertInertia(fn (Assert $p) => $p->where('kpis.pending_payments', 1));
 });
+
+test('the failed-job alert shows the job and its error and links to System; the 2FA alert opens Enable 2FA', function () {
+    DB::table('failed_jobs')->insert(['uuid' => 'u-9', 'connection' => 'redis', 'queue' => 'default', 'payload' => json_encode(['displayName' => 'App\\Jobs\\SendChatPush', 'job' => 'x', 'data' => []]), 'exception' => "TypeError: bad client\nstack", 'failed_at' => now()]);
+
+    $this->actingAs($this->admin)->get('/admin')->assertInertia(fn (Assert $p) => $p
+        ->where('alerts', fn ($alerts) => collect($alerts)->contains(fn ($a) => $a['href'] === '/admin/system#failed-jobs' && $a['detail'] === 'SendChatPush: TypeError: bad client')
+            && collect($alerts)->contains(fn ($a) => $a['href'] === '/settings/security?setup=2fa#two-factor')));
+
+    DB::table('failed_jobs')->insert(['uuid' => 'u-10', 'connection' => 'redis', 'queue' => 'default', 'payload' => json_encode(['displayName' => 'X']), 'exception' => 'E', 'failed_at' => now()]);
+    $this->actingAs($this->admin)->delete('/admin/system/failed-jobs')->assertRedirect();
+    expect(DB::table('failed_jobs')->count())->toBe(0);
+});

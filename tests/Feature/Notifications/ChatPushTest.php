@@ -137,7 +137,7 @@ test('the sender drops subscriptions the browser revoked (410) and stamps workin
     {
         public function __construct(private WebPush $c) {}
 
-        protected function client(): WebPush
+        public function client(): WebPush
         {
             return $this->c;
         }
@@ -150,4 +150,11 @@ test('the sender drops subscriptions the browser revoked (410) and stamps workin
 test('the web app manifest and service worker are served', function () {
     $this->get('/manifest.webmanifest')->assertOk()->assertJsonPath('display', 'standalone')->assertJsonPath('icons.0.src', '/icons/icon-192.png');
     expect(file_exists(public_path('sw.js')))->toBeTrue()->and(file_exists(public_path('icons/maskable-512.png')))->toBeTrue();
+});
+
+test('the real Web Push client builds with the installed library (regression: v11 constructor)', function () {
+    $keys = \Minishlink\WebPush\VAPID::createVapidKeys();
+    \App\Support\Settings\Settings::set(['push.vapid_public' => $keys['publicKey'], 'push.vapid_private' => $keys['privateKey']]);
+
+    expect((new WebPushSender)->client())->toBeInstanceOf(WebPush::class);
 });

@@ -1,5 +1,5 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { Lock, Plus, Workflow } from 'lucide-react';
+import { Lock, Plus, Sparkles, Workflow } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { useState } from 'react';
 import { EmptyState } from '@/components/empty-state';
@@ -38,13 +38,20 @@ export default function Flows({ flows, templates, allowed, limit, canManage }: {
                     title={t('Chatbot flows')}
                     description={t('Build WhatsApp bots visually: menus, questions, conditions, API calls and handover to your team.')}
                     actions={
-                        canManage &&
-                        allowed && (
-                            <Button variant="ai" onClick={() => setOpen(true)} disabled={limit !== null && flows.length >= limit}>
-                                <Plus />
-                                {t('New flow')}
+                        <>
+                            <Button variant="outline" asChild>
+                                <Link href="/templates/gallery?tab=flows" data-test="open-flow-gallery">
+                                    <Sparkles />
+                                    {t('Flow gallery')}
+                                </Link>
                             </Button>
-                        )
+                            {canManage && allowed && (
+                                <Button variant="ai" onClick={() => setOpen(true)} disabled={limit !== null && flows.length >= limit}>
+                                    <Plus />
+                                    {t('New flow')}
+                                </Button>
+                            )}
+                        </>
                     }
                 />
                 {!allowed && (

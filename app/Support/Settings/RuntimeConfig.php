@@ -12,6 +12,12 @@ class RuntimeConfig
 {
     private static int $appliedVersion = -1;
 
+    /** True while `config:cache` / `optimize` builds the cache file (it boots providers). */
+    public static function buildingConfigCache(): bool
+    {
+        return app()->runningInConsole() && app()->runningConsoleCommand('config:cache', 'optimize');
+    }
+
     public static function apply(): void
     {
         $name = Settings::get('general.platform_name') ?: config('app.name');

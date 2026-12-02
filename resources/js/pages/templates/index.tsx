@@ -1,5 +1,5 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { BarChart3, Copy, ExternalLink, FileText, ImageIcon, LayoutTemplate, List, MapPin, MessageSquareText, Mic, MoreHorizontal, Pencil, Plus, Reply, Send, Trash2, UserRound, Video } from 'lucide-react';
+import { BarChart3, Copy, ExternalLink, FileText, ImageIcon, LayoutTemplate, List, MapPin, MessageSquareText, Mic, MoreHorizontal, Pencil, Plus, Reply, Send, Sparkles, Trash2, UserRound, Video } from 'lucide-react';
 import type { MediaItem } from '@/components/messaging/media-picker';
 import { EmptyState } from '@/components/empty-state';
 import { relativeTime } from '@/components/numbers/number-card';
@@ -52,6 +52,12 @@ export default function Templates({ templates, filters, counts, canManage }: { t
                         <>
                             <Button variant="outline" asChild>
                                 <Link href="/media">{t('Media library')}</Link>
+                            </Button>
+                            <Button variant="outline" asChild>
+                                <Link href="/templates/gallery" data-test="open-gallery">
+                                    <Sparkles />
+                                    {t('Gallery')}
+                                </Link>
                             </Button>
                             <Button variant="gradient" asChild>
                                 <Link href="/templates/create">

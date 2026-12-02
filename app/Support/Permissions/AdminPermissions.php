@@ -14,14 +14,14 @@ class AdminPermissions
     public const MODULES = [
         'overview' => 'Overview', 'users' => 'Users', 'workspaces' => 'Workspaces', 'resellers' => 'Resellers', 'numbers' => 'Numbers',
         'plans' => 'Plans', 'payments' => 'Payments & invoices', 'coupons' => 'Coupons', 'announcements' => 'Announcements',
-        'settings' => 'Settings', 'audit' => 'Audit logs', 'system' => 'System',
+        'gallery' => 'Template gallery', 'settings' => 'Settings', 'audit' => 'Audit logs', 'system' => 'System',
     ];
 
     /** Route name (after "admin.") prefix => module; null = super admin only. */
     public const ROUTES = [
         'overview' => 'overview', 'users' => 'users', 'workspaces' => 'workspaces', 'resellers' => 'resellers', 'numbers' => 'numbers',
         'plans' => 'plans', 'payments' => 'payments', 'invoices' => 'payments', 'coupons' => 'coupons', 'announcements' => 'announcements',
-        'settings' => 'settings', 'audit-logs' => 'audit', 'system' => 'system', 'roles' => null, 'admins' => null,
+        'gallery' => 'gallery', 'settings' => 'settings', 'audit-logs' => 'audit', 'system' => 'system', 'roles' => null, 'admins' => null,
     ];
 
     /** Routes that are super-admin only even inside a grantable module. */

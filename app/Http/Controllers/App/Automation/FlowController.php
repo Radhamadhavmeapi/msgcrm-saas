@@ -39,7 +39,7 @@ class FlowController extends Controller
         return Inertia::render('flows/index', [
             'flows' => Flow::latest('updated_at')->get()->map->toCard(),
             'templates' => collect(FlowTemplates::all())->map(fn ($t, $k) => ['key' => $k, 'name' => $t['name'], 'description' => $t['description']])->values(),
-            'allowed' => $this->allowed($current),
+            'allowed' => self::planAllows($current),
             'limit' => $current->get()->plan?->max_flows,
             'canManage' => $request->user()->can('update', $current->get()),
         ]);
@@ -48,7 +48,7 @@ class FlowController extends Controller
     public function store(Request $request, CurrentWorkspace $current): RedirectResponse
     {
         $this->authorize('update', $current->get());
-        abort_unless($this->allowed($current), 403, __('Your plan does not include the flow builder.'));
+        abort_unless(self::planAllows($current), 403, __('Your plan does not include the flow builder.'));
         $data = $request->validate(['name' => ['required', 'string', 'max:120'], 'template' => ['nullable', Rule::in(array_keys(FlowTemplates::all()))]]);
 
         $max = $current->get()->plan?->max_flows;
@@ -134,7 +134,7 @@ class FlowController extends Controller
     public function publish(Request $request, CurrentWorkspace $current, int $flow): RedirectResponse
     {
         $this->authorize('update', $current->get());
-        abort_unless($this->allowed($current), 403);
+        abort_unless(self::planAllows($current), 403);
         $row = Flow::findOrFail($flow);
 
         if ($problems = FlowValidator::problems($row->graph)) {
@@ -208,7 +208,7 @@ class FlowController extends Controller
         return redirect()->route('flows.index')->with('success', __('Flow deleted.'));
     }
 
-    private function allowed(CurrentWorkspace $current): bool
+    public static function planAllows(CurrentWorkspace $current): bool
     {
         $plan = $current->get()->plan;
 

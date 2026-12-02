@@ -203,3 +203,11 @@ test('general settings rebrand the platform', function () {
 test('every settings tab renders for admins', function (string $tab) {
     $this->actingAs($this->admin)->get("/admin/settings/{$tab}")->assertOk()->assertInertia(fn (Assert $p) => $p->component('admin/settings')->where('tab', $tab));
 })->with(['general', 'email', 'templates', 'registration', 'whatsapp', 'payments', 'ai', 'storage', 'security', 'maintenance']);
+
+test('mail defaults come from config (cache-safe), never env() at runtime', function () {
+    config(['msgsaas.env_defaults.mail_host' => 'smtp.from-env.test', 'msgsaas.env_defaults.mail_username' => 'env-user']);
+    expect(\App\Support\Settings\SettingsSchema::fields()['mail.host']['default'])->toBe('smtp.from-env.test')
+        ->and(\App\Support\Settings\SettingsSchema::fields()['mail.username']['default'])->toBe('env-user');
+    expect(file_get_contents(app_path('Support/Settings/SettingsSchema.php')))->not->toContain('env(');
+    expect(\App\Support\Settings\RuntimeConfig::buildingConfigCache())->toBeFalse();
+});

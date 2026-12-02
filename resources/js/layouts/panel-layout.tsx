@@ -15,7 +15,6 @@ import { PageTransition } from '@/components/ui/motion';
 import {
     Sidebar,
     SidebarContent,
-    SidebarFooter,
     SidebarHeader,
     SidebarMenu,
     SidebarMenuButton,
@@ -42,7 +41,8 @@ export function PanelLayout({
     children: ReactNode;
 }) {
     const { t } = useTrans();
-    const { workspace } = usePage().props;
+    const { workspace, panels } = usePage().props as { workspace?: unknown; panels?: { key: string }[] };
+    const hasWorkspace = !!workspace || !!panels?.some((p) => p.key === 'workspace');
     const { url } = usePage();
 
     return (
@@ -66,25 +66,21 @@ export function PanelLayout({
                                     </Link>
                                 </SidebarMenuButton>
                             </SidebarMenuItem>
-                        </SidebarMenu>
-                    </SidebarHeader>
-                    <SidebarContent className="pt-2">
-                        <NavMain items={items} />
-                    </SidebarContent>
-                    {workspace && (
-                        <SidebarFooter>
-                            <SidebarMenu>
-                                <SidebarMenuItem>
-                                    <SidebarMenuButton asChild tooltip={{ children: t('Back to app') }}>
-                                        <Link href="/dashboard">
+                            {hasWorkspace && (
+                                <SidebarMenuItem className="mt-1">
+                                    <SidebarMenuButton asChild tooltip={{ children: t('Back to app') }} className="border border-[color-mix(in_oklab,var(--primary)_35%,transparent)] bg-[color-mix(in_oklab,var(--primary)_10%,transparent)] font-medium text-brand hover:bg-[color-mix(in_oklab,var(--primary)_16%,transparent)] hover:text-brand">
+                                        <Link href="/dashboard" data-test="back-to-app">
                                             <ArrowLeft />
                                             <span>{t('Back to app')}</span>
                                         </Link>
                                     </SidebarMenuButton>
                                 </SidebarMenuItem>
-                            </SidebarMenu>
-                        </SidebarFooter>
-                    )}
+                            )}
+                        </SidebarMenu>
+                    </SidebarHeader>
+                    <SidebarContent className="pt-2">
+                        <NavMain items={items} />
+                    </SidebarContent>
                 </Sidebar>
                 <AppContent variant="sidebar" className="min-w-0 overflow-x-clip" id="main" tabIndex={-1}>
                     <AppSidebarHeader breadcrumbs={breadcrumbs} badge={badge} />

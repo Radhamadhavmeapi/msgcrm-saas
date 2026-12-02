@@ -14,7 +14,7 @@ type Point = { date: string; value: number };
 type Props = {
     kpis: { mrr: number; active_workspaces: number; connected_numbers: number; numbers_total: number; messages_today: number; messages_month: number; signups_7d: number; users: number; resellers: number; pending_payments: number };
     charts: { messages: Point[]; signups: Point[] };
-    alerts: { level: 'warning' | 'danger'; text: string; href: string }[];
+    alerts: { level: 'warning' | 'danger'; text: string; href: string; detail?: string | null; action?: string }[];
     recentAudit: AuditEntry[];
 };
 
@@ -70,8 +70,12 @@ export default function AdminOverview({ kpis, charts, alerts, recentAudit }: Pro
                                 )}
                             >
                                 <AlertTriangle className={cn('size-4 shrink-0', a.level === 'danger' ? 'text-destructive-foreground' : 'text-warning')} />
-                                <span className="flex-1">{a.text}</span>
-                                <ArrowRight className="size-4 text-muted-foreground" />
+                                <span className="grid min-w-0 flex-1 gap-0.5">
+                                    <span>{a.text}</span>
+                                    {a.detail && <span className="truncate font-mono text-xs text-muted-foreground">{a.detail}</span>}
+                                </span>
+                                {a.action && <span className="hidden shrink-0 text-xs font-medium sm:inline">{a.action}</span>}
+                                <ArrowRight className="size-4 shrink-0 text-muted-foreground" />
                             </Link>
                         ))}
                     </div>
