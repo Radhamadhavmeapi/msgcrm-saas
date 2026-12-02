@@ -286,3 +286,4 @@ Admin uses the MeAPI-family green/ink theme everywhere, with violet only on the 
 - Fixes found on the way: campaign drip steps could be saved out of order when templates and text were mixed (`validated()` rebuilds arrays in rule order).
 - Hindi: 339 new strings. Tests: PHP 564 (new `VariablesTest`, `RuleBuilderTest`, campaign/quick-send/stage cases).
 - Screenshots: `docs/screenshots/batch-e/` (light + dark).
+- Deployed 76d0838 (2026-12-02 15:33 UTC): migration ran, both live rules converted to steps, /health ok, test number reconnected.
