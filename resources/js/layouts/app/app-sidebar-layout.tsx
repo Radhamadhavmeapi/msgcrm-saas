@@ -8,10 +8,12 @@ import { BillingBanner } from '@/components/billing-banner';
 import { ImpersonationBanner } from '@/components/impersonation-banner';
 import { AppBackground } from '@/components/ui/app-background';
 import { PageTransition } from '@/components/ui/motion';
+import { useChatAlerts } from '@/hooks/use-chat-alerts';
 import type { AppLayoutProps } from '@/types';
 
 export default function AppSidebarLayout({ children, breadcrumbs = [] }: AppLayoutProps) {
     const { url } = usePage();
+    useChatAlerts(); // unread badge in title/favicon, sounds, background notifications
 
     return (
         <>

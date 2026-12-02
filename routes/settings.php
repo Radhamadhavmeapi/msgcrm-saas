@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Settings\NotificationPreferencesController;
 use App\Http\Controllers\Settings\ProfileController;
+use App\Http\Controllers\Settings\PushController;
 use App\Http\Controllers\Settings\SecurityController;
 use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Support\Facades\Route;
@@ -11,6 +12,10 @@ Route::middleware(['auth'])->group(function () {
 
     Route::get('settings/notifications', [NotificationPreferencesController::class, 'edit'])->name('notifications.edit');
     Route::put('settings/notifications', [NotificationPreferencesController::class, 'update'])->name('notifications.update');
+    Route::post('push/subscriptions', [PushController::class, 'subscribe'])->middleware('throttle:20,1')->name('push.subscribe');
+    Route::delete('push/subscriptions', [PushController::class, 'unsubscribe'])->name('push.unsubscribe');
+    Route::post('push/test', [PushController::class, 'test'])->middleware('throttle:5,1')->name('push.test');
+    Route::put('settings/chat-alerts', [PushController::class, 'alerts'])->name('chat-alerts.update');
     Route::post('onboarding', [NotificationPreferencesController::class, 'onboarding'])->middleware('throttle:30,1')->name('onboarding.update');
     Route::inertia('help', 'help/index')->name('help');
 

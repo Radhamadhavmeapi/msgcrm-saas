@@ -1,5 +1,6 @@
 import { Head, Link, useForm } from '@inertiajs/react';
 import Heading from '@/components/heading';
+import { ChatAlertsSettings } from '@/components/inbox/chat-alerts-settings';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { useTrans } from '@/hooks/use-trans';
@@ -69,7 +70,10 @@ export default function Notifications({ kinds, phone, whatsappAvailable }: { kin
                 <Button variant="gradient" disabled={form.processing || !form.isDirty} onClick={() => form.put('/settings/notifications', { preserveScroll: true })}>
                     {t('Save')}
                 </Button>
+                <ChatAlertsSettings />
             </div>
         </>
     );
 }
+
+Notifications.layout = { breadcrumbs: [{ title: 'Notification settings', href: '/settings/notifications' }] };

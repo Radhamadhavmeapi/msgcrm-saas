@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Campaign;
 use App\Models\CampaignRecipient;
 use App\Models\Contact;
+use App\Jobs\SendChatPush;
 use App\Models\Conversation;
 use App\Models\Media;
 use App\Models\Message;
@@ -226,7 +227,8 @@ class EngineEventController extends Controller
 
         if ($phone && $message->wasRecentlyCreated) {
             Webhooks::dispatch($number->workspace_id, 'message.incoming', ['message_id' => $message->id, 'wa_message_id' => $message->wa_message_id, 'number_id' => $number->id, 'from' => $phone, 'name' => $message->remote_name, 'contact_id' => $contact?->id, 'type' => $message->type, 'text' => $message->body, 'received_at' => $message->created_at?->toIso8601String()]);
-            Inbox::incoming($number, $message, $contact, $p['push_name'] ?? null);
+            $conversation = Inbox::incoming($number, $message, $contact, $p['push_name'] ?? null);
+            SendChatPush::dispatch($conversation->id, 'incoming', Inbox::preview($message));
             app(Automation::class)->onIncoming($number, $message, $contact);
         }
 

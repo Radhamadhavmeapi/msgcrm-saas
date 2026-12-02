@@ -20,6 +20,7 @@
         "laravel/reverb": "^1.14",
         "laravel/tinker": "^3.0",
         "laravel/wayfinder": "^0.1.14",
+        "minishlink/web-push": "^11.0",
         "openspout/openspout": "^5.3",
         "smalot/pdfparser": "^2.14"
     },

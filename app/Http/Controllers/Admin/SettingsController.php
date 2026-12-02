@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\PushSubscription;
+use Minishlink\WebPush\VAPID;
 use App\Mail\TestMail;
 use App\Models\Plan;
 use App\Support\Audit;
@@ -31,7 +33,7 @@ use Throwable;
  */
 class SettingsController extends Controller
 {
-    public const TABS = ['general', 'email', 'templates', 'registration', 'whatsapp', 'payments', 'ai', 'storage', 'security', 'maintenance'];
+    public const TABS = ['general', 'email', 'templates', 'registration', 'whatsapp', 'payments', 'push', 'ai', 'storage', 'security', 'maintenance'];
 
     public function show(Request $request, string $tab = 'general'): Response
     {
@@ -105,6 +107,18 @@ class SettingsController extends Controller
         $this->toast($changed === [] ? __('Nothing changed.') : __('Settings saved.'));
 
         return back();
+    }
+
+    /** Create a VAPID key pair for Web Push. Replacing keys signs out every subscribed browser. */
+    public function generateVapid(Request $request): RedirectResponse
+    {
+        $keys = VAPID::createVapidKeys();
+        Settings::set(['push.vapid_public' => $keys['publicKey'], 'push.vapid_private' => $keys['privateKey']], $request->user());
+        $dropped = PushSubscription::count();
+        PushSubscription::query()->delete(); // old subscriptions were made for the old public key
+        Audit::log('settings.push_keys_generated', null, ['subscriptions_reset' => $dropped]);
+
+        return back()->with('success', __('New push keys generated. Browsers will ask to subscribe again.'));
     }
 
     /** Send a test email with the saved SMTP settings; report the exact error on failure. */
@@ -233,6 +247,11 @@ class SettingsController extends Controller
                 $k('billing.addon_number_price') => ['required', 'integer', 'min:0', 'max:100000'],
                 $k('billing.addon_messages_price') => ['required', 'integer', 'min:0', 'max:100000'],
                 $k('billing.reminder_number_id') => ['nullable', 'integer', Rule::exists('wa_numbers', 'id')],
+            ],
+            'push' => [
+                $k('push.vapid_public') => ['nullable', 'string', 'max:200', 'regex:/^[A-Za-z0-9_\-]+$/'],
+                $k('push.vapid_private') => ['nullable', 'string', 'max:200'],
+                $k('push.subject') => ['nullable', 'string', 'max:200', 'regex:/^(mailto:|https:\/\/)/'],
             ],
             'ai' => [
                 $k('ai.provider') => ['nullable', 'in:openai,anthropic'],

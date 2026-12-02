@@ -89,6 +89,11 @@ class SettingsSchema
             'billing.reminder_number_id' => $f('payments', 'int'),
 
             // AI provider (optional; AI features are plan-gated)
+            // Web Push (Live Chat notifications): VAPID key pair; public key is shared with browsers.
+            'push.vapid_public' => $f('push', 'string'),
+            'push.vapid_private' => $f('push', 'secret'),
+            'push.subject' => $f('push', 'string', 'mailto:'.env('MAIL_FROM_ADDRESS', 'no-reply@msgcrm.in')),
+
             'ai.provider' => $f('ai', 'string', ''), // '' | openai | anthropic
             'ai.api_key' => $f('ai', 'secret'),
             'ai.model' => $f('ai', 'string'),

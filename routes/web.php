@@ -30,7 +30,10 @@ use App\Http\Controllers\PublicLinkController;
 use App\Http\Controllers\Settings\MemberController;
 use App\Http\Controllers\Settings\WorkspaceSettingsController;
 use App\Http\Controllers\WorkspaceController;
+use App\Http\Controllers\ManifestController;
 use Illuminate\Support\Facades\Route;
+
+Route::get('manifest.webmanifest', ManifestController::class)->name('manifest');
 
 Route::redirect('/', '/dashboard')->name('home');
 
@@ -171,6 +174,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         // Live Chat (work order §7)
         Route::get('live-chat', [InboxController::class, 'index'])->name('inbox');
         Route::get('live-chat/stats', [InboxController::class, 'stats'])->name('inbox.stats');
+        Route::get('live-chat/unread', [InboxController::class, 'unread'])->name('inbox.unread');
         Route::get('live-chat/{conversation}/messages', [InboxController::class, 'messages'])->whereNumber('conversation')->name('inbox.messages');
         Route::post('live-chat/{conversation}/messages', [InboxController::class, 'send'])->whereNumber('conversation')->middleware('throttle:60,1')->name('inbox.send');
         Route::post('live-chat/{conversation}/read', [InboxController::class, 'read'])->whereNumber('conversation')->name('inbox.read');

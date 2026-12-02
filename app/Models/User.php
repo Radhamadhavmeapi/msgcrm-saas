@@ -60,6 +60,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             'suspended_at' => 'datetime',
             'notification_prefs' => 'array',
             'onboarding' => 'array',
+            'chat_alerts' => 'array',
         ];
     }
 

@@ -1,5 +1,5 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
-import { AlertTriangle, CheckCircle2, CreditCard, Eye, Globe, HardDrive, ImageUp, KeyRound, Landmark, Lock, Mail, MessageSquare, RotateCcw, Send, Settings, ShieldCheck, Smartphone, Sparkles, UserPlus, Wrench, X, XCircle } from 'lucide-react';
+import { AlertTriangle, BellRing, CheckCircle2, CreditCard, Eye, Globe, HardDrive, ImageUp, KeyRound, Landmark, Lock, Mail, MessageSquare, RotateCcw, Send, Settings, ShieldCheck, Smartphone, Sparkles, UserPlus, Wrench, X, XCircle } from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
 import { useRef, useState } from 'react';
 import InputError from '@/components/input-error';
@@ -37,6 +37,7 @@ const TABS = [
     { key: 'registration', label: 'Registration', icon: UserPlus },
     { key: 'whatsapp', label: 'WhatsApp', icon: Smartphone },
     { key: 'payments', label: 'Payments', icon: CreditCard },
+    { key: 'push', label: 'Push notifications', icon: BellRing },
     { key: 'ai', label: 'AI provider', icon: Sparkles },
     { key: 'storage', label: 'Storage', icon: HardDrive },
     { key: 'security', label: 'Security', icon: ShieldCheck },
@@ -357,6 +358,20 @@ function SettingsForm({ tab, values, secretsSet, timezones, plans, locales, your
                         </Field>
                     </Card>
                 </>
+            )}
+
+            {tab === 'push' && (
+                <Card title={t('Web Push (Live Chat notifications)')} description={t('VAPID keys let browsers and the installed app show new-message notifications even when the tab is closed.')} icon={BellRing} footer={save}>
+                    <div className="flex flex-wrap items-center gap-3 rounded-xl bg-muted/60 px-4 py-3 text-sm">
+                        <span className="flex-1">{v('push.vapid_public') ? t('Keys are set. Users can turn on push notifications.') : t('No keys yet: generate a pair to turn push notifications on.')}</span>
+                        <Button type="button" variant="outline" size="sm" onClick={() => (!v('push.vapid_public') || confirm(t('Generate new keys? Every browser must subscribe again.'))) && router.post('/admin/settings/push/generate', {}, { preserveScroll: true })}>
+                            {t('Generate keys')}
+                        </Button>
+                    </div>
+                    {text('push.vapid_public', t('Public key'))}
+                    {secret('push.vapid_private', t('Private key'))}
+                    {text('push.subject', t('Contact (subject)'), { placeholder: 'mailto:support@example.com', hint: t('A mailto: or https: address push services can contact.') })}
+                </Card>
             )}
 
             {tab === 'ai' && (

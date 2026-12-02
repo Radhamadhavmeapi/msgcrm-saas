@@ -38,3 +38,22 @@ force 2FA + IP allowlist, maintenance) stored in DB, secrets encrypted, runtime 
 queued mail; announcements (banner + notification by plan); system (Horizon, queues, failed jobs
 retry, engine health, disk, DB, Redis, versions).
 Coupons and Invoices were completed in §16.
+
+## Batch A (2026-12-02): urgent checks, bug fixes, quick wins
+
+| Item | Status | Notes |
+|---|---|---|
+| 1a Disk alert | ✅ | Not full (30 GB, 11 GB free). Alert read `disk_free_space('/')`, which PHP-FPM's `open_basedir` blocks (false → "0 GB"). Now measured on the app path; unknown = no alert. Nothing deleted. |
+| 1b Test number | ✅ | Both screens were right at different times: a transient Baileys `stream:error` (500) at 21:51 UTC made the engine archive the session and stop retrying (re-linked at 03:49). Engine now retries 500s and archives only after 3 in a row without opening. |
+| 2.1 Blank /media, /billing | ✅ | /billing: page prop `workspace` shadowed the shared prop (sidebar crash) → `subscription`. /media: React Compiler evaluated `renaming!.id` during render → `renaming?.id`. **Playwright smoke test** `tests/e2e/smoke.mjs` (every route + crawled detail/tab pages as customer, reseller, admin; fails on console errors, exceptions, 5xx, blank render). `scripts/deploy.sh` now runs `scripts/predeploy-check.sh` (PHP + engine tests, build, smoke in `~/dev` at the exact commit) before touching live; `SKIP_CHECKS=1` for emergencies. |
+| 2.2 Campaign receipts | ✅ | Data was right; the page was stale (live events updated counters only, tables stopped polling on completion). Detail props reload on every live event; receipts update recipient rows (status incl. failed, number, sent/delivered/read); `Campaign::recount()` derives header, per-number and A/B stats from the same message/recipient rows; backfill migration. |
+| 2.3 Card overflow | ✅ | `DetailList` (container-query label/value stacking, truncation + tooltip only when clipped, optional wrap) on campaign Setup, admin user details, contact fields, Live Chat contact pane; header stat cells truncate; grid cards `min-w-0`. |
+| 2.4 Breadcrumbs | ✅ | Detail pages derive crumbs from props (`Page.layout = (props) => ({ breadcrumbs })`): Quick Send results under Quick Send (+ sidebar highlight via `navActive`), contact/template/flow/number/user/reseller names; back links = parent crumb. |
+| 2.5 Milestone wording | ✅ | Removed "M7"/"coming soon" text (admin overview, plans, dashboard AI card → real AI features, unused coming-soon page, translations, comments). Pending payments KPI is real (proofs awaiting review). |
+| 3.6 Nav highlight | ✅ | `.nav-item` style: tinted pill + 3px bar + bold + coloured icon (sidebar, admin/reseller sidebars, settings nav, page tabs incl. Links & QR, Developer, Automation, Contacts, filters). |
+| 3.7 Live Chat notifications | ✅ | Web Push (service worker `/sw.js`, VAPID keys in Admin → Settings → Push notifications with Generate), installable PWA (`/manifest.webmanifest`, icons via `scripts/make-pwa-icons.mjs`), synthesised sounds (chime/pop/ding/bell), unread count in tab title + favicon badge, per-user scope all / assigned / mentions (+ @mentions in notes), friendly opt-in card in Live Chat (no prompt on load), Settings → Notifications → Live Chat alerts (test push, install app). Push skipped when a focused window is visible. |
+| 3.8 API Playground | ✅ | Developer → Playground (endpoint list from OpenAPI, key + number pickers, real request run internally as the key, status/JSON/timing/headers, cURL/PHP/Node/Python), Request log (last 100 per key, API + playground), Webhook tester (signed sample per event to a saved endpoint or any public URL; SSRF-guarded). |
+| 3.9 Roles & permissions | ✅ | Platform: super admin, sub-admins with custom roles (per-module view/manage checkboxes), promote/revoke, make/revoke reseller, last super admin protected, all audited; admin sidebar shows granted modules only. Workspace: owner/admin/agent/**viewer**, per-module matrix (owner-editable, audited), enforced per route (GET = view, changes = manage), sidebar hides modules without view. |
+| 3.10 Interactive templates (beta) | ✅ | Reply buttons, link/call buttons, lists; engine sends native-flow interactive + ALWAYS a text fallback (numbered options, links, phone numbers); groups/status get the fallback; tapped replies arrive as text. Builder warns, recommends Polls (one-click switch), previews both versions. |
+
+Tests: PHP 374 (was 318), engine 51 (was 48), smoke 99 pages × 3 roles. Screenshots (light + dark): `docs/screenshots/batch-a/`.

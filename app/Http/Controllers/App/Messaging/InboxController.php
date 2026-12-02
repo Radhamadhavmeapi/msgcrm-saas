@@ -4,6 +4,7 @@ namespace App\Http\Controllers\App\Messaging;
 
 use App\Http\Controllers\Controller;
 use App\Models\ChatLabel;
+use App\Jobs\SendChatPush;
 use App\Models\Contact;
 use App\Models\Conversation;
 use App\Models\ConversationNote;
@@ -200,11 +201,27 @@ class InboxController extends Controller
         return back();
     }
 
-    public function note(Request $request, int $conversation): RedirectResponse
+    /** Open chats with unread messages (tab title / favicon badge). */
+    public function unread(): JsonResponse
+    {
+        return response()->json(['unread' => Conversation::where('status', 'open')->where('unread_count', '>', 0)->count()]);
+    }
+
+    public function note(Request $request, CurrentWorkspace $current, int $conversation): RedirectResponse
     {
         $c = Conversation::findOrFail($conversation);
         $data = $request->validate(['body' => ['required', 'string', 'max:2000']]);
         ConversationNote::create(['conversation_id' => $c->id, 'user_id' => $request->user()->id, 'body' => $data['body']]);
+
+        // @mentions ("@Diya" or "@Diya Patel") alert those members, whatever their alert scope.
+        $mentioned = $current->get()->users()->get()->filter(function (User $u) use ($data) {
+            $first = strtok($u->name, ' ');
+
+            return preg_match('/@'.preg_quote($u->name, '/').'\b/iu', $data['body']) || ($first && preg_match('/@'.preg_quote($first, '/').'\b/iu', $data['body']));
+        })->pluck('id')->reject(fn ($id) => $id === $request->user()->id)->values()->all();
+        if ($mentioned) {
+            SendChatPush::dispatch($c->id, 'mention', $request->user()->name.': '.$data['body'], $mentioned, $request->user()->id);
+        }
 
         return back();
     }

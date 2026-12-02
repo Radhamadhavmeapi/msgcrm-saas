@@ -27,5 +27,6 @@
     "msg.received": "Received",
     "error.admin_disconnect": "Disconnected by admin",
     "UPI / bank proofs awaiting review": "UPI / bank proofs awaiting review",
-    "Workspaces without a plan get :n numbers and :m messages a month (Settings -> WhatsApp).": "Workspaces without a plan get :n numbers and :m messages a month (Settings -> WhatsApp)."
+    "Workspaces without a plan get :n numbers and :m messages a month (Settings -> WhatsApp).": "Workspaces without a plan get :n numbers and :m messages a month (Settings -> WhatsApp).",
+    "role.viewer": "Viewer"
 }

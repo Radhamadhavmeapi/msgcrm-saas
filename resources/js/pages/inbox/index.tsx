@@ -1,6 +1,7 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useEcho } from '@laravel/echo-react';
-import { ArrowLeft, Bell, BellOff, CheckCircle2, ChevronDown, LayoutTemplate, MessagesSquare, Paperclip, PanelRight, RotateCcw, Search, Send, StickyNote, Tag, UserRound, X, BarChart3 } from 'lucide-react';
+import { ChatAlertsPrompt } from '@/components/inbox/chat-alerts-prompt';
+import { ArrowLeft, Bell, CheckCircle2, ChevronDown, LayoutTemplate, MessagesSquare, Paperclip, PanelRight, RotateCcw, Search, Send, StickyNote, Tag, UserRound, X, BarChart3 } from 'lucide-react';
 import type { KeyboardEvent } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StageDot, TagPill, initials } from '@/components/contacts/tag-pill';
@@ -98,7 +99,6 @@ export default function InboxPage(props: Props) {
     const [sending, setSending] = useState(false);
     const [profile, setProfile] = useState(true);
     const [q, setQ] = useState(filters.q ?? '');
-    const [notify, setNotify] = useState(typeof Notification !== 'undefined' && Notification.permission === 'granted');
     const stream = useRef<HTMLDivElement>(null);
     const fill = useFillHeight<HTMLDivElement>();
     const lastTyping = useRef(0);
@@ -161,19 +161,8 @@ export default function InboxPage(props: Props) {
                     }
                 }
             }
-
-            if (e.message?.direction === 'in' && notify && (document.hidden || !mine)) {
-                try {
-                    new Notification(c.name || formatPhone(c.phone), { body: e.message.body ?? t('New message'), tag: `conv-${c.id}` }).onclick = () => {
-                        window.focus();
-                        visit({ c: c.id }, ['active', 'counts']);
-                    };
-                } catch {
-                    /* notifications unsupported */
-                }
-            }
         },
-        [workspace?.id, activeId, notify, filters.status],
+        [workspace?.id, activeId, filters.status],
     );
 
     const open = (id: number) => visit({ c: id }, ['active', 'counts']);
@@ -284,15 +273,10 @@ export default function InboxPage(props: Props) {
                                 {t('Live Chat')}
                             </h1>
                             <div className="flex">
-                                <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    className="size-8"
-                                    aria-label={notify ? t('Desktop notifications on') : t('Turn on desktop notifications')}
-                                    title={notify ? t('Desktop notifications on') : t('Turn on desktop notifications')}
-                                    onClick={() => typeof Notification !== 'undefined' && Notification.requestPermission().then((p) => setNotify(p === 'granted'))}
-                                >
-                                    {notify ? <Bell className="size-4" /> : <BellOff className="size-4" />}
+                                <Button variant="ghost" size="icon" className="size-8" asChild aria-label={t('Notification settings')} title={t('Notification settings')}>
+                                    <Link href="/settings/notifications">
+                                        <Bell className="size-4" />
+                                    </Link>
                                 </Button>
                                 <Button variant="ghost" size="icon" className="size-8" asChild aria-label={t('Team performance')}>
                                     <Link href="/live-chat/stats">
@@ -301,6 +285,7 @@ export default function InboxPage(props: Props) {
                                 </Button>
                             </div>
                         </div>
+                        <ChatAlertsPrompt />
                         <div className="relative">
                             <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
                             <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Search name or number')} className="h-9 pl-8" aria-label={t('Search conversations')} />

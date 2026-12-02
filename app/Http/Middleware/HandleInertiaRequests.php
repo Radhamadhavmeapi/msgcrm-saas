@@ -3,11 +3,14 @@
 namespace App\Http\Middleware;
 
 use App\Models\Announcement;
+use App\Models\Conversation;
 use App\Models\User;
 use App\Support\Ai\Ai;
 use App\Support\Audit;
 use App\Support\Permissions\AdminPermissions;
 use App\Support\Permissions\WorkspacePermissions;
+use App\Support\Push\ChatAlerts;
+use App\Support\Push\WebPushSender;
 use App\Support\Branding\Brand;
 use App\Support\Settings\Settings;
 use App\Support\Tenancy\CurrentWorkspace;
@@ -73,6 +76,13 @@ class HandleInertiaRequests extends Middleware
             'locales' => config('msgsaas.locales'),
             'translations' => fn () => Translations::for($locale),
             'notificationsUnread' => fn () => $user ? $user->unreadNotifications()->count() : 0,
+            // Live Chat alerts: unread chats (tab title / favicon badge), the user's alert settings, Web Push key.
+            'chat' => fn () => $user && ($ws = app(CurrentWorkspace::class)->get()) && WorkspacePermissions::can($user, $ws, 'inbox') ? [
+                'unread' => Conversation::where('status', 'open')->where('unread_count', '>', 0)->count(),
+                'alerts' => ChatAlerts::for($user),
+                'vapidPublic' => WebPushSender::configured() ? Settings::get('push.vapid_public') : null,
+                'userId' => $user->id,
+            ] : null,
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
     }
