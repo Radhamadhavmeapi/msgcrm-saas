@@ -3,6 +3,8 @@ import { BadgeCheck, Ban, MoreHorizontal, ShieldCheck, UserCheck, UserPlus, User
 import type { FormEvent } from 'react';
 import { useState } from 'react';
 import { useConfirm } from '@/components/admin/confirm-dialog';
+import { DetailDrawer } from '@/components/admin/detail-drawer';
+import { StickyFilters } from '@/components/admin/sticky-filters';
 import { EmptyState } from '@/components/empty-state';
 import InputError from '@/components/input-error';
 import { ListToolbar } from '@/components/list-toolbar';
@@ -39,6 +41,7 @@ type Row = {
     suspended: boolean;
     created_at: string;
     can_act: boolean;
+    tags?: string[];
 };
 
 type Filters = { search: string; status: string | null; reseller: string | null; plan: string | null; from: string | null; to: string | null };
@@ -144,6 +147,7 @@ function CreateUserDialog({ open, onOpenChange, plans }: { open: boolean; onOpen
 export default function AdminUsers({ users, filters, counts, resellers, plans }: Props) {
     const ask = useAsk();
     const askConfirm = useConfirm();
+    const [peek, setPeek] = useState<Row | null>(null);
     const tableLabels = useTableLabels();
     const { t, locale } = useTrans();
     const [creating, setCreating] = useState(false);
@@ -164,6 +168,7 @@ export default function AdminUsers({ users, filters, counts, resellers, plans }:
                         </Button>
                     }
                 />
+                <StickyFilters />
                 <ListToolbar
                     path="/admin/users"
                     filters={filters}
@@ -231,6 +236,8 @@ export default function AdminUsers({ users, filters, counts, resellers, plans }:
                     labels={tableLabels.labels}
                     label={t('Users')}
                     rows={users.data}
+                    dense
+                    onRowOpen={(u) => setPeek(u)}
                     selectable
                     selectLabel={t('Select row')}
                     selectAllLabel={t('Select all')}
@@ -327,6 +334,17 @@ export default function AdminUsers({ users, filters, counts, resellers, plans }:
                 />
                 <Pagination page={users} />
             </PageBody>
+            <DetailDrawer open={!!peek} onClose={() => setPeek(null)} title={peek?.name} description={peek?.email}
+                actions={peek && <Button size="sm" asChild><Link href={`/admin/users/${peek.id}`}>{t('Open full page')}</Link></Button>}>
+                {peek && (
+                    <dl className="grid gap-2 text-sm" data-test="user-peek">
+                        {[[t('Phone'), peek.phone ?? '—'], [t('Plan'), peek.plan ?? '—'], [t('Reseller'), peek.reseller ?? t('Direct')], [t('Workspaces'), String(peek.workspaces)], [t('Email'), peek.verified ? t('Verified') : t('Unverified')], [t('2FA'), peek.two_factor ? t('On') : t('Off')], [t('Status'), peek.suspended ? t('Suspended') : t('Active')]].map(([k, v]) => (
+                            <div key={k} className="flex justify-between gap-3 border-b pb-1.5 last:border-0"><dt className="text-muted-foreground">{k}</dt><dd>{v}</dd></div>
+                        ))}
+                        {peek.tags && peek.tags.length > 0 && <div className="flex flex-wrap gap-1">{peek.tags.map((tg) => <Badge key={tg} variant="brand">{tg}</Badge>)}</div>}
+                    </dl>
+                )}
+            </DetailDrawer>
             <CreateUserDialog open={creating} onOpenChange={setCreating} plans={plans} />
         </>
     );

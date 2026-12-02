@@ -123,6 +123,7 @@ class DevSeed extends Command
         }
 
         $this->seedContacts(Workspace::where('name', 'Patel Sweets')->first());
+        $this->seedOperations($admin, $reseller);
 
         Announcement::firstOrCreate(['title' => 'New: pairing-code linking'], ['body' => 'You can now link WhatsApp numbers with an 8-character code, no QR scan needed.', 'level' => 'success', 'created_by' => $admin->id]);
         Audit::log('system.dev_seeded', null, ['users' => count($people)], actor: null);
@@ -140,6 +141,70 @@ class DevSeed extends Command
     }
 
     /** CRM demo data for one workspace: stages, tags, fields, 60 contacts with notes, tasks and messages. */
+    /** Billing history (12 months), payments to review, tickets, changelog, login history: for the admin screens. */
+    private function seedOperations(User $admin, Reseller $reseller): void
+    {
+        if (\App\Models\Payment::withoutGlobalScopes()->where('reference', 'like', 'SEED-%')->exists()) {
+            return;
+        }
+        config(['mail.default' => 'array']); // no emails from seeding
+        $reseller->forceFill(['commission_rate' => 10])->save();
+        $workspaces = Workspace::whereNotNull('plan_id')->with('plan')->orderBy('id')->limit(12)->get();
+        $methods = ['upi', 'upi', 'bank', 'razorpay', 'manual'];
+        foreach ($workspaces as $i => $ws) {
+            $expires = $ws->plan_expires_at;
+            $months = $ws->plan->interval === 'year' ? [11] : range(min(11, 3 + $i), 0);
+            foreach ($months as $m) {
+                $quote = \App\Support\Billing\Pricing::quote($ws, ['purpose' => 'plan', 'plan_id' => $ws->plan_id, 'interval' => $ws->plan->interval]);
+                $p = \App\Support\Billing\Billing::create($ws, $ws->owner, $quote, $methods[($i + $m) % 5], ['reference' => 'SEED-'.$ws->id.'-'.$m]);
+                \App\Support\Billing\Billing::approve($p, $admin);
+                $at = now()->subMonths($m)->subDays(($i * 3) % 25);
+                $p->forceFill(['created_at' => $at, 'reviewed_at' => $at])->saveQuietly();
+                \App\Models\Invoice::withoutGlobalScopes()->where('payment_id', $p->id)->update(['issued_at' => $at, 'created_at' => $at]);
+            }
+            $ws->forceFill(['plan_expires_at' => $expires])->save();
+        }
+        \App\Models\ResellerLedgerEntry::where('reseller_id', $reseller->id)->update(['created_at' => now()->subDays(5)]);
+
+        // Payments waiting for review, with a proof screenshot.
+        foreach ($workspaces->take(3) as $k => $ws) {
+            \Illuminate\Support\Facades\Storage::disk('local')->put("proofs/seed-{$ws->id}.png", (string) file_get_contents(public_path('brand/png/msgcrm-og-1200x630.png')));
+            $quote = \App\Support\Billing\Pricing::quote($ws, ['purpose' => 'plan', 'plan_id' => $ws->plan_id, 'interval' => $ws->plan->interval]);
+            \App\Support\Billing\Billing::create($ws, $ws->owner, $quote, $k === 1 ? 'bank' : 'upi', ['status' => 'review', 'reference' => $k === 2 ? 'SEED-'.$workspaces[0]->id.'-0' : 'SEED-UTR'.(4402100 + $k), 'proof_path' => "proofs/seed-{$ws->id}.png", 'notes' => $k === 0 ? 'Paid from HDFC account' : null]);
+        }
+
+        // Support tickets.
+        $customers = $workspaces->take(4)->values();
+        $mk = function (Workspace $ws, string $subject, string $cat, string $prio, string $body, int $hoursAgo) {
+            $t = \App\Support\Helpdesk\Tickets::open($ws->owner, $ws, ['subject' => $subject, 'category' => $cat, 'priority' => $prio, 'body' => $body]);
+            $t->forceFill(['created_at' => now()->subHours($hoursAgo), 'last_customer_reply_at' => now()->subHours($hoursAgo), 'sla_due_at' => now()->subHours($hoursAgo)->addHours(\App\Models\SupportTicket::SLA_HOURS[$prio])])->saveQuietly();
+
+            return $t;
+        };
+        $t1 = $mk($customers[0], 'Campaign paused by itself', 'sending', 'high', "My Diwali campaign stopped at 40%. It says 'number cap reached'. Can you check?", 10);
+        $mk($customers[1], 'Need GST invoice with company name', 'billing', 'normal', 'Please put "Patel Sweets Pvt Ltd" and our GSTIN on the last invoice.', 30);
+        $mk($customers[2], 'QR code not scanning', 'numbers', 'urgent', 'The QR expires before WhatsApp opens the camera.', 1);
+        \App\Support\Helpdesk\Tickets::staffReply($t1, $admin, "Your number hit its hourly cap. I raised it to 300/hour; resume the campaign from the campaign page.");
+        $resellerCustomer = Workspace::where('reseller_id', $reseller->id)->with('owner')->first();
+        if ($resellerCustomer) {
+            $rt = $mk($resellerCustomer, 'Custom domain shows a certificate warning', 'technical', 'high', 'app.connectly.in shows "not secure".', 6);
+            \App\Support\Helpdesk\Tickets::escalate($rt, $reseller->owner, 'SSL renewal failed on our side, please check.');
+        }
+        foreach ([['Need GST invoice', "Hi! Thanks for reaching out.\n\nYou can download every invoice from Billing → Payments & invoices. Let us know if anything is missing."], ['Reconnect a number', "Open Numbers, choose the number and click Reconnect. Keep the phone online for the first few minutes."]] as [$title, $body]) {
+            \App\Models\CannedReply::firstOrCreate(['title' => $title, 'reseller_id' => null], ['body' => $body]);
+        }
+
+        // Changelog.
+        foreach ([['Channels are here', 'Post updates to your WhatsApp Channel followers: now, scheduled or repeating.', 6], ['Template gallery', '71 ready-made templates in English, Hindi and Hinglish, plus 8 chatbot flows.', 3]] as [$title, $body, $days]) {
+            Announcement::firstOrCreate(['title' => $title], ['body' => $body, 'level' => 'success', 'display' => 'none', 'show_banner' => false, 'in_changelog' => true, 'starts_at' => now()->subDays($days), 'created_by' => $admin->id]);
+        }
+
+        // Login history for the admin user page.
+        foreach ([['Chrome on Windows', '49.36.12.8', true, 1], ['Safari on iPhone', '106.51.2.77', true, 26], ['Chrome on Windows', '49.36.12.8', false, 50]] as [$device, $ip, $ok, $h]) {
+            \App\Models\LoginEvent::create(['user_id' => $customers[1]->owner_id, 'ip' => $ip, 'device' => $device, 'location' => 'Ahmedabad, IN', 'success' => $ok, 'created_at' => now()->subHours($h)]);
+        }
+    }
+
     private function seedContacts(?Workspace $ws): void
     {
         if (! $ws) {

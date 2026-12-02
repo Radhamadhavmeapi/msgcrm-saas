@@ -23,7 +23,7 @@ for (const theme of ['light', 'dark']) {
         await p.goto(BASE + path, { waitUntil: 'networkidle' });
         await p.waitForTimeout(600);
         const name = path.replace(/^\//, '').replace(/[/?=&]/g, '_') || 'home';
-        await p.screenshot({ path: `${out}/${name}-${theme}.png`, fullPage: false });
+        await p.screenshot({ path: `${out}/${name}-${theme}.png`, fullPage: process.env.FULL === '1' });
     }
     await ctx.close();
 }

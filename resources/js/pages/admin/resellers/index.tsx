@@ -3,6 +3,7 @@ import { MoreHorizontal, Plus, Store } from 'lucide-react';
 import { useState } from 'react';
 import { SuspendResellerDialog } from '@/components/admin/suspend-reseller';
 import { money } from '@/components/crm/types';
+import { StickyFilters } from '@/components/admin/sticky-filters';
 import { EmptyState } from '@/components/empty-state';
 import { ListToolbar } from '@/components/list-toolbar';
 import { PageBody, PageHeader } from '@/components/page-header';
@@ -47,6 +48,7 @@ export default function AdminResellers({ resellers, filters, counts }: Props) {
         <>
             <Head title={t('Resellers')} />
             <PageBody>
+                <StickyFilters />
                 <PageHeader icon={Store} tone="amber"
                     title={t('Resellers')}
                     description={t('White-label partners and their limits.')}

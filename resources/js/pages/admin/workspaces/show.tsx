@@ -29,7 +29,7 @@ type Ws = {
     overrides: { features: Record<string, boolean>; limits: Record<string, number | null> };
 };
 type Props = {
-    workspace: Ws; members: { id: number; name: string; email: string; role: string; suspended: boolean }[]; numbers: NumberRow[]; usage: UsageRow[];
+    target: Ws; members: { id: number; name: string; email: string; role: string; suspended: boolean }[]; numbers: NumberRow[]; usage: UsageRow[];
     campaigns: { id: number; name: string; status: string; status_reason: string | null; created_at: string }[]; payments: PaymentRow[]; invoices: InvoiceRow[];
     wallet: { balance: number; ledger: { id: number; type: string; description: string | null; reference: string | null; amount: number; balance_after: number; by: string | null; created_at: string }[] };
     notes: Note[]; plans: { id: number; name: string }[]; featureList: string[]; planFeatures: string[] | null; limitList: string[]; planLimits: Record<string, number | null>; activity: AuditEntry[];
@@ -116,7 +116,7 @@ function WalletAdjust({ ws }: { ws: Ws }) {
 export default function AdminWorkspaceShow(p: Props) {
     const { t, locale } = useTrans();
     const confirm = useConfirm();
-    const ws = p.workspace;
+    const ws = p.target;
     const fmt = (iso: string | null) => (iso ? new Intl.DateTimeFormat(locale === 'hi' ? 'hi-IN' : 'en-IN', { dateStyle: 'medium' }).format(new Date(iso)) : '—');
     const act = async (opts: Parameters<typeof confirm>[0], url: string, data: (reason: string) => Record<string, unknown> = () => ({})) => {
         const r = await confirm(opts);
@@ -182,7 +182,7 @@ export default function AdminWorkspaceShow(p: Props) {
                         <TabsTrigger value="activity">{t('Activity')}</TabsTrigger>
                     </TabsList>
                     <TabsContent value="overview" className="grid gap-4 lg:grid-cols-3">
-                        <Card360 title={t('Usage vs plan')}><UsageBars usage={p.usage} /><p className="text-xs text-muted-foreground">{p.workspace.plan?.name ?? t('No plan')} · {t('until :date', { date: fmt(ws.plan_expires_at) })}</p></Card360>
+                        <Card360 title={t('Usage vs plan')}><UsageBars usage={p.usage} /><p className="text-xs text-muted-foreground">{ws.plan?.name ?? t('No plan')} · {t('until :date', { date: fmt(ws.plan_expires_at) })}</p></Card360>
                         <Card360 title={t('Numbers')} className="lg:col-span-2"><NumbersList numbers={p.numbers} /></Card360>
                         <Card360 title={t('Members')}>
                             <ul className="divide-y text-sm">{p.members.map((m) => <li key={m.id} className="flex items-center gap-2 py-1.5"><Link href={`/admin/users/${m.id}`} className="min-w-0 flex-1 truncate hover:underline">{m.name} <span className="text-xs text-muted-foreground">{m.email}</span></Link><Badge variant="muted">{t(`role.${m.role}`)}</Badge>{m.suspended && <Badge variant="danger">{t('suspended')}</Badge>}</li>)}</ul>
@@ -218,6 +218,6 @@ export default function AdminWorkspaceShow(p: Props) {
     );
 }
 
-AdminWorkspaceShow.layout = ({ workspace }: Props) => ({
-    breadcrumbs: [{ title: 'Workspaces', href: '/admin/workspaces' }, { title: workspace.name, href: `/admin/workspaces/${workspace.id}`, raw: true }],
+AdminWorkspaceShow.layout = ({ target }: Props) => ({
+    breadcrumbs: [{ title: 'Workspaces', href: '/admin/workspaces' }, { title: target.name, href: `/admin/workspaces/${target.id}`, raw: true }],
 });

@@ -16,7 +16,7 @@ type Props = {
     range: { from: string; to: string };
     totals: { revenue: number; tax: number; payments: number; discounts: number };
     byMonth: { month: string; revenue: number; tax: number; payments: number }[];
-    byPlan: Group[]; byReseller: Group[]; byMethod: Record<string, number>; gst: Gst[];
+    byPlan: Group[]; byReseller: Group[]; byMethod: Group[]; gst: Gst[];
     coupons: { id: number; code: string; type: string; value: string; used: number; max_uses: number | null; is_active: boolean; revenue: number; discount: number; reseller: boolean }[];
 };
 
@@ -45,7 +45,6 @@ export default function Revenue(p: Props) {
     const { t, locale } = useTrans();
     const month = (m: string) => new Intl.DateTimeFormat(locale === 'hi' ? 'hi-IN' : 'en-IN', { month: 'short', year: '2-digit' }).format(new Date(`${m}-01`));
     const q = `from=${p.range.from}&to=${p.range.to}`;
-    const methods = Object.entries(p.byMethod).map(([label, revenue]) => ({ label: label.toUpperCase(), revenue, payments: 0 }));
 
     return (
         <>
@@ -74,7 +73,7 @@ export default function Revenue(p: Props) {
                 <div className="grid gap-4 lg:grid-cols-3">
                     <ChartCard title={t('By plan')}><GroupTable rows={p.byPlan} total={p.totals.revenue} label={t('Plan')} /></ChartCard>
                     <ChartCard title={t('By reseller')}><GroupTable rows={p.byReseller} total={p.totals.revenue} label={t('Reseller')} /></ChartCard>
-                    <ChartCard title={t('By method')}><GroupTable rows={methods} total={p.totals.revenue} label={t('Method')} /></ChartCard>
+                    <ChartCard title={t('By method')}><GroupTable rows={p.byMethod} total={p.totals.revenue} label={t('Method')} /></ChartCard>
                 </div>
                 <ChartCard title={t('GST summary for filing')} subtitle={t('Invoices issued by the platform (reseller-issued invoices are their own filing).')} actions={
                     <div className="flex gap-1.5">

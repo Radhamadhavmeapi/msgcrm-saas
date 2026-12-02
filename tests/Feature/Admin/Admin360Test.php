@@ -64,7 +64,7 @@ test('workspace 360 renders; overrides enable a feature and raise a limit for th
     expect(\App\Models\AuditLog::where('action', 'admin.workspace_overrides')->exists())->toBeTrue();
 
     $this->actingAs($this->admin)->get("/admin/workspaces/{$this->ws->id}")->assertOk()->assertInertia(fn (Assert $p) => $p
-        ->component('admin/workspaces/show')->where('workspace.overrides.features.api', true)->has('usage', 6)->has('members', 1));
+        ->component('admin/workspaces/show')->where('target.overrides.features.api', true)->has('usage', 6)->has('members', 1));
 });
 
 test('suspend sending only: sends are refused with a clear reason, campaigns pause, the customer sees a banner', function () {

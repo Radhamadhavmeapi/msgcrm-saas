@@ -1,6 +1,7 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { Ban, Building2, Play } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { StickyFilters } from '@/components/admin/sticky-filters';
 import { EmptyState } from '@/components/empty-state';
 import { ListToolbar } from '@/components/list-toolbar';
 import { PageBody, PageHeader } from '@/components/page-header';
@@ -43,6 +44,7 @@ export default function AdminWorkspaces({ workspaces, filters, counts }: Props) 
             <Head title={t('Workspaces')} />
             <PageBody>
                 <PageHeader icon={Building2} tone="indigo" title={t('Workspaces')} description={t('Every customer workspace on the platform.')} />
+                <StickyFilters />
                 <ListToolbar
                     path="/admin/workspaces"
                     filters={filters}
@@ -60,6 +62,8 @@ export default function AdminWorkspaces({ workspaces, filters, counts }: Props) 
                     labels={tableLabels.labels}
                     label={t('Workspaces')}
                     rows={workspaces.data}
+                    dense
+                    onRowOpen={(w) => router.visit(`/admin/workspaces/${w.id}`)}
                     selectable
                     selectLabel={t('Select row')}
                     selectAllLabel={t('Select all')}

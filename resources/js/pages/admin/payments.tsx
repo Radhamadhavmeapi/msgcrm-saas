@@ -4,6 +4,7 @@ import type { FormEvent } from 'react';
 import { useState } from 'react';
 import { PaymentReview } from '@/components/admin/payment-review';
 import type { ReviewRow } from '@/components/admin/payment-review';
+import { StickyFilters } from '@/components/admin/sticky-filters';
 import { EmptyState } from '@/components/empty-state';
 import InputError from '@/components/input-error';
 import { PageBody, PageHeader } from '@/components/page-header';
@@ -143,6 +144,7 @@ export default function AdminPayments(p: Props) {
         <>
             <Head title={t('Payments')} />
             <PageBody>
+                <StickyFilters />
                 <PageHeader
                     icon={CreditCard}
                     tone="teal"

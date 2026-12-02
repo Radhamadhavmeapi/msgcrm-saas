@@ -79,7 +79,7 @@ test('revenue report groups by plan, reseller and method; GST summary adds up; e
     $inv = Invoice::withoutGlobalScopes()->first();
 
     $this->actingAs($this->admin)->get('/admin/revenue')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/revenue')
-        ->where('totals.revenue', fn ($v) => $v == 1180)->where('byPlan.0.label', 'Pro')->where('byReseller.0.label', 'Direct')->where('byMethod.upi', fn ($v) => $v == 1180)
+        ->where('totals.revenue', fn ($v) => $v == 1180)->where('byPlan.0.label', 'Pro')->where('byReseller.0.label', 'Direct')->where('byMethod.0.label', 'UPI')->where('byMethod.0.payments', 1)
         ->where('gst.0.invoices', 1)->where('gst.0.invoice_total', fn ($v) => $v == (float) $inv->total)->where('gst.0.total_tax', fn ($v) => abs($v - ((float) $inv->cgst + (float) $inv->sgst + (float) $inv->igst)) < 0.01));
 
     $csv = $this->actingAs($this->admin)->get('/admin/revenue/export/gst_summary?format=csv')->assertOk()->streamedContent();

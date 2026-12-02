@@ -68,8 +68,9 @@ class WorkspaceController extends Controller
         $ids = collect([$workspace->id]);
         $wallet = Wallet::where('workspace_id', $workspace->id)->first();
 
+        // "target", not "workspace": that name is a shared prop (the admin's own current workspace).
         return Inertia::render('admin/workspaces/show', [
-            'workspace' => [
+            'target' => [
                 ...$workspace->only(['id', 'name', 'status', 'timezone', 'plan_id', 'throttle_per_hour', 'sending_suspended_reason']),
                 'owner' => $workspace->owner?->only(['id', 'name', 'email']), 'reseller' => $workspace->reseller?->only(['id', 'name']),
                 'plan' => $workspace->plan?->only(['id', 'name', 'price', 'interval']), 'plan_expires_at' => $workspace->plan_expires_at?->toIso8601String(),

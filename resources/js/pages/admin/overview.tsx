@@ -56,7 +56,7 @@ function Panel({ title, href, children, className }: { title: string; href?: str
     const { t } = useTrans();
 
     return (
-        <section className={cn('grid min-w-0 content-start gap-2 rounded-2xl border bg-card/80 p-4 shadow-soft', className)}>
+        <section className={cn('grid min-w-0 content-start gap-2 overflow-hidden rounded-2xl border bg-card/80 p-4 shadow-soft', className)}>
             <div className="flex items-center justify-between">
                 <h2 className="text-sm font-semibold">{title}</h2>
                 {href && <Link href={href} className="text-xs text-brand hover:underline">{t('View all')}</Link>}
@@ -219,9 +219,9 @@ export default function AdminOverview({ range, kpis, charts, live, lists, alerts
                                 )}
                             </Panel>
                             <Panel title={t('Latest sign-ups')} href="/admin/users">
-                                <ul className="divide-y text-sm">{lists.signups.map((u) => <li key={u.id} className="flex items-center justify-between gap-2 py-1.5"><Link href={`/admin/users/${u.id}`} className="min-w-0 truncate hover:underline">{u.name} <span className="text-xs text-muted-foreground">{u.email}</span></Link><span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">{!u.verified && <Badge variant="warning">{t('unverified')}</Badge>}{relativeTime(u.created_at, locale)}</span></li>)}</ul>
+                                <ul className="divide-y text-sm">{lists.signups.map((u) => <li key={u.id} className="flex items-center justify-between gap-2 py-1.5"><Link href={`/admin/users/${u.id}`} className="min-w-0 flex-1 truncate hover:underline">{u.name} <span className="text-xs text-muted-foreground">{u.email}</span></Link><span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">{!u.verified && <Badge variant="warning">{t('unverified')}</Badge>}{relativeTime(u.created_at, locale)}</span></li>)}</ul>
                             </Panel>
-                            <Panel title={t('Recent activity')} href="/admin/audit-logs"><AuditList entries={lists.recentAudit} /></Panel>
+                            <Panel title={t('Recent activity')} href="/admin/audit-logs" className="lg:col-span-3"><AuditList entries={lists.recentAudit} /></Panel>
                         </div>
                     ) : <span />}
                 </Deferred>

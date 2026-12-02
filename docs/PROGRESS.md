@@ -83,3 +83,54 @@ Tests: PHP 397 (Batch A ended at 374), engine 51, smoke 109 pages (now also open
 - ✅ **6. Exports:** one framework (`App\Support\Exports`): deals, group members, campaign recipients + summary sheet, chat transcripts (PDF/TXT), audit logs. ≤5,000 rows download immediately; larger ones (and all-groups exports) run as `RunExport` jobs → bell notification → `/exports/{id}/download` valid 24 h (hourly prune). My exports page.
 - ✅ **7. Public docs:** `/docs` (searchable help centre, EN/HI via `?lang=hi`, one page per article) and `/docs/api` (endpoints with cURL/PHP/Node/Python, authentication, webhooks with signature + retry schedule, rate limits). The in-app Help page uses the same `HelpArticles` source. `/sitemap.xml` (hreflang EN/HI) and robots.txt allow /docs.
 - Tests: PHP 440+, engine 56, smoke 139 pages. Screenshots: `docs/screenshots/batch-c/`.
+
+## Batch D: Admin UI v3 + platform operations (2026-12-02)
+
+Admin uses the MeAPI-family green/ink theme everywhere, with violet only on the "Admin" badge/pill. Chart colours come from validated light/dark tokens (`--series-1..5`, `--series-other`); every chart has a table view.
+
+- ✅ **1. Command centre** (`/admin`):
+  - Date-range picker drives the whole page.
+  - 11 KPI tiles with sparklines and % change vs the previous period: MRR, ARR, revenue, paying, trials, churned 30d, connected numbers, messages today/period, sign-ups, proofs to review, plus trial→paid.
+  - Definitions: revenue = approved non-wallet payments; MRR spreads each plan payment over the month or year it covers.
+  - Charts: 12-month MRR, revenue by method, messages/day by source, plan-mix donut, and the sign-up → connected → first campaign → paid funnel.
+  - Deferred live panels (skeletons while loading): engine status per number, server CPU/memory/disk (sampled every minute by the scheduler, since FPM can't read /proc), queue + failed jobs, version/commit/deploy time (deploy.sh writes `storage/app/deploy.json`) and the latest backup.
+  - Lists: top workspaces by messages and by revenue, trials ending in 3 days, payments to review, latest sign-ups, recent activity.
+  - Alerts: abuse flags, tickets past SLA, memory, failed jobs, admin 2FA.
+- ✅ **2. 360° pages:**
+  - User page tabs: profile, roles, workspaces with usage bars, reseller, plan/expiry, payments + invoices, numbers with health, login history (IP, device and location from proxy headers only; nothing is sent to outside services), active sessions with revoke one / revoke all (Redis session destroyed and remember-token rotated), audit trail, internal notes (pinnable), and tags.
+  - Quick-actions bar: reset email, set password, impersonate, sign out everywhere, suspend, delete.
+  - Workspace page: members, numbers + health, usage vs limits, campaigns, billing, wallet ledger with credit/debit + reason, add-ons, and per-workspace feature/limit overrides (enforced by every feature gate).
+  - Workspace suspension: "suspend sending only" (campaigns pause, Quick Send/API/automations refused; Live Chat keeps working) or "suspend fully", plus an hourly throttle.
+  - ⌘K in admin searches users, workspaces, numbers, payments and invoices, filtered by the sub-admin's modules.
+- ✅ **3. Billing ops:**
+  - Payments review mode: queue + proof preview side by side, duplicate-UTR warning, payer history, keys J/K/A/R/O.
+  - Subscriptions (active/trial/past due/expired/suspended) with bulk extend and change plan, both with a reason in the audit log.
+  - Revenue page: by month, plan, reseller and method; GST summary (CGST/SGST/IGST by month, CSV/XLSX); invoice register export; coupon analytics.
+  - Wallet adjustments require a reason.
+- ✅ **4. Resellers:**
+  - List with revenue, customers, numbers and usage vs limits.
+  - Detail page: customers, their plans, payments, domains (DNS/SSL status), branding preview, notes.
+  - Commission rate is credited automatically on approved payments the platform collected. Commission/credit ledger with payouts (super admin only).
+  - Suspend with a choice: customers keep working, or customer workspaces pause and the domain shows "unavailable". Reactivating restores only what the suspension paused.
+- ✅ **5. Support:**
+  - Customers open tickets from Help / user menu → Contact support (category, priority, attachments) and follow them at `/support`.
+  - Admin inbox: views open/mine/unassigned/past SLA/pending/resolved/with resellers, assign, status, priority, internal notes, canned replies, SLA (urgent 2 h / high 8 h / normal 24 h / low 72 h).
+  - Notifications go both ways by email + bell (new `support` notification kind).
+  - Reseller customers' tickets go to the reseller panel first, with "Escalate to platform".
+  - Impersonation now requires a reason; the banner shows who, since when and the reason, and has Exit (back to the user's page).
+  - Announcements: targeting by plan / reseller / role, scheduling, banner or one-time modal or none, and a "What's new" changelog with an unread dot.
+- ✅ **6. Health & safety:**
+  - Numbers monitor: at-risk filter (health < 60, or connected but silent for 15 min), disconnect-reason chips, bulk "notify owners" (one notice per workspace).
+  - Abuse & safety: flags for failures ≥ 20%, opt-outs ≥ 10 or ≥ 3%, or 5× the 7-day volume, each with actions warn / throttle / pause sending / mark reviewed. Every action writes a note and an audit entry.
+  - Backups page (super admin only): last backup time/size, "Run backup now" (queued job running `scripts/backup.sh manual`), and DB download (password re-check → staged file → single-use link valid 1 h for the same admin, audit-logged).
+  - `robots.txt` and `sitemap.xml` are generated per domain. Reseller domains list their own sitemap; the API host disallows everything. Settings add an indexing switch and extra rules.
+  - Removed the static `public/robots.txt`; nginx `location = /robots.txt` now falls through to Laravel (login + loginapi vhosts, repo copies updated, live backups in `~/backups/vhosts/`).
+- ✅ **7. Admin UX:**
+  - Grouped admin nav.
+  - Dense DataTables (column picker, saved views, CSV, J/K/Enter/X keyboard nav), sticky filters, quick-look drawer on Users.
+  - Every destructive admin/reseller action uses a confirm dialog stating the consequence (16 `window.confirm` calls replaced), and each writes an audit entry.
+  - Empty states and skeletons; dark mode checked on every new screen.
+  - New permission modules `revenue`, `support`, `safety`. Backups are super-admin only. Every new route is covered by the non-admin sweep and sub-admin view/manage tests.
+- Dev only: `msgsaas:dev-seed` adds 12 months of payments/invoices, proofs to review, tickets, a changelog and login history.
+- Tests: PHP 468 (parallel), engine 56, smoke 152 pages. Hindi added for every new string.
+- Screenshots: `docs/screenshots/batch-d/` (light + dark; `full/` = full-page).

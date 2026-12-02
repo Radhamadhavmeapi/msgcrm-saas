@@ -35,7 +35,8 @@ class RevenueController extends Controller
                 ->groupBy('label')->orderByDesc('t')->get()->map(fn ($x) => ['label' => $x->label, 'revenue' => round((float) $x->t, 2), 'payments' => (int) $x->c]),
             'byReseller' => $base()->leftJoin('resellers', 'resellers.id', '=', 'payments.reseller_id')->selectRaw("COALESCE(resellers.name, 'Direct') as label, payments.collected_by_reseller as by_reseller, sum(payments.total) as t, count(*) as c")
                 ->groupBy('label', 'by_reseller')->orderByDesc('t')->get()->map(fn ($x) => ['label' => $x->label, 'collected_by_reseller' => (bool) $x->by_reseller, 'revenue' => round((float) $x->t, 2), 'payments' => (int) $x->c]),
-            'byMethod' => $r->revenueByMethod(),
+            'byMethod' => $base()->selectRaw('payments.method as label, sum(payments.total) as t, count(*) as c')->groupBy('label')->orderByDesc('t')->get()
+                ->map(fn ($x) => ['label' => strtoupper((string) $x->label), 'revenue' => round((float) $x->t, 2), 'payments' => (int) $x->c]),
             'gst' => GstSummaryExport::summary(['from' => $r->from->toDateString(), 'to' => $r->to->toDateString(), 'seller' => 'platform']),
             'coupons' => Coupon::query()->orderByDesc('used')->limit(20)->get(['id', 'code', 'type', 'value', 'used', 'max_uses', 'is_active', 'reseller_id'])->map(fn (Coupon $c) => [
                 ...$c->only(['id', 'code', 'type', 'value', 'used', 'max_uses', 'is_active']),
