@@ -3,6 +3,8 @@ import { DatabaseBackup, Download, Loader2, Play, ShieldCheck } from 'lucide-rea
 import type { FormEvent } from 'react';
 import { useState } from 'react';
 import { useAsk } from '@/components/admin/confirm-dialog';
+import type { Remote } from '@/components/admin/remote-backup';
+import { RemoteBackupCard } from '@/components/admin/remote-backup';
 import { EmptyState } from '@/components/empty-state';
 import InputError from '@/components/input-error';
 import { relativeTime } from '@/components/numbers/number-card';
@@ -17,7 +19,7 @@ import { formatBytes } from '@/lib/template';
 
 type Backup = { id: string; label: string; stamp: string; at: string; db_bytes: number; total_bytes: number };
 
-export default function Backups({ backups, scannedAt, running, schedule }: { backups: Backup[]; scannedAt: string | null; running: boolean; schedule: string }) {
+export default function Backups({ backups, scannedAt, running, schedule, remote }: { backups: Backup[]; scannedAt: string | null; running: boolean; schedule: string; remote: Remote }) {
     const { t, locale } = useTrans();
     const ask = useAsk();
     const [downloading, setDownloading] = useState<Backup | null>(null);
@@ -33,6 +35,8 @@ export default function Backups({ backups, scannedAt, running, schedule }: { bac
                 <PageHeader icon={DatabaseBackup} tone="indigo" title={t('Backups')} description={schedule}
                     stats={[{ label: t('Last backup'), value: last ? (relativeTime(last.at, locale) ?? '—') : '—' }, { label: t('Database size'), value: last ? formatBytes(last.db_bytes) : '—' }, { label: t('Backups kept'), value: backups.length }]}
                     actions={<Button variant="gradient" disabled={running} onClick={() => ask(t('Run a backup now?'), () => router.post('/admin/backups/run', {}, { preserveScroll: true }), { description: t('Dumps the database and copies uploads in the background (a few minutes). Sending keeps working.'), destructive: false, confirmLabel: t('Run backup') })} data-test="run-backup">{running ? <Loader2 className="animate-spin" /> : <Play />}{running ? t('Backup running…') : t('Run backup now')}</Button>} />
+                <RemoteBackupCard remote={remote} />
+                <h2 className="mt-2 text-sm font-semibold">{t('On this server')}</h2>
                 <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><ShieldCheck className="size-3.5" />{t('Downloads contain every customer\'s data: you are asked for your password, the link works once for one hour, and each step is audit-logged.')}{scannedAt && ` ${t('List updated :when.', { when: relativeTime(scannedAt, locale) ?? '' })}`}</p>
                 {backups.length === 0 ? <EmptyState icon={DatabaseBackup} title={t('No backups found yet')} description={t('The list refreshes every 5 minutes.')} /> : (
                     <div className="overflow-x-auto rounded-2xl border bg-card/80 shadow-soft">

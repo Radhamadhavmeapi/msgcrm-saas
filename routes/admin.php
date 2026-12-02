@@ -1,7 +1,9 @@
 <?php
 
+use App\Http\Controllers\Admin\AbuseController;
 use App\Http\Controllers\Admin\AnnouncementController;
 use App\Http\Controllers\Admin\AuditLogController;
+use App\Http\Controllers\Admin\BackupController;
 use App\Http\Controllers\Admin\CouponController;
 use App\Http\Controllers\Admin\GalleryController;
 use App\Http\Controllers\Admin\ImpersonationController;
@@ -11,10 +13,14 @@ use App\Http\Controllers\Admin\OverviewController;
 use App\Http\Controllers\Admin\PaymentController;
 use App\Http\Controllers\Admin\PlanController;
 use App\Http\Controllers\Admin\ResellerController;
+use App\Http\Controllers\Admin\RevenueController;
 use App\Http\Controllers\Admin\RoleController;
+use App\Http\Controllers\Admin\SearchController;
 use App\Http\Controllers\Admin\SettingsController;
+use App\Http\Controllers\Admin\SubscriptionController;
 use App\Http\Controllers\Admin\SystemActionController;
 use App\Http\Controllers\Admin\SystemController;
+use App\Http\Controllers\Admin\TicketController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\WorkspaceController;
 use Illuminate\Support\Facades\Route;
@@ -22,7 +28,7 @@ use Illuminate\Support\Facades\Route;
 // Admin panel: super admins, and sub-admins per module (EnsureSuperAdmin). AdminSecurity applies the IP allowlist and "force 2FA for admins".
 Route::middleware(['auth', 'verified', 'super-admin', 'not-impersonating', 'admin-security'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/', OverviewController::class)->name('overview');
-    Route::get('search', \App\Http\Controllers\Admin\SearchController::class)->middleware('throttle:120,1,admin-search')->name('search');
+    Route::get('search', SearchController::class)->middleware('throttle:120,1,admin-search')->name('search');
 
     Route::get('users', [UserController::class, 'index'])->name('users.index');
     Route::post('users', [UserController::class, 'store'])->name('users.store');
@@ -76,8 +82,8 @@ Route::middleware(['auth', 'verified', 'super-admin', 'not-impersonating', 'admi
     Route::post('resellers/{reseller}/activate', [ResellerController::class, 'activate'])->name('resellers.activate');
 
     Route::get('numbers', [NumberController::class, 'index'])->name('numbers.index');
-    Route::get('abuse', [\App\Http\Controllers\Admin\AbuseController::class, 'index'])->name('abuse.index');
-    Route::post('abuse/{workspace}', [\App\Http\Controllers\Admin\AbuseController::class, 'act'])->whereNumber('workspace')->name('abuse.act');
+    Route::get('abuse', [AbuseController::class, 'index'])->name('abuse.index');
+    Route::post('abuse/{workspace}', [AbuseController::class, 'act'])->whereNumber('workspace')->name('abuse.act');
     Route::post('numbers/notify', [NumberController::class, 'notify'])->name('numbers.notify');
     Route::post('numbers/{number}/disconnect', [NumberController::class, 'disconnect'])->whereNumber('number')->name('numbers.disconnect');
     Route::post('users/{user}/wallet-credit', [UserController::class, 'walletCredit'])->name('users.wallet-credit');
@@ -92,10 +98,10 @@ Route::middleware(['auth', 'verified', 'super-admin', 'not-impersonating', 'admi
     Route::post('payments/{payment}/approve', [PaymentController::class, 'approve'])->whereNumber('payment')->name('payments.approve');
     Route::post('payments/{payment}/reject', [PaymentController::class, 'reject'])->whereNumber('payment')->name('payments.reject');
     Route::get('payments/{payment}/proof', [PaymentController::class, 'proof'])->whereNumber('payment')->name('payments.proof');
-    Route::get('subscriptions', [\App\Http\Controllers\Admin\SubscriptionController::class, 'index'])->name('subscriptions.index');
-    Route::post('subscriptions/bulk', [\App\Http\Controllers\Admin\SubscriptionController::class, 'bulk'])->name('subscriptions.bulk');
-    Route::get('revenue', [\App\Http\Controllers\Admin\RevenueController::class, 'index'])->name('revenue.index');
-    Route::get('revenue/export/{kind}', [\App\Http\Controllers\Admin\RevenueController::class, 'export'])->where('kind', 'gst_summary|invoice_register')->middleware('throttle:10,1,admin-revenue-export')->name('revenue.export');
+    Route::get('subscriptions', [SubscriptionController::class, 'index'])->name('subscriptions.index');
+    Route::post('subscriptions/bulk', [SubscriptionController::class, 'bulk'])->name('subscriptions.bulk');
+    Route::get('revenue', [RevenueController::class, 'index'])->name('revenue.index');
+    Route::get('revenue/export/{kind}', [RevenueController::class, 'export'])->where('kind', 'gst_summary|invoice_register')->middleware('throttle:10,1,admin-revenue-export')->name('revenue.export');
     Route::get('coupons', [CouponController::class, 'index'])->name('coupons.index');
     Route::post('coupons', [CouponController::class, 'store'])->name('coupons.store');
     Route::put('coupons/{coupon}', [CouponController::class, 'store'])->whereNumber('coupon')->name('coupons.update');
@@ -108,13 +114,13 @@ Route::middleware(['auth', 'verified', 'super-admin', 'not-impersonating', 'admi
     Route::post('gallery/sync', [GalleryController::class, 'sync'])->name('gallery.sync');
     Route::patch('gallery/{item}', [GalleryController::class, 'update'])->name('gallery.update');
     Route::delete('gallery/{item}', [GalleryController::class, 'destroy'])->name('gallery.destroy');
-    Route::get('tickets', [\App\Http\Controllers\Admin\TicketController::class, 'index'])->name('tickets.index');
-    Route::get('tickets/{ticket}', [\App\Http\Controllers\Admin\TicketController::class, 'show'])->whereNumber('ticket')->name('tickets.show');
-    Route::post('tickets/{ticket}/reply', [\App\Http\Controllers\Admin\TicketController::class, 'reply'])->whereNumber('ticket')->name('tickets.reply');
-    Route::patch('tickets/{ticket}', [\App\Http\Controllers\Admin\TicketController::class, 'update'])->whereNumber('ticket')->name('tickets.update');
-    Route::get('tickets/{ticket}/messages/{message}/files/{index}', [\App\Http\Controllers\Admin\TicketController::class, 'file'])->whereNumber(['ticket', 'message', 'index'])->name('tickets.file');
-    Route::post('canned-replies', [\App\Http\Controllers\Admin\TicketController::class, 'storeCanned'])->name('canned-replies.store');
-    Route::delete('canned-replies/{reply}', [\App\Http\Controllers\Admin\TicketController::class, 'destroyCanned'])->whereNumber('reply')->name('canned-replies.destroy');
+    Route::get('tickets', [TicketController::class, 'index'])->name('tickets.index');
+    Route::get('tickets/{ticket}', [TicketController::class, 'show'])->whereNumber('ticket')->name('tickets.show');
+    Route::post('tickets/{ticket}/reply', [TicketController::class, 'reply'])->whereNumber('ticket')->name('tickets.reply');
+    Route::patch('tickets/{ticket}', [TicketController::class, 'update'])->whereNumber('ticket')->name('tickets.update');
+    Route::get('tickets/{ticket}/messages/{message}/files/{index}', [TicketController::class, 'file'])->whereNumber(['ticket', 'message', 'index'])->name('tickets.file');
+    Route::post('canned-replies', [TicketController::class, 'storeCanned'])->name('canned-replies.store');
+    Route::delete('canned-replies/{reply}', [TicketController::class, 'destroyCanned'])->whereNumber('reply')->name('canned-replies.destroy');
     Route::get('announcements', [AnnouncementController::class, 'index'])->name('announcements.index');
     Route::post('announcements', [AnnouncementController::class, 'store'])->name('announcements.store');
     Route::patch('announcements/{announcement}', [AnnouncementController::class, 'update'])->name('announcements.update');
@@ -130,10 +136,14 @@ Route::middleware(['auth', 'verified', 'super-admin', 'not-impersonating', 'admi
     Route::get('audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
     Route::get('audit-logs/export', [AuditLogController::class, 'export'])->middleware('throttle:10,1')->name('audit-logs.export');
     Route::get('system', SystemController::class)->name('system');
-    Route::get('backups', [\App\Http\Controllers\Admin\BackupController::class, 'index'])->name('backups.index');
-    Route::post('backups/run', [\App\Http\Controllers\Admin\BackupController::class, 'run'])->middleware('throttle:3,10,admin-backup-run')->name('backups.run');
-    Route::post('backups/download', [\App\Http\Controllers\Admin\BackupController::class, 'download'])->middleware('throttle:6,10,admin-backup-dl')->name('backups.download');
-    Route::get('backups/file/{token}', [\App\Http\Controllers\Admin\BackupController::class, 'file'])->where('token', '[A-Za-z0-9]{40}')->middleware('password.confirm')->name('backups.file');
+    Route::get('backups', [BackupController::class, 'index'])->name('backups.index');
+    Route::post('backups/run', [BackupController::class, 'run'])->middleware('throttle:3,10,admin-backup-run')->name('backups.run');
+    Route::put('backups/remote', [BackupController::class, 'saveRemote'])->name('backups.remote');
+    Route::post('backups/remote/test', [BackupController::class, 'testRemote'])->middleware('throttle:10,10,admin-backup-test')->name('backups.remote.test');
+    Route::post('backups/remote/run', [BackupController::class, 'runRemote'])->middleware('throttle:3,10,admin-backup-remote-run')->name('backups.remote.run');
+    Route::post('backups/key', [BackupController::class, 'revealKey'])->middleware('throttle:5,10,admin-backup-key')->name('backups.key');
+    Route::post('backups/download', [BackupController::class, 'download'])->middleware('throttle:6,10,admin-backup-dl')->name('backups.download');
+    Route::get('backups/file/{token}', [BackupController::class, 'file'])->where('token', '[A-Za-z0-9]{40}')->middleware('password.confirm')->name('backups.file');
     Route::post('system/failed-jobs/retry-all', [SystemActionController::class, 'retryAll'])->name('system.retry-all');
     Route::delete('system/failed-jobs', [SystemActionController::class, 'forgetAll'])->name('system.forget-all');
     Route::post('system/failed-jobs/{uuid}/retry', [SystemActionController::class, 'retry'])->name('system.retry');

@@ -36,6 +36,11 @@ return [
     // Node binary for small CLI helpers run from queued jobs (e.g. SVG -> PNG email logos).
     'node_bin' => env('NODE_BIN', '/www/server/nvm/versions/node/v24.18.0/bin/node'),
     'backup_dir' => env('BACKUP_DIR', dirname(__DIR__, 2).'/backups'),
+
+    // Off-server backups: AES-256 key for every file sent to remote storage (php artisan backup:key).
+    'backup' => [
+        'key' => env('BACKUP_ENCRYPTION_KEY'),
+    ],
     'backup_staging_dir' => env('BACKUP_STAGING_DIR', dirname(__DIR__, 2).'/tmp/backup-downloads'),
 
     'env_defaults' => [

@@ -2,6 +2,8 @@
 
 namespace App\Support\Settings;
 
+use App\Support\Branding\Brand;
+
 /**
  * Every platform setting: type, default (the .env / config fallback) and whether it is secret.
  * Types: string, text, int, bool, secret, path (uploaded file on the branding disk), csv.
@@ -19,9 +21,9 @@ class SettingsSchema
             // General
             'general.platform_name' => $f('general', 'string', config('msgsaas.brand.app_name', 'MsgCRM')),
             // Defaults: the MsgCRM brand kit in public/brand (uploads replace them; resellers use their own).
-            'general.logo_light' => $f('general', 'path', \App\Support\Branding\Brand::DEFAULT_LOGO),
-            'general.logo_dark' => $f('general', 'path', \App\Support\Branding\Brand::DEFAULT_LOGO_DARK),
-            'general.favicon' => $f('general', 'path', \App\Support\Branding\Brand::DEFAULT_ICON),
+            'general.logo_light' => $f('general', 'path', Brand::DEFAULT_LOGO),
+            'general.logo_dark' => $f('general', 'path', Brand::DEFAULT_LOGO_DARK),
+            'general.favicon' => $f('general', 'path', Brand::DEFAULT_ICON),
             // Generated, not edited: PNG copies of uploaded SVG/WebP logos for emails and PDFs.
             'general.logo_light_png' => $f('general', 'path'),
             'general.logo_dark_png' => $f('general', 'path'),
@@ -114,6 +116,16 @@ class SettingsSchema
             'storage.s3_bucket' => $f('storage', 'string'),
             'storage.s3_endpoint' => $f('storage', 'string'),
             'storage.s3_url' => $f('storage', 'string'),
+
+            // Off-server backups (Admin → Backups → Remote storage). The encryption key lives in .env.
+            'backup.remote_enabled' => $f('backup', 'bool', false),
+            'backup.s3_endpoint' => $f('backup', 'string'),
+            'backup.s3_region' => $f('backup', 'string', 'auto'),
+            'backup.s3_bucket' => $f('backup', 'string'),
+            'backup.s3_key' => $f('backup', 'string'),
+            'backup.s3_secret' => $f('backup', 'secret'),
+            'backup.s3_prefix' => $f('backup', 'string', 'msgcrm'),
+            'backup.key_revealed_at' => $f('backup', 'string'),
 
             // Security
             'security.force_admin_2fa' => $f('security', 'bool', false),

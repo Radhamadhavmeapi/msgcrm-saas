@@ -1,5 +1,5 @@
 import { Deferred, Head, Link } from '@inertiajs/react';
-import { Activity, AlertTriangle, ArrowRight, Cpu, GitCommit, HardDrive, MemoryStick, Server, Smartphone } from 'lucide-react';
+import { Activity, AlertTriangle, ArrowRight, CloudUpload, Cpu, GitCommit, HardDrive, MemoryStick, Server, Smartphone } from 'lucide-react';
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { ChartCard, Legend, OTHER, SERIES, axis, tooltip } from '@/components/admin/chart-card';
 import { DateRange } from '@/components/admin/date-range';
@@ -24,6 +24,7 @@ type Live = {
     server: { latest: { cpu_pct: number; mem_pct: number | null; load: number[]; cpus: number; at: string; mem_total: number | null } | null; history: { at: string; cpu: number; mem: number | null }[] };
     disk: { free: number; total: number } | null;
     deploy: { commit: string | null; deployed_at: string | null; by: string | null; version: string };
+    remoteBackup?: { configured: boolean; last_success: string | null; last_failed: string | null };
 };
 type Row = { id: number; name: string; value: number };
 type Lists = {
@@ -303,6 +304,16 @@ function LivePanels({ live }: { live: Live }) {
                         {live.deploy.deployed_at && <span>· {t('deployed :when', { when: relativeTime(live.deploy.deployed_at, locale) ?? '' })}</span>}
                     </div>
                 </div>
+                {live.remoteBackup && (
+                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground" data-test="remote-backup-info">
+                        <CloudUpload className="size-3.5" />
+                        {!live.remoteBackup.configured
+                            ? t('Off-server backup: not set up')
+                            : live.remoteBackup.last_success
+                              ? t('Off-server backup: last success :when', { when: relativeTime(live.remoteBackup.last_success, locale) ?? '' })
+                              : t('Off-server backup: no success yet')}
+                    </div>
+                )}
                 <Button asChild variant="ghost" size="sm" className="w-fit"><Link href="/admin/backups">{t('Backups')}</Link></Button>
             </Panel>
         </div>

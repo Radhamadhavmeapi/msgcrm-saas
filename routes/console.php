@@ -1,5 +1,9 @@
 <?php
 
+use App\Support\Admin\Backups;
+use App\Support\Admin\ServerMetrics;
+use App\Support\Exports\Exports;
+use App\Support\Groups\GroupWatch;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -21,13 +25,16 @@ Schedule::command('domains:verify')->everyTenMinutes()->withoutOverlapping();
 Schedule::command('domains:check-ssl')->hourly()->withoutOverlapping();
 
 // Background exports: delete files after their 24-hour download window.
-Schedule::call(fn () => \App\Support\Exports\Exports::prune())->name('exports:prune')->hourly()->withoutOverlapping();
+Schedule::call(fn () => Exports::prune())->name('exports:prune')->hourly()->withoutOverlapping();
 // Groups: re-send the moderation / keyword-reply watch list to the engine (it forgets on restart).
-Schedule::call(fn () => \App\Support\Groups\GroupWatch::pushAll())->name('groups:watch')->everyTenMinutes()->withoutOverlapping();
+Schedule::call(fn () => GroupWatch::pushAll())->name('groups:watch')->everyTenMinutes()->withoutOverlapping();
 
 // Admin command centre: server metrics (CLI can read /proc), backup index, staged download cleanup.
-Schedule::call(fn () => \App\Support\Admin\ServerMetrics::collect())->name('admin:metrics')->everyMinute()->withoutOverlapping();
+Schedule::call(fn () => ServerMetrics::collect())->name('admin:metrics')->everyMinute()->withoutOverlapping();
 Schedule::call(function () {
-    \App\Support\Admin\Backups::scan();
-    \App\Support\Admin\Backups::pruneStaging();
+    Backups::scan();
+    Backups::pruneStaging();
 })->name('admin:backups-scan')->everyFiveMinutes()->withoutOverlapping();
+
+// Off-server backup (encrypted, S3-compatible) once a day at 03:10 IST, when remote storage is set up.
+Schedule::command('backup:remote --if-configured')->dailyAt('21:40')->withoutOverlapping(180)->runInBackground();
