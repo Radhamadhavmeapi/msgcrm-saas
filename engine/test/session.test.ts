@@ -136,6 +136,28 @@ describe('Session lifecycle (Baileys mocked)', () => {
         expect(events.at(-1)).toMatchObject({ event: 'disconnected', data: { gave_up: true, reason: 'bad_session' } });
     });
 
+    it('interactive: native message relayed, text fallback ALWAYS sent; fallback alone when relay fails', async () => {
+        const buildMessage = (_jid: string, message: Record<string, unknown>) => ({ key: { id: 'INT1' }, message });
+        const { manager, sockets } = setup(true, { buildMessage });
+        const s = await manager.connect(30, 'qr', null);
+        sockets[0]!.emit('connection.update', { connection: 'open' });
+        await tick();
+        const content = { __interactive: { kind: 'buttons', body: 'Pick', buttons: [{ id: 'y', title: 'Yes' }] }, __fallback: 'Pick\n1. Yes' };
+
+        expect(await s.sendContent('919800000001', content)).toBe('WAMID1');
+        expect(sockets[0]!.relayed).toHaveLength(1);
+        expect((sockets[0]!.relayed[0]!.message as any).viewOnceMessage.message.interactiveMessage.body.text).toBe('Pick');
+        expect(sockets[0]!.sent.map((m) => m.text)).toEqual(['Pick\n1. Yes']);
+
+        sockets[0]!.relayFails = true;
+        expect(await s.sendContent('919800000001', content)).toBe('WAMID1');
+        expect(sockets[0]!.relayed).toHaveLength(1);
+        expect(sockets[0]!.sent).toHaveLength(2);
+
+        await s.sendToJid('120363@g.us', content);
+        expect(sockets[0]!.sent.at(-1)!.content).toEqual({ text: 'Pick\n1. Yes' });
+    });
+
     it('a WhatsApp logout archives the auth state and does not reconnect', async () => {
         const { manager, sockets, events, archived } = setup(true);
         const s = await manager.connect(15, 'qr', null);

@@ -317,3 +317,30 @@ test('the detail page repairs drifted counters and the backfill fixes stale reci
     Campaign::withoutGlobalScopes()->whereKey($c->id)->update(['sent' => 9]);
     $this->actingAs($this->owner)->get("/campaigns/{$c->id}")->assertInertia(fn (Assert $p) => $p->where('campaign.sent', 1));
 });
+
+test('interactive templates (beta): validated, normalised, sent with an automatic text fallback', function () {
+    $this->actingAs($this->owner)->post('/templates', ['name' => 'Too many', 'type' => 'buttons', 'body' => 'Pick', 'payload' => ['buttons' => [['title' => 'A'], ['title' => 'B'], ['title' => 'C'], ['title' => 'D']]]])->assertSessionHasErrors('payload.buttons');
+    $this->actingAs($this->owner)->post('/templates', ['name' => 'Bad link', 'type' => 'cta', 'body' => 'Visit', 'payload' => ['buttons' => [['type' => 'url', 'title' => 'Go', 'url' => 'javascript:alert(1)']]]])->assertSessionHasErrors('payload.buttons.0.url');
+    $rows = collect(range(1, 11))->map(fn ($i) => ['title' => "Row $i"])->all();
+    $this->actingAs($this->owner)->post('/templates', ['name' => 'Long', 'type' => 'list', 'body' => 'Menu', 'payload' => ['button_text' => 'View', 'sections' => [['title' => 'A', 'rows' => array_slice($rows, 0, 6)], ['title' => 'B', 'rows' => array_slice($rows, 6)]]]])->assertSessionHasErrors('payload.sections');
+
+    $this->actingAs($this->owner)->post('/templates', ['name' => 'Confirm', 'type' => 'buttons', 'body' => 'Hi {{first_name}}, confirm your order?', 'payload' => ['footer' => 'Patel Sweets', 'buttons' => [['title' => 'Yes'], ['title' => 'No']]]])->assertSessionHasNoErrors();
+    $tpl = MessageTemplate::withoutGlobalScopes()->firstWhere('name', 'Confirm');
+    expect($tpl->payload)->toBe(['footer' => 'Patel Sweets', 'buttons' => [['id' => '1', 'title' => 'Yes'], ['id' => '2', 'title' => 'No']]]);
+
+    $this->actingAs($this->owner)->post('/templates', ['name' => 'Visit', 'type' => 'cta', 'body' => 'Order online or call us', 'payload' => ['buttons' => [['type' => 'url', 'title' => 'Order', 'url' => 'https://patelsweets.in'], ['type' => 'call', 'title' => 'Call', 'phone' => '+91 98765 43210']]]])->assertSessionHasNoErrors();
+    expect(App\Support\Messaging\Interactive::fallback('cta', 'Order online or call us', MessageTemplate::withoutGlobalScopes()->firstWhere('name', 'Visit')->payload))
+        ->toBe("Order online or call us\n\n🔗 Order: https://patelsweets.in\n📞 Call: +919876543210");
+
+    $this->actingAs($this->owner)->post('/templates', ['name' => 'Menu', 'type' => 'list', 'body' => 'Our sweets', 'payload' => ['button_text' => 'View', 'sections' => [['title' => 'Bestsellers', 'rows' => [['title' => 'Kaju katli', 'description' => '₹900/kg'], ['title' => 'Rasgulla']]]]]])->assertSessionHasNoErrors();
+    expect(App\Support\Messaging\Interactive::fallback('list', 'Our sweets', MessageTemplate::withoutGlobalScopes()->firstWhere('name', 'Menu')->payload))
+        ->toBe("Our sweets\n\n*Bestsellers*\n1. Kaju katli – ₹900/kg\n2. Rasgulla\n\nReply with the number of your choice.");
+
+    // Sending: the engine gets the interactive message AND its fallback; the message row shows the fallback.
+    $this->actingAs($this->owner)->post('/quick-send', ['number_id' => $this->number->id, 'contact_ids' => [$this->contacts[0]->id], 'template_id' => $tpl->id])->assertRedirect();
+    tickCampaign($this);
+    expect($this->sent[0])->toMatchArray(['to' => '919800000001', 'type' => 'interactive'])
+        ->and($this->sent[0]['interactive'])->toMatchArray(['kind' => 'buttons', 'body' => 'Hi Asha, confirm your order?', 'footer' => 'Patel Sweets'])
+        ->and($this->sent[0]['fallback'])->toBe("Hi Asha, confirm your order?\n\n1. Yes\n2. No\n\nReply with the number of your choice.\n_Patel Sweets_");
+    expect(Message::withoutGlobalScopes()->latest('id')->first()->body)->toStartWith('Hi Asha, confirm your order?');
+});

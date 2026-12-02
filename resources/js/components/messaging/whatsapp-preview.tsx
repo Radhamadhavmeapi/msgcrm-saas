@@ -1,7 +1,8 @@
-import { BarChart3, CheckCheck, FileText, MapPin, Mic, Play, UserRound } from 'lucide-react';
+import { BarChart3, CheckCheck, ExternalLink, FileText, List, MapPin, Mic, Phone, Play, Reply, UserRound } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTrans } from '@/hooks/use-trans';
-import { formatBytes, waFormat } from '@/lib/template';
+import { formatBytes, interactiveFallback, waFormat } from '@/lib/template';
+import type { InteractivePayload } from '@/lib/template';
 import { cn } from '@/lib/utils';
 
 export type PreviewMedia = { name: string; kind: string; url: string; thumb_url: string | null; size: number } | null;
@@ -13,6 +14,8 @@ export type PreviewContent = {
     location?: { lat?: string | number; lng?: string | number; name?: string; address?: string };
     contact?: { name?: string; phone?: string };
     poll?: { question?: string; options?: string[]; selectable?: number };
+    /** Interactive (beta) types: buttons, cta, list. */
+    interactive?: InteractivePayload;
 };
 
 function Bubble({ children, className }: { children: ReactNode; className?: string }) {
@@ -128,6 +131,38 @@ export function WhatsAppPreview({ content, contactName = 'Asha Sharma' }: { cont
                 </Bubble>
             );
             break;
+        case 'buttons':
+        case 'cta':
+        case 'list': {
+            const p = content.interactive ?? {};
+            const fallback = interactiveFallback(content.type, content.text, p, t('Reply with the number of your choice.'));
+            const action = (icon: ReactNode, label: string, key: string | number) => (
+                <div key={key} className="flex items-center justify-center gap-1.5 border-t border-black/10 py-2 text-[13px] font-medium text-[#008069] dark:border-white/10 dark:text-[#00a884]">
+                    {icon}
+                    {label}
+                </div>
+            );
+            body = (
+                <div className="grid gap-3">
+                    <p className="text-center text-[10px] font-medium tracking-wide text-[#667781] uppercase dark:text-[#8696a0]">{t('Interactive (may not show on every device)')}</p>
+                    <div className="ml-auto w-fit max-w-[88%] min-w-56 overflow-hidden rounded-xl rounded-tr-sm bg-[#d9fdd3] text-[13.5px] leading-snug text-[#111b21] shadow-sm dark:bg-[#005c4b] dark:text-[#e9edef]">
+                        <div className="p-1.5">
+                            {p.header && <p className="px-1.5 font-semibold">{p.header}</p>}
+                            {text ?? <span className="px-1.5 text-[#667781]">{t('Your message appears here')}</span>}
+                            {p.footer && <p className="px-1.5 pt-1 text-[11px] text-[#667781] dark:text-[#8696a0]">{p.footer}</p>}
+                        </div>
+                        {content.type === 'list'
+                            ? action(<List className="size-4" />, p.button_text || t('Options'), 'list')
+                            : (p.buttons ?? []).filter((b) => b.title).map((b, i) => action(content.type === 'buttons' ? <Reply className="size-4" /> : b.type === 'call' ? <Phone className="size-4" /> : <ExternalLink className="size-4" />, b.title, i))}
+                    </div>
+                    <p className="text-center text-[10px] font-medium tracking-wide text-[#667781] uppercase dark:text-[#8696a0]">{t('Text fallback (always sent)')}</p>
+                    <Bubble>
+                        <span className="px-1.5 break-words whitespace-pre-wrap" dangerouslySetInnerHTML={{ __html: waFormat(fallback) }} />
+                    </Bubble>
+                </div>
+            );
+            break;
+        }
         default:
             body = <Bubble>{text ?? <span className="px-1.5 text-[#667781]">{t('Your message appears here')}</span>}</Bubble>;
     }

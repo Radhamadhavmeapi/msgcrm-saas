@@ -7,6 +7,7 @@ use App\Models\CustomField;
 use App\Models\Media;
 use App\Models\MessageTemplate;
 use App\Support\Audit;
+use App\Support\Messaging\Interactive;
 use App\Support\Tenancy\CurrentWorkspace;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -107,7 +108,7 @@ class TemplateController extends Controller
         $type = $data['type'];
         $p = $data['payload'] ?? [];
 
-        if ($type === 'text' && blank($data['body'] ?? null)) {
+        if (($type === 'text' || in_array($type, Interactive::TYPES, true)) && blank($data['body'] ?? null)) {
             throw ValidationException::withMessages(['body' => __('Write the message text.')]);
         }
 
@@ -129,8 +130,16 @@ class TemplateController extends Controller
             'location' => $this->check($p, ['lat' => ['required', 'numeric', 'between:-90,90'], 'lng' => ['required', 'numeric', 'between:-180,180'], 'name' => ['nullable', 'string', 'max:200'], 'address' => ['nullable', 'string', 'max:300']]),
             'contact' => $this->check($p, ['name' => ['required', 'string', 'max:100'], 'phone' => ['required', 'string', 'regex:/^\+?[\d\s\-()]{8,20}$/']]),
             'poll' => $this->check($p, ['question' => ['required', 'string', 'max:255'], 'options' => ['required', 'array', 'min:2', 'max:12'], 'options.*' => ['required', 'string', 'max:100', 'distinct'], 'selectable' => ['required', 'integer', 'min:0']]),
+            'buttons', 'cta', 'list' => Interactive::normalise($type, $this->check($p, Interactive::rules($type))),
             default => null,
         };
+
+        if ($type === 'list' && Interactive::rowCount($data['payload']) > 10) {
+            throw ValidationException::withMessages(['payload.sections' => __('A list can have at most 10 rows in total.')]);
+        }
+        if (in_array($type, Interactive::TYPES, true) && mb_strlen((string) $data['body']) > 1024) {
+            throw ValidationException::withMessages(['body' => __('Interactive messages can be up to 1024 characters.')]);
+        }
 
         if ($type === 'poll') {
             $data['payload']['selectable'] = min((int) $data['payload']['selectable'], count($data['payload']['options']));

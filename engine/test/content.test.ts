@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ContentError, makeMediaFetch, parseContent, toBaileys } from '../src/content.js';
+import { interactiveMessage, isInteractive, plain } from '../src/content.js';
 
 const ORIGIN = 'https://login.example.com';
 const buf = Buffer.from('IMG');
@@ -31,5 +32,33 @@ describe('outbound content', () => {
         await expect(f(`${ORIGIN}/x`)).rejects.toThrow('media_too_large');
         const ok = makeMediaFetch(4096, (async () => new Response(new Uint8Array(10))) as unknown as typeof fetch);
         expect((await ok(`${ORIGIN}/x`)).length).toBe(10);
+    });
+});
+
+describe('interactive (beta)', () => {
+    const base = { type: 'interactive', fallback: 'Pick one:\n1. Yes\n2. No' };
+
+    it('validates buttons, CTA and lists and keeps the text fallback', () => {
+        const b = parseContent({ ...base, interactive: { kind: 'buttons', body: 'Pick one', buttons: [{ id: 'yes', title: 'Yes' }, { id: 'no', title: 'No' }] } }, 'http://app');
+        expect(b).toMatchObject({ type: 'interactive', fallback: base.fallback, interactive: { kind: 'buttons', buttons: [{ title: 'Yes' }, { title: 'No' }] } });
+
+        expect(() => parseContent({ ...base, interactive: { kind: 'buttons', body: 'x', buttons: [1, 2, 3, 4].map((n) => ({ id: String(n), title: String(n) })) } }, 'http://app')).toThrow('invalid_interactive');
+        expect(() => parseContent({ ...base, interactive: { kind: 'cta', body: 'x', buttons: [{ type: 'url', title: 'Site', url: 'javascript:alert(1)' }] } }, 'http://app')).toThrow('invalid_interactive');
+        expect(() => parseContent({ type: 'interactive', interactive: { kind: 'buttons', body: 'x', buttons: [{ title: 'A' }] } }, 'http://app')).toThrow('invalid_interactive');
+
+        const l = parseContent({ ...base, interactive: { kind: 'list', body: 'Menu', button_text: 'View', sections: [{ title: 'Sweets', rows: [{ id: 'kaju', title: 'Kaju katli', description: '₹900/kg' }] }] } }, 'http://app');
+        expect(l).toMatchObject({ interactive: { kind: 'list', button_text: 'View', sections: [{ rows: [{ id: 'kaju' }] }] } });
+    });
+
+    it('builds native-flow buttons and falls back to text where interactive is impossible', async () => {
+        const c = parseContent({ ...base, interactive: { kind: 'cta', body: 'Visit us', buttons: [{ type: 'url', title: 'Website', url: 'https://example.com' }, { type: 'call', title: 'Call', phone: '+91 98765 43210' }] } }, 'http://app');
+        const content = await toBaileys(c, async () => Buffer.alloc(0));
+        expect(isInteractive(content)).toBe(true);
+        expect(plain(content)).toEqual({ text: base.fallback });
+
+        const msg = interactiveMessage((c as Extract<typeof c, { type: 'interactive' }>).interactive) as any;
+        expect(msg.body.text).toBe('Visit us');
+        expect(msg.nativeFlowMessage.buttons.map((b: any) => b.name)).toEqual(['cta_url', 'cta_call']);
+        expect(JSON.parse(msg.nativeFlowMessage.buttons[1].buttonParamsJson).phone_number).toBe('+919876543210');
     });
 });

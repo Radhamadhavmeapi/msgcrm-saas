@@ -1,5 +1,5 @@
 import { Head, Link, useForm } from '@inertiajs/react';
-import { ArrowLeft, BarChart3, Bold, Braces, FileText, ImageIcon, Italic, MapPin, Mic, MessageSquareText, Plus, Shuffle, Strikethrough, Trash2, UserRound, Video, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, BarChart3, Bold, Braces, ExternalLink, FileText, ImageIcon, Italic, List, MapPin, Mic, MessageSquareText, Plus, Reply, Shuffle, Strikethrough, Trash2, UserRound, Video, X } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { useMemo, useRef, useState } from 'react';
 import { AiAssistMenu } from '@/components/ai/ai-assist-menu';
@@ -9,22 +9,27 @@ import { KIND_ICON, MediaPicker } from '@/components/messaging/media-picker';
 import { WhatsAppPreview } from '@/components/messaging/whatsapp-preview';
 import InputError from '@/components/input-error';
 import { PageBody } from '@/components/page-header';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { useTrans } from '@/hooks/use-trans';
-import { formatBytes, renderTemplate, SAMPLE_VARS } from '@/lib/template';
+import { formatBytes, INTERACTIVE_TYPES, renderTemplate, SAMPLE_VARS } from '@/lib/template';
+import type { InteractivePayload } from '@/lib/template';
 import { cn } from '@/lib/utils';
 
 type Template = { id: number; name: string; type: string; body: string | null; payload: Record<string, any>; media: MediaItem | null };
 
 type Props = { template: Template | null; type: string; types: string[]; fields: { key: string; label: string }[] };
 
-const TYPE_ICON: Record<string, typeof FileText> = { text: MessageSquareText, image: ImageIcon, video: Video, audio: Mic, document: FileText, location: MapPin, contact: UserRound, poll: BarChart3 };
+const TYPE_ICON: Record<string, typeof FileText> = { text: MessageSquareText, image: ImageIcon, video: Video, audio: Mic, document: FileText, location: MapPin, contact: UserRound, poll: BarChart3, buttons: Reply, cta: ExternalLink, list: List };
+type CtaButton = { type: 'url' | 'call'; title: string; url: string; phone: string };
+type Section = { title: string; rows: { title: string; description: string }[] };
 
 export default function TemplateEdit({ template, type, types, fields }: Props) {
     const { t } = useTrans();
@@ -47,11 +52,25 @@ export default function TemplateEdit({ template, type, types, fields }: Props) {
         question: String(p.question ?? ''),
         options: (p.options as string[] | undefined) ?? ['', ''],
         multi: Number(p.selectable ?? 1) !== 1,
+        ia_header: String(p.header ?? ''),
+        ia_footer: String(p.footer ?? ''),
+        reply_buttons: template?.type === 'buttons' ? ((p.buttons as { title: string }[]) ?? []).map((b) => b.title) : ['', ''],
+        cta_buttons: template?.type === 'cta' ? ((p.buttons as CtaButton[]) ?? []).map((b) => ({ type: b.type, title: b.title, url: b.url ?? '', phone: b.phone ? `+${b.phone}` : '' })) : ([{ type: 'url', title: '', url: '', phone: '' }] as CtaButton[]),
+        list_button: String(p.button_text ?? ''),
+        sections: template?.type === 'list' ? ((p.sections as Section[]) ?? []).map((x) => ({ title: x.title ?? '', rows: x.rows.map((r) => ({ title: r.title, description: r.description ?? '' })) })) : ([{ title: '', rows: [{ title: '', description: '' }, { title: '', description: '' }] }] as Section[]),
     });
     const d = form.data;
     const isMedia = ['image', 'video', 'audio', 'document'].includes(d.type);
-    const hasBody = d.type === 'text' || (isMedia && d.type !== 'audio');
-    const labels: Record<string, string> = { text: t('Text'), image: t('Image'), video: t('Video'), audio: t('Audio'), document: t('Document'), location: t('Location'), contact: t('Contact card'), poll: t('Poll') };
+    const isInteractive = (INTERACTIVE_TYPES as readonly string[]).includes(d.type);
+    const hasBody = d.type === 'text' || isInteractive || (isMedia && d.type !== 'audio');
+    const labels: Record<string, string> = { text: t('Text'), image: t('Image'), video: t('Video'), audio: t('Audio'), document: t('Document'), location: t('Location'), contact: t('Contact card'), poll: t('Poll'), buttons: t('Reply buttons'), cta: t('Link / call buttons'), list: t('List') };
+    const interactivePayload = (x: typeof d): InteractivePayload => ({
+        header: x.ia_header.trim() || undefined,
+        footer: x.ia_footer.trim() || undefined,
+        ...(x.type === 'buttons' ? { buttons: x.reply_buttons.map((b) => ({ title: b.trim() })).filter((b) => b.title) } : {}),
+        ...(x.type === 'cta' ? { buttons: x.cta_buttons.filter((b) => b.title.trim()).map((b) => (b.type === 'url' ? { type: 'url' as const, title: b.title.trim(), url: b.url.trim() } : { type: 'call' as const, title: b.title.trim(), phone: b.phone.trim() })) } : {}),
+        ...(x.type === 'list' ? { button_text: x.list_button.trim(), sections: x.sections.map((sec) => ({ title: sec.title.trim(), rows: sec.rows.filter((r) => r.title.trim()).map((r) => ({ title: r.title.trim(), description: r.description.trim() })) })).filter((sec) => sec.rows.length) } : {}),
+    });
     const vars = useMemo(() => ({ ...SAMPLE_VARS, ...Object.fromEntries(fields.map((f) => [`custom.${f.key}`, f.label])) }), [fields]);
 
     const insert = (before: string, after = '') => {
@@ -76,7 +95,9 @@ export default function TemplateEdit({ template, type, types, fields }: Props) {
                       ? { name: x.contact_name, phone: x.contact_phone }
                       : x.type === 'poll'
                         ? { question: x.question, options: x.options.map((o) => o.trim()).filter(Boolean), selectable: x.multi ? 0 : 1 }
-                        : null;
+                        : (INTERACTIVE_TYPES as readonly string[]).includes(x.type)
+                          ? interactivePayload(x)
+                          : null;
 
             return { name: x.name, type: x.type, body: hasBody ? x.body : null, media_id: isMedia ? x.media_id : null, payload } as unknown as typeof x;
         });
@@ -95,6 +116,7 @@ export default function TemplateEdit({ template, type, types, fields }: Props) {
             location: { lat: d.lat, lng: d.lng, name: d.loc_name, address: d.address },
             contact: { name: d.contact_name, phone: d.contact_phone },
             poll: { question: renderTemplate(d.question, vars, rnd), options: d.options, selectable: d.multi ? 0 : 1 },
+            interactive: interactivePayload(d),
         };
     }, [d, media, vars, seed]);
     const errors = form.errors as Record<string, string | undefined>;
@@ -120,7 +142,7 @@ export default function TemplateEdit({ template, type, types, fields }: Props) {
                         <fieldset>
                             <legend className="mb-2 text-sm font-medium">{t('Message type')}</legend>
                             <div role="radiogroup" className="grid grid-cols-4 gap-2 sm:grid-cols-8">
-                                {types.map((ty) => {
+                                {types.filter((ty) => !(INTERACTIVE_TYPES as readonly string[]).includes(ty)).map((ty) => {
                                     const Icon = TYPE_ICON[ty];
                                     const on = d.type === ty;
 
@@ -149,7 +171,53 @@ export default function TemplateEdit({ template, type, types, fields }: Props) {
                                     );
                                 })}
                             </div>
+                            <p className="mt-4 mb-2 flex items-center gap-2 text-sm font-medium">
+                                {t('Interactive')}
+                                <Badge variant="warning">{t('Beta')}</Badge>
+                            </p>
+                            <div role="radiogroup" aria-label={t('Interactive (beta)')} className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+                                {types.filter((ty) => (INTERACTIVE_TYPES as readonly string[]).includes(ty)).map((ty) => {
+                                    const Icon = TYPE_ICON[ty];
+                                    const on = d.type === ty;
+
+                                    return (
+                                        <button
+                                            key={ty}
+                                            type="button"
+                                            role="radio"
+                                            aria-checked={on}
+                                            onClick={() => form.setData((x) => ({ ...x, type: ty, media_id: null }))}
+                                            className={cn(
+                                                'flex flex-col items-center gap-1.5 rounded-xl border border-dashed px-2 py-3 text-xs transition-colors',
+                                                on ? 'border-[color-mix(in_oklab,var(--tile-amber)_60%,transparent)] bg-[color-mix(in_oklab,var(--tile-amber)_12%,transparent)] font-medium' : 'text-muted-foreground hover:bg-accent',
+                                            )}
+                                        >
+                                            <Icon className="size-5" />
+                                            {labels[ty]}
+                                        </button>
+                                    );
+                                })}
+                            </div>
                         </fieldset>
+
+                        {isInteractive && (
+                            <div role="note" className="grid gap-2 rounded-xl border border-[color-mix(in_oklab,var(--tile-amber)_45%,transparent)] bg-[color-mix(in_oklab,var(--tile-amber)_10%,transparent)] p-4 text-sm">
+                                <p className="flex items-center gap-2 font-medium">
+                                    <AlertTriangle className="size-4 text-warning" />
+                                    {t('Interactive messages may not display on all devices')}
+                                </p>
+                                <p className="text-muted-foreground">
+                                    {t('Your numbers are linked devices, and WhatsApp does not show buttons and lists from linked devices on every phone. So we always send a plain-text version too (numbered options, links and phone numbers in the text): everyone sees the content, some people see it twice.')}
+                                </p>
+                                <p className="flex flex-wrap items-center gap-2">
+                                    <span>{t('For choices, WhatsApp Polls are the reliable option (recommended).')}</span>
+                                    <Button type="button" size="sm" variant="outline" onClick={() => form.setData((x) => ({ ...x, type: 'poll', question: x.question || x.body, options: x.type === 'buttons' && x.reply_buttons.some(Boolean) ? [...x.reply_buttons.filter(Boolean), ...(x.reply_buttons.filter(Boolean).length < 2 ? [''] : [])] : x.options }))}>
+                                        <BarChart3 className="size-3.5" />
+                                        {t('Use a poll instead')}
+                                    </Button>
+                                </p>
+                            </div>
+                        )}
 
                         {isMedia && (
                             <div className="grid gap-2">
@@ -183,7 +251,7 @@ export default function TemplateEdit({ template, type, types, fields }: Props) {
                         {hasBody && (
                             <div className="grid gap-2">
                                 <div className="flex items-end justify-between gap-2">
-                                    <Label htmlFor="tpl-body">{d.type === 'text' ? t('Message') : t('Caption (optional)')}</Label>
+                                    <Label htmlFor="tpl-body">{d.type === 'text' || isInteractive ? t('Message') : t('Caption (optional)')}</Label>
                                     <span className={cn('text-xs tabular', d.body.length > (d.type === 'text' ? 4096 : 1024) ? 'text-destructive-foreground' : 'text-muted-foreground')}>
                                         {d.body.length}/{d.type === 'text' ? 4096 : 1024}
                                     </span>
@@ -325,6 +393,119 @@ export default function TemplateEdit({ template, type, types, fields }: Props) {
                                     <Switch checked={d.multi} onCheckedChange={(v) => form.setData('multi', v)} />
                                     {t('Allow more than one answer')}
                                 </label>
+                            </div>
+                        )}
+
+                        {isInteractive && (
+                            <div className="grid gap-4">
+                                <div className="grid gap-4 sm:grid-cols-2">
+                                    <div className="grid gap-2">
+                                        <Label htmlFor="ia-header">{t('Header (optional)')}</Label>
+                                        <Input id="ia-header" maxLength={60} value={d.ia_header} onChange={(e) => form.setData('ia_header', e.target.value)} />
+                                    </div>
+                                    <div className="grid gap-2">
+                                        <Label htmlFor="ia-footer">{t('Footer (optional)')}</Label>
+                                        <Input id="ia-footer" maxLength={60} value={d.ia_footer} onChange={(e) => form.setData('ia_footer', e.target.value)} placeholder={t('e.g. Patel Sweets, Andheri')} />
+                                    </div>
+                                </div>
+                                {d.type === 'buttons' && (
+                                    <div className="grid gap-2">
+                                        <Label>{t('Buttons (up to 3)')}</Label>
+                                        {d.reply_buttons.map((b, i) => (
+                                            <div key={i} className="flex gap-2">
+                                                <Input maxLength={25} value={b} onChange={(e) => form.setData('reply_buttons', d.reply_buttons.map((x, j) => (j === i ? e.target.value : x)))} aria-label={t('Button :n', { n: i + 1 })} placeholder={i === 0 ? t('e.g. Yes, book it') : ''} />
+                                                <Button type="button" variant="ghost" size="icon" disabled={d.reply_buttons.length <= 1} onClick={() => form.setData('reply_buttons', d.reply_buttons.filter((_, j) => j !== i))} aria-label={t('Remove')}>
+                                                    <Trash2 className="size-4" />
+                                                </Button>
+                                            </div>
+                                        ))}
+                                        {d.reply_buttons.length < 3 && (
+                                            <Button type="button" variant="outline" size="sm" className="w-fit" onClick={() => form.setData('reply_buttons', [...d.reply_buttons, ''])}>
+                                                <Plus className="size-3.5" />
+                                                {t('Add button')}
+                                            </Button>
+                                        )}
+                                        <p className="text-xs text-muted-foreground">{t('Replies arrive as normal messages (the button text, or the number from the text version) and work with keyword rules and chatbot menus.')}</p>
+                                    </div>
+                                )}
+                                {d.type === 'cta' && (
+                                    <div className="grid gap-3">
+                                        <Label>{t('Buttons (up to 2)')}</Label>
+                                        {d.cta_buttons.map((b, i) => {
+                                            const set = (patch: Partial<CtaButton>) => form.setData('cta_buttons', d.cta_buttons.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+
+                                            return (
+                                                <div key={i} className="grid gap-2 rounded-xl border p-3 sm:grid-cols-[8rem_1fr_1fr_auto]">
+                                                    <Select value={b.type} onValueChange={(v) => set({ type: v as CtaButton['type'] })}>
+                                                        <SelectTrigger aria-label={t('Button type')}>
+                                                            <SelectValue />
+                                                        </SelectTrigger>
+                                                        <SelectContent>
+                                                            <SelectItem value="url">{t('Open link')}</SelectItem>
+                                                            <SelectItem value="call">{t('Call')}</SelectItem>
+                                                        </SelectContent>
+                                                    </Select>
+                                                    <Input maxLength={25} value={b.title} onChange={(e) => set({ title: e.target.value })} placeholder={b.type === 'url' ? t('e.g. Order online') : t('e.g. Call the shop')} aria-label={t('Button text')} />
+                                                    {b.type === 'url' ? (
+                                                        <Input type="url" value={b.url} onChange={(e) => set({ url: e.target.value })} placeholder="https://" aria-label={t('Link')} />
+                                                    ) : (
+                                                        <Input type="tel" value={b.phone} onChange={(e) => set({ phone: e.target.value })} placeholder="+91 98765 43210" aria-label={t('Phone number')} />
+                                                    )}
+                                                    <Button type="button" variant="ghost" size="icon" disabled={d.cta_buttons.length <= 1} onClick={() => form.setData('cta_buttons', d.cta_buttons.filter((_, j) => j !== i))} aria-label={t('Remove')}>
+                                                        <Trash2 className="size-4" />
+                                                    </Button>
+                                                </div>
+                                            );
+                                        })}
+                                        {d.cta_buttons.length < 2 && (
+                                            <Button type="button" variant="outline" size="sm" className="w-fit" onClick={() => form.setData('cta_buttons', [...d.cta_buttons, { type: 'call', title: '', url: '', phone: '' }])}>
+                                                <Plus className="size-3.5" />
+                                                {t('Add button')}
+                                            </Button>
+                                        )}
+                                    </div>
+                                )}
+                                {d.type === 'list' && (
+                                    <div className="grid gap-3">
+                                        <div className="grid gap-2 sm:max-w-xs">
+                                            <Label htmlFor="list-btn">{t('Menu button text')}</Label>
+                                            <Input id="list-btn" maxLength={20} value={d.list_button} onChange={(e) => form.setData('list_button', e.target.value)} placeholder={t('e.g. View menu')} />
+                                        </div>
+                                        {d.sections.map((sec, si) => {
+                                            const setSec = (patch: Partial<Section>) => form.setData('sections', d.sections.map((x, j) => (j === si ? { ...x, ...patch } : x)));
+
+                                            return (
+                                                <div key={si} className="grid gap-2 rounded-xl border p-3">
+                                                    <div className="flex gap-2">
+                                                        <Input maxLength={24} value={sec.title} onChange={(e) => setSec({ title: e.target.value })} placeholder={t('Section title (optional)')} aria-label={t('Section title')} />
+                                                        <Button type="button" variant="ghost" size="icon" disabled={d.sections.length <= 1} onClick={() => form.setData('sections', d.sections.filter((_, j) => j !== si))} aria-label={t('Remove section')}>
+                                                            <Trash2 className="size-4" />
+                                                        </Button>
+                                                    </div>
+                                                    {sec.rows.map((r, ri) => (
+                                                        <div key={ri} className="grid gap-2 sm:grid-cols-[1fr_1.4fr_auto]">
+                                                            <Input maxLength={24} value={r.title} onChange={(e) => setSec({ rows: sec.rows.map((x, j) => (j === ri ? { ...x, title: e.target.value } : x)) })} placeholder={t('Option')} aria-label={t('Option :n', { n: ri + 1 })} />
+                                                            <Input maxLength={72} value={r.description} onChange={(e) => setSec({ rows: sec.rows.map((x, j) => (j === ri ? { ...x, description: e.target.value } : x)) })} placeholder={t('Description (optional)')} aria-label={t('Description')} />
+                                                            <Button type="button" variant="ghost" size="icon" disabled={sec.rows.length <= 1} onClick={() => setSec({ rows: sec.rows.filter((_, j) => j !== ri) })} aria-label={t('Remove')}>
+                                                                <Trash2 className="size-4" />
+                                                            </Button>
+                                                        </div>
+                                                    ))}
+                                                    <Button type="button" variant="outline" size="sm" className="w-fit" disabled={d.sections.reduce((n, x) => n + x.rows.length, 0) >= 10} onClick={() => setSec({ rows: [...sec.rows, { title: '', description: '' }] })}>
+                                                        <Plus className="size-3.5" />
+                                                        {t('Add option')}
+                                                    </Button>
+                                                </div>
+                                            );
+                                        })}
+                                        <Button type="button" variant="ghost" size="sm" className="w-fit" disabled={d.sections.reduce((n, x) => n + x.rows.length, 0) >= 10} onClick={() => form.setData('sections', [...d.sections, { title: '', rows: [{ title: '', description: '' }] }])}>
+                                            <Plus className="size-3.5" />
+                                            {t('Add section')}
+                                        </Button>
+                                        <p className="text-xs text-muted-foreground">{t('Up to 10 options in total.')}</p>
+                                    </div>
+                                )}
+                                <InputError message={Object.entries(errors).find(([k]) => k.startsWith('payload.'))?.[1]} />
                             </div>
                         )}
 

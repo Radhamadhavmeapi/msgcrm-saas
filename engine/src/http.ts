@@ -1,4 +1,4 @@
-import { makeMediaFetch, parseContent, parseQuote, toBaileys } from './content.js';
+import { makeMediaFetch, parseContent, parseQuote, plain, toBaileys } from './content.js';
 import { GROUP_JID, groupDetails, listGroups, toJid } from './groups.js';
 import type { GroupSocket } from './groups.js';
 import type { MediaFetch } from './content.js';
@@ -140,7 +140,7 @@ export function createApi(manager: SessionManager, secret: string, log: Logger, 
                         throw new HttpError(422, err instanceof Error ? err.message : 'invalid_message');
                     }
                     const color = typeof json.background === 'string' && /^#[0-9a-f]{6}$/i.test(json.background) ? json.background : '#128C7E';
-                    const r = await guard(() => sock.sendMessage('status@broadcast', content, { statusJidList: [own, ...recipients.map(toJid)], backgroundColor: color, font: 1 }));
+                    const r = await guard(() => sock.sendMessage('status@broadcast', plain(content), { statusJidList: [own, ...recipients.map(toJid)], backgroundColor: color, font: 1 }));
 
                     return send(res, 202, { wa_message_id: r?.key?.id ?? null });
                 }

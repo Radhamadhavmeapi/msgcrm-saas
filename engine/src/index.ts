@@ -1,4 +1,4 @@
-import { Browsers, downloadMediaMessage, makeWASocket } from 'baileys';
+import { Browsers, downloadMediaMessage, generateWAMessageFromContent, makeWASocket } from 'baileys';
 import { Redis } from 'ioredis';
 import { createPool } from 'mysql2/promise';
 import { CallbackClient } from './callbacks.js';
@@ -55,6 +55,7 @@ const manager = new SessionManager(factory, callbacks.notify, log, {
     reconnect: config.reconnect,
     qrMaxRefreshes: config.qrMaxRefreshes,
     pairingTimeoutMs: config.pairingTimeoutMs,
+    buildMessage: (jid, message, options) => generateWAMessageFromContent(jid, message as never, options) as never,
     // Received media: download (max 16 MB) and forward to Laravel after the message callback.
     onMedia: (numberId, waMessageId, message, size) => {
         if (size > 16 * 1024 * 1024) {

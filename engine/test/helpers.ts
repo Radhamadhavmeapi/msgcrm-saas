@@ -28,6 +28,15 @@ export class FakeSocket implements SocketLike {
     loggedOut = 0;
     sent: { jid: string; text: string; content?: Record<string, unknown> }[] = [];
     pairingRequests: string[] = [];
+    relayed: { jid: string; message: Record<string, unknown>; id: string }[] = [];
+    relayFails = false;
+
+    async relayMessage(jid: string, message: Record<string, unknown>, options: { messageId: string }) {
+        if (this.relayFails) {
+            throw new Error('not-acceptable');
+        }
+        this.relayed.push({ jid, message, id: options.messageId });
+    }
 
     emit(event: string, arg: unknown) {
         this.emitter.emit(event, arg);

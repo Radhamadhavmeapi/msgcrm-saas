@@ -130,7 +130,7 @@ export default function CampaignCreate({ numbers, templates, segments, tags, cou
     };
 
     const preview = useMemo(
-        () => (tpl ? { type: tpl.type, text: renderTemplate(tpl.body, SAMPLE_VARS, () => 0), media: tpl.media, location: tpl.payload, contact: tpl.payload, poll: { question: tpl.payload.question, options: tpl.payload.options, selectable: tpl.payload.selectable } } : { type: 'text', text: '' }),
+        () => (tpl ? { type: tpl.type, text: renderTemplate(tpl.body, SAMPLE_VARS, () => 0), media: tpl.media, location: tpl.payload, contact: tpl.payload, poll: { question: tpl.payload.question, options: tpl.payload.options, selectable: tpl.payload.selectable }, interactive: tpl.payload } : { type: 'text', text: '' }),
         [tpl],
     );
     const steps = [t('Audience'), t('Message'), t('Numbers'), t('Speed'), t('Schedule'), t('Review')];

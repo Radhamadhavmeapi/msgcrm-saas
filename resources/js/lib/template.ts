@@ -60,3 +60,37 @@ export function formatBytes(bytes: number): string {
 
     return `${v.toFixed(v < 10 ? 1 : 0)} ${units[i]}`;
 }
+
+/** Interactive template payload (beta): buttons, call-to-action or list. */
+export type InteractivePayload = {
+    header?: string;
+    footer?: string;
+    buttons?: { id?: string; title: string; type?: 'url' | 'call'; url?: string; phone?: string }[];
+    button_text?: string;
+    sections?: { title?: string; rows: { id?: string; title: string; description?: string }[] }[];
+};
+
+export const INTERACTIVE_TYPES = ['buttons', 'cta', 'list'] as const;
+
+/** Plain-text fallback sent with every interactive message (mirrors App\Support\Messaging\Interactive::fallback). */
+export function interactiveFallback(type: string, body: string, p: InteractivePayload, reply = 'Reply with the number of your choice.'): string {
+    const lines: string[] = [];
+    if (p.header) lines.push(`*${p.header}*`);
+    lines.push(body.trim(), '');
+    if (type === 'buttons') {
+        (p.buttons ?? []).filter((b) => b.title).forEach((b, i) => lines.push(`${i + 1}. ${b.title}`));
+        lines.push('', reply);
+    } else if (type === 'cta') {
+        (p.buttons ?? []).filter((b) => b.title).forEach((b) => lines.push(b.type === 'call' ? `📞 ${b.title}: +${(b.phone ?? '').replace(/\D/g, '')}` : `🔗 ${b.title}: ${b.url ?? ''}`));
+    } else {
+        let n = 0;
+        for (const s of p.sections ?? []) {
+            if (s.title) lines.push(`*${s.title}*`);
+            for (const r of s.rows.filter((x) => x.title)) lines.push(`${++n}. ${r.title}${r.description ? ` – ${r.description}` : ''}`);
+        }
+        lines.push('', reply);
+    }
+    if (p.footer) lines.push(`_${p.footer}_`);
+
+    return lines.join('\n').trim();
+}

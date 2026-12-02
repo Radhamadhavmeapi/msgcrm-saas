@@ -12,7 +12,53 @@ export type OutboundContent =
     | { type: 'document'; media: MediaRef; caption?: string }
     | { type: 'location'; location: { lat: number; lng: number; name?: string; address?: string } }
     | { type: 'contact'; contact: { name: string; phone: string } }
-    | { type: 'poll'; poll: { name: string; options: string[]; selectable: number } };
+    | { type: 'poll'; poll: { name: string; options: string[]; selectable: number } }
+    | { type: 'interactive'; interactive: Interactive; fallback: string };
+
+/** Quick-reply buttons, call-to-action buttons (URL / call) or a list. Beta: always sent with a text fallback. */
+export type Interactive = {
+    kind: 'buttons' | 'cta' | 'list';
+    body: string;
+    header?: string;
+    footer?: string;
+    buttons?: { id?: string; title: string; type?: 'url' | 'call'; url?: string; phone?: string }[];
+    button_text?: string;
+    sections?: { title?: string; rows: { id: string; title: string; description?: string }[] }[];
+};
+
+/** Marker returned by toBaileys for interactive content: Session sends it natively + the fallback text. */
+export type InteractiveSend = { __interactive: Interactive; __fallback: string };
+
+export function isInteractive(content: Record<string, unknown>): content is Record<string, unknown> & InteractiveSend {
+    return typeof content.__fallback === 'string' && typeof content.__interactive === 'object';
+}
+
+/** Where interactive messages are not possible (groups, status): the fallback text only. */
+export function plain(content: Record<string, unknown>): Record<string, unknown> {
+    return isInteractive(content) ? { text: content.__fallback } : content;
+}
+
+/** WhatsApp native-flow interactiveMessage for Baileys' relayMessage. */
+export function interactiveMessage(i: Interactive): Record<string, unknown> {
+    const json = (o: unknown) => JSON.stringify(o);
+    const buttons =
+        i.kind === 'list'
+            ? [{ name: 'single_select', buttonParamsJson: json({ title: i.button_text ?? 'Options', sections: (i.sections ?? []).map((s) => ({ title: s.title ?? '', rows: s.rows.map((r) => ({ id: r.id, title: r.title, description: r.description ?? '' })) })) }) }]
+            : (i.buttons ?? []).map((b, n) =>
+                  i.kind === 'buttons'
+                      ? { name: 'quick_reply', buttonParamsJson: json({ display_text: b.title, id: b.id ?? String(n + 1) }) }
+                      : b.type === 'call'
+                        ? { name: 'cta_call', buttonParamsJson: json({ display_text: b.title, phone_number: `+${b.phone}`, id: `call_${n}` }) }
+                        : { name: 'cta_url', buttonParamsJson: json({ display_text: b.title, url: b.url, merchant_url: b.url }) },
+              );
+
+    return {
+        header: { title: i.header ?? '', hasMediaAttachment: false },
+        body: { text: i.body },
+        ...(i.footer ? { footer: { text: i.footer } } : {}),
+        nativeFlowMessage: { buttons, messageParamsJson: '' },
+    };
+}
 
 export class ContentError extends Error {}
 
@@ -91,6 +137,50 @@ export function parseContent(json: Record<string, unknown>, mediaOrigin: string)
 
             return { type, poll: { name, options, selectable } };
         }
+        case 'interactive': {
+            const i = (json.interactive ?? {}) as Record<string, any>;
+            const fallback = str(json.fallback, MAX_TEXT);
+            const kind = i.kind;
+            const body = str(i.body, 1024);
+            const short = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : '');
+
+            if (!fallback || !body || !['buttons', 'cta', 'list'].includes(kind)) {
+                throw new ContentError('invalid_interactive');
+            }
+
+            const out: Interactive = { kind, body, header: str(i.header, 60), footer: str(i.footer, 60) };
+
+            if (kind === 'list') {
+                const sections = (Array.isArray(i.sections) ? i.sections : []).slice(0, 10).map((sec: any) => ({
+                    title: short(sec?.title, 24),
+                    rows: (Array.isArray(sec?.rows) ? sec.rows : []).map((r: any) => ({ id: short(r?.id, 200), title: short(r?.title, 24), description: short(r?.description, 72) })).filter((r: any) => r.id && r.title),
+                }));
+                const rows = sections.reduce((n: number, sec: any) => n + sec.rows.length, 0);
+                if (rows < 1 || rows > 10) {
+                    throw new ContentError('invalid_interactive');
+                }
+                out.sections = sections;
+                out.button_text = short(i.button_text, 20) || 'Options';
+            } else {
+                const buttons = (Array.isArray(i.buttons) ? i.buttons : []).map((b: any) => ({
+                    id: short(b?.id, 200),
+                    title: short(b?.title, 25),
+                    type: b?.type === 'call' ? ('call' as const) : b?.type === 'url' ? ('url' as const) : undefined,
+                    url: short(b?.url, 2000),
+                    phone: String(b?.phone ?? '').replace(/\D/g, ''),
+                }));
+                const ok =
+                    kind === 'buttons'
+                        ? buttons.length >= 1 && buttons.length <= 3 && buttons.every((b: any) => b.title)
+                        : buttons.length >= 1 && buttons.length <= 2 && buttons.every((b: any) => b.title && (b.type === 'url' ? /^https?:\/\//.test(b.url) : b.type === 'call' && b.phone.length >= 8));
+                if (!ok) {
+                    throw new ContentError('invalid_interactive');
+                }
+                out.buttons = buttons;
+            }
+
+            return { type, interactive: out, fallback };
+        }
         default:
             throw new ContentError('unsupported_type');
     }
@@ -168,5 +258,7 @@ export async function toBaileys(c: OutboundContent, fetchMedia: MediaFetch): Pro
             return { contacts: { displayName: c.contact.name, contacts: [{ vcard: vcard(c.contact.name, c.contact.phone) }] } };
         case 'poll':
             return { poll: { name: c.poll.name, values: c.poll.options, selectableCount: c.poll.selectable } };
+        case 'interactive':
+            return { __interactive: c.interactive, __fallback: c.fallback } satisfies InteractiveSend;
     }
 }

@@ -1,3 +1,5 @@
+import { interactiveMessage, isInteractive, plain } from './content.js';
+import type { InteractiveSend } from './content.js';
 import type { Logger } from 'pino';
 import { backoffDelay } from './backoff.js';
 import type { Notify } from './callbacks.js';
@@ -18,7 +20,11 @@ export interface SocketLike {
     rejectCall?(callId: string, callFrom: string): Promise<void>;
     profilePictureUrl?(jid: string, type?: 'image' | 'preview', timeoutMs?: number): Promise<string | undefined>;
     onWhatsApp?(...jids: string[]): Promise<{ jid: string; exists: unknown }[] | undefined>;
+    relayMessage?(jid: string, message: Record<string, unknown>, options: { messageId: string }): Promise<unknown>;
 }
+
+/** Builds the WAMessage for relayMessage (Baileys' generateWAMessageFromContent; injectable for tests). */
+export type MessageBuilder = (jid: string, message: Record<string, unknown>, options: { userJid: string }) => { key: { id?: string | null }; message?: Record<string, unknown> | null };
 
 export type SocketFactory = (numberId: number) => Promise<{ socket: SocketLike; sessionId: number; registered: boolean; archive: (reason: string) => Promise<void> }>;
 
@@ -29,6 +35,8 @@ export type SessionOptions = {
     random?: () => number;
     /** Download + forward incoming media (index.ts wires Baileys' downloader and the upload callback). */
     onMedia?: (numberId: number, waMessageId: string, message: unknown, size: number) => void;
+    /** Baileys' generateWAMessageFromContent (index.ts); interactive messages need it. */
+    buildMessage?: MessageBuilder;
 };
 
 // Baileys DisconnectReason codes
@@ -41,6 +49,19 @@ const REPLACED = 440;
 const BAD_SESSION_LIMIT = 3;
 
 const STATUS_MAP: Record<number, string> = { 0: 'failed', 2: 'sent', 3: 'delivered', 4: 'read', 5: 'read' };
+
+/** Text of a tapped native-flow button / list row (title, else id), for automation and Live Chat. */
+export function interactiveReply(r: any): string | null {
+    if (!r) {
+        return null;
+    }
+    try {
+        const params = JSON.parse(r.nativeFlowResponseMessage?.paramsJson ?? '{}');
+        return params.title ?? params.display_text ?? params.id ?? r.body?.text ?? null;
+    } catch {
+        return r.body?.text ?? null;
+    }
+}
 
 export function phoneFromJid(jid: string | undefined | null): string | null {
     const m = jid?.match(/^(\d{6,15})(?::\d+)?@s\.whatsapp\.net$/);
@@ -305,6 +326,8 @@ export class Session {
                 msg.buttonsResponseMessage?.selectedDisplayText ??
                 msg.listResponseMessage?.title ??
                 msg.templateButtonReplyMessage?.selectedDisplayText ??
+                msg.listResponseMessage?.singleSelectReply?.selectedRowId ??
+                interactiveReply(msg.interactiveResponseMessage) ??
                 msg.pollUpdateMessage?.vote?.selectedOptions?.[0] ??
                 null;
 
@@ -368,9 +391,41 @@ export class Session {
             throw new Error('not_connected');
         }
 
-        const res = await this.socket.sendMessage(`${to.replace(/\D/g, '')}@s.whatsapp.net`, content, options);
+        const jid = `${to.replace(/\D/g, '')}@s.whatsapp.net`;
+
+        if (isInteractive(content)) {
+            return this.sendInteractive(jid, content, options);
+        }
+
+        const res = await this.socket.sendMessage(jid, content, options);
 
         return res?.key?.id ?? null;
+    }
+
+    /**
+     * Interactive (beta): try the native buttons/list message, then ALWAYS send the plain-text
+     * fallback so every device (incl. linked-device recipients where buttons do not render) sees the
+     * content. The fallback's id is returned: it is the message whose receipts are reliable.
+     */
+    private async sendInteractive(jid: string, content: InteractiveSend, options?: Record<string, unknown>): Promise<string | null> {
+        const socket = this.socket!;
+        let interactiveId: string | null = null;
+
+        if (socket.relayMessage && this.opts.buildMessage) {
+            try {
+                const msg = this.opts.buildMessage(jid, { viewOnceMessage: { message: { messageContextInfo: { deviceListMetadata: {}, deviceListMetadataVersion: 2 }, interactiveMessage: interactiveMessage(content.__interactive) } } }, { userJid: socket.user?.id ?? '' });
+                if (msg.key.id && msg.message) {
+                    await socket.relayMessage(jid, msg.message, { messageId: msg.key.id });
+                    interactiveId = msg.key.id;
+                }
+            } catch (err) {
+                this.log.warn({ numberId: this.numberId, err: err instanceof Error ? err.message : String(err) }, 'interactive message failed; text fallback only');
+            }
+        }
+
+        const res = await socket.sendMessage(jid, { text: content.__fallback }, options);
+
+        return res?.key?.id ?? interactiveId;
     }
 
     /** Raw socket for group operations (only while connected). */
@@ -384,7 +439,7 @@ export class Session {
             throw new Error('not_connected');
         }
 
-        const res = await this.socket.sendMessage(jid, content);
+        const res = await this.socket.sendMessage(jid, plain(content)); // groups: interactive -> text fallback
 
         return res?.key?.id ?? null;
     }

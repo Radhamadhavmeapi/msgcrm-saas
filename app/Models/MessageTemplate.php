@@ -16,7 +16,7 @@ class MessageTemplate extends Model
 {
     use BelongsToWorkspace, SoftDeletes;
 
-    public const TYPES = ['text', 'image', 'video', 'audio', 'document', 'location', 'contact', 'poll'];
+    public const TYPES = ['text', 'image', 'video', 'audio', 'document', 'location', 'contact', 'poll', 'buttons', 'cta', 'list'];
 
     public const MEDIA_TYPES = ['image', 'video', 'audio', 'document'];
 

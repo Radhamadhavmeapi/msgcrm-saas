@@ -1,5 +1,5 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { BarChart3, Copy, FileText, ImageIcon, LayoutTemplate, MapPin, MessageSquareText, Mic, MoreHorizontal, Pencil, Plus, Send, Trash2, UserRound, Video } from 'lucide-react';
+import { BarChart3, Copy, ExternalLink, FileText, ImageIcon, LayoutTemplate, List, MapPin, MessageSquareText, Mic, MoreHorizontal, Pencil, Plus, Reply, Send, Trash2, UserRound, Video } from 'lucide-react';
 import type { MediaItem } from '@/components/messaging/media-picker';
 import { EmptyState } from '@/components/empty-state';
 import { relativeTime } from '@/components/numbers/number-card';
@@ -26,11 +26,14 @@ const META: Record<string, { icon: typeof FileText; tone: TileTone }> = {
     location: { icon: MapPin, tone: 'teal' },
     contact: { icon: UserRound, tone: 'indigo' },
     poll: { icon: BarChart3, tone: 'amber' },
+    buttons: { icon: Reply, tone: 'rose' },
+    cta: { icon: ExternalLink, tone: 'rose' },
+    list: { icon: List, tone: 'rose' },
 };
 
 export default function Templates({ templates, filters, counts, canManage }: { templates: Paginated<Tpl>; filters: { type?: string; search?: string }; counts: Record<string, number>; canManage: boolean }) {
     const { t, locale } = useTrans();
-    const labels: Record<string, string> = { text: t('Text'), image: t('Image'), video: t('Video'), audio: t('Audio'), document: t('Document'), location: t('Location'), contact: t('Contact card'), poll: t('Poll') };
+    const labels: Record<string, string> = { text: t('Text'), image: t('Image'), video: t('Video'), audio: t('Audio'), document: t('Document'), location: t('Location'), contact: t('Contact card'), poll: t('Poll'), buttons: t('Reply buttons'), cta: t('Link / call buttons'), list: t('List') };
     const total = Object.values(counts).reduce((a, b) => a + b, 0);
     const summary = (x: Tpl) =>
         x.type === 'poll' ? `📊 ${x.payload.question ?? ''}` : x.type === 'location' ? `📍 ${x.payload.name ?? `${x.payload.lat}, ${x.payload.lng}`}` : x.type === 'contact' ? `👤 ${x.payload.name ?? ''}` : renderTemplate(x.body, SAMPLE_VARS, () => 0);
@@ -44,7 +47,7 @@ export default function Templates({ templates, filters, counts, canManage }: { t
                     tone="violet"
                     title={t('Templates')}
                     description={t('Reusable messages with personal variables, spintax and media, ready for Quick Send and campaigns.')}
-                    stats={total > 0 ? [{ label: t('Templates'), value: total }, { label: t('Text'), value: counts.text ?? 0 }, { label: t('With media'), value: (counts.image ?? 0) + (counts.video ?? 0) + (counts.audio ?? 0) + (counts.document ?? 0) }, { label: t('Polls & more'), value: (counts.poll ?? 0) + (counts.location ?? 0) + (counts.contact ?? 0) }] : undefined}
+                    stats={total > 0 ? [{ label: t('Templates'), value: total }, { label: t('Text'), value: counts.text ?? 0 }, { label: t('With media'), value: (counts.image ?? 0) + (counts.video ?? 0) + (counts.audio ?? 0) + (counts.document ?? 0) }, { label: t('Polls & more'), value: (counts.poll ?? 0) + (counts.location ?? 0) + (counts.contact ?? 0) + (counts.buttons ?? 0) + (counts.cta ?? 0) + (counts.list ?? 0) }] : undefined}
                     actions={
                         <>
                             <Button variant="outline" asChild>

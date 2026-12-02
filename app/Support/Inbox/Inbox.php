@@ -14,7 +14,7 @@ class Inbox
 {
     public static function preview(Message $m): string
     {
-        $icon = ['image' => '📷 ', 'video' => '🎥 ', 'audio' => '🎤 ', 'ptt' => '🎤 ', 'document' => '📄 ', 'sticker' => '🏷️ ', 'location' => '📍 ', 'poll' => '📊 ', 'contact' => '👤 '][$m->type] ?? '';
+        $icon = ['image' => '📷 ', 'video' => '🎥 ', 'audio' => '🎤 ', 'ptt' => '🎤 ', 'document' => '📄 ', 'sticker' => '🏷️ ', 'location' => '📍 ', 'poll' => '📊 ', 'contact' => '👤 ', 'interactive' => '🔘 '][$m->type] ?? '';
         $text = trim((string) $m->body);
 
         return mb_substr($icon.($text !== '' ? $text : ($icon ? ucfirst($m->type) : '')), 0, 200);

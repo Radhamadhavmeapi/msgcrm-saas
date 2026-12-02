@@ -67,7 +67,7 @@ export default function QuickSend({ numbers, templates, segments, recent, prefil
 
     const preview = useMemo(() => {
         if (mode === 'template' && tpl) {
-            return { type: tpl.type, text: renderTemplate(tpl.body, SAMPLE_VARS, () => 0), media: tpl.media, location: tpl.payload, contact: tpl.payload, poll: { question: tpl.payload.question, options: tpl.payload.options, selectable: tpl.payload.selectable } };
+            return { type: tpl.type, text: renderTemplate(tpl.body, SAMPLE_VARS, () => 0), media: tpl.media, location: tpl.payload, contact: tpl.payload, poll: { question: tpl.payload.question, options: tpl.payload.options, selectable: tpl.payload.selectable }, interactive: tpl.payload };
         }
 
         return { type: media ? media.kind : 'text', text: renderTemplate(form.data.text, SAMPLE_VARS, () => 0), media };

@@ -23,6 +23,7 @@ class OutboundPayload
             'location' => ['type' => 'location', 'location' => ['lat' => (float) ($p['lat'] ?? 0), 'lng' => (float) ($p['lng'] ?? 0), 'name' => $p['name'] ?? null, 'address' => $p['address'] ?? null]],
             'contact' => ['type' => 'contact', 'contact' => ['name' => (string) ($p['name'] ?? ''), 'phone' => (string) ($p['phone'] ?? '')]],
             'poll' => ['type' => 'poll', 'poll' => ['name' => TemplateRenderer::render((string) ($p['question'] ?? ''), $vars), 'options' => array_values($p['options'] ?? []), 'selectable' => (int) ($p['selectable'] ?? 1)]],
+            'buttons', 'cta', 'list' => Interactive::payload($template->type, $text, $p),
         };
     }
 
@@ -56,6 +57,7 @@ class OutboundPayload
             'location' => '📍 '.($payload['location']['name'] ?? 'Location'),
             'contact' => '👤 '.$payload['contact']['name'],
             'poll' => '📊 '.$payload['poll']['name'],
+            'interactive' => $payload['fallback'],
             default => trim(($payload['caption'] ?? '') ?: '['.$payload['type'].']'),
         };
     }

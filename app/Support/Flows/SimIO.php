@@ -20,6 +20,7 @@ class SimIO implements FlowIO
             'poll' => '📊 '.$payload['poll']['name']."\n".implode("\n", array_map(fn ($o) => '○ '.$o, $payload['poll']['options'])),
             'location' => '📍 '.($payload['location']['name'] ?? __('Location')),
             'contact' => '👤 '.$payload['contact']['name'],
+            'interactive' => (string) $payload['fallback'],
             default => '['.$payload['type'].'] '.($payload['caption'] ?? ''),
         };
         $this->out[] = ['kind' => 'bot', 'type' => $payload['type'], 'text' => $text];
