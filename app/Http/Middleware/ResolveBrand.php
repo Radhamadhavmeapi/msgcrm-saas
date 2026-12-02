@@ -22,7 +22,8 @@ class ResolveBrand
 
         abort_if($brand === null, 404);
 
-        if ($brand->reseller && ! $brand->reseller->isActive()) {
+        // Suspended reseller: their domain stays up only if the admin chose "customers keep working".
+        if ($brand->reseller && ! $brand->reseller->isActive() && ! $brand->reseller->customers_keep_working) {
             return response()->view('brand-unavailable', ['brand' => $brand], 503);
         }
 

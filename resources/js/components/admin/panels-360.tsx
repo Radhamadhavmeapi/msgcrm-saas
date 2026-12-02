@@ -95,7 +95,7 @@ export function TagEditor({ tags, options, url }: { tags: string[]; options: str
     );
 }
 
-const USAGE_LABEL: Record<string, string> = { messages: 'Messages this month', numbers: 'Numbers', contacts: 'Contacts', members: 'Team members', campaigns: 'Campaigns this month', api_calls: 'API calls this month' };
+const USAGE_LABEL: Record<string, string> = { customers: 'Customer workspaces', messages: 'Messages this month', numbers: 'Numbers', contacts: 'Contacts', members: 'Team members', campaigns: 'Campaigns this month', api_calls: 'API calls this month' };
 
 export function UsageBars({ usage }: { usage: UsageRow[] }) {
     const { t, locale } = useTrans();

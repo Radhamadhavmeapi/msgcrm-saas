@@ -1,5 +1,8 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { MoreHorizontal, Plus, Store } from 'lucide-react';
+import { useState } from 'react';
+import { SuspendResellerDialog } from '@/components/admin/suspend-reseller';
+import { money } from '@/components/crm/types';
 import { EmptyState } from '@/components/empty-state';
 import { ListToolbar } from '@/components/list-toolbar';
 import { PageBody, PageHeader } from '@/components/page-header';
@@ -26,6 +29,10 @@ export type AdminReseller = {
     owner: { name: string; email: string } | null;
     customers: number;
     created_at: string;
+    commission_rate: number;
+    revenue_month: number;
+    balance: number;
+    stats: { key: string; used: number; limit: number | null }[];
 };
 
 type Props = { resellers: Paginated<AdminReseller>; filters: { search: string; status: string | null }; counts: Record<string, number> };
@@ -33,6 +40,8 @@ type Props = { resellers: Paginated<AdminReseller>; filters: { search: string; s
 export default function AdminResellers({ resellers, filters, counts }: Props) {
     const tableLabels = useTableLabels();
     const { t } = useTrans();
+    const [suspending, setSuspending] = useState<AdminReseller | null>(null);
+    const stat = (r: AdminReseller, key: string) => r.stats.find((s) => s.key === key) ?? { used: 0, limit: null };
 
     return (
         <>
@@ -67,6 +76,8 @@ export default function AdminResellers({ resellers, filters, counts }: Props) {
                     labels={tableLabels.labels}
                     label={t('Resellers')}
                     rows={resellers.data}
+                    dense
+                    onRowOpen={(r) => router.visit(`/admin/resellers/${r.id}`)}
                     empty={<EmptyState illustration="empty" title={t('No resellers yet')} />}
                     columns={[
                         {
@@ -74,7 +85,7 @@ export default function AdminResellers({ resellers, filters, counts }: Props) {
                             header: t('Reseller'),
                             cell: (r) => (
                                 <div className="grid">
-                                    <span className="font-medium">{r.name}</span>
+                                    <Link href={`/admin/resellers/${r.id}`} className="font-medium hover:underline">{r.name}</Link>
                                     <span className="font-mono text-xs text-muted-foreground">{r.slug}</span>
                                 </div>
                             ),
@@ -86,7 +97,10 @@ export default function AdminResellers({ resellers, filters, counts }: Props) {
                             className: 'min-w-40',
                             cell: (r) => <Meter label={t('Customer workspaces')} used={r.customers} limit={r.max_workspaces} unlimitedLabel={t('Unlimited')} />,
                         },
-                        { key: 'numbers', value: (r) => r.max_numbers ?? '', label: t('Numbers limit'), header: t('Numbers limit'), className: 'hidden lg:table-cell tabular', cell: (r) => r.max_numbers ?? '∞' },
+                        { key: 'numbers', value: (r) => stat(r, 'numbers').used, label: t('Numbers'), header: t('Numbers'), className: 'hidden lg:table-cell min-w-36', cell: (r) => <Meter label={t('Numbers')} used={stat(r, 'numbers').used} limit={stat(r, 'numbers').limit} unlimitedLabel={t('Unlimited')} /> },
+                        { key: 'messages', value: (r) => stat(r, 'messages').used, label: t('Messages this month'), header: t('Messages / pool'), className: 'hidden xl:table-cell min-w-36', cell: (r) => <Meter label={t('Messages this month')} used={stat(r, 'messages').used} limit={stat(r, 'messages').limit} unlimitedLabel={t('Unlimited')} /> },
+                        { key: 'revenue', value: (r) => r.revenue_month, label: t('Revenue this month'), sortable: true, header: t('Revenue (month)'), className: 'text-right tabular', cell: (r) => money(r.revenue_month) },
+                        { key: 'balance', value: (r) => r.balance, label: t('Commission balance'), header: t('Balance'), className: 'hidden lg:table-cell text-right tabular', cell: (r) => <span title={t('Commission rate :r%', { r: r.commission_rate })}>{money(r.balance)}</span> },
                         { key: 'status', value: (r) => r.status, label: t('Status'), sortable: true, header: t('Status'), cell: (r) => <StatusBadge status={r.status} /> },
                         {
                             key: 'actions',
@@ -100,11 +114,12 @@ export default function AdminResellers({ resellers, filters, counts }: Props) {
                                         </Button>
                                     </DropdownMenuTrigger>
                                     <DropdownMenuContent align="end">
+                                        <DropdownMenuItem asChild><Link href={`/admin/resellers/${r.id}`}>{t('Open')}</Link></DropdownMenuItem>
                                         <DropdownMenuItem asChild>
                                             <Link href={`/admin/resellers/${r.id}/edit`}>{t('Edit limits')}</Link>
                                         </DropdownMenuItem>
                                         {r.status === 'active' ? (
-                                            <DropdownMenuItem className="text-destructive-foreground" onSelect={() => router.post(`/admin/resellers/${r.id}/suspend`, {}, { preserveScroll: true })}>
+                                            <DropdownMenuItem className="text-destructive-foreground" onSelect={() => setSuspending(r)}>
                                                 {t('Suspend')}
                                             </DropdownMenuItem>
                                         ) : (
@@ -118,6 +133,7 @@ export default function AdminResellers({ resellers, filters, counts }: Props) {
                 />
                 <Pagination page={resellers} />
             </PageBody>
+            {suspending && <SuspendResellerDialog reseller={suspending} customers={suspending.customers} onClose={() => setSuspending(null)} />}
         </>
     );
 }

@@ -80,6 +80,7 @@ export default function ResellerForm({ reseller }: { reseller: AdminReseller | n
                                     {field('max_numbers', t('WhatsApp numbers'), errors, { type: 'number', min: 0, defaultValue: reseller?.max_numbers ?? '' })}
                                     {field('monthly_message_pool', t('Messages per month'), errors, { type: 'number', min: 0, defaultValue: reseller?.monthly_message_pool ?? '' })}
                                     {field('credits', t('Credits (₹)'), errors, { type: 'number', min: 0, step: '0.01', defaultValue: reseller?.credits ?? '' })}
+                                    {field('commission_rate', t('Commission (% of customer payments the platform collects)'), errors, { type: 'number', min: 0, max: 100, step: '0.01', defaultValue: reseller?.commission_rate ?? '' })}
                                 </CardContent>
                             </Card>
 

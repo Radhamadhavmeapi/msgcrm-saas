@@ -68,6 +68,10 @@ Route::middleware(['auth', 'verified', 'super-admin', 'not-impersonating', 'admi
     Route::post('resellers', [ResellerController::class, 'store'])->name('resellers.store');
     Route::get('resellers/{reseller}/edit', [ResellerController::class, 'edit'])->name('resellers.edit');
     Route::patch('resellers/{reseller}', [ResellerController::class, 'update'])->name('resellers.update');
+    Route::get('resellers/{reseller}', [ResellerController::class, 'show'])->whereNumber('reseller')->name('resellers.show');
+    Route::post('resellers/{reseller}/ledger', [ResellerController::class, 'ledger'])->whereNumber('reseller')->name('resellers.ledger');
+    Route::post('resellers/{reseller}/notes', [ResellerController::class, 'storeNote'])->whereNumber('reseller')->name('resellers.notes.store');
+    Route::delete('resellers/{reseller}/notes/{note}', [ResellerController::class, 'destroyNote'])->whereNumber(['reseller', 'note'])->name('resellers.notes.destroy');
     Route::post('resellers/{reseller}/suspend', [ResellerController::class, 'suspend'])->name('resellers.suspend');
     Route::post('resellers/{reseller}/activate', [ResellerController::class, 'activate'])->name('resellers.activate');
 

@@ -24,7 +24,7 @@ return new class extends Migration
 
         Schema::table('resellers', function (Blueprint $t) {
             $t->decimal('commission_rate', 5, 2)->default(0); // % of customer payments credited to the reseller
-            $t->boolean('customers_keep_working')->default(true); // when the reseller is suspended
+            $t->boolean('customers_keep_working')->default(false); // when the reseller is suspended (false = old behaviour: domain unavailable)
         });
 
         Schema::table('announcements', function (Blueprint $t) {

@@ -71,7 +71,7 @@ test('workspaces and resellers can be suspended', function () {
     $reseller = Reseller::factory()->create();
 
     $this->actingAs($this->admin)->post("/admin/workspaces/{$workspace->id}/suspend")->assertRedirect();
-    $this->actingAs($this->admin)->post("/admin/resellers/{$reseller->id}/suspend")->assertRedirect();
+    $this->actingAs($this->admin)->post("/admin/resellers/{$reseller->id}/suspend", ["customers_keep_working" => true, "reason" => "Unpaid invoices"])->assertRedirect();
 
     expect($workspace->fresh()->status)->toBe(Workspace::STATUS_SUSPENDED)
         ->and($reseller->fresh()->status)->toBe(Reseller::STATUS_SUSPENDED)

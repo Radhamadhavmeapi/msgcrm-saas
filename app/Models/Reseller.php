@@ -30,7 +30,7 @@ class Reseller extends Model
 
     protected $fillable = [
         'owner_user_id', 'name', 'slug', 'status',
-        'max_workspaces', 'max_numbers', 'monthly_message_pool', 'credits', 'payment_settings', 'invoice_profile',
+        'max_workspaces', 'max_numbers', 'monthly_message_pool', 'credits', 'payment_settings', 'invoice_profile', 'commission_rate', 'customers_keep_working',
     ];
 
     protected $hidden = ['payment_settings'];
@@ -44,6 +44,8 @@ class Reseller extends Model
             'max_numbers' => 'integer',
             'monthly_message_pool' => 'integer',
             'credits' => 'decimal:2',
+            'commission_rate' => 'decimal:2',
+            'customers_keep_working' => 'boolean',
         ];
     }
 
