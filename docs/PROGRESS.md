@@ -152,3 +152,16 @@ Admin uses the MeAPI-family green/ink theme everywhere, with violet only on the 
 - ✅ **Support WhatsApp** must be a phone number with country code (10–15 digits, no leading 0). It is stored as `+<digits>`.
 - Other settings forms checked: workspace settings have no file fields; support/media/AI/billing/import uploads start empty and only send a chosen file.
 - Tests: `tests/Feature/Admin/BrandingUploadsTest.php` (sections without files, phone, PNG/SVG/ICO, malicious SVG, XXE, reseller, favicon type). PHP 481.
+
+## Email & PDF logos as PNG (2026-12-02)
+
+- ✅ **Platform emails and PDFs** use the brand-kit PNGs (`/brand/png/msgcrm-logo-1600w.png`, or `msgcrm-logo-dark-1600w.png` via `emailLogoUrl(dark: true)` for a dark header; today's emails are light-only).
+  - The URL is absolute, built from `APP_URL`, so queued mail works without a request.
+  - Invoice and transcript PDFs embed the same PNG as a data URI.
+  - If an admin uploads a custom logo, its PNG/JPG is used, or the PNG copy of an SVG/WebP upload.
+- ✅ **Reseller SVG/WebP logo → PNG copy** on upload (`GenerateEmailLogos` job on Horizon, since PHP-FPM can't start processes):
+  - SVG goes through `scripts/svg-to-png.mjs` (`@resvg/resvg-js`, 160 px high); WebP goes through GD.
+  - The copy is stored as `reseller_brandings.logo_png_path` (platform: `general.logo_light_png` / `general.logo_dark_png`).
+  - Old copies are deleted when the logo changes or is removed.
+  - If conversion fails, the upload still works and emails show the name as text (logged).
+- Tests: `tests/Feature/EmailLogoTest.php` (kit URLs, rendered mail header, PDF data URI, platform + reseller SVG/WebP copies, cleanup, failure fallback). PHP 485.

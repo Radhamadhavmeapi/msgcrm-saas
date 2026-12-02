@@ -22,6 +22,9 @@ class SettingsSchema
             'general.logo_light' => $f('general', 'path', \App\Support\Branding\Brand::DEFAULT_LOGO),
             'general.logo_dark' => $f('general', 'path', \App\Support\Branding\Brand::DEFAULT_LOGO_DARK),
             'general.favicon' => $f('general', 'path', \App\Support\Branding\Brand::DEFAULT_ICON),
+            // Generated, not edited: PNG copies of uploaded SVG/WebP logos for emails and PDFs.
+            'general.logo_light_png' => $f('general', 'path'),
+            'general.logo_dark_png' => $f('general', 'path'),
             'general.support_email' => $f('general', 'string', config('msgsaas.brand.support_email')),
             'general.support_phone' => $f('general', 'string', config('msgsaas.brand.support_phone')),
             'general.support_whatsapp' => $f('general', 'string'),

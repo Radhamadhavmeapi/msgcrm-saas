@@ -148,6 +148,11 @@ class SettingsController extends Controller
         $changed = Settings::set($values, $request->user());
         RuntimeConfig::apply();
 
+        // New or removed logo: (re)build the PNG copies emails and PDFs use.
+        if ($tab === 'general' && collect(['general__logo_light', 'general__logo_dark'])->contains(fn ($f) => $request->hasFile($f) || $request->boolean("remove_{$f}"))) {
+            \App\Jobs\GenerateEmailLogos::dispatch();
+        }
+
         $this->toast($changed === [] ? __('Nothing changed.') : __('Settings saved.'));
 
         return back();

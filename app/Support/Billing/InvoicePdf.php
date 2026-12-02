@@ -24,11 +24,9 @@ class InvoicePdf
         return (string) $pdf->output();
     }
 
-    /** The MsgCRM PNG logo as a data URI (dompdf has remote loading off). */
+    /** The platform's PNG logo (brand kit, or the PNG of an uploaded logo) as a data URI: dompdf has remote loading off. */
     public static function platformLogo(): ?string
     {
-        $file = public_path(ltrim(\App\Support\Branding\Brand::DEFAULT_LOGO_PNG, '/'));
-
-        return is_file($file) ? 'data:image/png;base64,'.base64_encode((string) file_get_contents($file)) : null;
+        return \App\Support\Branding\Brand::platform()->pdfLogoDataUri();
     }
 }

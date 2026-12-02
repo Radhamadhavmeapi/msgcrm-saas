@@ -145,7 +145,7 @@ test('reseller branding: saving without files keeps logos; SVG/ICO accepted and 
     $b = $reseller->branding->fresh();
     expect($b->logo_path)->toEndWith('.svg')->and($b->favicon_path)->toEndWith('.ico');
     expect(Storage::disk(config('msgsaas.branding_disk'))->get($b->logo_path))->not->toContain('script')->not->toContain('evil.test');
-    expect(\App\Support\Branding\Brand::forReseller($reseller->fresh())->emailLogoUrl())->toBeNull(); // emails don't get SVG logos
+    expect(\App\Support\Branding\Brand::forReseller($reseller->fresh())->emailLogoUrl())->toEndWith('.png'); // emails get the PNG copy, never the SVG
 
     $this->actingAs($owner)->post('/reseller/branding', ['app_name' => 'Connectly', 'logo' => svgFile(XXE_SVG)])->assertSessionHasErrors('logo');
 });

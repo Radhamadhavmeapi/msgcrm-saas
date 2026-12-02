@@ -33,6 +33,8 @@ return [
     'version' => '2.5',
 
     // Backups made by scripts/backup.sh (Admin → Backups lists and downloads them; dev uses its own folder).
+    // Node binary for small CLI helpers run from queued jobs (e.g. SVG -> PNG email logos).
+    'node_bin' => env('NODE_BIN', '/www/server/nvm/versions/node/v24.18.0/bin/node'),
     'backup_dir' => env('BACKUP_DIR', dirname(__DIR__, 2).'/backups'),
     'backup_staging_dir' => env('BACKUP_STAGING_DIR', dirname(__DIR__, 2).'/tmp/backup-downloads'),
 

@@ -25,6 +25,9 @@ final class Brand
     /** PNG versions for email and PDF (SVG is not safe there). */
     public const DEFAULT_LOGO_PNG = '/brand/png/msgcrm-logo-1600w.png';
 
+    /** For dark email/PDF headers (none today: emails are light-only). */
+    public const DEFAULT_LOGO_DARK_PNG = '/brand/png/msgcrm-logo-dark-1600w.png';
+
     public const DEFAULT_OG_IMAGE = '/brand/png/msgcrm-og-1200x630.png';
 
     public function __construct(
@@ -109,25 +112,78 @@ final class Brand
         return $contrastWithWhite >= $contrastWithDark ? '#ffffff' : '#0a1f1a';
     }
 
-    /** Absolute URL of a PNG logo for emails and PDFs (platform: brand kit; reseller: its uploaded logo). */
-    public function emailLogoUrl(): ?string
+    /**
+     * The PNG logo for emails and PDFs (email clients do not show SVG):
+     * - platform: an uploaded PNG/JPG logo, or the PNG copy of an uploaded SVG/WebP logo
+     *   (GenerateEmailLogos), else the brand-kit PNG (light, or the dark variant for dark headers);
+     * - reseller: their PNG/JPG logo or its PNG copy, else none (the name is shown as text).
+     *
+     * @return array{public: string}|array{disk: string}|null
+     */
+    private function emailLogo(bool $dark = false): ?array
     {
-        if ($this->isPlatform()) {
-            $path = Settings::get('general.logo_light');
+        $raster = fn (?string $p) => $p && in_array(strtolower(pathinfo($p, PATHINFO_EXTENSION)), ['png', 'jpg', 'jpeg'], true);
 
-            return $path && ! str_ends_with(strtolower($path), '.svg') ? url(self::assetUrl($path)) : url(self::DEFAULT_LOGO_PNG);
+        if ($this->isPlatform()) {
+            $light = Settings::get('general.logo_light');
+            $darkUpload = Settings::get('general.logo_dark');
+            $uploaded = fn (?string $p) => $p && ! str_starts_with($p, '/');
+            // Dark header: the uploaded dark logo, else an uploaded light logo, else the kit's dark PNG.
+            [$source, $copy] = $dark && $uploaded($darkUpload)
+                ? [$darkUpload, Settings::get('general.logo_dark_png')]
+                : [$light, Settings::get('general.logo_light_png')];
+
+            if ($uploaded($source)) {
+                if ($raster($source)) {
+                    return ['disk' => $source];
+                }
+                if ($copy) {
+                    return ['disk' => $copy];
+                }
+            }
+
+            return ['public' => $dark ? self::DEFAULT_LOGO_DARK_PNG : self::DEFAULT_LOGO_PNG];
         }
 
-        // Most email clients (Gmail, Outlook) do not show SVG: the name is used as text instead.
-        return $this->logoPath && ! str_ends_with(strtolower($this->logoPath), '.svg') ? url(self::assetUrl($this->logoPath)) : null;
+        $b = $this->reseller?->branding;
+        if ($raster($b?->logo_path)) {
+            return ['disk' => $b->logo_path];
+        }
+
+        return $b?->logo_png_path ? ['disk' => $b->logo_png_path] : null;
     }
 
-    /** Local file of the PNG logo for dompdf (no remote fetches). */
-    public function pdfLogoDataUri(): ?string
+    /** Absolute, publicly reachable URL of the email logo (queued mail has no request host). */
+    public function emailLogoUrl(bool $dark = false): ?string
     {
-        $file = $this->isPlatform() ? public_path(ltrim(self::DEFAULT_LOGO_PNG, '/')) : null;
+        $logo = $this->emailLogo($dark);
+        if (! $logo) {
+            return null;
+        }
+        $url = isset($logo['public']) ? $logo['public'] : self::assetUrl($logo['disk']);
 
-        return $file && is_file($file) ? 'data:image/png;base64,'.base64_encode((string) file_get_contents($file)) : null;
+        return str_starts_with((string) $url, 'http') ? $url : rtrim((string) config('app.url'), '/').$url;
+    }
+
+    /** The same PNG as a data URI for dompdf (remote loading is off there). */
+    public function pdfLogoDataUri(bool $dark = false): ?string
+    {
+        $logo = $this->emailLogo($dark);
+        try {
+            $bytes = match (true) {
+                $logo === null => null,
+                isset($logo['public']) => @file_get_contents(public_path(ltrim($logo['public'], '/'))) ?: null,
+                default => Storage::disk(config('msgsaas.branding_disk'))->get($logo['disk']),
+            };
+        } catch (\Throwable) {
+            $bytes = null;
+        }
+        if (! $bytes) {
+            return null;
+        }
+        $mime = str_starts_with($bytes, "\xFF\xD8\xFF") ? 'image/jpeg' : 'image/png';
+
+        return "data:{$mime};base64,".base64_encode($bytes);
     }
 
     public function isPlatform(): bool

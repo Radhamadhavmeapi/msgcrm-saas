@@ -63,6 +63,11 @@ class BrandingController extends Controller
         $changed = array_keys($branding->getDirty());
         $branding->save();
 
+        // Email clients do not show SVG/WebP: a PNG copy is made on the queue for their emails.
+        if ($request->hasFile('logo') || $request->boolean('remove_logo')) {
+            \App\Jobs\GenerateEmailLogos::dispatch($reseller->id);
+        }
+
         Audit::log('reseller.branding_updated', $branding, ['changed' => $changed], resellerId: $reseller->id);
 
         $this->toast(__('Branding saved.'));
