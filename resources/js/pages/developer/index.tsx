@@ -1,6 +1,6 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { BookOpen, Code2, Copy, KeyRound, Plus, RotateCcw, Send, Trash2, Webhook } from 'lucide-react';
-import type { FormEvent } from 'react';
+import { BookOpen, Code2, Copy, FlaskConical, KeyRound, ListChecks, Play, Plus, RotateCcw, Send, Trash2, Webhook } from 'lucide-react';
+import type { ComponentProps, FormEvent } from 'react';
 import { useMemo, useState } from 'react';
 import { EmptyState } from '@/components/empty-state';
 import InputError from '@/components/input-error';
@@ -15,12 +15,17 @@ import { Label } from '@/components/ui/label';
 import { useClipboard } from '@/hooks/use-clipboard';
 import { useTrans } from '@/hooks/use-trans';
 import { cn } from '@/lib/utils';
+import { EXAMPLES, samples } from '@/components/developer/samples';
+import { Playground, RequestLog, WebhookTester } from '@/components/developer/tools';
 
 type Key = { id: number; name: string; prefix: string; scopes: string[]; rate_limit: number; last_used_at: string | null; last_ip: string | null; revoked_at: string | null; created_at: string };
 type Endpoint = { id: number; url: string; events: string[]; is_active: boolean; failures: number; last_success_at: string | null; last_failure_at: string | null };
 type Delivery = { id: number; webhook_endpoint_id: number; event: string; status: string; attempts: number; response_code: number | null; response_body: string | null; created_at: string; payload: unknown };
 type Props = {
-    tab: 'keys' | 'webhooks' | 'docs';
+    tab: 'keys' | 'playground' | 'logs' | 'webhooks' | 'tester' | 'docs';
+    numbers: { id: number; name: string | null; phone: string | null; status: string }[];
+    logs: ComponentProps<typeof RequestLog>['logs'];
+    logKey: number | null;
     keys: Key[];
     scopes: string[];
     endpoints: Endpoint[];
@@ -50,34 +55,6 @@ function Secret({ title, value, note }: { title: string; value: string; note: st
         </div>
     );
 }
-
-function samples(lang: string, base: string, method: string, path: string, body: Record<string, unknown> | null): string {
-    const url = base + path.replace('{number}', '1').replace('{contact}', '42').replace('{message}', '1001').replace('{campaign}', '7').replace('{flow}', '3').replace('{group}', '5').replace('{tag}', 'vip');
-    const json = body ? JSON.stringify(body, null, 2) : null;
-    const key = 'msk_your_key_here';
-
-    switch (lang) {
-        case 'php':
-            return `<?php\n$ch = curl_init('${url}');\ncurl_setopt_array($ch, [\n    CURLOPT_CUSTOMREQUEST => '${method}',\n    CURLOPT_RETURNTRANSFER => true,\n    CURLOPT_HTTPHEADER => [\n        'Authorization: Bearer ${key}',\n        'Content-Type: application/json',\n        'Idempotency-Key: ' . bin2hex(random_bytes(8)),\n    ],${json ? `\n    CURLOPT_POSTFIELDS => json_encode(${json.replace(/"([^"]+)":/g, "'$1' =>").replace(/\{/g, '[').replace(/\}/g, ']')}),` : ''}\n]);\n$response = json_decode(curl_exec($ch), true);`;
-        case 'node':
-            return `const res = await fetch('${url}', {\n  method: '${method}',\n  headers: {\n    Authorization: 'Bearer ${key}',\n    'Content-Type': 'application/json',\n    'Idempotency-Key': crypto.randomUUID(),\n  },${json ? `\n  body: JSON.stringify(${json}),` : ''}\n});\nconst data = await res.json();`;
-        case 'python':
-            return `import requests, uuid\n\nres = requests.${method.toLowerCase()}(\n    "${url}",\n    headers={"Authorization": "Bearer ${key}", "Idempotency-Key": str(uuid.uuid4())},${json ? `\n    json=${json.replace(/true/g, 'True').replace(/false/g, 'False').replace(/null/g, 'None')},` : ''}\n)\nprint(res.json())`;
-        default:
-            return `curl -X ${method} '${url}' \\\n  -H 'Authorization: Bearer ${key}' \\\n  -H 'Content-Type: application/json'${json ? ` \\\n  -d '${json.replace(/\n\s*/g, ' ')}'` : ''}`;
-    }
-}
-
-const EXAMPLES: Record<string, Record<string, unknown>> = {
-    'POST /messages': { number_id: 1, to: '+919876543210', type: 'text', text: 'Hi {{first_name|there}}, your order is ready!' },
-    'POST /messages/bulk': { number_ids: [1], to: ['+919876543210', '+919812345678'], template_id: 12, min_delay: 10, max_delay: 30 },
-    'POST /contacts': { phone: '+919876543210', name: 'Asha Rao', tags: ['vip'], custom_fields: { city: 'Pune' } },
-    'PATCH /contacts/{contact}': { name: 'Asha R.', tags: ['vip', 'wholesale'] },
-    'POST /contacts/{contact}/tags': { tags: ['diwali'] },
-    'POST /groups/{group}/messages': { text: '{Good morning|Hello} everyone!' },
-    'POST /campaigns': { name: 'Diwali offer', number_ids: [1, 2], template_id: 12, segment_id: 4 },
-    'POST /flows/{flow}/trigger': { phone: '+919876543210', vars: { order: 'A123' } },
-};
 
 function Docs({ spec, base }: { spec: Record<string, any>; base: string }) {
     const { t } = useTrans();
@@ -170,7 +147,10 @@ export default function Developer(p: Props) {
     const hookForm = useForm({ url: '', events: ['message.incoming', 'message.status'] as string[], is_active: true });
     const tabs = [
         { id: 'keys', label: t('API keys'), icon: KeyRound },
+        { id: 'playground', label: t('Playground'), icon: Play },
+        { id: 'logs', label: t('Request log'), icon: ListChecks },
         { id: 'webhooks', label: t('Webhooks'), icon: Webhook },
+        { id: 'tester', label: t('Webhook tester'), icon: FlaskConical },
         { id: 'docs', label: t('API docs'), icon: BookOpen },
     ];
 
@@ -325,6 +305,9 @@ export default function Developer(p: Props) {
                 )}
 
                 {p.tab === 'docs' && p.spec && <Docs spec={p.spec} base={p.apiBase} />}
+                {p.tab === 'playground' && p.spec && <Playground spec={p.spec} keys={p.keys} numbers={p.numbers} base={p.apiBase} />}
+                {p.tab === 'logs' && <RequestLog logs={p.logs} keys={p.keys} keyId={p.logKey} />}
+                {p.tab === 'tester' && <WebhookTester endpoints={p.endpoints} events={p.events} />}
             </PageBody>
 
             <Dialog open={creating} onOpenChange={setCreating}>

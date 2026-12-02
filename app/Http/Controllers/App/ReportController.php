@@ -21,7 +21,6 @@ class ReportController extends Controller
 
     public function index(Request $request, CurrentWorkspace $current): Response
     {
-        $this->authorize('update', $current->get());
         $a = $this->analytics($request, $current);
 
         return Inertia::render('reports/index', ['range' => ['from' => $a->from->copy()->setTimezone($a->tz)->toDateString(), 'to' => $a->to->copy()->setTimezone($a->tz)->toDateString()], ...$a->all()]);
@@ -29,7 +28,6 @@ class ReportController extends Controller
 
     public function csv(Request $request, CurrentWorkspace $current, string $section): StreamedResponse
     {
-        $this->authorize('update', $current->get());
         abort_unless(in_array($section, self::SECTIONS, true), 404);
         $a = $this->analytics($request, $current);
         $rows = $a->{$section}();
@@ -51,7 +49,6 @@ class ReportController extends Controller
 
     public function pdf(Request $request, CurrentWorkspace $current): HttpResponse
     {
-        $this->authorize('update', $current->get());
         $a = $this->analytics($request, $current);
         $o = new Options;
         $o->set('isRemoteEnabled', false);

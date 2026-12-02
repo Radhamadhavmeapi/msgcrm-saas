@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\Permissions\WorkspacePermissions;
 use App\Support\Tenancy\CurrentWorkspace;
 use Closure;
 use Illuminate\Http\Request;
@@ -24,7 +25,7 @@ class EnsureWorkspace
 
             // Staff accounts usually have no workspace of their own: send them to their panel.
             return match (true) {
-                (bool) $user->is_super_admin => redirect()->route('admin.overview'),
+                $user->isPlatformAdmin() => redirect()->route('admin.overview'),
                 $user->ownedReseller()->exists() => redirect()->route('reseller.overview'),
                 default => redirect()->route('workspaces.create'),
             };
@@ -35,6 +36,13 @@ class EnsureWorkspace
                 'workspaceName' => $workspace->name,
                 'canSwitch' => $request->user()->workspaces()->count() > 1,
             ])->toResponse($request)->setStatusCode(403);
+        }
+
+        // Per-module role permissions (GET = view, changes = manage).
+        if ($need = WorkspacePermissions::forRoute($request->route()?->getName(), $request->method())) {
+            abort_unless(WorkspacePermissions::can($request->user(), $workspace, ...$need), 403, $need[1] === WorkspacePermissions::VIEW
+                ? __('Your role cannot open this section.')
+                : __('Your role can view this section but not change it.'));
         }
 
         return $next($request);

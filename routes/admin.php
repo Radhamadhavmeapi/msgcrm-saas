@@ -10,6 +10,7 @@ use App\Http\Controllers\Admin\OverviewController;
 use App\Http\Controllers\Admin\PaymentController;
 use App\Http\Controllers\Admin\PlanController;
 use App\Http\Controllers\Admin\ResellerController;
+use App\Http\Controllers\Admin\RoleController;
 use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\Admin\SystemActionController;
 use App\Http\Controllers\Admin\SystemController;
@@ -17,7 +18,7 @@ use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\WorkspaceController;
 use Illuminate\Support\Facades\Route;
 
-// Super admin panel. AdminSecurity applies the IP allowlist and "force 2FA for admins".
+// Admin panel: super admins, and sub-admins per module (EnsureSuperAdmin). AdminSecurity applies the IP allowlist and "force 2FA for admins".
 Route::middleware(['auth', 'verified', 'super-admin', 'not-impersonating', 'admin-security'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/', OverviewController::class)->name('overview');
 
@@ -33,6 +34,14 @@ Route::middleware(['auth', 'verified', 'super-admin', 'not-impersonating', 'admi
     Route::post('users/{user}/suspend', [UserController::class, 'suspend'])->name('users.suspend');
     Route::post('users/{user}/unsuspend', [UserController::class, 'unsuspend'])->name('users.unsuspend');
     Route::post('users/{user}/impersonate', [ImpersonationController::class, 'start'])->name('users.impersonate');
+    // Super admin only (see AdminPermissions::SUPER_ONLY / ROUTES).
+    Route::post('users/{user}/platform-role', [RoleController::class, 'platformRole'])->whereNumber('user')->name('users.platform-role');
+    Route::post('users/{user}/reseller', [RoleController::class, 'makeReseller'])->whereNumber('user')->name('users.reseller');
+    Route::delete('users/{user}/reseller', [RoleController::class, 'revokeReseller'])->whereNumber('user')->name('users.reseller.revoke');
+    Route::get('roles', [RoleController::class, 'index'])->name('roles.index');
+    Route::post('roles', [RoleController::class, 'store'])->name('roles.store');
+    Route::put('roles/{adminRole}', [RoleController::class, 'update'])->whereNumber('adminRole')->name('roles.update');
+    Route::delete('roles/{adminRole}', [RoleController::class, 'destroy'])->whereNumber('adminRole')->name('roles.destroy');
 
     Route::get('workspaces', [WorkspaceController::class, 'index'])->name('workspaces.index');
     Route::post('workspaces/bulk', [WorkspaceController::class, 'bulk'])->name('workspaces.bulk');

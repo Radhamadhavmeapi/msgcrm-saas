@@ -6,6 +6,8 @@ use App\Models\Announcement;
 use App\Models\User;
 use App\Support\Ai\Ai;
 use App\Support\Audit;
+use App\Support\Permissions\AdminPermissions;
+use App\Support\Permissions\WorkspacePermissions;
 use App\Support\Branding\Brand;
 use App\Support\Settings\Settings;
 use App\Support\Tenancy\CurrentWorkspace;
@@ -41,7 +43,12 @@ class HandleInertiaRequests extends Middleware
             'name' => app(Brand::class)->appName,
             'brand' => fn () => app(Brand::class)->toArray(),
             'access' => fn () => [
-                'admin' => (bool) $user?->is_super_admin,
+                'admin' => (bool) $user?->isPlatformAdmin(),
+                'superAdmin' => (bool) $user?->is_super_admin,
+                // Sub-admins see only the admin modules their role grants (module => view|manage).
+                'adminModules' => $user?->isPlatformAdmin() ? AdminPermissions::levels($user) : [],
+                // Workspace role permissions for the current member (module => view|manage|null).
+                'modules' => ($ws = app(CurrentWorkspace::class)->get()) && $user && ($role = $user->roleIn($ws)) ? WorkspacePermissions::matrix($ws, $role) : null,
                 'reseller' => $user ? $user->ownedReseller()->exists() : false,
             ],
             'auth' => [

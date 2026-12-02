@@ -97,6 +97,18 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         return $workspace->roleOf($this);
     }
 
+    /** Platform sub-admin role (null for everyone else; super admins need none). */
+    public function adminRole(): BelongsTo
+    {
+        return $this->belongsTo(AdminRole::class);
+    }
+
+    /** Super admin or sub-admin: may open the admin panel (modules still checked per permission). */
+    public function isPlatformAdmin(): bool
+    {
+        return $this->is_super_admin || $this->admin_role_id !== null;
+    }
+
     public function reseller(): BelongsTo
     {
         return $this->belongsTo(Reseller::class);

@@ -34,6 +34,8 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { useTrans } from '@/hooks/use-trans';
+import type { Level } from '@/components/permission-matrix';
+import { PermissionMatrix } from '@/components/permission-matrix';
 import type { WorkspaceRole } from '@/types';
 
 type Member = {
@@ -59,6 +61,9 @@ type Props = {
     invitations: Invitation[];
     canInvite: boolean;
     invitableRoles: WorkspaceRole[];
+    modules: { key: string; label: string }[];
+    roleMatrix: Record<WorkspaceRole, Record<string, Level>>;
+    canEditRoles: boolean;
     canLeave: boolean;
     workspaceId: number;
 };
@@ -114,7 +119,9 @@ function InviteDialog({ roles }: { roles: WorkspaceRole[] }) {
                                 <p className="text-xs text-muted-foreground">
                                     {role === 'admin'
                                         ? t('Admins manage settings, members and all modules.')
-                                        : t('Agents use the modules but cannot change settings or members.')}
+                                        : role === 'viewer'
+                                          ? t('Viewers can look at everything they are allowed to see but cannot change anything.')
+                                          : t('Agents use the modules but cannot change settings or members.')}
                                 </p>
                                 <InputError message={errors.role} />
                             </div>
@@ -179,7 +186,45 @@ function ConfirmButton({
     );
 }
 
-export default function Members({ members, invitations, canInvite, invitableRoles, canLeave, workspaceId }: Props) {
+function RolePermissions({ modules, roleMatrix, canEdit }: { modules: Props['modules']; roleMatrix: Props['roleMatrix']; canEdit: boolean }) {
+    const { t } = useTrans();
+    const [matrix, setMatrix] = useState(roleMatrix);
+    const [saving, setSaving] = useState(false);
+    const dirty = JSON.stringify(matrix) !== JSON.stringify(roleMatrix);
+    const save = (reset = false) => {
+        setSaving(true);
+        router.put('/settings/roles', { matrix, reset }, { preserveScroll: true, onFinish: () => setSaving(false), onSuccess: (page) => setMatrix((page.props as unknown as Props).roleMatrix) });
+    };
+
+    return (
+        <div className="space-y-3">
+            <Heading
+                variant="small"
+                title="Roles & permissions"
+                description={canEdit ? 'What each role may see (View) or change (Manage). Owners always have full access.' : 'What each role may see (View) or change (Manage). Only the owner can change this.'}
+            />
+            <PermissionMatrix
+                modules={modules}
+                columns={(['owner', 'admin', 'agent', 'viewer'] as const).map((r) => ({ key: r, label: t(`role.${r}`) }))}
+                value={matrix}
+                readOnly={['owner']}
+                onChange={canEdit ? (role, module, level) => setMatrix((m) => ({ ...m, [role]: { ...m[role as WorkspaceRole], [module]: level } })) : undefined}
+            />
+            {canEdit && (
+                <div className="flex justify-end gap-2">
+                    <Button variant="ghost" size="sm" disabled={saving} onClick={() => confirm(t('Reset all roles to the default permissions?')) && save(true)}>
+                        {t('Reset to defaults')}
+                    </Button>
+                    <Button variant="gradient" size="sm" disabled={!dirty || saving} onClick={() => save()}>
+                        {t('Save permissions')}
+                    </Button>
+                </div>
+            )}
+        </div>
+    );
+}
+
+export default function Members({ members, invitations, canInvite, invitableRoles, canLeave, workspaceId, modules, roleMatrix, canEditRoles }: Props) {
     const { t, locale } = useTrans();
     const date = (iso: string | null) =>
         iso ? new Intl.DateTimeFormat(locale === 'hi' ? 'hi-IN' : 'en-IN', { dateStyle: 'medium' }).format(new Date(iso)) : '';
@@ -278,6 +323,8 @@ export default function Members({ members, invitations, canInvite, invitableRole
                         </div>
                     </div>
                 )}
+
+                <RolePermissions modules={modules} roleMatrix={roleMatrix} canEdit={canEditRoles} />
 
                 {canLeave && (
                     <div className="flex items-center justify-between gap-4 rounded-lg border border-destructive/30 p-4">

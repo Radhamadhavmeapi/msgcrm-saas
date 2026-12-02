@@ -13,7 +13,7 @@ export type Brand = {
     is_platform: boolean;
 };
 
-export type WorkspaceRole = 'owner' | 'admin' | 'agent';
+export type WorkspaceRole = 'owner' | 'admin' | 'agent' | 'viewer';
 
 export type WorkspaceSummary = {
     id: number;

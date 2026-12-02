@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Concerns\PasswordValidationRules;
 use App\Http\Controllers\Controller;
+use App\Models\AdminRole;
 use App\Models\AuditLog;
 use App\Models\Plan;
 use App\Models\Reseller;
@@ -100,6 +101,9 @@ class UserController extends Controller
             'workspaces' => $u->workspaces_count ?? $u->workspaces->count(),
             'plan' => $ws?->plan?->name,
             'is_super_admin' => $u->is_super_admin,
+            'admin_role_id' => $u->admin_role_id,
+            'admin_role' => $u->adminRole?->name,
+            'is_reseller' => $u->ownedReseller?->isActive() ?? false,
             'two_factor' => $u->two_factor_confirmed_at !== null,
             'verified' => $u->email_verified_at !== null,
             'suspended' => $u->isSuspended(),
@@ -110,7 +114,8 @@ class UserController extends Controller
 
     private function canAct(User $target, User $me): bool
     {
-        return ! $target->is_super_admin && ! $target->is($me);
+        // Nobody acts on themselves or on super admins here; sub-admins also leave other admins alone.
+        return ! $target->is_super_admin && ! $target->is($me) && ($me->is_super_admin || $target->admin_role_id === null);
     }
 
     public function show(Request $request, User $user): Response
@@ -138,6 +143,8 @@ class UserController extends Controller
                 ->where(fn ($q) => $q->where('actor_id', $user->id)->orWhere(fn ($q) => $q->where('subject_type', 'User')->where('subject_id', $user->id)))
                 ->latest('id')->limit(20)->get()->map(fn (AuditLog $l) => AuditLogController::present($l)),
             'plans' => Plan::whereNull('reseller_id')->orderBy('sort')->get(['id', 'name']),
+            'adminRoles' => $request->user()->is_super_admin ? AdminRole::orderBy('name')->get(['id', 'name']) : [],
+            'isLastSuperAdmin' => $user->is_super_admin && User::where('is_super_admin', true)->whereNull('suspended_at')->count() <= 1,
         ]);
     }
 

@@ -37,6 +37,7 @@ class Workspace extends Model
             'plan_expires_at' => 'datetime',
             'billing_profile' => 'array',
             'addons' => 'array',
+            'role_permissions' => 'array',
         ];
     }
 

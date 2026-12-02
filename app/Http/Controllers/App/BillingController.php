@@ -30,8 +30,7 @@ class BillingController extends Controller
 {
     public function index(CurrentWorkspace $current): Response
     {
-        $ws = $current->get();
-        $this->authorize('billing', $ws);
+        $ws = $current->get(); // viewing needs billing.view (workspace middleware); paying needs billing.manage
         $wallet = Wallet::for($ws);
 
         return Inertia::render('billing/index', [

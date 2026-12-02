@@ -1,4 +1,4 @@
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import {
     SidebarGroup,
     SidebarGroupLabel,
@@ -13,6 +13,8 @@ import type { NavItem } from '@/types';
 /** One sidebar group. Active item = tinted pill + left bar + bold label + coloured icon (.nav-item in app.css; violet for AI entries). */
 export function NavMain({ items, label }: { items: NavItem[]; label?: string }) {
     const { isCurrentUrl, isCurrentOrParentUrl } = useCurrentUrl();
+    // A page may name the section it belongs to (e.g. a Quick Send result shown at /campaigns/{id}).
+    const navActive = usePage<{ navActive?: string }>().props.navActive;
     const { t } = useTrans();
 
     return (
@@ -24,7 +26,7 @@ export function NavMain({ items, label }: { items: NavItem[]; label?: string }) 
             )}
             <SidebarMenu className="gap-0.5">
                 {items.map((item) => {
-                    const active = item.exact ? isCurrentUrl(item.href) : isCurrentOrParentUrl(item.href);
+                    const active = navActive ? item.href === navActive : item.exact ? isCurrentUrl(item.href) : isCurrentOrParentUrl(item.href);
                     const ai = item.tone === 'ai';
 
                     return (

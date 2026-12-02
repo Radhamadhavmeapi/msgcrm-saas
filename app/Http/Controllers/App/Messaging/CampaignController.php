@@ -247,6 +247,7 @@ class CampaignController extends Controller
             'statusCounts' => CampaignRecipient::where('campaign_id', $c->id)->selectRaw('status, count(*) as c')->groupBy('status')->pluck('c', 'status'),
             'filter' => $status,
             'canManage' => $request->user()->can('update', $current->get()),
+            'navActive' => $c->kind === 'quick' ? '/quick-send' : '/campaigns',
         ]);
     }
 

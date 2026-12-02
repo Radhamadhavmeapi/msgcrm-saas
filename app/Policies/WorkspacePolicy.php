@@ -5,6 +5,7 @@ namespace App\Policies;
 use App\Enums\WorkspaceRole;
 use App\Models\User;
 use App\Models\Workspace;
+use App\Support\Permissions\WorkspacePermissions;
 
 class WorkspacePolicy
 {
@@ -23,14 +24,15 @@ class WorkspacePolicy
         return (bool) $user->roleIn($workspace)?->canManage();
     }
 
+    /** Pay, top up, change plan: owners by default; the owner may grant billing "manage" to other roles. */
     public function billing(User $user, Workspace $workspace): bool
     {
-        return $user->roleIn($workspace) === WorkspaceRole::Owner;
+        return WorkspacePermissions::can($user, $workspace, 'billing', WorkspacePermissions::MANAGE);
     }
 
     /**
      * Whether $user may change the role of / remove $member.
-     * Nobody changes the owner; admins manage agents only; nobody manages themselves here.
+     * Nobody changes the owner; admins manage agents and viewers only; nobody manages themselves here.
      */
     public function manageMember(User $user, Workspace $workspace, User $member): bool
     {
@@ -44,7 +46,7 @@ class WorkspacePolicy
         return match (true) {
             $target === null, $target === WorkspaceRole::Owner => false,
             $actor === WorkspaceRole::Owner => true,
-            $actor === WorkspaceRole::Admin => $target === WorkspaceRole::Agent,
+            $actor === WorkspaceRole::Admin => in_array($target, [WorkspaceRole::Agent, WorkspaceRole::Viewer], true),
             default => false,
         };
     }

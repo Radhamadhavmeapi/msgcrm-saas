@@ -22,7 +22,6 @@ class IntegrationController extends Controller
 {
     public function index(Request $request, CurrentWorkspace $current): Response
     {
-        $this->authorize('update', $current->get());
         $rows = Integration::latest('id')->get();
 
         return Inertia::render('integrations/index', [
@@ -41,7 +40,6 @@ class IntegrationController extends Controller
 
     public function store(Request $request, CurrentWorkspace $current, ?int $integration = null): RedirectResponse
     {
-        $this->authorize('update', $current->get());
         $data = $request->validate([
             'type' => [$integration ? 'sometimes' : 'required', Rule::in(Integration::TYPES)],
             'name' => ['required', 'string', 'max:120'],
@@ -85,7 +83,6 @@ class IntegrationController extends Controller
 
     public function destroy(CurrentWorkspace $current, int $integration): RedirectResponse
     {
-        $this->authorize('update', $current->get());
         $row = Integration::findOrFail($integration);
         $row->delete();
         Audit::log('integration.deleted', $row, ['type' => $row->type]);

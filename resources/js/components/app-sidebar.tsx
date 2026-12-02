@@ -38,6 +38,7 @@ function UsageCard() {
 }
 
 export function AppSidebar() {
+    const modules = usePage<{ access: { modules: Record<string, string | null> | null } }>().props.access?.modules;
     return (
         <Sidebar collapsible="icon" variant="inset">
             <SidebarHeader>
@@ -45,9 +46,12 @@ export function AppSidebar() {
             </SidebarHeader>
 
             <SidebarContent className="gap-1 pt-1">
-                {navGroups.map((group) => (
-                    <NavMain key={group.label} label={group.label} items={group.items} />
-                ))}
+                {navGroups.map((group) => {
+                    // Hide modules the member's role cannot view (Settings -> Members -> Roles & permissions).
+                    const items = group.items.filter((i) => !i.module || !modules || modules[i.module]);
+
+                    return items.length > 0 && <NavMain key={group.label} label={group.label} items={items} />;
+                })}
             </SidebarContent>
 
             <SidebarFooter>

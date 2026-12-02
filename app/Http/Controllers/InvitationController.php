@@ -26,7 +26,7 @@ class InvitationController extends Controller
 
         $allowed = $user->roleIn($workspace) === WorkspaceRole::Owner
             ? WorkspaceRole::assignable()
-            : [WorkspaceRole::Agent->value];
+            : [WorkspaceRole::Agent->value, WorkspaceRole::Viewer->value];
 
         $data = $request->validate([
             'email' => ['required', 'string', 'email', 'max:255'],

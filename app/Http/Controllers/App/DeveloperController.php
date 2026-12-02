@@ -6,6 +6,8 @@ use App\Http\Controllers\Api\V1\DocsController;
 use App\Http\Controllers\Controller;
 use App\Jobs\DeliverWebhook;
 use App\Models\ApiKey;
+use App\Models\ApiRequestLog;
+use App\Models\WaNumber;
 use App\Models\WebhookDelivery;
 use App\Models\WebhookEndpoint;
 use App\Support\Audit;
@@ -21,13 +23,12 @@ use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
-/** Developer area: API keys, webhooks with delivery log, interactive API docs. Owners/admins only. */
+/** Developer area: API keys, playground, request log, webhooks (+ tester, delivery log), API docs. Needs the developer module permission. */
 class DeveloperController extends Controller
 {
     public function index(Request $request, CurrentWorkspace $current, string $tab = 'keys'): Response
     {
-        $this->authorize('update', $current->get());
-        abort_unless(in_array($tab, ['keys', 'webhooks', 'docs'], true), 404);
+        abort_unless(in_array($tab, ['keys', 'playground', 'logs', 'webhooks', 'tester', 'docs'], true), 404);
         $ws = $current->get();
         $endpoints = WebhookEndpoint::latest('id')->get();
 
@@ -41,14 +42,17 @@ class DeveloperController extends Controller
             'newKey' => session('newKey'),
             'newSecret' => session('newSecret'),
             'apiBase' => 'https://loginapi.msgcrm.in/api/v1',
-            'spec' => $tab === 'docs' ? DocsController::document() : null,
+            'spec' => in_array($tab, ['docs', 'playground'], true) ? DocsController::document() : null,
+            'numbers' => $tab === 'playground' ? WaNumber::orderBy('name')->get(['id', 'name', 'phone', 'status']) : [],
+            'logs' => $tab === 'logs' ? ApiRequestLog::when($request->integer('key'), fn ($q, $k) => $q->where('api_key_id', $k))->latest('id')->limit(ApiRequestLog::KEEP)
+                ->get(['id', 'api_key_id', 'method', 'path', 'status', 'duration_ms', 'error_code', 'ip', 'source', 'created_at']) : [],
+            'logKey' => $tab === 'logs' ? ($request->integer('key') ?: null) : null,
             'usage' => ['calls_month' => (int) Cache::get('api-calls:'.$ws->id.':'.now()->format('Ym'), 0), 'limit' => $ws->plan?->max_api_calls_month, 'allowed' => ! $ws->plan || $ws->plan->hasFeature('api')],
         ]);
     }
 
     public function storeKey(Request $request, CurrentWorkspace $current): RedirectResponse
     {
-        $this->authorize('update', $current->get());
         $data = $request->validate(['name' => ['required', 'string', 'max:80'], 'scopes' => ['required', 'array', 'min:1'], 'scopes.*' => [Rule::in(ApiKey::SCOPES)], 'rate_limit' => ['required', 'integer', 'between:1,600']]);
 
         if (ApiKey::whereNull('revoked_at')->count() >= 20) {
@@ -63,7 +67,6 @@ class DeveloperController extends Controller
 
     public function revokeKey(CurrentWorkspace $current, int $key): RedirectResponse
     {
-        $this->authorize('update', $current->get());
         $row = ApiKey::whereNull('revoked_at')->findOrFail($key);
         $row->forceFill(['revoked_at' => now()])->save();
         Audit::log('api.key_revoked', $row, ['name' => $row->name]);
@@ -73,7 +76,6 @@ class DeveloperController extends Controller
 
     public function storeEndpoint(Request $request, CurrentWorkspace $current, ?int $endpoint = null): RedirectResponse
     {
-        $this->authorize('update', $current->get());
         $data = $request->validate(['url' => ['required', 'url:https', 'max:500'], 'events' => ['required', 'array', 'min:1'], 'events.*' => [Rule::in(WebhookEndpoint::EVENTS)], 'is_active' => ['boolean']]);
 
         if (! SafeHttp::allowed($data['url'])) {
@@ -95,7 +97,6 @@ class DeveloperController extends Controller
 
     public function destroyEndpoint(CurrentWorkspace $current, int $endpoint): RedirectResponse
     {
-        $this->authorize('update', $current->get());
         $e = WebhookEndpoint::findOrFail($endpoint);
         $e->delete();
         Audit::log('webhook.deleted', $e, ['url' => $e->url]);
@@ -105,7 +106,6 @@ class DeveloperController extends Controller
 
     public function ping(CurrentWorkspace $current, int $endpoint): RedirectResponse
     {
-        $this->authorize('update', $current->get());
         $e = WebhookEndpoint::findOrFail($endpoint);
         $d = WebhookDelivery::create(['webhook_endpoint_id' => $e->id, 'event' => 'ping', 'payload' => ['id' => 'evt_'.Str::lower(Str::ulid()), 'event' => 'ping', 'created_at' => now()->toIso8601String(), 'workspace_id' => $current->id(), 'data' => ['message' => 'Hello from MsgCRM']], 'status' => 'pending']);
         DeliverWebhook::dispatch($d->id);
@@ -115,7 +115,6 @@ class DeveloperController extends Controller
 
     public function replay(CurrentWorkspace $current, int $delivery): RedirectResponse
     {
-        $this->authorize('update', $current->get());
         $d = WebhookDelivery::whereIn('webhook_endpoint_id', WebhookEndpoint::pluck('id'))->findOrFail($delivery);
         $d->forceFill(['status' => 'pending', 'attempts' => 0, 'next_attempt_at' => null])->save();
         DeliverWebhook::dispatch($d->id);

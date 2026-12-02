@@ -1,4 +1,4 @@
-import { Head, Link, router, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { ArrowLeft, BadgeCheck, Ban, KeyRound, LogIn, Mail, ShieldOff, Trash2, UserCheck, Wallet } from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
 import { useState } from 'react';
@@ -26,6 +26,9 @@ type User = {
     phone: string | null;
     reseller: string | null;
     is_super_admin: boolean;
+    admin_role_id: number | null;
+    admin_role: string | null;
+    is_reseller: boolean;
     two_factor: boolean;
     verified: boolean;
     suspended: boolean;
@@ -36,7 +39,96 @@ type User = {
 
 type Ws = { id: number; name: string; role: string; status: string; plan_id: number | null; plan: string | null; plan_expires_at: string | null; is_owner: boolean; wallet: string };
 
-type Props = { user: User; workspaces: Ws[]; activity: AuditEntry[]; plans: { id: number; name: string }[] };
+type Props = { user: User; workspaces: Ws[]; activity: AuditEntry[]; plans: { id: number; name: string }[]; adminRoles: { id: number; name: string }[]; isLastSuperAdmin: boolean };
+
+/** Super admins only: platform role (super admin / sub-admin / none) and reseller access. */
+function PlatformAccess({ user, adminRoles, isLastSuperAdmin }: { user: User; adminRoles: Props['adminRoles']; isLastSuperAdmin: boolean }) {
+    const { t } = useTrans();
+    const current = user.is_super_admin ? 'super_admin' : user.admin_role_id ? 'sub_admin' : 'none';
+    const [role, setRole] = useState(current);
+    const [roleId, setRoleId] = useState(user.admin_role_id ? String(user.admin_role_id) : adminRoles[0] ? String(adminRoles[0].id) : '');
+    const [resellerName, setResellerName] = useState(user.name);
+    const errors = usePage().props.errors as Record<string, string>;
+    const changed = role !== current || (role === 'sub_admin' && roleId !== String(user.admin_role_id ?? ''));
+
+    return (
+        <Section title={t('Platform access')}>
+            <div className="grid gap-5 md:grid-cols-2">
+                <div className="grid content-start gap-3">
+                    <Label>{t('Admin role')}</Label>
+                    <Select value={role} onValueChange={setRole} disabled={isLastSuperAdmin}>
+                        <SelectTrigger aria-label={t('Admin role')}>
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="none">{t('No admin access')}</SelectItem>
+                            <SelectItem value="sub_admin" disabled={adminRoles.length === 0}>
+                                {t('Sub-admin')}
+                            </SelectItem>
+                            <SelectItem value="super_admin">{t('Super admin')}</SelectItem>
+                        </SelectContent>
+                    </Select>
+                    {role === 'sub_admin' && (
+                        <Select value={roleId} onValueChange={setRoleId}>
+                            <SelectTrigger aria-label={t('Sub-admin role')}>
+                                <SelectValue placeholder={t('Choose a role')} />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {adminRoles.map((r) => (
+                                    <SelectItem key={r.id} value={String(r.id)}>
+                                        {r.name}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    )}
+                    {isLastSuperAdmin && <p className="text-xs text-muted-foreground">{t('This is the last super admin. Promote someone else first.')}</p>}
+                    {adminRoles.length === 0 && (
+                        <p className="text-xs text-muted-foreground">
+                            {t('Create sub-admin roles under')}{' '}
+                            <Link href="/admin/roles" className="underline">
+                                {t('Roles & admins')}
+                            </Link>
+                        </p>
+                    )}
+                    <InputError message={errors.role} />
+                    <Button
+                        size="sm"
+                        variant="gradient"
+                        className="w-fit"
+                        disabled={!changed}
+                        onClick={() =>
+                            confirm(role === 'super_admin' ? t('Give :name full super admin access?', { name: user.name }) : t('Change admin access for :name?', { name: user.name })) &&
+                            router.post(`/admin/users/${user.id}/platform-role`, { role, admin_role_id: role === 'sub_admin' ? Number(roleId) : null }, { preserveScroll: true })
+                        }
+                    >
+                        {t('Save admin role')}
+                    </Button>
+                </div>
+                <div className="grid content-start gap-3">
+                    <Label htmlFor="reseller-name">{t('Reseller')}</Label>
+                    {user.is_reseller ? (
+                        <>
+                            <p className="text-sm">{t(':name runs the reseller ":reseller".', { name: user.name, reseller: user.reseller ?? '' })}</p>
+                            <Button size="sm" variant="outline" className="w-fit" onClick={() => confirm(t('Revoke reseller access? Their customers keep working.')) && router.delete(`/admin/users/${user.id}/reseller`, { preserveScroll: true })}>
+                                {t('Revoke reseller')}
+                            </Button>
+                        </>
+                    ) : (
+                        <>
+                            <Input id="reseller-name" value={resellerName} onChange={(e) => setResellerName(e.target.value)} placeholder={t('Reseller brand name')} disabled={user.is_super_admin} />
+                            <InputError message={errors.name ?? errors.slug} />
+                            <Button size="sm" variant="outline" className="w-fit" disabled={user.is_super_admin || !resellerName.trim()} onClick={() => router.post(`/admin/users/${user.id}/reseller`, { name: resellerName }, { preserveScroll: true })}>
+                                {t('Make reseller')}
+                            </Button>
+                            {user.is_super_admin && <p className="text-xs text-muted-foreground">{t('Super admins cannot own a reseller account.')}</p>}
+                        </>
+                    )}
+                </div>
+            </div>
+        </Section>
+    );
+}
 
 function Section({ title, children, action }: { title: string; children: ReactNode; action?: ReactNode }) {
     return (
@@ -211,7 +303,8 @@ function PlanEditor({ ws, plans }: { ws: Ws; plans: Props['plans'] }) {
     );
 }
 
-export default function AdminUserShow({ user, workspaces, activity, plans }: Props) {
+export default function AdminUserShow({ user, workspaces, activity, plans, adminRoles, isLastSuperAdmin }: Props) {
+    const superAdmin = usePage<{ access: { superAdmin: boolean } }>().props.access.superAdmin;
     const { t, locale } = useTrans();
     const fmt = (iso: string | null) => (iso ? new Intl.DateTimeFormat(locale === 'hi' ? 'hi-IN' : 'en-IN', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso)) : '—');
     const post = (path: string) => router.post(`/admin/users/${user.id}/${path}`, {}, { preserveScroll: true });
@@ -307,6 +400,8 @@ export default function AdminUserShow({ user, workspaces, activity, plans }: Pro
                         )}
                     </div>
                 </Section>
+
+                {superAdmin && <PlatformAccess user={user} adminRoles={adminRoles} isLastSuperAdmin={isLastSuperAdmin} />}
 
                 <div className="grid gap-4 lg:grid-cols-3">
                     <Section title={t('Details')}>

@@ -3,17 +3,22 @@
 namespace App\Http\Middleware\Api;
 
 use App\Models\ApiKey;
+use App\Models\ApiRequestLog;
 use App\Models\Workspace;
 use App\Support\Tenancy\CurrentWorkspace;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
  * API authentication: "Authorization: Bearer msk_..." (or X-Api-Key). Sets the key's workspace,
  * enforces the plan's API feature and monthly call allowance, and the key's per-minute limit.
+ * Every call made with a known key is recorded in the key's request log (last 100).
+ * The in-app API Playground runs requests internally as a key (request attribute
+ * "playground_key", set server-side only): same limits, scopes and logging, no plaintext needed.
  */
 class AuthenticateApiKey
 {
@@ -26,18 +31,38 @@ class AuthenticateApiKey
 
     public function handle(Request $request, Closure $next): Response
     {
-        $raw = (string) ($request->bearerToken() ?? $request->header('X-Api-Key'));
+        $playground = $request->attributes->get('playground_key');
 
-        if (! preg_match('/^msk_([a-z0-9]{8})_[A-Za-z0-9]{40}$/', $raw, $m)) {
-            return self::error('unauthenticated', 'Missing or malformed API key.', 401);
+        if ($playground instanceof ApiKey) {
+            $key = $playground->revoked_at ? null : $playground;
+            if (! $key) {
+                return self::error('unauthenticated', 'Invalid or revoked API key.', 401);
+            }
+        } else {
+            $raw = (string) ($request->bearerToken() ?? $request->header('X-Api-Key'));
+
+            if (! preg_match('/^msk_([a-z0-9]{8})_[A-Za-z0-9]{40}$/', $raw, $m)) {
+                return self::error('unauthenticated', 'Missing or malformed API key.', 401);
+            }
+
+            $key = ApiKey::withoutGlobalScopes()->where('prefix', $m[1])->whereNull('revoked_at')->first();
+
+            if (! $key || ! hash_equals($key->key_hash, hash('sha256', $raw))) {
+                return self::error('unauthenticated', 'Invalid or revoked API key.', 401);
+            }
         }
 
-        $key = ApiKey::withoutGlobalScopes()->where('prefix', $m[1])->whereNull('revoked_at')->first();
+        $start = hrtime(true);
+        $response = $this->authorised($request, $next, $key);
+        $error = $response->getStatusCode() >= 400 ? (json_decode((string) $response->getContent(), true)['error']['code'] ?? null) : null;
+        rescue(fn () => ApiRequestLog::record($key, $request->method(), '/'.ltrim(Str::after($request->path(), 'api/v1'), '/'), $response->getStatusCode(),
+            (int) ((hrtime(true) - $start) / 1e6), is_string($error) ? $error : null, $request->ip(), $playground ? 'playground' : 'api'), report: false);
 
-        if (! $key || ! hash_equals($key->key_hash, hash('sha256', $raw))) {
-            return self::error('unauthenticated', 'Invalid or revoked API key.', 401);
-        }
+        return $response;
+    }
 
+    private function authorised(Request $request, Closure $next, ApiKey $key): Response
+    {
         $ws = Workspace::find($key->workspace_id);
 
         if (! $ws || $ws->isSuspended()) {

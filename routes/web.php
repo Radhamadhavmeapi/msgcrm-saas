@@ -11,6 +11,7 @@ use App\Http\Controllers\App\Contacts\ContactSettingsController;
 use App\Http\Controllers\App\Contacts\SegmentController;
 use App\Http\Controllers\App\DashboardController;
 use App\Http\Controllers\App\DeveloperController;
+use App\Http\Controllers\App\DeveloperToolsController;
 use App\Http\Controllers\App\Groups\GroupController;
 use App\Http\Controllers\App\IntegrationController;
 use App\Http\Controllers\App\Library\MediaController;
@@ -68,6 +69,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('settings/members', [MemberController::class, 'index'])->name('members.index');
         Route::patch('settings/members/{member}', [MemberController::class, 'update'])->name('members.update');
         Route::delete('settings/members/{member}', [MemberController::class, 'destroy'])->name('members.destroy');
+        Route::put('settings/roles', [MemberController::class, 'roles'])->name('roles.update');
         Route::post('settings/invitations', [InvitationController::class, 'store'])
             ->middleware('throttle:20,1')->name('invitations.store');
         Route::delete('settings/invitations/{invitation}', [InvitationController::class, 'destroy'])->name('invitations.destroy');
@@ -243,7 +245,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::delete('chat-forms/{form}', [LinkController::class, 'destroyForm'])->whereNumber('form')->name('chat-forms.destroy');
 
         // Developer API & webhooks (work order §14)
-        Route::get('developer/{tab?}', [DeveloperController::class, 'index'])->whereIn('tab', ['keys', 'webhooks', 'docs'])->name('developer');
+        Route::get('developer/{tab?}', [DeveloperController::class, 'index'])->whereIn('tab', ['keys', 'playground', 'logs', 'webhooks', 'tester', 'docs'])->name('developer');
+        Route::post('developer/playground', [DeveloperToolsController::class, 'playground'])->middleware('throttle:60,1')->name('developer.playground');
+        Route::post('developer/webhooks/test', [DeveloperToolsController::class, 'testWebhook'])->middleware('throttle:20,1')->name('developer.webhooks.test');
         Route::post('developer/keys', [DeveloperController::class, 'storeKey'])->middleware('throttle:20,1')->name('developer.keys.store');
         Route::post('developer/keys/{key}/revoke', [DeveloperController::class, 'revokeKey'])->whereNumber('key')->name('developer.keys.revoke');
         Route::post('developer/webhooks', [DeveloperController::class, 'storeEndpoint'])->name('developer.webhooks.store');

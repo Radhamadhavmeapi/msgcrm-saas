@@ -19,6 +19,8 @@ export type NavItem = {
     tone?: 'brand' | 'ai';
     /** Only active on an exact URL match (panel overview pages). */
     exact?: boolean;
+    /** Permission module (workspace or admin): hidden when the user's role cannot view it. "super" = super admins only. */
+    module?: string;
 };
 
 export type NavGroup = {
