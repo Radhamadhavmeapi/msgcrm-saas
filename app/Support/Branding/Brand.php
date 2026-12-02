@@ -118,7 +118,8 @@ final class Brand
             return $path && ! str_ends_with(strtolower($path), '.svg') ? url(self::assetUrl($path)) : url(self::DEFAULT_LOGO_PNG);
         }
 
-        return $this->logoPath ? url(self::assetUrl($this->logoPath)) : null;
+        // Most email clients (Gmail, Outlook) do not show SVG: the name is used as text instead.
+        return $this->logoPath && ! str_ends_with(strtolower($this->logoPath), '.svg') ? url(self::assetUrl($this->logoPath)) : null;
     }
 
     /** Local file of the PNG logo for dompdf (no remote fetches). */

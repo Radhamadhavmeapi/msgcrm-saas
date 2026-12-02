@@ -3987,5 +3987,17 @@
     ">": ">",
     "<": "<",
     "Campaigns, Quick Send, automations and the API can send again right away.": "कैंपेन, Quick Send, ऑटोमेशन और API तुरंत फिर से भेज सकेंगे।",
-    "Replies to your tickets (and new tickets, for support staff).": "आपके टिकटों के जवाब (और सपोर्ट स्टाफ़ के लिए नए टिकट)।"
+    "Replies to your tickets (and new tickets, for support staff).": "आपके टिकटों के जवाब (और सपोर्ट स्टाफ़ के लिए नए टिकट)।",
+    "PNG, JPG, WebP or SVG, up to 1 MB": "PNG, JPG, WebP या SVG, 1 MB तक",
+    "Optional. PNG, JPG, WebP or SVG, up to 1 MB": "वैकल्पिक। PNG, JPG, WebP या SVG, 1 MB तक",
+    "PNG, ICO or SVG, up to 256 KB": "PNG, ICO या SVG, 256 KB तक",
+    "PNG, JPG, WebP or SVG, up to 1 MB. Square works best.": "PNG, JPG, WebP या SVG, 1 MB तक। वर्गाकार सबसे अच्छा रहता है।",
+    "PNG, ICO or SVG, up to 256 KB.": "PNG, ICO या SVG, 256 KB तक।",
+    "Number with country code": "देश कोड के साथ नंबर",
+    "Upload a :types file.": ":types फ़ाइल अपलोड करें।",
+    "or": "या",
+    "The image can be at most 4000 × 4000 pixels.": "इमेज ज़्यादा से ज़्यादा 4000 × 4000 पिक्सल की हो सकती है।",
+    "SVG files with a DOCTYPE or entity declarations are not allowed. Export a plain SVG and try again.": "DOCTYPE या entity वाली SVG फ़ाइलें मान्य नहीं हैं। सादी SVG एक्सपोर्ट करके फिर कोशिश करें।",
+    "This file is not a valid SVG image.": "यह फ़ाइल मान्य SVG इमेज नहीं है।",
+    "Enter the WhatsApp number with its country code, e.g. +91 98765 43210 (10–15 digits, no leading 0).": "WhatsApp नंबर देश कोड के साथ डालें, जैसे +91 98765 43210 (10–15 अंक, शुरुआत में 0 नहीं)।"
 }

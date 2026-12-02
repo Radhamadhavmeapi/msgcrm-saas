@@ -21,6 +21,7 @@ type Template = { name: string; label: string; vars: string[]; defaults: { subje
 
 type Props = {
     tab: string;
+    sections: Record<string, string[]> | null;
     values: Values;
     secretsSet: Record<string, boolean>;
     templates: Template[];
@@ -48,9 +49,12 @@ const TABS = [
 /** Form field names use "__" for "." (e.g. mail__host -> mail.host). */
 const f = (key: string) => key.replaceAll('.', '__');
 
-function Card({ title, description, icon: Icon, children, footer, tone }: { title: string; description?: string; icon?: typeof Globe; children: ReactNode; footer?: ReactNode; tone?: 'ai' }) {
+function Card({ title, description, icon: Icon, children, footer, tone, onSubmit }: { title: string; description?: string; icon?: typeof Globe; children: ReactNode; footer?: ReactNode; tone?: 'ai'; onSubmit?: (e: FormEvent) => void }) {
+    // A card with onSubmit is its own <form>: Enter or "Save changes" saves just this card.
+    const Tag = onSubmit ? 'form' : 'section';
+
     return (
-        <section className={cn('rounded-2xl border bg-card/80 shadow-soft backdrop-blur-sm', tone === 'ai' && 'border-gradient-ai')}>
+        <Tag onSubmit={onSubmit} className={cn('rounded-2xl border bg-card/80 shadow-soft backdrop-blur-sm', tone === 'ai' && 'border-gradient-ai')}>
             <div className="flex items-start gap-3 border-b px-5 py-4">
                 {Icon && (
                     <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[color-mix(in_oklab,var(--primary)_12%,transparent)] text-brand">
@@ -64,9 +68,14 @@ function Card({ title, description, icon: Icon, children, footer, tone }: { titl
             </div>
             <div className="grid gap-5 p-5">{children}</div>
             {footer && <div className="flex items-center justify-end gap-2 border-t px-5 py-3">{footer}</div>}
-        </section>
+        </Tag>
     );
 }
+
+/** Logo/favicon fields hold a File only when one was chosen; the saved image is shown from `values`. */
+const FILE_KEYS = ['general.logo_light', 'general.logo_dark', 'general.favicon'];
+const LOGO_ACCEPT = 'image/png,image/jpeg,image/webp,image/svg+xml,.svg';
+const FAVICON_ACCEPT = 'image/png,image/x-icon,image/vnd.microsoft.icon,.ico,image/svg+xml,.svg';
 
 function Field({ label, hint, error, children, htmlFor }: { label: string; hint?: ReactNode; error?: string; children: ReactNode; htmlFor?: string }) {
     return (
@@ -125,26 +134,36 @@ export default function AdminSettings(props: Props) {
     );
 }
 
-function SettingsForm({ tab, values, secretsSet, timezones, plans, locales, yourIp, mailUsesSettings }: Props) {
+function SettingsForm({ tab, sections, values, secretsSet, timezones, plans, locales, yourIp, mailUsesSettings }: Props) {
     const { t } = useTrans();
     const ask = useAsk();
-    const initial: Record<string, unknown> = Object.fromEntries(Object.entries(values).map(([k, v]) => [f(k), v ?? (typeof v === 'boolean' ? false : '')]));
+    const initial: Record<string, unknown> = Object.fromEntries(Object.entries(values).map(([k, v]) => [f(k), FILE_KEYS.includes(k) ? null : (v ?? (typeof v === 'boolean' ? false : ''))]));
     const form = useForm<Record<string, any>>(initial);
     const v = (key: string) => form.data[f(key)];
     const set = (key: string, value: unknown) => form.setData(f(key), value);
     const err = (key: string) => form.errors[f(key)];
 
-    const submit = (e: FormEvent) => {
+    /** Save one card (`section`) or, on single-card tabs, the whole tab. Only that card's fields are sent. */
+    const submitFor = (section?: string) => (e: FormEvent) => {
         e.preventDefault();
+        const prefixes = section && sections ? sections[section] : null;
+        const inSection = (field: string) => {
+            const key = field.replace(/^remove_/, '').replaceAll('__', '.');
+
+            return !prefixes || prefixes.some((p) => key === p || key.startsWith(`${p}.`));
+        };
+        form.transform((d) => ({ ...Object.fromEntries(Object.entries(d).filter(([k]) => inSection(k))), ...(section ? { section } : {}) }));
         form.post(`/admin/settings/${tab}`, {
             preserveScroll: true,
             forceFormData: tab === 'general',
             onSuccess: () => {
-                // Secrets are never sent back: clear what was typed.
+                // Secrets are never sent back: clear what was typed. Chosen files are now saved.
                 Object.keys(secretsSet).forEach((k) => form.setData(f(k), ''));
+                FILE_KEYS.forEach((k) => form.setData((d: Record<string, any>) => ({ ...d, [f(k)]: null, [`remove_${f(k)}`]: false })));
             },
         });
     };
+    const submit = submitFor();
 
     const text = (key: string, label: string, opts: { type?: string; placeholder?: string; hint?: ReactNode } = {}) => (
         <Field label={label} hint={opts.hint} error={err(key)} htmlFor={f(key)}>
@@ -176,7 +195,7 @@ function SettingsForm({ tab, values, secretsSet, timezones, plans, locales, your
             </Select>
         </Field>
     );
-    const image = (key: string, label: string, hint: string) => {
+    const image = (key: string, label: string, hint: string, accept: string) => {
         const field = f(key);
         const file = form.data[field] instanceof File ? (form.data[field] as File) : null;
         const current = typeof values[key] === 'string' ? (values[key] as string) : null;
@@ -191,7 +210,7 @@ function SettingsForm({ tab, values, secretsSet, timezones, plans, locales, your
                     <label className="flex h-9 cursor-pointer items-center gap-2 rounded-[10px] border px-3 text-sm hover:bg-accent">
                         <ImageUp className="size-4" />
                         {file?.name ?? t('Choose file')}
-                        <input type="file" className="sr-only" accept="image/png,image/jpeg,image/webp,image/x-icon" onChange={(e) => form.setData(field, e.target.files?.[0] ?? null)} />
+                        <input type="file" className="sr-only" accept={accept} onChange={(e) => form.setData(field, e.target.files?.[0] ?? null)} />
                     </label>
                     {(current || file) && !removing && (
                         <Button type="button" variant="ghost" size="sm" onClick={() => form.setData((d: Record<string, any>) => ({ ...d, [field]: null, [`remove_${field}`]: true }))}>
@@ -212,32 +231,32 @@ function SettingsForm({ tab, values, secretsSet, timezones, plans, locales, your
     );
 
     return (
-        <form onSubmit={submit} className="grid gap-6">
+        <div className="grid gap-6">
             {tab === 'general' && (
                 <>
-                    <Card title={t('Brand')} description={t('Shown on login.msgcrm.in, in emails and the app.')} icon={Globe} footer={save}>
+                    <Card title={t('Brand')} description={t('Shown on login.msgcrm.in, in emails and the app.')} icon={Globe} footer={save} onSubmit={submitFor('brand')}>
                         {text('general.platform_name', t('Platform name'))}
                         <div className="grid gap-5 sm:grid-cols-3">
-                            {image('general.logo_light', t('Logo (light mode)'), t('PNG/JPG/WebP, up to 1 MB'))}
-                            {image('general.logo_dark', t('Logo (dark mode)'), t('Optional'))}
-                            {image('general.favicon', t('Favicon'), t('PNG/ICO, up to 256 KB'))}
+                            {image('general.logo_light', t('Logo (light mode)'), t('PNG, JPG, WebP or SVG, up to 1 MB'), LOGO_ACCEPT)}
+                            {image('general.logo_dark', t('Logo (dark mode)'), t('Optional. PNG, JPG, WebP or SVG, up to 1 MB'), LOGO_ACCEPT)}
+                            {image('general.favicon', t('Favicon'), t('PNG, ICO or SVG, up to 256 KB'), FAVICON_ACCEPT)}
                         </div>
                         <Field label={t('Footer text')} error={err('general.footer_text')}>
                             <Textarea rows={2} value={(v('general.footer_text') as string) ?? ''} onChange={(e) => set('general.footer_text', e.target.value)} />
                         </Field>
                     </Card>
-                    <Card title={t('Support & legal')} icon={MessageSquare} footer={save}>
+                    <Card title={t('Support & legal')} icon={MessageSquare} footer={save} onSubmit={submitFor('support')}>
                         <div className="grid gap-5 sm:grid-cols-3">
                             {text('general.support_email', t('Support email'), { type: 'email' })}
                             {text('general.support_phone', t('Support phone'))}
-                            {text('general.support_whatsapp', t('Support WhatsApp'), { placeholder: '+91…' })}
+                            {text('general.support_whatsapp', t('Support WhatsApp'), { type: 'tel', placeholder: '+91 98765 43210', hint: t('Number with country code') })}
                         </div>
                         <div className="grid gap-5 sm:grid-cols-2">
                             {text('general.terms_url', t('Terms URL'), { type: 'url', placeholder: 'https://' })}
                             {text('general.privacy_url', t('Privacy URL'), { type: 'url', placeholder: 'https://' })}
                         </div>
                     </Card>
-                    <Card title={t('Search engines')} icon={Globe} footer={save}>
+                    <Card title={t('Search engines')} icon={Globe} footer={save} onSubmit={submitFor('seo')}>
                         <p className="text-sm text-muted-foreground">{t('robots.txt and sitemap.xml are generated for every domain (resellers get their own). The public docs are always listed; app pages never are.')}</p>
                         <label className="flex items-center gap-2 text-sm"><Switch checked={!!v('general.search_indexing')} onCheckedChange={(c) => set('general.search_indexing', c)} />{t('Allow search engines to index the public docs')}</label>
                         <Field label={t('Extra robots.txt rules (optional)')} error={err('general.robots_extra')}>
@@ -245,7 +264,7 @@ function SettingsForm({ tab, values, secretsSet, timezones, plans, locales, your
                         </Field>
                         <a href="/robots.txt" target="_blank" rel="noreferrer" className="text-xs text-brand hover:underline">{t('View robots.txt')}</a>
                     </Card>
-                    <Card title={t('Regional')} icon={Globe} footer={save}>
+                    <Card title={t('Regional')} icon={Globe} footer={save} onSubmit={submitFor('regional')}>
                         <div className="grid gap-5 sm:grid-cols-2">
                             {select('general.timezone', t('Default time zone'), timezones.map((z) => [z, z.replaceAll('_', ' ')]), t('Used for new workspaces.'))}
                             {select('general.default_locale', t('Default language'), Object.entries(locales))}
@@ -261,6 +280,7 @@ function SettingsForm({ tab, values, secretsSet, timezones, plans, locales, your
                         description={mailUsesSettings ? t('Emails are sent through this server.') : t('No host saved yet: emails use the .env mail settings (currently not delivered).')}
                         icon={Mail}
                         footer={save}
+                        onSubmit={submit}
                     >
                         <div className="grid gap-5 sm:grid-cols-[1fr_8rem_10rem]">
                             {text('mail.host', t('Host'), { placeholder: 'smtp.example.com' })}
@@ -286,7 +306,7 @@ function SettingsForm({ tab, values, secretsSet, timezones, plans, locales, your
             )}
 
             {tab === 'registration' && (
-                <Card title={t('Sign-up')} icon={UserPlus} footer={save}>
+                <Card title={t('Sign-up')} icon={UserPlus} footer={save} onSubmit={submit}>
                     {toggle('registration.enabled', t('Allow public sign-up'), t('Off: only admins and resellers can create accounts.'))}
                     {toggle('registration.require_verification', t('Require email verification'), t('Needs working SMTP. Off: new accounts are verified immediately.'))}
                     <div className="grid gap-5 sm:grid-cols-2">
@@ -297,7 +317,7 @@ function SettingsForm({ tab, values, secretsSet, timezones, plans, locales, your
             )}
 
             {tab === 'whatsapp' && (
-                <Card title={t('WhatsApp defaults')} description={t('Apply to new numbers and new connections.')} icon={Smartphone} footer={save}>
+                <Card title={t('WhatsApp defaults')} description={t('Apply to new numbers and new connections.')} icon={Smartphone} footer={save} onSubmit={submit}>
                     <div className="grid gap-5 sm:grid-cols-2">
                         {text('whatsapp.default_hourly_cap', t('Default hourly cap per number'), { type: 'number', placeholder: t('No cap') })}
                         {text('whatsapp.default_daily_cap', t('Default daily cap per number'), { type: 'number', placeholder: t('No cap') })}
@@ -319,7 +339,7 @@ function SettingsForm({ tab, values, secretsSet, timezones, plans, locales, your
                         <AlertTriangle className="size-4 text-info" />
                         {t('Customers pay on Billing; review UPI and bank payments under Admin → Payments.')}
                     </p>
-                    <Card title="Razorpay" icon={CreditCard} footer={save}>
+                    <Card title="Razorpay" icon={CreditCard} footer={save} onSubmit={submitFor('razorpay')}>
                         {toggle('payments.razorpay.enabled', t('Enable Razorpay'))}
                         <div className="grid gap-5 sm:grid-cols-3">
                             {text('payments.razorpay.key_id', t('Key ID'), { placeholder: 'rzp_live_…' })}
@@ -327,14 +347,14 @@ function SettingsForm({ tab, values, secretsSet, timezones, plans, locales, your
                             {secret('payments.razorpay.webhook_secret', t('Webhook secret'))}
                         </div>
                     </Card>
-                    <Card title="UPI" icon={KeyRound} footer={save}>
+                    <Card title="UPI" icon={KeyRound} footer={save} onSubmit={submitFor('upi')}>
                         {toggle('payments.upi.enabled', t('Enable UPI (direct)'))}
                         <div className="grid gap-5 sm:grid-cols-2">
                             {text('payments.upi.vpa', t('UPI ID'), { placeholder: 'business@okhdfcbank' })}
                             {text('payments.upi.payee_name', t('Payee name'))}
                         </div>
                     </Card>
-                    <Card title={t('Bank transfer')} icon={Landmark} footer={save}>
+                    <Card title={t('Bank transfer')} icon={Landmark} footer={save} onSubmit={submitFor('bank')}>
                         {toggle('payments.bank.enabled', t('Enable bank transfer'))}
                         <div className="grid gap-5 sm:grid-cols-2">
                             {text('payments.bank.account_name', t('Account name'))}
@@ -344,7 +364,7 @@ function SettingsForm({ tab, values, secretsSet, timezones, plans, locales, your
                             {text('payments.bank.branch', t('Branch'))}
                         </div>
                     </Card>
-                    <Card title={t('Invoices, add-ons and renewals')} icon={Landmark} footer={save}>
+                    <Card title={t('Invoices, add-ons and renewals')} icon={Landmark} footer={save} onSubmit={submitFor('billing')}>
                         <div className="grid gap-5 sm:grid-cols-3">
                             {text('billing.company_name', t('Company name on invoices'))}
                             {text('billing.gstin', 'GSTIN', { placeholder: '27ABCDE1234F1Z5' })}
@@ -361,7 +381,7 @@ function SettingsForm({ tab, values, secretsSet, timezones, plans, locales, your
                         </div>
                         {text('billing.reminder_number_id', t('WhatsApp number ID for renewal reminders'), { type: 'number', hint: t('Optional. A connected platform number; reminders go to the phone in the customer billing profile.') })}
                     </Card>
-                    <Card title={t('Manual payments')} icon={CreditCard} footer={save}>
+                    <Card title={t('Manual payments')} icon={CreditCard} footer={save} onSubmit={submitFor('manual')}>
                         {toggle('payments.manual.enabled', t('Allow admins to record manual payments'))}
                         <Field label={t('Instructions shown to customers')} error={err('payments.manual.instructions')}>
                             <Textarea rows={3} value={(v('payments.manual.instructions') as string) ?? ''} onChange={(e) => set('payments.manual.instructions', e.target.value)} />
@@ -371,7 +391,7 @@ function SettingsForm({ tab, values, secretsSet, timezones, plans, locales, your
             )}
 
             {tab === 'push' && (
-                <Card title={t('Web Push (Live Chat notifications)')} description={t('VAPID keys let browsers and the installed app show new-message notifications even when the tab is closed.')} icon={BellRing} footer={save}>
+                <Card title={t('Web Push (Live Chat notifications)')} description={t('VAPID keys let browsers and the installed app show new-message notifications even when the tab is closed.')} icon={BellRing} footer={save} onSubmit={submit}>
                     <div className="flex flex-wrap items-center gap-3 rounded-xl bg-muted/60 px-4 py-3 text-sm">
                         <span className="flex-1">{v('push.vapid_public') ? t('Keys are set. Users can turn on push notifications.') : t('No keys yet: generate a pair to turn push notifications on.')}</span>
                         <Button type="button" variant="outline" size="sm" onClick={() => (v('push.vapid_public') ? ask(t('Generate new keys? Every browser must subscribe again.'), () => router.post('/admin/settings/push/generate', {}, { preserveScroll: true })) : router.post('/admin/settings/push/generate', {}, { preserveScroll: true }))}>
@@ -385,7 +405,7 @@ function SettingsForm({ tab, values, secretsSet, timezones, plans, locales, your
             )}
 
             {tab === 'ai' && (
-                <Card title={t('AI provider')} description={t('Optional. Powers AI replies, knowledge base and the writing assistant on plans that include AI.')} icon={Sparkles} footer={save} tone="ai">
+                <Card title={t('AI provider')} description={t('Optional. Powers AI replies, knowledge base and the writing assistant on plans that include AI.')} icon={Sparkles} footer={save} onSubmit={submit} tone="ai">
                     <div className="grid gap-5 sm:grid-cols-2">
                         {select('ai.provider', t('Provider'), [
                             ['', t('Off')],
@@ -400,7 +420,7 @@ function SettingsForm({ tab, values, secretsSet, timezones, plans, locales, your
             )}
 
             {tab === 'storage' && (
-                <Card title={t('File storage')} description={t('Where uploads (logos, media) are stored. Local now; S3 or Cloudflare R2 by entering credentials.')} icon={HardDrive} footer={save}>
+                <Card title={t('File storage')} description={t('Where uploads (logos, media) are stored. Local now; S3 or Cloudflare R2 by entering credentials.')} icon={HardDrive} footer={save} onSubmit={submit}>
                     {select('storage.driver', t('Driver'), [
                         ['local', t('Local disk (this server)')],
                         ['s3', 'S3 / R2'],
@@ -421,7 +441,7 @@ function SettingsForm({ tab, values, secretsSet, timezones, plans, locales, your
             )}
 
             {tab === 'security' && (
-                <Card title={t('Security')} icon={ShieldCheck} footer={save}>
+                <Card title={t('Security')} icon={ShieldCheck} footer={save} onSubmit={submit}>
                     {toggle('security.force_admin_2fa', t('Force two-factor authentication for admins'), t('Admins without 2FA are sent to set it up before using the admin panel.'))}
                     <div className="grid gap-5 sm:grid-cols-3">
                         {text('security.session_lifetime', t('Session lifetime (minutes)'), { type: 'number' })}
@@ -435,7 +455,7 @@ function SettingsForm({ tab, values, secretsSet, timezones, plans, locales, your
             )}
 
             {tab === 'maintenance' && (
-                <Card title={t('Maintenance mode')} description={t('Customers and resellers see a maintenance page. Super admins can still sign in and use everything.')} icon={Wrench} footer={save}>
+                <Card title={t('Maintenance mode')} description={t('Customers and resellers see a maintenance page. Super admins can still sign in and use everything.')} icon={Wrench} footer={save} onSubmit={submit}>
                     {toggle('maintenance.enabled', t('Maintenance mode on'))}
                     <Field label={t('Message')} error={err('maintenance.message')}>
                         <Textarea rows={3} value={(v('maintenance.message') as string) ?? ''} onChange={(e) => set('maintenance.message', e.target.value)} placeholder={t('We are upgrading the platform and will be back by 11:00 IST.')} />
@@ -448,7 +468,7 @@ function SettingsForm({ tab, values, secretsSet, timezones, plans, locales, your
                     )}
                 </Card>
             )}
-        </form>
+        </div>
     );
 }
 

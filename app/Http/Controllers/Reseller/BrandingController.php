@@ -7,10 +7,9 @@ use App\Models\Reseller;
 use App\Support\Audit;
 use App\Support\Branding\Brand;
 use Illuminate\Http\RedirectResponse;
+use App\Support\Uploads\BrandImage;
 use Illuminate\Http\Request;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -38,9 +37,9 @@ class BrandingController extends Controller
             'support_email' => ['nullable', 'email', 'max:255'],
             'support_phone' => ['nullable', 'string', 'max:32'],
             'footer_text' => ['nullable', 'string', 'max:500'],
-            // No SVG: uploaded files are served from our own origin.
-            'logo' => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:1024', 'dimensions:max_width=2000,max_height=2000'],
-            'favicon' => ['nullable', 'image', 'mimes:png,ico,webp', 'max:256'],
+            // Validated only when a new file is uploaded; SVGs are sanitized (served from our own origin).
+            'logo' => BrandImage::rules($request, 'logo', BrandImage::LOGO, 1024),
+            'favicon' => BrandImage::rules($request, 'favicon', BrandImage::FAVICON, 256),
             'remove_logo' => ['boolean'],
             'remove_favicon' => ['boolean'],
         ]);
@@ -57,7 +56,7 @@ class BrandingController extends Controller
             }
 
             if ($request->hasFile($field)) {
-                $branding->{$column} = $this->store($request->file($field), $reseller, $field);
+                $branding->{$column} = BrandImage::store($request->file($field), "branding/{$reseller->id}", $field);
             }
         }
 
@@ -69,14 +68,6 @@ class BrandingController extends Controller
         $this->toast(__('Branding saved.'));
 
         return back();
-    }
-
-    private function store(UploadedFile $file, Reseller $reseller, string $name): string
-    {
-        $disk = config('msgsaas.branding_disk');
-        $filename = $name.'-'.Str::lower(Str::random(10)).'.'.$file->guessExtension();
-
-        return $file->storeAs("branding/{$reseller->id}", $filename, ['disk' => $disk, 'visibility' => 'public']);
     }
 
     private function deleteFile(?string $path): void

@@ -19,6 +19,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
+use App\Support\Uploads\BrandImage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -34,6 +35,28 @@ use Throwable;
 class SettingsController extends Controller
 {
     public const TABS = ['general', 'email', 'templates', 'registration', 'whatsapp', 'payments', 'push', 'ai', 'storage', 'security', 'maintenance'];
+
+    /**
+     * Tabs with several cards: each card's "Save changes" posts `section` and only its own fields,
+     * so one card can never fail (or overwrite) because of another. Entries are keys or key prefixes.
+     */
+    public const SECTIONS = [
+        'general' => [
+            'brand' => ['general.platform_name', 'general.logo_light', 'general.logo_dark', 'general.favicon', 'general.footer_text'],
+            'support' => ['general.support_email', 'general.support_phone', 'general.support_whatsapp', 'general.terms_url', 'general.privacy_url'],
+            'seo' => ['general.search_indexing', 'general.robots_extra'],
+            'regional' => ['general.timezone', 'general.default_locale'],
+        ],
+        'payments' => [
+            'razorpay' => ['payments.razorpay'],
+            'upi' => ['payments.upi'],
+            'bank' => ['payments.bank'],
+            'billing' => ['billing'],
+            'manual' => ['payments.manual'],
+        ],
+    ];
+
+    private const FILES = ['general.logo_light', 'general.logo_dark', 'general.favicon'];
 
     public function show(Request $request, string $tab = 'general'): Response
     {
@@ -57,6 +80,7 @@ class SettingsController extends Controller
 
         return Inertia::render('admin/settings', [
             'tab' => $tab,
+            'sections' => self::SECTIONS[$tab] ?? null,
             'values' => $values,
             'secretsSet' => $secretsSet,
             'templates' => $tab === 'templates' ? collect(MailTemplates::TEMPLATES)->map(fn ($t, $name) => [
@@ -77,13 +101,29 @@ class SettingsController extends Controller
     {
         abort_unless(in_array($tab, self::TABS, true), 404);
 
-        $data = $request->validate($this->rules($tab));
+        $section = $request->input('section');
+        abort_if($section !== null && ! isset(self::SECTIONS[$tab][$section]), 422, 'Unknown settings section.');
+        $rules = $this->rules($tab, $request);
+        if ($section !== null) {
+            $prefixes = self::SECTIONS[$tab][$section];
+            $rules = array_filter($rules, function ($rule, $field) use ($prefixes) {
+                $key = str_replace('__', '.', $field);
+
+                return collect($prefixes)->contains(fn ($p) => $key === $p || str_starts_with($key, $p.'.'));
+            }, ARRAY_FILTER_USE_BOTH);
+        }
+
+        $data = $request->validate($rules);
         $values = collect($data)->mapWithKeys(fn ($v, $k) => [str_replace('__', '.', $k) => $v])->all();
 
         if ($tab === 'general') {
-            foreach (['general.logo_light', 'general.logo_dark', 'general.favicon'] as $key) {
+            foreach (self::FILES as $key) {
                 $field = str_replace('.', '__', $key);
                 unset($values[$key]);
+
+                if (! array_key_exists($field, $rules)) {
+                    continue; // another section was saved
+                }
 
                 if ($request->boolean("remove_{$field}")) {
                     $this->deleteAsset(Settings::get($key));
@@ -92,12 +132,16 @@ class SettingsController extends Controller
 
                 if ($request->hasFile($field)) {
                     $this->deleteAsset(Settings::get($key));
-                    $values[$key] = $request->file($field)->storeAs('branding/platform', Str::afterLast($key, '.').'-'.Str::lower(Str::random(8)).'.'.$request->file($field)->guessExtension(), ['disk' => config('msgsaas.branding_disk'), 'visibility' => 'public']);
+                    $values[$key] = BrandImage::store($request->file($field), 'branding/platform', Str::afterLast($key, '.'));
                 }
             }
         }
 
-        if ($tab === 'security') {
+        if (array_key_exists('general.support_whatsapp', $values) && $values['general.support_whatsapp'] !== null) {
+            $values['general.support_whatsapp'] = '+'.preg_replace('/\D/', '', $values['general.support_whatsapp']);
+        }
+
+        if ($tab === 'security' && array_key_exists('security.admin_ip_allowlist', $values)) {
             $this->guardAllowlist($request, (string) ($values['security.admin_ip_allowlist'] ?? ''));
         }
 
@@ -167,28 +211,35 @@ class SettingsController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function rules(string $tab): array
+    private function rules(string $tab, Request $request): array
     {
         $k = fn (string $key) => str_replace('.', '__', $key);
         $bool = ['sometimes', 'boolean'];
         $str = fn (int $max = 255) => ['nullable', 'string', 'max:'.$max];
         $int = fn (int $min, int $max) => ['nullable', 'integer', "min:{$min}", "max:{$max}"];
-        $image = ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:1024'];
 
         return match ($tab) {
             'general' => [
                 $k('general.platform_name') => ['required', 'string', 'max:60'],
                 $k('general.support_email') => ['nullable', 'email', 'max:255'],
                 $k('general.support_phone') => $str(32),
-                $k('general.support_whatsapp') => $str(32),
+                // A phone number with country code (wa.me link), not a URL: digits, spaces, dashes, brackets, optional +.
+                $k('general.support_whatsapp') => ['nullable', 'string', 'max:32', function (string $a, mixed $v, \Closure $fail) {
+                    $digits = preg_replace('/\D/', '', (string) $v);
+                    if (! preg_match('/^\+?[\d\s\-().]+$/', (string) $v) || strlen($digits) < 10 || strlen($digits) > 15 || str_starts_with($digits, '0')) {
+                        $fail(__('Enter the WhatsApp number with its country code, e.g. +91 98765 43210 (10–15 digits, no leading 0).'));
+                    }
+                }],
                 $k('general.timezone') => ['required', Rule::in(DateTimeZone::listIdentifiers())],
                 $k('general.default_locale') => ['required', Rule::in(array_keys(config('msgsaas.locales')))],
                 $k('general.footer_text') => $str(500),
                 $k('general.terms_url') => ['nullable', 'url', 'max:255'],
                 $k('general.privacy_url') => ['nullable', 'url', 'max:255'],
-                $k('general.logo_light') => $image,
-                $k('general.logo_dark') => $image,
-                $k('general.favicon') => ['nullable', 'image', 'mimes:png,ico,webp', 'max:256'],
+                $k('general.search_indexing') => $bool,
+                $k('general.robots_extra') => $str(2000),
+                $k('general.logo_light') => BrandImage::rules($request, $k('general.logo_light'), BrandImage::LOGO, 1024),
+                $k('general.logo_dark') => BrandImage::rules($request, $k('general.logo_dark'), BrandImage::LOGO, 1024),
+                $k('general.favicon') => BrandImage::rules($request, $k('general.favicon'), BrandImage::FAVICON, 256),
             ],
             'email' => [
                 $k('mail.host') => ['nullable', 'string', 'max:255', 'regex:/^[a-zA-Z0-9.\-]+$/'],

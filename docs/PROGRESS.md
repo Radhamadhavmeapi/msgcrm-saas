@@ -134,3 +134,21 @@ Admin uses the MeAPI-family green/ink theme everywhere, with violet only on the 
 - Dev only: `msgsaas:dev-seed` adds 12 months of payments/invoices, proofs to review, tickets, a changelog and login history.
 - Tests: PHP 468 (parallel), engine 56, smoke 152 pages. Hindi added for every new string.
 - Screenshots: `docs/screenshots/batch-d/` (light + dark; `full/` = full-page).
+
+## Fix: settings forms (2026-12-02)
+
+- ✅ **Admin → Settings:**
+  - Every card on General (Brand, Support & legal, Search engines, Regional) and Payments (Razorpay, UPI, Bank, Invoices, Manual) is its own form.
+  - Each Save posts `section` and only that card's fields; the server validates only those (`SettingsController::SECTIONS`).
+  - Root cause of the "must be an image" error: logo/favicon fields started with their saved URL, which was posted back on every save. File fields now start empty and are validated only when a file is uploaded (`exclude` otherwise).
+  - The robots settings from Batch D had no validation rules, so they were silently not saved; fixed.
+- ✅ **Uploads** (`App\Support\Uploads\BrandImage`, shared by admin + reseller branding):
+  - Logos accept PNG/JPG/WebP/SVG; favicons accept PNG/ICO/SVG.
+  - The type is read from the file's bytes. ICO uploads previously failed because Laravel's `image` rule excludes them.
+  - `SvgSanitizer` uses an allow-list of elements, strips scripts, event handlers, `javascript:`, external href/url()/@import, xml-stylesheet and foreignObject, and rejects DOCTYPE/entities (XXE) and broken XML.
+  - The page shows the accepted types under each field.
+  - Reseller emails skip SVG logos, since Gmail and Outlook don't display them.
+  - The platform favicon tag now declares the real file type; it used to always say SVG.
+- ✅ **Support WhatsApp** must be a phone number with country code (10–15 digits, no leading 0). It is stored as `+<digits>`.
+- Other settings forms checked: workspace settings have no file fields; support/media/AI/billing/import uploads start empty and only send a chosen file.
+- Tests: `tests/Feature/Admin/BrandingUploadsTest.php` (sections without files, phone, PNG/SVG/ICO, malicious SVG, XXE, reseller, favicon type). PHP 481.

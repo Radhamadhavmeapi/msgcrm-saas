@@ -66,7 +66,7 @@ export default function ResellerBranding({ branding }: { branding: Branding }) {
                 <input
                     id={field}
                     type="file"
-                    accept={field === 'logo' ? 'image/png,image/jpeg,image/webp' : 'image/png,image/x-icon,image/webp'}
+                    accept={field === 'logo' ? 'image/png,image/jpeg,image/webp,image/svg+xml,.svg' : 'image/png,image/x-icon,image/vnd.microsoft.icon,.ico,image/svg+xml,.svg'}
                     className="sr-only"
                     onChange={(e) => form.setData(field, e.target.files?.[0] ?? null)}
                 />
@@ -122,8 +122,8 @@ export default function ResellerBranding({ branding }: { branding: Branding }) {
                                     </div>
                                     <InputError message={form.errors.primary_color} />
                                 </div>
-                                {fileField('logo', t('Logo'), t('PNG, JPG or WebP, up to 1 MB. Square works best.'), branding.logo_url)}
-                                {fileField('favicon', t('Favicon'), t('PNG, ICO or WebP, up to 256 KB.'), branding.favicon_url)}
+                                {fileField('logo', t('Logo'), t('PNG, JPG, WebP or SVG, up to 1 MB. Square works best.'), branding.logo_url)}
+                                {fileField('favicon', t('Favicon'), t('PNG, ICO or SVG, up to 256 KB.'), branding.favicon_url)}
                                 <div className="grid gap-5 sm:grid-cols-2">
                                     <div className="grid gap-2">
                                         <Label htmlFor="support_email">{t('Support email')}</Label>

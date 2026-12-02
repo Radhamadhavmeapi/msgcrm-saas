@@ -29,8 +29,13 @@
 
         @if($brand->isPlatform())
             {{-- MsgCRM brand kit (or an icon uploaded in Admin -> Settings -> General) --}}
-            <link rel="icon" href="{{ $brand->faviconPath === \App\Support\Branding\Brand::DEFAULT_ICON ? '/favicon.svg' : \App\Support\Branding\Brand::assetUrl($brand->faviconPath) }}" type="image/svg+xml">
-            <link rel="icon" href="/favicon.ico" sizes="48x48">
+            @if(! $brand->faviconPath || $brand->faviconPath === \App\Support\Branding\Brand::DEFAULT_ICON)
+                <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+                <link rel="icon" href="/favicon.ico" sizes="48x48">
+            @else
+                {{-- Uploaded icon only (PNG, ICO or SVG): the type comes from the file, so browsers never skip it --}}
+                <link rel="icon" href="{{ \App\Support\Branding\Brand::assetUrl($brand->faviconPath) }}" type="{{ ['svg' => 'image/svg+xml', 'ico' => 'image/x-icon'][strtolower(pathinfo($brand->faviconPath, PATHINFO_EXTENSION))] ?? 'image/png' }}">
+            @endif
             <link rel="apple-touch-icon" href="/apple-touch-icon.png">
             <meta property="og:site_name" content="{{ $brand->appName }}">
             <meta property="og:title" content="{{ $brand->appName }} — WhatsApp CRM">
