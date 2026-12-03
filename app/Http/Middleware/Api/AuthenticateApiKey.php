@@ -79,6 +79,10 @@ class AuthenticateApiKey
         if (! $ws || $ws->isSuspended()) {
             return self::error('workspace_suspended', 'This workspace is suspended.', 403);
         }
+        // Read-only (unpaid partner charge): reading still works, changes and sends are refused.
+        if ($ws->isReadOnly() && ! in_array($request->method(), ['GET', 'HEAD', 'OPTIONS'], true)) {
+            return self::error('workspace_read_only', 'This account is read-only for now. Nothing was changed. Please contact your provider.', 423);
+        }
 
         if (! $ws->hasFeature('api')) {
             return self::error('plan_feature_missing', 'Your plan does not include API access.', 403);

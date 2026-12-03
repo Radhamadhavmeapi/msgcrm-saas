@@ -65,7 +65,14 @@ class BillingController extends Controller
         $method = $request->validate(['method' => ['required', Rule::in(['razorpay', 'upi', 'bank', 'wallet'])]])['method'];
 
         try {
-            $quote = Pricing::quote($ws, $this->purchase($request));
+            $in = $this->purchase($request);
+            if ($in['purpose'] === 'partner') {
+                // Only the partner's owner pays partner charges, always to the platform (never the wallet).
+                $reseller = $request->user()->ownedReseller ?? abort(403);
+                abort_if($method === 'wallet' || $ws->reseller_id !== null, 422, __('Pay partner charges by Razorpay, UPI or bank transfer from your own account.'));
+                $in['reseller_id'] = $reseller->id;
+            }
+            $quote = Pricing::quote($ws, $in);
             if ($quote['coupon_error']) {
                 throw new BillingException('coupon', __('That coupon cannot be used.'));
             }
@@ -176,7 +183,9 @@ class BillingController extends Controller
     private function purchase(Request $request): array
     {
         return $request->validate([
-            'purpose' => ['required', Rule::in(['plan', 'addon', 'wallet'])],
+            'purpose' => ['required', Rule::in(['plan', 'addon', 'wallet', 'partner'])],
+            'charge_ids' => ['nullable', 'array', 'max:200'],
+            'charge_ids.*' => ['integer'],
             'plan_id' => ['nullable', 'integer'],
             'interval' => ['nullable', Rule::in(['month', 'year'])],
             'addons' => ['nullable', 'array'],

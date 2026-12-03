@@ -3,6 +3,7 @@
 namespace App\Support\Billing;
 
 use App\Models\Coupon;
+use App\Models\PartnerCharge;
 use App\Models\Plan;
 use App\Models\Workspace;
 use App\Support\Settings\Settings;
@@ -47,6 +48,16 @@ class Pricing
                 $addons['extra_messages'] = $packs * 1000;
                 $lines[] = ['label' => __(':n extra messages per month (until renewal)', ['n' => number_format($addons['extra_messages'])]), 'amount' => $packs * $mp];
             }
+        } elseif ($purpose === 'partner') {
+            // A partner paying its pending charges (wholesale, partner fee, add-ons). The controller checks they are the partner's own.
+            $charges = PartnerCharge::whereIn('id', (array) ($in['charge_ids'] ?? []))->where('reseller_id', (int) ($in['reseller_id'] ?? 0))->where('status', 'pending')->where('amount', '>', 0)->get();
+            if ($charges->isEmpty()) {
+                throw new BillingException('nothing_due', __('There is nothing to pay.'));
+            }
+            foreach ($charges as $c) {
+                $lines[] = ['label' => $c->description.($c->discount_pct ? ' (−'.$c->discount_pct.'%)' : ''), 'amount' => (float) $c->amount];
+            }
+            $addons = ['charge_ids' => $charges->pluck('id')->all()];
         } elseif ($purpose === 'wallet') {
             $amount = round((float) ($in['amount'] ?? 0), 2);
             $min = (float) (Settings::get('billing.wallet_min_topup') ?: 100);
@@ -63,7 +74,7 @@ class Pricing
         $couponId = null;
         $couponError = null;
 
-        if ($purpose !== 'wallet' && filled($in['coupon'] ?? null)) {
+        if (! in_array($purpose, ['wallet', 'partner'], true) && filled($in['coupon'] ?? null)) {
             $coupon = Coupon::where('code', strtoupper(trim((string) $in['coupon'])))
                 ->where(fn ($q) => $q->whereNull('reseller_id')->when($ws->reseller_id, fn ($q) => $q->orWhere('reseller_id', $ws->reseller_id)))
                 ->orderByDesc('reseller_id')->first();

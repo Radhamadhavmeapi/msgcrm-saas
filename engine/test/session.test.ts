@@ -340,3 +340,14 @@ describe('inbox helpers', () => {
         expect(sockets[0]!.sent.at(-1)?.content).toEqual({ text: 'Yes' });
     });
 });
+
+describe('linked-device name (white-label partners)', () => {
+    it('accepts a clean brand name and drops anything else', async () => {
+        const { parseOverrides } = await import('../src/manager.js');
+        expect(parseOverrides({ browser_name: 'Sharma Connect' }).browserName).toBe('Sharma Connect');
+        expect(parseOverrides({ browser_name: '<b>Evil</b>\n' }).browserName).toBe('bEvilb');
+        expect(parseOverrides({ browser_name: 'x'.repeat(80) }).browserName).toHaveLength(40);
+        expect(parseOverrides({}).browserName).toBeUndefined();
+        expect(parseOverrides({ browser_name: '   ' }).browserName).toBeUndefined();
+    });
+});

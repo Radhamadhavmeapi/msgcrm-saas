@@ -15,6 +15,8 @@ use App\Notifications\BillingNotification;
 use App\Support\Audit;
 use App\Support\Branding\BrandContext;
 use App\Support\Marketing\LeadFunnel;
+use App\Support\Partners\Partners;
+use App\Support\Partners\Referrals;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Throwable;
@@ -53,9 +55,10 @@ class Billing
                 self::invoice($ws, $p);
             }
 
-            // Reseller commission on payments the platform collected from the reseller's customers.
-            if ($ws->reseller_id && ! $p->collected_by_reseller && $p->purpose !== 'wallet' && $p->method !== 'wallet' && (float) $p->total > 0
-                && ($reseller = Reseller::find($ws->reseller_id)) && (float) $reseller->commission_rate > 0) {
+            // Legacy resellers (no partner plan): commission on payments the platform collected from their customers.
+            // Partner plans don't use this: they pay us wholesale and bill their customers themselves (docs/PARTNERS.md).
+            if ($ws->reseller_id && ! $p->collected_by_reseller && ! in_array($p->purpose, ['wallet', 'partner'], true) && $p->method !== 'wallet' && (float) $p->total > 0
+                && ($reseller = Reseller::find($ws->reseller_id)) && ! $reseller->isPartner() && (float) $reseller->commission_rate > 0) {
                 ResellerLedgerEntry::record($reseller, 'commission', (float) $p->total * (float) $reseller->commission_rate / 100,
                     __('Commission :rate% on payment #:id (:workspace)', ['rate' => (float) $reseller->commission_rate, 'id' => $p->id, 'workspace' => $ws->name]), $p->id, $reviewer?->id);
             }
@@ -69,6 +72,7 @@ class Billing
         if ($applied) {
             $ws = Workspace::with('plan', 'owner')->find($payment->workspace_id);
             rescue(fn () => LeadFunnel::onPayment($payment)); // Meta "Purchase" for marketing-site leads
+            rescue(fn () => Referrals::onPaymentApproved($payment->fresh())); // referral commission (20% before GST, 12 months)
             self::notify($ws, 'payment_approved', ['amount' => self::money($payment->total), 'plan' => $ws->plan?->name ?? $payment->describe(), 'expires_at' => $ws->plan_expires_at?->toFormattedDateString() ?? '—', 'workspace' => $ws->name]);
         }
 
@@ -100,6 +104,12 @@ class Billing
 
     private static function apply(Workspace $ws, Payment $p): void
     {
+        if ($p->purpose === 'partner') {
+            Partners::applyPayment($p); // wholesale / partner fee / add-on charges
+
+            return;
+        }
+
         if ($p->purpose === 'wallet') {
             Wallet::for($ws)->post('credit', (float) $p->subtotal, 'Top-up via '.strtoupper($p->method).' (payment #'.$p->id.')', null, 'payment:'.$p->id);
 

@@ -2,7 +2,9 @@
 
 namespace App\Services;
 
+use App\Models\Reseller;
 use App\Models\WaNumber;
+use App\Models\Workspace;
 use App\Support\Engine\Signature;
 use App\Support\Settings\Settings;
 use Illuminate\Http\Client\ConnectionException;
@@ -21,12 +23,28 @@ class WhatsAppEngine
 
     public function connect(WaNumber $number, string $method, ?string $phone = null): array
     {
-        return $this->call('POST', '/numbers', ['number_id' => $number->id, 'method' => $method, 'phone' => $phone, ...self::options()]);
+        return $this->call('POST', '/numbers', ['number_id' => $number->id, 'method' => $method, 'phone' => $phone, ...self::options(), ...self::deviceName($number)]);
     }
 
     public function reconnect(WaNumber $number): array
     {
         return $this->call('POST', "/numbers/{$number->id}/reconnect", self::options());
+    }
+
+    /**
+     * Name shown under "Linked devices" on the phone: the partner's brand for white-label customers;
+     * direct customers keep the engine default ("Chrome (Mac OS)").
+     *
+     * @return array{browser_name?: string}
+     */
+    public static function deviceName(WaNumber $number): array
+    {
+        $ws = Workspace::withoutGlobalScopes()->find($number->workspace_id);
+        $r = $ws?->reseller_id ? Reseller::with('branding', 'partnerPlan')->find($ws->reseller_id) : null;
+        $name = $r && $r->isWhiteLabel() ? trim((string) ($r->branding?->app_name ?: $r->name)) : '';
+        $name = mb_substr((string) preg_replace('/[^\pL\pN .&\'-]/u', '', $name), 0, 40);
+
+        return $name !== '' ? ['browser_name' => $name] : [];
     }
 
     /**

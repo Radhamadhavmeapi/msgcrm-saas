@@ -45,6 +45,7 @@ class Payment extends Model
         return match ($this->purpose) {
             'plan' => ($this->plan?->name ?? 'Plan').' ('.($this->interval === 'year' ? 'yearly' : 'monthly').')',
             'wallet' => 'Wallet top-up',
+            'partner' => 'Partner programme: '.count((array) ($this->addons['charge_ids'] ?? [])).' charge(s)',
             default => collect($this->addons ?? [])->map(fn ($v, $k) => $k === 'extra_numbers' ? "+{$v} numbers" : '+'.number_format((int) $v).' messages/month')->implode(', '),
         };
     }

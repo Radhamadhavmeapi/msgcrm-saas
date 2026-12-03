@@ -9,6 +9,18 @@ export function BillingBanner() {
     const { t, locale } = useTrans();
     const b = workspace?.billing;
 
+    // Read-only (the provider's bill for this account is overdue): view everything, change nothing.
+    if (workspace?.sending?.block === 'read_only') {
+        return (
+            <div className="px-3 pt-3 md:px-4">
+                <div role="alert" data-test="read-only" className="flex flex-wrap items-center gap-3 rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm">
+                    <TriangleAlert className="size-4 shrink-0" />
+                    <span className="flex-1">{t('This account is read-only for now: you can see everything, but you cannot make changes or send messages. Your data is safe. Please contact your provider.')}</span>
+                </div>
+            </div>
+        );
+    }
+
     // Suspended by the platform (abuse / support): takes priority over billing.
     if (workspace?.sending?.block === 'admin' || workspace?.sending?.throttled) {
         const suspended = workspace.sending.block === 'admin';

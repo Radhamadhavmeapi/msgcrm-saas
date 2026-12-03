@@ -128,6 +128,27 @@ class SettingsSchema
             'backup.key_revealed_at' => $f('backup', 'string'),
 
             // Watchdog alerts to the platform admin (platform:watchdog, every minute).
+            // Partner programme (App\\Support\\Partners). Plan prices live in partner_plans (Admin → Partner plans).
+            'partners.volume_tiers' => $f('partners', 'string', '50:10, 100:20'),   // live paid customers : % off wholesale
+            'partners.referral_rate' => $f('partners', 'int', 20),                   // % of each payment before GST
+            'partners.referral_months' => $f('partners', 'int', 12),                 // after the referred customer's first payment
+            'partners.payout_min' => $f('partners', 'int', 1000),
+            'partners.unpaid_grace_days' => $f('partners', 'int', 7),                // then the customer's panel turns read-only
+            'partners.max_trials' => $f('partners', 'int', 10),
+            'partners.trial_days' => $f('partners', 'int', 14),
+            'partners.agreement_version' => $f('partners', 'string', '2026-12-v1'),
+            'partners.agreement_url' => $f('partners', 'string', 'https://msgcrm.in/partner-agreement'),
+            'partners.starter_plan_id' => $f('partners', 'int'),                     // platform plan for Starter customers (default: name starts "Starter")
+            'partners.premium_plan_id' => $f('partners', 'int'),
+            'partners.addon_extra_number' => $f('partners', 'int', 600),             // per customer per year, prorated
+            'partners.addon_extra_agent' => $f('partners', 'int', 600),
+            'partners.addon_android_setup' => $f('partners', 'int', 9999),
+            'partners.addon_android_year' => $f('partners', 'int', 3999),
+            'partners.addon_landing_page' => $f('partners', 'int', 2500),
+            'partners.addon_user_guide' => $f('partners', 'int', 1500),
+            'partners.addon_landing_guide' => $f('partners', 'int', 3500),
+            'whatsapp.max_live_sessions' => $f('partners', 'int', 20),                // capacity guard: connected + connecting numbers, all workspaces
+
             // Marketing leads (msgcrm.in demo / partner forms -> POST /api/public/leads).
             'marketing.enabled' => $f('marketing', 'bool', true),
             'marketing.allowed_origins' => $f('marketing', 'string', 'https://msgcrm.in, https://www.msgcrm.in'),

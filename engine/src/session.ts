@@ -26,11 +26,13 @@ export interface SocketLike {
 /** Builds the WAMessage for relayMessage (Baileys' generateWAMessageFromContent; injectable for tests). */
 export type MessageBuilder = (jid: string, message: Record<string, unknown>, options: { userJid: string }) => { key: { id?: string | null }; message?: Record<string, unknown> | null };
 
-export type SocketFactory = (numberId: number) => Promise<{ socket: SocketLike; sessionId: number; registered: boolean; archive: (reason: string) => Promise<void> }>;
+export type SocketFactory = (numberId: number, extra?: { browserName?: string }) => Promise<{ socket: SocketLike; sessionId: number; registered: boolean; archive: (reason: string) => Promise<void> }>;
 
 export type SessionOptions = {
     reconnect: { baseMs: number; maxMs: number; maxAttempts: number };
     qrMaxRefreshes: number;
+    /** Linked-device name for white-label partners (default: Chrome on Mac OS). */
+    browserName?: string;
     pairingTimeoutMs: number;
     random?: () => number;
     /** Download + forward incoming media (index.ts wires Baileys' downloader and the upload callback). */
@@ -112,7 +114,7 @@ export class Session {
         this.qrCount = 0;
         this.pairingRequested = false;
 
-        const { socket, registered, archive } = await this.factory(this.numberId);
+        const { socket, registered, archive } = await this.factory(this.numberId, { browserName: this.opts.browserName });
 
         if (gen !== this.generation) {
             socket.end();

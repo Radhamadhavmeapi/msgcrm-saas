@@ -20,7 +20,7 @@ class ResellerBranding extends Model
 {
     protected $fillable = [
         'reseller_id', 'app_name', 'logo_path', 'logo_png_path', 'favicon_path', 'primary_color',
-        'support_email', 'support_phone', 'footer_text',
+        'support_email', 'support_phone', 'footer_text', 'support_whatsapp', 'terms_url', 'privacy_url', 'mail_from_name',
     ];
 
     public function reseller(): BelongsTo

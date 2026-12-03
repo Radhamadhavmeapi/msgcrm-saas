@@ -4,12 +4,15 @@ import { Session } from './session.js';
 import type { ConnectMethod, SessionOptions, SocketFactory } from './session.js';
 
 /** Per-connection limits sent by Laravel (Admin -> Settings -> WhatsApp). */
-export type SessionOverrides = { qrMaxRefreshes?: number; maxAttempts?: number };
+export type SessionOverrides = { qrMaxRefreshes?: number; maxAttempts?: number; browserName?: string };
 
 export function parseOverrides(json: Record<string, unknown>): SessionOverrides {
     const n = (v: unknown, max: number) => (Number.isInteger(v) && (v as number) >= 1 && (v as number) <= max ? (v as number) : undefined);
 
-    return { qrMaxRefreshes: n(json.qr_max_refreshes, 60), maxAttempts: n(json.max_attempts, 100) };
+    // Name shown under "Linked devices" on the phone (white-label partners' brand); letters, digits, spaces, . & ' - only.
+    const name = typeof json.browser_name === 'string' ? json.browser_name.replace(/[^\p{L}\p{N} .&'-]/gu, '').trim().slice(0, 40) : '';
+
+    return { qrMaxRefreshes: n(json.qr_max_refreshes, 60), maxAttempts: n(json.max_attempts, 100), browserName: name || undefined };
 }
 
 /** All sessions in this process, keyed by wa_numbers.id. */
@@ -37,6 +40,7 @@ export class SessionManager {
             ...this.opts,
             qrMaxRefreshes: overrides.qrMaxRefreshes ?? this.opts.qrMaxRefreshes,
             reconnect: { ...this.opts.reconnect, maxAttempts: overrides.maxAttempts ?? this.opts.reconnect.maxAttempts },
+            browserName: overrides.browserName ?? this.opts.browserName,
         };
         const session = new Session(numberId, method, phone, this.factory, this.notify, this.log, opts);
         this.sessions.set(numberId, session);

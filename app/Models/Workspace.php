@@ -43,6 +43,8 @@ class Workspace extends Model
             'feature_overrides' => 'array',
             'sending_suspended_at' => 'datetime',
             'abuse_reviewed_until' => 'datetime',
+            'partner_paid_until' => 'datetime', 'partner_trial_ends_at' => 'datetime', 'partner_auto_renew' => 'boolean',
+            'read_only_at' => 'datetime', 'first_paid_at' => 'datetime',
         ];
     }
 
@@ -163,13 +165,19 @@ class Workspace extends Model
 
     public function sendingPaused(): bool
     {
-        return $this->sending_suspended_at !== null || $this->billingState() === 'paused';
+        return $this->sending_suspended_at !== null || $this->read_only_at !== null || $this->billingState() === 'paused';
+    }
+
+    /** Read-only (partner's wholesale charge unpaid 7 days after due): everything visible, nothing can change or send. */
+    public function isReadOnly(): bool
+    {
+        return $this->read_only_at !== null;
     }
 
     /** Why sending is blocked: admin (suspended by the platform) | plan_expired | null. */
     public function sendingBlock(): ?string
     {
-        return $this->sending_suspended_at !== null ? 'admin' : ($this->billingState() === 'paused' ? 'plan_expired' : null);
+        return $this->sending_suspended_at !== null ? 'admin' : ($this->read_only_at !== null ? 'read_only' : ($this->billingState() === 'paused' ? 'plan_expired' : null));
     }
 
     /** Messages sent in the last hour reached the admin throttle. */

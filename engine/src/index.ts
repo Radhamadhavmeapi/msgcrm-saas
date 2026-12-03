@@ -28,7 +28,7 @@ if (dryRun) {
     assertDryRunAllowed(config.db.database);
 }
 
-const realFactory: SocketFactory = async (numberId) => {
+const realFactory: SocketFactory = async (numberId, extra) => {
     const existing = await repo.activeSession(numberId);
     const sessionId = existing?.id ?? (await repo.createSession(numberId));
     const { state, saveCreds } = await useDbAuthState(repo, cipher, sessionId, existing?.creds ?? null);
@@ -36,7 +36,8 @@ const realFactory: SocketFactory = async (numberId) => {
     const socket = makeWASocket({
         auth: state,
         logger: baileysLog as never,
-        browser: Browsers.macOS('Chrome'),
+        // Shown on the phone under "Linked devices" as "<name> (Mac OS)": the partner's brand for white-label customers.
+        browser: extra?.browserName ? ['Mac OS', extra.browserName, '14.4.1'] : Browsers.macOS('Chrome'),
         markOnlineOnConnect: false,
         // Keep Baileys' default history policy (no FULL sync): the initial bootstrap carries the
         // LID mappings Baileys 7 needs. History arrives as "append" upserts, which we ignore.

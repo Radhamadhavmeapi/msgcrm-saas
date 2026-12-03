@@ -4700,5 +4700,8 @@
     "Optional. Notices you switch on for WhatsApp in Notifications go to this number. Include the country code.": "ज़रूरी नहीं। Notifications में WhatsApp के लिए चालू की गई सूचनाएँ इस नंबर पर आएँगी। देश का कोड भी लिखें।",
     "Enter a valid WhatsApp number with country code, e.g. +91 98765 43210.": "देश के कोड के साथ सही WhatsApp नंबर लिखें, जैसे +91 98765 43210।",
     "From the connection events we recorded.": "हमारे दर्ज किए गए कनेक्शन इवेंट से।",
-    "Verify X-Webhook-Signature: t=<time>,v1=HMAC-SHA256(secret, \"<time>.<raw body>\"). Shown once.": "X-Webhook-Signature जाँचें: t=<time>,v1=HMAC-SHA256(secret, \"<time>.<raw body>\")। केवल एक बार दिखता है।"
+    "Verify X-Webhook-Signature: t=<time>,v1=HMAC-SHA256(secret, \"<time>.<raw body>\"). Shown once.": "X-Webhook-Signature जाँचें: t=<time>,v1=HMAC-SHA256(secret, \"<time>.<raw body>\")। केवल एक बार दिखता है।",
+    "This account is read-only for now: you can see everything, but you cannot make changes or send messages. Your data is safe. Please contact your provider.": "यह अकाउंट अभी केवल देखने के लिए है: आप सब कुछ देख सकते हैं, पर बदलाव नहीं कर सकते और मैसेज नहीं भेज सकते। आपका डेटा सुरक्षित है। कृपया अपने प्रोवाइडर से संपर्क करें।",
+    "This account is read-only for now, so nothing was changed. Your data is safe. Please contact your provider to restore it.": "यह अकाउंट अभी केवल देखने के लिए है, इसलिए कुछ नहीं बदला गया। आपका डेटा सुरक्षित है। इसे फिर से चालू करवाने के लिए अपने प्रोवाइडर से संपर्क करें।",
+    "We're making room for more WhatsApp numbers right now. We'll enable this shortly, please try again a little later.": "हम अभी और WhatsApp नंबरों के लिए जगह बना रहे हैं। जल्द ही यह चालू कर देंगे, कृपया थोड़ी देर बाद फिर कोशिश करें।"
 }

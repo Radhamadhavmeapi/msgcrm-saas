@@ -19,6 +19,7 @@ use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetLocale;
 use App\Http\Middleware\ThrottleAuthForms;
 use App\Http\Middleware\TrackSession;
+use App\Http\Middleware\WorkspaceReadOnly;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -74,6 +75,7 @@ return Application::configure(basePath: dirname(__DIR__))
             LogoutSuspendedUsers::class,
             SetLocale::class,
             ResolveWorkspace::class,
+            WorkspaceReadOnly::class,
             RegistrationGate::class,
             MaintenanceMode::class,
             HandleAppearance::class,

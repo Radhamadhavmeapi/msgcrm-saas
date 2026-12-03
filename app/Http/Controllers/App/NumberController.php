@@ -15,6 +15,7 @@ use App\Support\Audit;
 use App\Support\NumberHealth;
 use App\Support\Numbers\NumberInsights;
 use App\Support\Numbers\NumberProfile;
+use App\Support\Partners\Capacity;
 use App\Support\Settings\Settings;
 use App\Support\Tenancy\CurrentWorkspace;
 use Illuminate\Http\RedirectResponse;
@@ -270,6 +271,13 @@ class NumberController extends Controller
 
     private function startLinking(WaNumber $number, string $method, ?string $phone): void
     {
+        // Capacity guard (Admin → Partners → Capacity): new connections wait; existing sessions are never dropped.
+        if (! Capacity::allows($number)) {
+            $this->toast(__("We're making room for more WhatsApp numbers right now. We'll enable this shortly, please try again a little later."), 'error');
+
+            return;
+        }
+
         try {
             $this->engine->connect($number, $method, $phone);
             $number->forceFill(['status' => 'connecting', 'last_error' => null])->save();
