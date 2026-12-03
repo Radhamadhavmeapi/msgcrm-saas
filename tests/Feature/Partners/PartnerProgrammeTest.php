@@ -15,7 +15,7 @@ use App\Models\ResellerLedgerEntry;
 use App\Models\User;
 use App\Models\WaNumber;
 use App\Models\Workspace;
-use App\Notifications\AdminNotice;
+use App\Notifications\AdminAlertNotification;
 use App\Services\WhatsAppEngine;
 use App\Support\Billing\Billing;
 use App\Support\Billing\Pricing;
@@ -304,7 +304,7 @@ test('capacity guard: new connections stop at the limit (existing ones count onc
     $mk = fn (string $status) => app(CurrentWorkspace::class)->runAs($ws, fn () => WaNumber::factory()->create(['workspace_id' => $ws->id, 'status' => $status]));
     $live = collect(range(1, 4))->map(fn () => $mk('connected'));
     expect(Capacity::check())->toBe('high');
-    Notification::assertSentTo($this->admin, AdminNotice::class);
+    Notification::assertSentTo($this->admin, AdminAlertNotification::class);
     expect(Capacity::check())->toBeNull(); // once per level
 
     $new = $mk('disconnected');

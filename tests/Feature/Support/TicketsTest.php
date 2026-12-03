@@ -5,6 +5,7 @@ use App\Models\Reseller;
 use App\Models\SupportMessage;
 use App\Models\SupportTicket;
 use App\Models\User;
+use App\Notifications\AdminAlertNotification;
 use App\Notifications\AppNotification;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Notification;
@@ -25,7 +26,8 @@ test('a customer opens a ticket with a screenshot; platform staff are notified; 
     expect($t->status)->toBe('open')->and($t->reseller_id)->toBeNull()->and($t->sla_due_at->diffInMinutes(now()->addHours(2), true))->toBeLessThan(2);
     $m = SupportMessage::first();
     expect($m->attachments[0]['name'])->toBe('shot.png');
-    Notification::assertSentTo($this->admin, AppNotification::class, fn ($n) => $n->kind === 'support' && $n->url === "/admin/tickets/{$t->id}");
+    // Super admins hear about new tickets through Admin alerts (bell + e-mail; WhatsApp because it is urgent).
+    Notification::assertSentTo($this->admin, AdminAlertNotification::class, fn ($n) => $n->kind === 'ticket_new' && $n->url === "/admin/tickets/{$t->id}");
 
     $this->actingAs($this->customer)->get("/support/{$t->id}/messages/{$m->id}/files/0")->assertOk();
     $this->actingAs(User::factory()->withWorkspace()->create())->get("/support/{$t->id}")->assertNotFound();

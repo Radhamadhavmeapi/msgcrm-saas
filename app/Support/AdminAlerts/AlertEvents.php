@@ -1,0 +1,167 @@
+<?php
+
+namespace App\Support\AdminAlerts;
+
+/**
+ * Every admin alert event: its group (recipients choose groups), which channels it can use and which are on by
+ * default, whether it is critical (ignores quiet hours) and its default templates. Templates use {{variables}};
+ * empty variables are dropped together with their " · " separator, so short WhatsApp lines stay tidy.
+ */
+class AlertEvents
+{
+    public const CHANNELS = ['email', 'whatsapp', 'inapp', 'push'];
+
+    public const GROUPS = ['leads' => 'Leads', 'signups' => 'Sign-ups', 'billing' => 'Payments', 'partners' => 'Partners', 'support' => 'Support', 'safety' => 'Abuse', 'system' => 'System'];
+
+    private const ALL = ['email', 'whatsapp', 'inapp', 'push'];
+
+    private const NO_WA = ['email', 'inapp', 'push'];
+
+    /**
+     * @return array<string, array{label: string, group: string, channels: list<string>, defaults: list<string>, critical?: bool, locked?: list<string>,
+     *     whatsapp_note?: string, vars: list<string>, templates: array{subject: string, email: string, whatsapp: string, inapp: string}, sample: array<string, string>}>
+     */
+    public static function all(): array
+    {
+        $watch = fn (string $label, string $group, array $defaults, bool $critical, array $channels = self::ALL) => [
+            'label' => $label, 'group' => $group, 'channels' => $channels, 'defaults' => $defaults, 'critical' => $critical,
+            'vars' => ['icon', 'title', 'detail', 'link'],
+            'templates' => ['subject' => '{{icon}}: {{title}}', 'email' => '{{detail}}', 'whatsapp' => "*{{icon}}: {{title}}*\n{{detail}}\n{{link}}", 'inapp' => '{{detail}}'],
+            'sample' => ['icon' => '🔴 Critical', 'title' => 'Off-server backup failed', 'detail' => 'Upload to the bucket timed out.', 'link' => 'https://login.msgcrm.in/admin'],
+        ];
+        $leadSample = ['business' => 'Sharma Clinic', 'city' => 'Thane', 'name' => 'Ravi Sharma', 'business_type' => 'Clinic', 'team' => '2-5 staff', 'phone' => '+91 98765 43210',
+            'source' => 'Meta ad "Biz - Never miss a customer"', 'result' => 'qualified', 'plan' => 'Free White-label', 'clients' => '11-50 clients', 'link' => 'https://login.msgcrm.in/admin/marketing-leads?lead=42'];
+
+        return [
+            'lead_qualified' => [
+                'label' => 'New qualified demo lead', 'group' => 'leads', 'channels' => self::ALL, 'defaults' => self::ALL,
+                'vars' => ['business', 'city', 'name', 'business_type', 'team', 'phone', 'source', 'result', 'link'],
+                'templates' => [
+                    'subject' => 'New lead: {{business}} ({{city}}) – {{result}}',
+                    'email' => '{{name}} from {{business}} asked for a demo.',
+                    'whatsapp' => "New lead ✅ {{business}}, {{city}} · {{business_type}} · {{team}} · Ph {{phone}} · from {{source}}\n{{link}}",
+                    'inapp' => '{{name}} · {{business_type}} · {{city}} · {{source}}',
+                ],
+                'sample' => $leadSample,
+            ],
+            'partner_application' => [
+                'label' => 'New partner application', 'group' => 'leads', 'channels' => self::ALL, 'defaults' => self::ALL,
+                'vars' => ['business', 'city', 'name', 'plan', 'clients', 'phone', 'source', 'result', 'link'],
+                'templates' => [
+                    'subject' => 'New partner application: {{business}} ({{city}}) – {{result}}',
+                    'email' => '{{name}} from {{business}} applied to the partner programme.',
+                    'whatsapp' => "New partner 🤝 {{business}}, {{city}} · {{plan}} · {{clients}} · Ph {{phone}} · from {{source}}\n{{link}}",
+                    'inapp' => '{{name}} · {{plan}} · {{city}}',
+                ],
+                'sample' => $leadSample,
+            ],
+            'lead_not_fit_digest' => [
+                'label' => 'Not-fit leads (daily summary at 9:00 IST)', 'group' => 'leads', 'channels' => ['email'], 'defaults' => ['email'],
+                'vars' => ['count', 'date', 'link'],
+                'templates' => ['subject' => 'Not-fit leads: {{count}} on {{date}}', 'email' => '{{count}} leads were saved as "not a fit" in the last 24 hours. No contact, deal or alert was made for them.', 'whatsapp' => '', 'inapp' => ''],
+                'sample' => ['count' => '4', 'date' => '3 Dec 2026', 'link' => 'https://login.msgcrm.in/admin/marketing-leads?status=not_fit'],
+            ],
+            'signup' => [
+                'label' => 'New sign-up (account registered)', 'group' => 'signups', 'channels' => self::ALL, 'defaults' => self::ALL,
+                'vars' => ['name', 'email', 'phone', 'workspace', 'plan', 'ref', 'source', 'country', 'link'],
+                'templates' => [
+                    'subject' => 'New sign-up: {{name}} ({{workspace}})',
+                    'email' => '{{name}} created an account.',
+                    'whatsapp' => "New sign-up 🎉 {{name}} · {{plan}} · {{ref}} · {{source}} · {{country}}\n{{link}}",
+                    'inapp' => '{{email}} · {{plan}} · {{source}}',
+                ],
+                'sample' => ['name' => 'Ravi Sharma', 'email' => 'ravi@example.com', 'phone' => '+91 98765 43210', 'workspace' => "Ravi's workspace", 'plan' => 'Trial until 17 Dec',
+                    'ref' => 'Partner: Pixel Media (PXM4K2QR)', 'source' => 'Meta ad "Biz - Never miss a customer"', 'country' => 'IN', 'link' => 'https://login.msgcrm.in/admin/users/12'],
+            ],
+            'signup_milestone' => [
+                'label' => 'Sign-up e-mail verified / first number connected', 'group' => 'signups', 'channels' => self::ALL, 'defaults' => self::NO_WA,
+                'vars' => ['milestone', 'name', 'email', 'workspace', 'link'],
+                'templates' => ['subject' => '{{milestone}}: {{name}} ({{workspace}})', 'email' => '{{name}} ({{email}}): {{milestone}}.', 'whatsapp' => "{{milestone}} ✅ {{name}} · {{workspace}}\n{{link}}", 'inapp' => '{{email}} · {{workspace}}'],
+                'sample' => ['milestone' => 'First number connected', 'name' => 'Ravi Sharma', 'email' => 'ravi@example.com', 'workspace' => "Ravi's workspace", 'link' => 'https://login.msgcrm.in/admin/workspaces/12'],
+            ],
+            'payment_received' => [
+                'label' => 'First payment / new subscription', 'group' => 'billing', 'channels' => self::ALL, 'defaults' => self::ALL,
+                'vars' => ['kind', 'amount', 'what', 'workspace', 'method', 'link'],
+                'templates' => ['subject' => '{{kind}}: {{amount}} from {{workspace}}', 'email' => '{{workspace}} paid {{amount}} for {{what}} by {{method}}.', 'whatsapp' => "{{kind}} 💰 {{amount}} · {{workspace}} · {{what}}\n{{link}}", 'inapp' => '{{what}} · {{method}}'],
+                'sample' => ['kind' => 'First payment', 'amount' => '₹1,179', 'what' => 'Starter plan (yearly)', 'workspace' => 'Sharma Clinic', 'method' => 'Razorpay', 'link' => 'https://login.msgcrm.in/admin/payments'],
+            ],
+            'payment_attention' => [
+                'label' => 'Payment failed / manual payment awaiting approval', 'group' => 'billing', 'channels' => self::ALL, 'defaults' => self::ALL,
+                'vars' => ['state', 'amount', 'what', 'workspace', 'method', 'reason', 'link'],
+                'templates' => ['subject' => '{{state}}: {{amount}} from {{workspace}}', 'email' => '{{state}}: {{amount}} for {{what}} ({{method}}). {{reason}}', 'whatsapp' => "{{state}} ⚠️ {{amount}} · {{workspace}} · {{method}}\n{{link}}", 'inapp' => '{{what}} · {{method}} · {{reason}}'],
+                'sample' => ['state' => 'Payment awaiting approval', 'amount' => '₹1,179', 'what' => 'Starter plan', 'workspace' => 'Sharma Clinic', 'method' => 'UPI', 'reason' => 'UTR 4123…', 'link' => 'https://login.msgcrm.in/admin/payments'],
+            ],
+            'subscription_ended' => [
+                'label' => 'Subscription expired / cancelled', 'group' => 'billing', 'channels' => self::ALL, 'defaults' => self::NO_WA,
+                'vars' => ['state', 'plan', 'workspace', 'link'],
+                'templates' => ['subject' => '{{state}}: {{workspace}} ({{plan}})', 'email' => "{{workspace}}'s {{plan}} plan: {{state}}. Sending is paused until they renew.", 'whatsapp' => "{{state}} · {{workspace}} · {{plan}}\n{{link}}", 'inapp' => '{{plan}}'],
+                'sample' => ['state' => 'Plan expired', 'plan' => 'Starter', 'workspace' => 'Sharma Clinic', 'link' => 'https://login.msgcrm.in/admin/workspaces/12'],
+            ],
+            'refund_marked' => [
+                'label' => 'Refund marked', 'group' => 'billing', 'channels' => self::ALL, 'defaults' => self::NO_WA,
+                'vars' => ['amount', 'workspace', 'by', 'link'],
+                'templates' => ['subject' => 'Refund marked: {{amount}} for {{workspace}}', 'email' => '{{by}} marked payment of {{amount}} from {{workspace}} as refunded.', 'whatsapp' => "Refund · {{amount}} · {{workspace}}\n{{link}}", 'inapp' => 'by {{by}}'],
+                'sample' => ['amount' => '₹1,179', 'workspace' => 'Sharma Clinic', 'by' => 'Admin', 'link' => 'https://login.msgcrm.in/admin/payments'],
+            ],
+            'partner_charge_paid' => [
+                'label' => 'Partner fee or wholesale charge paid', 'group' => 'partners', 'channels' => self::ALL, 'defaults' => self::ALL,
+                'vars' => ['partner', 'amount', 'what', 'link'],
+                'templates' => ['subject' => 'Partner paid: {{amount}} from {{partner}}', 'email' => '{{partner}} paid {{amount}}: {{what}}.', 'whatsapp' => "Partner paid 💰 {{amount}} · {{partner}} · {{what}}\n{{link}}", 'inapp' => '{{what}}'],
+                'sample' => ['partner' => 'Pixel Media', 'amount' => '₹29,499', 'what' => 'Paid White-label partner fee', 'link' => 'https://login.msgcrm.in/admin/partners'],
+            ],
+            'partner_payout' => [
+                'label' => 'Partner payout requested', 'group' => 'partners', 'channels' => self::ALL, 'defaults' => self::ALL,
+                'vars' => ['partner', 'amount', 'method', 'link'],
+                'templates' => ['subject' => 'Payout requested: {{amount}} by {{partner}}', 'email' => '{{partner}} asked for a payout of {{amount}} by {{method}}.', 'whatsapp' => "Payout request · {{amount}} · {{partner}} · {{method}}\n{{link}}", 'inapp' => '{{method}}'],
+                'sample' => ['partner' => 'Pixel Media', 'amount' => '₹2,400', 'method' => 'UPI', 'link' => 'https://login.msgcrm.in/admin/partners?tab=payouts'],
+            ],
+            'partner_warning' => [
+                'label' => 'Partner condition warning / domain sleeping', 'group' => 'partners', 'channels' => self::ALL, 'defaults' => self::NO_WA,
+                'vars' => ['partner', 'state', 'reason', 'link'],
+                'templates' => ['subject' => '{{state}}: {{partner}}', 'email' => '{{partner}}: {{state}}. {{reason}}', 'whatsapp' => "{{state}} · {{partner}}\n{{link}}", 'inapp' => '{{reason}}'],
+                'sample' => ['partner' => 'Pixel Media', 'state' => 'Partner condition missed', 'reason' => 'No live paid customer', 'link' => 'https://login.msgcrm.in/admin/partners'],
+            ],
+            'ticket_new' => [
+                'label' => 'New support ticket', 'group' => 'support', 'channels' => self::ALL, 'defaults' => self::ALL, 'whatsapp_note' => 'urgent only',
+                'vars' => ['ref', 'subject', 'priority', 'workspace', 'name', 'link'],
+                'templates' => ['subject' => 'New ticket {{ref}} ({{priority}}): {{subject}}', 'email' => '{{name}} ({{workspace}}) opened a {{priority}} ticket.', 'whatsapp' => "Urgent ticket 🆘 {{ref}} · {{subject}} · {{workspace}}\n{{link}}", 'inapp' => '{{priority}} · {{workspace}}'],
+                'sample' => ['ref' => 'T-1042', 'subject' => 'Number keeps disconnecting', 'priority' => 'urgent', 'workspace' => 'Sharma Clinic', 'name' => 'Ravi Sharma', 'link' => 'https://login.msgcrm.in/admin/tickets/1042'],
+            ],
+            'abuse' => [
+                'label' => 'Abuse report', 'group' => 'safety', 'channels' => self::ALL, 'defaults' => self::ALL,
+                'vars' => ['workspace', 'signals', 'link'],
+                'templates' => ['subject' => 'Abuse signals: {{workspace}}', 'email' => '{{workspace}} was flagged: {{signals}}. Review it under Admin → Abuse & safety.', 'whatsapp' => "Abuse ⚠️ {{workspace}} · {{signals}}\n{{link}}", 'inapp' => '{{signals}}'],
+                'sample' => ['workspace' => 'Sharma Clinic', 'signals' => '34% failed, 12 opt-outs', 'link' => 'https://login.msgcrm.in/admin/abuse'],
+            ],
+            'capacity' => [
+                'label' => 'Capacity 80% / 100% of live WhatsApp sessions', 'group' => 'system', 'channels' => self::ALL, 'defaults' => self::ALL,
+                'vars' => ['title', 'detail', 'link'],
+                'templates' => ['subject' => '{{title}}', 'email' => '{{detail}}', 'whatsapp' => "{{title}}\n{{link}}", 'inapp' => '{{detail}}'],
+                'sample' => ['title' => 'WhatsApp capacity at 80%: 16/20 live sessions', 'detail' => 'Plan more memory or raise the limit before it is full.', 'link' => 'https://login.msgcrm.in/admin/partners?tab=capacity'],
+            ],
+            'sender_disconnected' => [
+                'label' => 'Alert sender number disconnected', 'group' => 'system', 'channels' => self::NO_WA, 'defaults' => self::NO_WA, 'critical' => true, 'locked' => ['email'],
+                'vars' => ['number', 'detail', 'link'],
+                'templates' => ['subject' => '🔴 Alert sender number disconnected: {{number}}', 'email' => '{{detail}} WhatsApp alerts are sent by e-mail until it is reconnected.', 'whatsapp' => '', 'inapp' => '{{detail}}'],
+                'sample' => ['number' => '+91 91523 46237', 'detail' => 'The number is not connected.', 'link' => 'https://login.msgcrm.in/admin/admin-alerts'],
+            ],
+            'backup_failed' => $watch('Backup failed', 'system', self::ALL, true),
+            'ssl' => $watch('SSL renewal failed / certificate expiring in 7 days', 'system', self::NO_WA, false),
+            'queue_failures' => $watch('Queue failures (more than 10 failed jobs in 15 min)', 'system', self::ALL, true),
+            'resources' => $watch('RAM or disk over 90%', 'system', self::ALL, true),
+            'platform_down' => $watch('Site, API, engine or queue down', 'system', self::ALL, true),
+            'numbers_down' => $watch('Customer number disconnected for long', 'system', self::NO_WA, false),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    public static function get(string $event): array
+    {
+        return self::all()[$event] ?? throw new \InvalidArgumentException("Unknown admin alert event {$event}");
+    }
+
+    public static function critical(string $event): bool
+    {
+        return (bool) (self::all()[$event]['critical'] ?? false);
+    }
+}

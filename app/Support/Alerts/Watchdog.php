@@ -31,7 +31,7 @@ class Watchdog
     private const INTENTIONAL = ['qr_timeout', 'pairing_timeout', 'admin_disconnect', 'user_logout'];
 
     /** Checks needing two failing runs in a row before anyone is told (avoid alerting on a blip). */
-    public const CONFIRM_TWICE = ['site_down', 'engine_down', 'queue_stuck'];
+    public const CONFIRM_TWICE = ['site_down', 'engine_down', 'queue_stuck', 'memory'];
 
     public function __construct(private readonly WhatsAppEngine $engine) {}
 
@@ -39,7 +39,7 @@ class Watchdog
     public function run(): array
     {
         $problems = [];
-        foreach (['sites', 'engine', 'queue', 'failedJobs', 'disk', 'numbers', 'backups', 'ssl'] as $check) {
+        foreach (['sites', 'engine', 'queue', 'failedJobs', 'disk', 'memory', 'numbers', 'backups', 'ssl'] as $check) {
             try {
                 $problems += $this->{$check}();
             } catch (Throwable $e) {
@@ -134,6 +134,19 @@ class Watchdog
         return $used > $limit ? ['disk' => ['level' => $used >= 95 ? 'critical' : 'warning', 'title' => "Disk {$used}% full", 'detail' => sprintf('%.1f GB free of %.1f GB (alert above %d%%).', $free / 1024 ** 3, $total / 1024 ** 3, $limit)]] : [];
     }
 
+    /** RAM in use (MemAvailable from /proc/meminfo); must be seen on two runs in a row. */
+    public function memory(?string $meminfo = null): array
+    {
+        $raw = $meminfo ?? @file_get_contents('/proc/meminfo');
+        if (! $raw || ! preg_match('/^MemTotal:\s+(\d+)/m', $raw, $t) || ! preg_match('/^MemAvailable:\s+(\d+)/m', $raw, $a) || (int) $t[1] === 0) {
+            return [];
+        }
+        $used = (int) round(100 - (int) $a[1] / (int) $t[1] * 100);
+        $limit = (int) Settings::get('alerts.memory_pct');
+
+        return $used > $limit ? ['memory' => ['level' => $used >= 95 ? 'critical' : 'warning', 'title' => "RAM {$used}% used", 'detail' => sprintf('%.1f GB available of %.1f GB (alert above %d%%).', (int) $a[1] / 1024 ** 2, (int) $t[1] / 1024 ** 2, $limit)]] : [];
+    }
+
     /** Numbers that lost their connection (not on purpose) more than N minutes ago and are still down. */
     public function numbers(): array
     {
@@ -142,7 +155,14 @@ class Watchdog
         $down = WaNumber::withoutGlobalScopes()->whereNull('deleted_at')->whereIn('status', ['disconnected', 'connecting', 'logged_out'])->with('workspace:id,name')->get();
         foreach ($down as $n) {
             $last = WaNumberEvent::withoutGlobalScopes()->where('wa_number_id', $n->id)->whereNotIn('type', ['paused', 'resumed'])->latest('id')->first();
-            if (! $last || ! in_array($last->type, WaNumberEvent::DOWN, true) || in_array($last->reason, self::INTENTIONAL, true)) {
+            // The admin-alerts sender matters however it went down (even a logout on the phone).
+            $isSender = $n->id === (int) Settings::get('admin_alerts.sender_number_id');
+            if (! $isSender && (! $last || ! in_array($last->type, WaNumberEvent::DOWN, true) || in_array($last->reason, self::INTENTIONAL, true))) {
+                continue;
+            }
+            if ($isSender && ! $last) {
+                $out["number_down:{$n->id}"] = ['level' => 'critical', 'title' => '+'.$n->phone.' (alert sender) is '.$n->status, 'detail' => 'The admin alerts WhatsApp sender is not connected.'];
+
                 continue;
             }
             if ($last->created_at->gt(now()->subMinutes($minutes))) {

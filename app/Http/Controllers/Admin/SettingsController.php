@@ -10,10 +10,7 @@ use App\Models\MetaCapiEvent;
 use App\Models\Plan;
 use App\Models\PlatformAlert;
 use App\Models\PushSubscription;
-use App\Models\User;
-use App\Models\WaNumber;
 use App\Models\Workspace;
-use App\Support\Alerts\AlertDispatcher;
 use App\Support\Audit;
 use App\Support\Branding\Brand;
 use App\Support\Marketing\MetaCapi;
@@ -26,7 +23,6 @@ use DateTimeZone;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -106,9 +102,6 @@ class SettingsController extends Controller
                 'defaults' => ['subject' => $t['subject'], 'body' => $t['body'], 'action' => $t['action'] ?? null],
             ])->values() : [],
             'timezones' => $tab === 'general' ? DateTimeZone::listIdentifiers() : [],
-            'alertNumbers' => $tab === 'alerts' ? WaNumber::withoutGlobalScopes()->whereNull('deleted_at')->with('workspace:id,name')
-                ->whereIn('workspace_id', DB::table('workspace_user')->whereIn('user_id', User::where('is_super_admin', true)->select('id'))->select('workspace_id'))
-                ->get(['id', 'workspace_id', 'name', 'phone', 'status'])->map(fn (WaNumber $n) => [...$n->only(['id', 'name', 'phone', 'status']), 'workspace' => $n->workspace?->name]) : [],
             'activeAlerts' => $tab === 'alerts' ? PlatformAlert::whereIn('status', ['active', 'resolved'])->latest('id')->limit(15)->get(['id', 'key', 'level', 'title', 'status', 'first_seen_at', 'resolved_at']) : [],
             'marketingWorkspaces' => $tab === 'marketing' ? Workspace::whereNull('reseller_id')->orderBy('name')->limit(500)->get(['id', 'name']) : [],
             'plans' => $tab === 'registration' ? Plan::whereNull('reseller_id')->orderBy('sort')->get(['id', 'name']) : [],
@@ -216,24 +209,12 @@ class SettingsController extends Controller
         ]);
     }
 
-    /** Send a test alert through every configured channel (email, WhatsApp, push). */
-    public function testAlert(Request $request): RedirectResponse
+    /** One click from the Meta CAPI card: clear the test event code so real events count for ads. */
+    public function clearCapiTestCode(Request $request): RedirectResponse
     {
-        $alert = new PlatformAlert(['key' => 'test', 'level' => 'warning', 'title' => 'Test alert', 'detail' => 'This is a test from Admin → Settings → Alerts. If you got it, this channel works.',
-            'status' => 'active', 'first_seen_at' => now(), 'last_seen_at' => now()]);
-        $channels = array_filter([
-            AlertDispatcher::emails() ? 'email' : null,
-            AlertDispatcher::alertNumber() && AlertDispatcher::phones() ? 'WhatsApp' : null,
-            Settings::get('alerts.push') ? 'push' : null,
-        ]);
-        if (! Settings::get('alerts.enabled')) {
-            $this->toast(__('Alerts are switched off. Turn them on and save first.'), 'error');
-
-            return back();
-        }
-        app(AlertDispatcher::class)->notify('alert', $alert);
-        Audit::log('settings.test_alert_sent', null, ['channels' => array_values($channels)]);
-        $this->toast(__('Test alert sent by :channels.', ['channels' => implode(', ', $channels) ?: '—']));
+        Settings::set(['marketing.capi_test_code' => ''], $request->user());
+        Audit::log('settings.capi_test_code_cleared', null, []);
+        $this->toast(__('Test code cleared. Events now count for ads.'));
 
         return back();
     }
@@ -393,20 +374,11 @@ class SettingsController extends Controller
             ],
             'alerts' => [
                 $k('alerts.enabled') => $bool,
-                $k('alerts.emails') => ['nullable', 'string', 'max:500', function ($attr, $value, $fail) {
-                    foreach (array_filter(array_map('trim', explode(',', (string) $value))) as $e) {
-                        if (! filter_var($e, FILTER_VALIDATE_EMAIL)) {
-                            $fail(__(':email is not a valid email address.', ['email' => $e]));
-                        }
-                    }
-                }],
-                $k('alerts.whatsapp_number_id') => ['nullable', 'integer', Rule::exists('wa_numbers', 'id')->whereNull('deleted_at')],
-                $k('alerts.whatsapp_to') => ['nullable', 'string', 'max:200', 'regex:/^[\d\s+,()-]*$/'],
-                $k('alerts.push') => $bool,
                 $k('alerts.remind_hours') => ['required', 'integer', 'min:0', 'max:168'],
                 $k('alerts.queue_stuck_jobs') => ['required', 'integer', 'min:1', 'max:100000'],
                 $k('alerts.failed_jobs_spike') => ['required', 'integer', 'min:1', 'max:10000'],
                 $k('alerts.disk_pct') => ['required', 'integer', 'min:50', 'max:99'],
+                $k('alerts.memory_pct') => ['required', 'integer', 'min:50', 'max:99'],
                 $k('alerts.number_down_minutes') => ['required', 'integer', 'min:1', 'max:1440'],
                 $k('alerts.ssl_days') => ['required', 'integer', 'min:1', 'max:60'],
                 $k('alerts.extra_ssl_hosts') => ['nullable', 'string', 'max:300', 'regex:/^[a-z0-9.,\s-]*$/i'],

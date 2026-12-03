@@ -108,6 +108,16 @@ class FortifyServiceProvider extends ServiceProvider
             if ($request->filled('ref') && Referrals::partnerForCode($ref)) {
                 Cookie::queue('ref', $ref, 60 * 24 * 60);
             }
+            // First touch for the "new sign-up" admin alert: UTM tags / referring site of the first visit (60 days).
+            if (! $request->cookie('first_touch')) {
+                $touch = array_filter([
+                    ...collect(['utm_source', 'utm_medium', 'utm_campaign', 'utm_content'])->mapWithKeys(fn ($k) => [$k => mb_substr((string) $request->query($k), 0, 100)])->all(),
+                    'referrer' => ($h = parse_url((string) $request->headers->get('referer'), PHP_URL_HOST)) && $h !== $request->getHost() ? mb_substr($h, 0, 100) : null,
+                ]);
+                if ($touch) {
+                    Cookie::queue('first_touch', json_encode($touch), 60 * 24 * 60);
+                }
+            }
 
             return Inertia::render('auth/register', [
                 'passwordRules' => Password::defaults()->toPasswordRulesString(),

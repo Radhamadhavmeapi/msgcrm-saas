@@ -16,6 +16,7 @@ use App\Models\WaNumber;
 use App\Models\WaNumberEvent;
 use App\Notifications\NumberDisconnectedNotification;
 use App\Services\Campaigns\CampaignRunner;
+use App\Support\AdminAlerts\PlatformEvents;
 use App\Support\Audit;
 use App\Support\Automation\Automation;
 use App\Support\Crm\LeadScore;
@@ -119,6 +120,7 @@ class EngineEventController extends Controller
         WaNumberEvent::record($number, 'connected');
         if (! $number->first_linked_at) {
             $number->forceFill(['first_linked_at' => now()])->save();
+            PlatformEvents::firstNumber($number); // admin alert when it is the workspace's first number ever
         }
         NumberProfile::refreshLater($number);
         // Re-arm group moderation / keyword replies (the engine keeps the watch list in memory).

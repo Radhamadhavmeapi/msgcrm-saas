@@ -134,10 +134,14 @@ class LeadIntake
             rescue(fn () => LeadCrm::alert($lead));
         }
 
+        // Meta: "Lead" only for qualified leads (as the browser pixel does, same event_id so Meta de-duplicates);
+        // not-fit leads are a custom "LeadNotFit" (no value), so ads optimise on real leads only.
         $custom = ['content_category' => $lead->form, 'business_type' => $lead->business_type];
-        MetaCapi::queue($lead, 'Lead', self::eventId($lead), $custom);
         if ($lead->isQualified()) {
+            MetaCapi::queue($lead, 'Lead', self::eventId($lead), $custom);
             MetaCapi::queue($lead, 'QualifiedLead', self::eventId($lead).'-q', $custom);
+        } else {
+            MetaCapi::queue($lead, 'LeadNotFit', self::eventId($lead), $custom);
         }
 
         return [200, self::answer($lead->fresh(), false)];

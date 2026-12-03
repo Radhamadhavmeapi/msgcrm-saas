@@ -7,19 +7,13 @@ use App\Models\ContactNote;
 use App\Models\Deal;
 use App\Models\MarketingLead;
 use App\Models\Pipeline;
-use App\Models\PushSubscription;
 use App\Models\Tag;
-use App\Models\User;
 use App\Models\Workspace;
-use App\Notifications\MarketingLeadNotification;
+use App\Support\AdminAlerts\AdminAlerts;
 use App\Support\Crm\CrmSettings;
-use App\Support\Push\WebPushSender;
-use App\Support\Settings\RuntimeConfig;
 use App\Support\Settings\Settings;
 use App\Support\Tenancy\CurrentWorkspace;
-use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
-use Throwable;
 
 /**
  * Qualified leads go into the platform's own workspace (Admin → Settings → Marketing leads): contact
@@ -73,28 +67,52 @@ class LeadCrm
         });
     }
 
-    /** In-app + email + browser push to super admins (Admin → Settings → Marketing leads → alerts). */
+    /**
+     * Admin alert for a new lead (Admin → System → Admin alerts): email with every captured field, a short
+     * WhatsApp line, bell and push. Partner applications use their own event; not-fit leads go in the daily summary.
+     */
     public static function alert(MarketingLead $lead): void
     {
-        if (! Settings::get('marketing.alerts')) {
-            return;
-        }
-        $admins = User::where('is_super_admin', true)->whereNull('suspended_at')->get();
-        $title = ($lead->form === 'partner' ? 'New partner lead: ' : 'New demo request: ').$lead->business_name;
-        $body = trim("{$lead->name} · {$lead->business_type}".($lead->city ? " · {$lead->city}" : '').($lead->ad_name ? " · ad: {$lead->ad_name}" : ''));
-        $url = '/admin/marketing-leads?lead='.$lead->id;
+        $partner = $lead->form === 'partner';
+        $url = $partner ? '/admin/partners?tab=applications' : '/admin/marketing-leads?lead='.$lead->id;
+        $type = Str::headline(str_replace('_', ' ', (string) $lead->business_type));
+        $source = $lead->ad_name ? 'Meta ad "'.$lead->ad_name.'"' : ($lead->utm_source ? 'utm: '.$lead->utm_source : 'website');
+        $plan = $lead->partner_plan ? Str::headline(str_replace('-', ' ', $lead->partner_plan)) : null;
 
-        rescue(fn () => RuntimeConfig::applyMail(), null, false);
-        try {
-            Notification::send($admins, new MarketingLeadNotification('marketing_lead', $title, $body, $url));
-        } catch (Throwable $e) {
-            report($e);
-        }
-        try {
-            app(WebPushSender::class)->send(PushSubscription::whereIn('user_id', $admins->pluck('id'))->get(), ['title' => $title, 'body' => $body, 'url' => $url, 'tag' => 'lead-'.$lead->id]);
-        } catch (Throwable $e) {
-            report($e);
-        }
+        AdminAlerts::fire($partner ? 'partner_application' : 'lead_qualified', [
+            'business' => $lead->business_name, 'city' => $lead->city, 'name' => $lead->name, 'business_type' => $type,
+            'team' => $lead->team_size ? $lead->team_size.' staff' : null, 'phone' => AdminAlerts::prettyPhone($lead->phone),
+            'source' => $source, 'result' => $lead->isQualified() ? 'qualified' : 'not a fit', 'plan' => $plan,
+            'clients' => $lead->clients_count ? $lead->clients_count.' clients' : null,
+        ], self::fields($lead), $url, ['tag' => 'lead-'.$lead->id]);
+    }
+
+    /** Every captured field, for the alert e-mail. @return list<array{0: string, 1: mixed, 2?: string}> */
+    public static function fields(MarketingLead $lead): array
+    {
+        $reasons = collect((array) $lead->reasons)->map(fn ($r) => str_replace(['business_type:', 'keyword:'], ['business type: ', 'blocked word: '], (string) $r))->implode(', ');
+
+        return [
+            ['Name', $lead->name],
+            [$lead->form === 'partner' ? 'Agency' : 'Business', $lead->agency_name ?: $lead->business_name],
+            ['Phone', AdminAlerts::prettyPhone($lead->phone), 'https://wa.me/'.$lead->phone],
+            ['Email', $lead->email, 'mailto:'.$lead->email],
+            ['City', $lead->city],
+            ['Website', $lead->website],
+            ['Business type', Str::headline(str_replace('_', ' ', (string) $lead->business_type))],
+            ['Team size', $lead->team_size],
+            ['Monthly customers', $lead->monthly_customers],
+            ['Clients range', $lead->clients_count],
+            ['Services', (array) $lead->services],
+            ['Interests', (array) $lead->interests],
+            ['Partner plan', $lead->partner_plan],
+            ['Message', $lead->message],
+            ['Qualification', ($lead->isQualified() ? 'Qualified' : 'Not a fit').($reasons ? ' ('.$reasons.')' : ($lead->form === 'partner' ? ' (partner applications are always qualified)' : ''))],
+            ['UTM source', $lead->utm_source],
+            ['UTM campaign', $lead->utm_campaign],
+            ['Ad', $lead->ad_name],
+            ['Page', $lead->page_url],
+        ];
     }
 
     private static function pipeline(string $name): Pipeline

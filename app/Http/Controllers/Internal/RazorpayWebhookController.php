@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Internal;
 use App\Http\Controllers\Controller;
 use App\Models\Payment;
 use App\Models\Reseller;
+use App\Support\AdminAlerts\PlatformEvents;
 use App\Support\Billing\Billing;
 use App\Support\Billing\PaymentConfig;
 use App\Support\Billing\Razorpay;
@@ -42,7 +43,10 @@ class RazorpayWebhookController extends Controller
         }
 
         if ($event === 'payment.failed') {
-            $p->status === 'pending' && $p->forceFill(['status' => 'failed', 'notes' => mb_substr((string) ($entity['error_description'] ?? 'Payment failed'), 0, 500)])->save();
+            if ($p->status === 'pending') {
+                $p->forceFill(['status' => 'failed', 'notes' => mb_substr((string) ($entity['error_description'] ?? 'Payment failed'), 0, 500)])->save();
+                PlatformEvents::paymentAttention($p, 'Payment failed', (string) ($entity['error_description'] ?? ''));
+            }
 
             return response()->json(['ok' => true]);
         }
@@ -51,6 +55,7 @@ class RazorpayWebhookController extends Controller
         $paid = (int) ($entity['amount'] ?? $request->input('payload.order.entity.amount_paid', 0));
         if ($paid !== (int) round((float) $p->total * 100)) {
             $p->forceFill(['status' => 'review', 'notes' => 'Amount mismatch from Razorpay: '.$paid])->save();
+            PlatformEvents::paymentAttention($p, 'Payment needs review', 'Razorpay amount mismatch: '.$paid.' paise');
 
             return response()->json(['ok' => true, 'review' => true]);
         }

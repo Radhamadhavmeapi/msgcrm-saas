@@ -3,15 +3,8 @@
 namespace App\Support\Alerts;
 
 use App\Models\PlatformAlert;
-use App\Models\PushSubscription;
-use App\Models\User;
-use App\Models\WaNumber;
-use App\Services\WhatsAppEngine;
-use App\Support\Push\WebPushSender;
-use App\Support\Settings\RuntimeConfig;
+use App\Support\AdminAlerts\AdminAlerts;
 use App\Support\Settings\Settings;
-use Illuminate\Support\Facades\Mail;
-use Throwable;
 
 /**
  * Turns watchdog results into admin notifications, de-duplicated by key:
@@ -19,15 +12,13 @@ use Throwable;
  *    confirmed (site / engine / queue), at once for the rest;
  *  - still there → a reminder every alerts.remind_hours (0 = never);
  *  - gone → "resolved" message (only if we told anyone about it).
- * Channels: email (alerts.emails, else every super admin), WhatsApp from the "platform alerts"
- * number to alerts.whatsapp_to, and Web Push to super admins who allowed it.
+ * Delivery goes through the Admin alerts module (AdminAlerts::fire): recipients, channels per event,
+ * quiet hours and the protected WhatsApp queue are set in Admin → System → Admin alerts.
  */
 class AlertDispatcher
 {
     /** @var list<array{event: string, alert: PlatformAlert}> */
     public array $sent = [];
-
-    public function __construct(private readonly WhatsAppEngine $engine, private readonly WebPushSender $push) {}
 
     /** @param array<string, array{level: string, title: string, detail: ?string}> $problems */
     public function apply(array $problems): void
@@ -71,40 +62,34 @@ class AlertDispatcher
     public function notify(string $event, PlatformAlert $a): void
     {
         $this->sent[] = ['event' => $event, 'alert' => $a];
-        if (! Settings::get('alerts.enabled')) {
-            return;
-        }
         [$subject, $text] = self::message($event, $a);
-        rescue(fn () => RuntimeConfig::applyMail(), null, false); // SMTP from Admin → Settings (CLI too)
+        $icon = trim(explode(':', $subject, 2)[0]);
+        $alertEvent = self::eventFor($a->key);
+        $detail = $event === 'resolved' ? explode("\n", $text)[0] : (string) $a->detail;
+        $vars = ['icon' => $icon, 'title' => $a->title, 'detail' => $detail];
+        if ($alertEvent === 'sender_disconnected') {
+            $vars = ['number' => $event === 'resolved' ? $a->title.' (back online ✅)' : $a->title, 'detail' => $detail];
+        }
+        AdminAlerts::fire($alertEvent, $vars, [['Status', $icon], ['Problem', $a->title], ['Detail', $detail], ['First seen', $a->first_seen_at?->setTimezone((string) (Settings::get('general.timezone') ?: 'Asia/Kolkata'))->format('d M Y H:i T')]],
+            '/admin/system', ['tag' => 'alert-'.substr(md5($a->key), 0, 10)]);
+    }
 
-        foreach (self::emails() as $to) {
-            try {
-                Mail::raw($text, fn ($m) => $m->to($to)->subject($subject));
-            } catch (Throwable $e) {
-                report($e);
-            }
+    /** Which Admin alerts event a watchdog problem belongs to. */
+    public static function eventFor(string $key): string
+    {
+        $prefix = strtok($key, ':');
+        if ($prefix === 'number_down' && (int) substr($key, 12) === (int) Settings::get('admin_alerts.sender_number_id')) {
+            return 'sender_disconnected';
         }
 
-        $number = self::alertNumber();
-        if ($number) {
-            foreach (self::phones() as $phone) {
-                try {
-                    $this->engine->send($number, $phone, ['type' => 'text', 'text' => "*{$subject}*\n{$text}"], human: true);
-                } catch (Throwable $e) {
-                    report($e); // the engine may be the thing that is down: email and push still go
-                }
-            }
-        }
-
-        if (Settings::get('alerts.push')) {
-            $admins = User::where('is_super_admin', true)->whereNull('suspended_at')->pluck('id');
-            $subs = PushSubscription::whereIn('user_id', $admins)->get();
-            try {
-                $this->push->send($subs, ['title' => $subject, 'body' => mb_substr((string) ($a->detail ?? ''), 0, 180), 'url' => '/admin', 'tag' => 'alert-'.substr(md5($a->key), 0, 10)]);
-            } catch (Throwable $e) {
-                report($e);
-            }
-        }
+        return match ($prefix) {
+            'backup_local', 'backup_remote_failed', 'backup_remote_stale' => 'backup_failed',
+            'ssl' => 'ssl',
+            'failed_jobs' => 'queue_failures',
+            'disk', 'memory' => 'resources',
+            'number_down' => 'numbers_down',
+            default => 'platform_down', // site_down, engine_down, queue_stuck, test
+        };
     }
 
     /** @return array{0: string, 1: string} subject, plain text */
@@ -125,26 +110,5 @@ class AlertDispatcher
         ];
 
         return [$subject, implode("\n", array_filter($lines))];
-    }
-
-    /** @return list<string> */
-    public static function emails(): array
-    {
-        $list = array_values(array_filter(array_map('trim', explode(',', (string) Settings::get('alerts.emails'))), fn ($e) => filter_var($e, FILTER_VALIDATE_EMAIL)));
-
-        return $list ?: User::where('is_super_admin', true)->whereNull('suspended_at')->pluck('email')->all();
-    }
-
-    /** @return list<string> digits */
-    public static function phones(): array
-    {
-        return array_values(array_filter(array_map(fn ($p) => preg_replace('/\D/', '', $p), explode(',', (string) Settings::get('alerts.whatsapp_to'))), fn ($p) => strlen($p) >= 8 && strlen($p) <= 15));
-    }
-
-    public static function alertNumber(): ?WaNumber
-    {
-        $id = (int) Settings::get('alerts.whatsapp_number_id');
-
-        return $id ? WaNumber::withoutGlobalScopes()->whereNull('deleted_at')->where('status', 'connected')->find($id) : null;
     }
 }

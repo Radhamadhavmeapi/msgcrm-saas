@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AbuseController;
+use App\Http\Controllers\Admin\AdminAlertController;
 use App\Http\Controllers\Admin\AnnouncementController;
 use App\Http\Controllers\Admin\AuditLogController;
 use App\Http\Controllers\Admin\BackupController;
@@ -163,7 +164,7 @@ Route::middleware(['auth', 'verified', 'super-admin', 'not-impersonating', 'admi
     Route::get('settings/{tab}', [SettingsController::class, 'show'])->name('settings.show');
     Route::post('settings/push/generate', [SettingsController::class, 'generateVapid'])->name('settings.push-generate');
     Route::post('settings/email/test', [SettingsController::class, 'testMail'])->middleware('throttle:6,1')->name('settings.test-mail');
-    Route::post('settings/alerts/test', [SettingsController::class, 'testAlert'])->middleware('throttle:5,1')->name('settings.test-alert');
+    Route::post('settings/marketing/clear-test-code', [SettingsController::class, 'clearCapiTestCode'])->name('settings.clear-capi-test-code');
     Route::post('settings/marketing/test-capi', [SettingsController::class, 'testCapi'])->middleware('throttle:5,1,capi-test')->name('settings.test-capi');
     Route::post('settings/templates/preview', [SettingsController::class, 'previewTemplate'])->name('settings.preview');
     Route::post('settings/{tab}', [SettingsController::class, 'update'])->name('settings.update');
@@ -171,6 +172,18 @@ Route::middleware(['auth', 'verified', 'super-admin', 'not-impersonating', 'admi
     Route::get('audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
     Route::get('audit-logs/export', [AuditLogController::class, 'export'])->middleware('throttle:10,1')->name('audit-logs.export');
     Route::get('system', SystemController::class)->name('system');
+    // Admin alerts (super admins only: AdminPermissions maps admin-alerts to null).
+    Route::get('admin-alerts', [AdminAlertController::class, 'index'])->name('admin-alerts.index');
+    Route::put('admin-alerts/senders', [AdminAlertController::class, 'saveSenders'])->name('admin-alerts.senders');
+    Route::post('admin-alerts/recipients', [AdminAlertController::class, 'storeRecipient'])->name('admin-alerts.recipients.store');
+    Route::put('admin-alerts/recipients/{recipient}', [AdminAlertController::class, 'storeRecipient'])->whereNumber('recipient')->name('admin-alerts.recipients.update');
+    Route::delete('admin-alerts/recipients/{recipient}', [AdminAlertController::class, 'destroyRecipient'])->whereNumber('recipient')->name('admin-alerts.recipients.destroy');
+    Route::put('admin-alerts/matrix', [AdminAlertController::class, 'saveMatrix'])->name('admin-alerts.matrix');
+    Route::put('admin-alerts/templates/{event}', [AdminAlertController::class, 'saveTemplate'])->where('event', '[a-z_]+')->name('admin-alerts.templates.save');
+    Route::delete('admin-alerts/templates/{event}', [AdminAlertController::class, 'resetTemplate'])->where('event', '[a-z_]+')->name('admin-alerts.templates.reset');
+    Route::post('admin-alerts/test/{channel}', [AdminAlertController::class, 'test'])->whereIn('channel', ['email', 'whatsapp'])->middleware('throttle:6,1,admin-alerts-test')->name('admin-alerts.test');
+    Route::post('admin-alerts/deliveries/{delivery}/retry', [AdminAlertController::class, 'retry'])->whereNumber('delivery')->middleware('throttle:30,1')->name('admin-alerts.retry');
+
     Route::get('backups', [BackupController::class, 'index'])->name('backups.index');
     Route::post('backups/run', [BackupController::class, 'run'])->middleware('throttle:3,10,admin-backup-run')->name('backups.run');
     Route::put('backups/remote', [BackupController::class, 'saveRemote'])->name('backups.remote');

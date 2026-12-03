@@ -177,11 +177,23 @@ class SettingsSchema
             'alerts.push' => $f('alerts', 'bool', true),
             'alerts.remind_hours' => $f('alerts', 'int', 6),
             'alerts.queue_stuck_jobs' => $f('alerts', 'int', 20),
-            'alerts.failed_jobs_spike' => $f('alerts', 'int', 5),
-            'alerts.disk_pct' => $f('alerts', 'int', 85),
+            'alerts.failed_jobs_spike' => $f('alerts', 'int', 11),   // "more than 10 failed jobs in 15 minutes"
+            'alerts.disk_pct' => $f('alerts', 'int', 90),
+            'alerts.memory_pct' => $f('alerts', 'int', 90),
             'alerts.number_down_minutes' => $f('alerts', 'int', 10),
-            'alerts.ssl_days' => $f('alerts', 'int', 14),
+            'alerts.ssl_days' => $f('alerts', 'int', 7),
             'alerts.extra_ssl_hosts' => $f('alerts', 'string', 'msgcrm.in'),
+
+            // Admin alerts module (Admin → System → Admin alerts); recipients are in admin_alert_recipients.
+            'admin_alerts.sender_number_id' => $f('admin_alerts', 'int'),
+            'admin_alerts.mail_from_name' => $f('admin_alerts', 'string', 'MsgCRM Alerts'),
+            'admin_alerts.mail_from_address' => $f('admin_alerts', 'string'),   // empty = the system address
+            'admin_alerts.mail_reply_to' => $f('admin_alerts', 'string'),
+            'admin_alerts.quiet_enabled' => $f('admin_alerts', 'bool', false),
+            'admin_alerts.quiet_start' => $f('admin_alerts', 'string', '23:00'),  // IST (general.timezone)
+            'admin_alerts.quiet_end' => $f('admin_alerts', 'string', '07:00'),
+            'admin_alerts.matrix' => $f('admin_alerts', 'text'),               // JSON overrides: event => channel => bool
+            'admin_alerts.templates' => $f('admin_alerts', 'text'),            // JSON overrides: event => subject/email/whatsapp/inapp
 
             // Security
             'security.force_admin_2fa' => $f('security', 'bool', false),

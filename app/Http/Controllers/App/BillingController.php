@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\Wallet;
+use App\Support\AdminAlerts\PlatformEvents;
 use App\Support\Audit;
 use App\Support\Billing\Billing;
 use App\Support\Billing\BillingException;
@@ -137,6 +138,7 @@ class BillingController extends Controller
         $path = $request->file('proof')?->store('payment-proofs/'.$p->workspace_id, 'local');
         $p->forceFill(['reference' => $data['reference'], 'notes' => $data['notes'] ?? null, 'proof_path' => $path ?? $p->proof_path, 'status' => 'review', 'reject_reason' => null])->save();
         Audit::log('billing.payment_submitted', $p, ['method' => $p->method, 'reference' => $p->reference]);
+        PlatformEvents::paymentAttention($p, 'Payment awaiting approval', strtoupper($p->method).' reference '.$p->reference);
         Billing::notify($current->get()->loadMissing('owner'), 'payment_received', ['amount' => Billing::money($p->total), 'method' => strtoupper($p->method), 'reference' => $p->reference, 'workspace' => $current->get()->name]);
 
         return back()->with('success', __('Thanks! We will confirm your payment shortly.'));

@@ -8,6 +8,7 @@ use App\Models\Reseller;
 use App\Models\ResellerLedgerEntry;
 use App\Models\User;
 use App\Models\Workspace;
+use App\Support\AdminAlerts\AdminAlerts;
 use App\Support\Audit;
 use App\Support\Settings\Settings;
 use Illuminate\Support\Carbon;
@@ -113,6 +114,8 @@ class Referrals
 
         $p = PartnerPayout::create(['reseller_id' => $r->id, 'amount' => $amount, 'method' => $method, 'details' => $details, 'status' => 'requested', 'requested_by' => $by->id]);
         Audit::log('partner.payout_requested', $p, ['amount' => $amount]);
+        AdminAlerts::fire('partner_payout', ['partner' => $r->name, 'amount' => '₹'.number_format($amount, 2), 'method' => strtoupper($method)],
+            [['Partner', $r->name], ['Amount', '₹'.number_format($amount, 2)], ['Method', strtoupper($method)], ['Requested by', $by->name]], '/admin/partners?tab=payouts');
 
         return $p;
     }

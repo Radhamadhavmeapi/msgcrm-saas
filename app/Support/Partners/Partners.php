@@ -11,6 +11,7 @@ use App\Models\Reseller;
 use App\Models\ResellerBranding;
 use App\Models\User;
 use App\Models\Workspace;
+use App\Support\AdminAlerts\AdminAlerts;
 use App\Support\Audit;
 use App\Support\Settings\RuntimeConfig;
 use App\Support\Settings\Settings;
@@ -221,8 +222,15 @@ class Partners
     /** Charges paid by an approved checkout payment (Billing::apply, purpose "partner"). */
     public static function applyPayment(Payment $p): void
     {
-        foreach (PartnerCharge::whereIn('id', (array) ($p->addons['charge_ids'] ?? []))->where('status', 'pending')->get() as $c) {
+        $charges = PartnerCharge::whereIn('id', (array) ($p->addons['charge_ids'] ?? []))->where('status', 'pending')->get();
+        foreach ($charges as $c) {
             self::markPaid($c, $p);
+        }
+        if ($charges->isNotEmpty() && ($r = Reseller::find($charges->first()->reseller_id))) {
+            $what = $charges->map(fn (PartnerCharge $c) => $c->description)->filter()->unique()->implode('; ');
+            AdminAlerts::fire('partner_charge_paid', ['partner' => $r->name, 'amount' => '₹'.number_format((float) $p->total, 2), 'what' => Str::limit($what, 140)],
+                [['Partner', $r->name], ['Amount (incl. GST)', '₹'.number_format((float) $p->total, 2)], ['Charges', $charges->map(fn ($c) => $c->description.' – ₹'.number_format((float) $c->amount, 2))->implode("\n")], ['Method', strtoupper((string) $p->method)], ['Payment', '#'.$p->id]],
+                '/admin/partners');
         }
     }
 
@@ -374,6 +382,7 @@ class Partners
     {
         $r->forceFill(['domain_sleeping_at' => now(), 'partner_status' => 'domain_sleeping'])->save();
         Audit::log('partner.domain_sleeping', $r, []);
+        AdminAlerts::fire('partner_warning', ['partner' => $r->name, 'state' => 'Custom domain sleeping', 'reason' => 'No live paid customer for 60 days.'], [['Partner', $r->name], ['State', 'Custom domain sleeping'], ['Fallback login', self::fallbackUrl($r)]], '/admin/partners');
         self::mail($r, __('Your custom domain is sleeping'), __("You have had no live paid customer for 60 days, so your custom domain now shows a \"temporarily unavailable\" page. Your customers keep working and can log in at :url.\n\nIt wakes up by itself as soon as you have a paid customer again.", ['url' => self::fallbackUrl($r)]));
     }
 
@@ -448,6 +457,7 @@ class Partners
 
                 if ($reason && ! $r->warning_since) {
                     $r->forceFill(['warning_since' => now(), 'warning_reason' => mb_substr($reason, 0, 120), 'partner_status' => $r->domain_sleeping_at ? 'domain_sleeping' : 'warning'])->save();
+                    AdminAlerts::fire('partner_warning', ['partner' => $r->name, 'state' => 'Partner condition missed', 'reason' => $reason], [['Partner', $r->name], ['Plan', $r->partnerPlan?->name], ['Reason', $reason]], '/admin/partners');
                     self::mail($r, __('Your partner plan needs attention'), __("Partner condition missed: :reason.\n\nYour customers keep working. Add a paid customer to clear this warning.", ['reason' => $reason]));
                     $n['warned']++;
                 } elseif (! $reason && $r->warning_since) {

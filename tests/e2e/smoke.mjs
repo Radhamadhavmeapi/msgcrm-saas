@@ -144,6 +144,25 @@ for (const role of ROLES) {
                 queue.push(u.pathname);
             }
         }
+        // Admin alerts: the page loads and the Senders card saves (same values; no test send).
+        if (role === 'admin' && theme === 'light') {
+            problems = [];
+            try {
+                await page.goto(BASE + '/admin/admin-alerts', { waitUntil: 'networkidle', timeout: 20000 });
+                await page.locator('[data-test=admin-alerts-page]').waitFor({ timeout: 10000 });
+                const [res] = await Promise.all([
+                    page.waitForResponse((r) => r.url().endsWith('/admin/admin-alerts/senders') && r.request().method() === 'PUT', { timeout: 15000 }),
+                    page.click('[data-test=admin-alerts-save]'),
+                ]);
+                await page.waitForLoadState('networkidle').catch(() => undefined);
+                if (res.status() >= 400) problems.push(`save returned HTTP ${res.status()}`);
+                if (await page.locator('[data-test=admin-alerts-page] .text-destructive, [data-test=admin-alerts-page] [role=alert].text-destructive').count()) problems.push('validation error after save');
+            } catch (e) {
+                problems.push(`admin alerts save: ${String(e).split('\n')[0]}`);
+            }
+            visited++;
+            if (problems.length) failures.push({ role, theme, path: '/admin/admin-alerts (save)', problems: [...new Set(problems)] });
+        }
         const missed = [...wanted].filter((p) => ![...seen].some((s) => new RegExp('^' + p.replace(/#/g, '[^/]+') + '$').test(s.replace(/\/$/, ''))));
         console.log(`${role}/${theme}: ${seen.size} pages` + (missed.length ? ` (no link found for: ${missed.join(', ')})` : ''));
         await ctx.close();

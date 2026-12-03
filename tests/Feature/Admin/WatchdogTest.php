@@ -1,5 +1,7 @@
 <?php
 
+use App\Models\AdminAlertDelivery;
+use App\Models\AdminAlertRecipient;
 use App\Models\PlatformAlert;
 use App\Models\RemoteBackupRun;
 use App\Models\User;
@@ -15,6 +17,7 @@ use Illuminate\Mail\Events\MessageSending;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Sleep;
 
 beforeEach(function () {
     $this->admin = User::factory()->create(['is_super_admin' => true, 'email' => 'boss@example.com']);
@@ -73,15 +76,19 @@ test('reminders follow alerts.remind_hours', function () {
     expect($this->mails)->toHaveCount(2)->and($this->mails[1])->toStartWith('🟠 Still failing');
 });
 
-test('channels: emails from settings, WhatsApp from the platform alerts number, nothing when off', function () {
+test('channels go through Admin alerts: e-mail recipients, WhatsApp from the alerts sender, nothing when off', function () {
+    Sleep::fake();
     $number = app(CurrentWorkspace::class)->runAs($this->workspace, fn () => WaNumber::factory()->create(['workspace_id' => $this->workspace->id, 'status' => 'connected', 'phone' => '919000000001']));
     Http::fake(['engine.test/*' => Http::response(['wa_message_id' => 'X'], 202)]);
-    Settings::set(['alerts.emails' => 'ops@example.com, bad-address', 'alerts.whatsapp_number_id' => $number->id, 'alerts.whatsapp_to' => '+91 98765 43210']);
+    AdminAlertRecipient::query()->delete();
+    AdminAlertRecipient::create(['channel' => 'email', 'address' => 'ops@example.com']);
+    AdminAlertRecipient::create(['channel' => 'whatsapp', 'address' => '919876543210']);
+    Settings::set(['admin_alerts.sender_number_id' => $number->id]);
 
-    expect(AlertDispatcher::emails())->toBe(['ops@example.com']);
     dispatcher()->apply(['disk' => ['level' => 'warning', 'title' => 'Disk 90% full', 'detail' => 'x']]);
-    expect($this->mails)->toHaveCount(1);
+    expect($this->mails)->toBe(['🟠 Warning: Disk 90% full']);
     Http::assertSent(fn (Request $r) => str_ends_with($r->url(), "/numbers/{$number->id}/messages") && $r['to'] === '919876543210' && str_contains($r['text'], 'Disk 90% full'));
+    expect(AdminAlertDelivery::where('event', 'resources')->pluck('channel')->sort()->values()->all())->toBe(['email', 'inapp', 'push', 'whatsapp']);
 
     // A paused alerts number still sends alerts (it is the admin's own phone).
     $number->forceFill(['sending_paused_at' => now()])->save();
@@ -93,8 +100,22 @@ test('channels: emails from settings, WhatsApp from the platform alerts number, 
     expect($this->mails)->toHaveCount(2);
 });
 
-test('email falls back to every super admin', function () {
-    expect(AlertDispatcher::emails())->toBe(['boss@example.com']);
+test('watchdog problems map to Admin alerts events', function () {
+    Settings::set(['admin_alerts.sender_number_id' => 7]);
+    expect(AlertDispatcher::eventFor('backup_remote_failed'))->toBe('backup_failed')
+        ->and(AlertDispatcher::eventFor('ssl:login.msgcrm.in'))->toBe('ssl')
+        ->and(AlertDispatcher::eventFor('failed_jobs'))->toBe('queue_failures')
+        ->and(AlertDispatcher::eventFor('memory'))->toBe('resources')
+        ->and(AlertDispatcher::eventFor('disk'))->toBe('resources')
+        ->and(AlertDispatcher::eventFor('number_down:7'))->toBe('sender_disconnected')
+        ->and(AlertDispatcher::eventFor('number_down:8'))->toBe('numbers_down')
+        ->and(AlertDispatcher::eventFor('engine_down'))->toBe('platform_down');
+});
+
+test('RAM check: over the limit only', function () {
+    $w = app(Watchdog::class);
+    expect($w->memory("MemTotal:       6000000 kB\nMemAvailable:    300000 kB\n"))->toHaveKey('memory')
+        ->and($w->memory("MemTotal:       6000000 kB\nMemAvailable:   3000000 kB\n"))->toBe([]);
 });
 
 test('number check: only real drops older than the limit, not deliberate logouts or fresh drops', function () {
@@ -150,16 +171,14 @@ test('ssl check alerts under the threshold and on invalid certificates', functio
     expect($p['ssl:login.msgcrm.in']['title'])->toContain('expires in 5 days');
 });
 
-test('alerts settings tab: admin only, validated, test alert goes out', function () {
+test('alerts settings tab: admin only, validated, links to Admin alerts', function () {
     $this->actingAs($this->owner)->get('/admin/settings/alerts')->assertForbidden();
     $this->actingAs($this->admin)->get('/admin/settings/alerts')->assertOk();
     $this->actingAs($this->admin)->post('/admin/settings/alerts', [
-        'alerts__enabled' => true, 'alerts__emails' => 'nope', 'alerts__push' => true, 'alerts__remind_hours' => 6, 'alerts__queue_stuck_jobs' => 20,
-        'alerts__failed_jobs_spike' => 5, 'alerts__disk_pct' => 85, 'alerts__number_down_minutes' => 10, 'alerts__ssl_days' => 14,
-    ])->assertSessionHasErrors('alerts__emails');
-
-    $this->actingAs($this->admin)->post('/admin/settings/alerts/test')->assertRedirect();
-    expect($this->mails)->toBe(['🟠 Warning: Test alert']);
+        'alerts__enabled' => true, 'alerts__remind_hours' => 6, 'alerts__queue_stuck_jobs' => 20,
+        'alerts__failed_jobs_spike' => 11, 'alerts__disk_pct' => 90, 'alerts__memory_pct' => 20, 'alerts__number_down_minutes' => 10, 'alerts__ssl_days' => 7,
+    ])->assertSessionHasErrors('alerts__memory_pct');
+    expect(Settings::get('alerts.failed_jobs_spike'))->toBe(11)->and(Settings::get('alerts.disk_pct'))->toBe(90)->and(Settings::get('alerts.ssl_days'))->toBe(7);
 });
 
 test('/health reports ok or 503 without details', function () {

@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\WaNumber;
 use App\Models\Workspace;
 use App\Services\WhatsAppEngine;
+use App\Support\AdminAlerts\PlatformEvents;
 use App\Support\Billing\Billing;
 use App\Support\Phone;
 use App\Support\Settings\Settings;
@@ -44,6 +45,7 @@ class BillingRenewals extends Command
                     $plan = $ws->plan?->name ?? 'Free';
                     if ($stage === 'paused') {
                         Billing::notify($ws, 'plan_expired', ['plan' => $plan, 'workspace' => $ws->name]);
+                        PlatformEvents::planExpired($ws, $plan);
                         $text = "{$ws->name}: your {$plan} plan has expired and sending is paused. Your data is safe — renew at ".url('/billing');
                     } else {
                         Billing::notify($ws, 'plan_expiry', ['plan' => $plan, 'expires_at' => $ws->plan_expires_at->toFormattedDateString(), 'days_left' => max(1, $days), 'workspace' => $ws->name]);

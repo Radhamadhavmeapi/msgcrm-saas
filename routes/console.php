@@ -1,7 +1,10 @@
 <?php
 
+use App\Jobs\ProcessAdminAlertWhatsApp;
+use App\Models\AdminAlertDelivery;
 use App\Support\Admin\Backups;
 use App\Support\Admin\ServerMetrics;
+use App\Support\AdminAlerts\PlatformEvents;
 use App\Support\Exports\Exports;
 use App\Support\Groups\GroupWatch;
 use App\Support\Partners\Capacity;
@@ -48,3 +51,10 @@ Schedule::call(fn () => Capacity::check())->name('capacity:check')->everyFiveMin
 
 // Watchdog: alerts the platform admin about outages (email + WhatsApp + push), de-duplicated.
 Schedule::command('platform:watchdog')->everyMinute()->withoutOverlapping(5)->runInBackground();
+
+// Admin alerts (Admin → System → Admin alerts): WhatsApp queue (quiet hours, retries, backlog), abuse scan,
+// not-fit lead summary at 9:00 IST, delivery log kept 90 days.
+Schedule::job(new ProcessAdminAlertWhatsApp)->name('admin-alerts:whatsapp')->everyMinute();
+Schedule::call(fn () => PlatformEvents::abuseScan())->name('admin-alerts:abuse')->everyFifteenMinutes()->withoutOverlapping();
+Schedule::call(fn () => PlatformEvents::notFitDigest())->name('admin-alerts:not-fit-digest')->dailyAt('03:30')->withoutOverlapping();
+Schedule::command('model:prune', ['--model' => [AdminAlertDelivery::class]])->dailyAt('02:50')->withoutOverlapping();

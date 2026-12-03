@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Models\Wallet;
 use App\Models\Workspace;
 use App\Notifications\BillingNotification;
+use App\Support\AdminAlerts\PlatformEvents;
 use App\Support\Audit;
 use App\Support\Branding\BrandContext;
 use App\Support\Marketing\LeadFunnel;
@@ -73,6 +74,7 @@ class Billing
             $ws = Workspace::with('plan', 'owner')->find($payment->workspace_id);
             rescue(fn () => LeadFunnel::onPayment($payment)); // Meta "Purchase" for marketing-site leads
             rescue(fn () => Referrals::onPaymentApproved($payment->fresh())); // referral commission (20% before GST, 12 months)
+            PlatformEvents::paymentApproved($payment); // admin alert: first payment / subscription
             self::notify($ws, 'payment_approved', ['amount' => self::money($payment->total), 'plan' => $ws->plan?->name ?? $payment->describe(), 'expires_at' => $ws->plan_expires_at?->toFormattedDateString() ?? '—', 'workspace' => $ws->name]);
         }
 

@@ -2,13 +2,10 @@
 
 namespace App\Support\Partners;
 
-use App\Models\User;
 use App\Models\WaNumber;
-use App\Notifications\AdminNotice;
-use App\Support\Settings\RuntimeConfig;
+use App\Support\AdminAlerts\AdminAlerts;
 use App\Support\Settings\Settings;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Notification;
 
 /**
  * Capacity guard: every connected number is a live WhatsApp session in the engine on this server.
@@ -65,8 +62,7 @@ class Capacity
         Cache::forever('capacity:alerted', $level);
         $title = $level === 'full' ? "WhatsApp capacity full: {$s['live']}/{$s['max']} live sessions" : "WhatsApp capacity at {$s['pct']}%: {$s['live']}/{$s['max']} live sessions";
         $body = $level === 'full' ? 'New number connections are paused for customers until a session ends or the limit is raised (Admin → Partners → Capacity).' : 'Plan more memory or raise the limit before it is full (Admin → Partners → Capacity).';
-        rescue(fn () => RuntimeConfig::applyMail(), null, false);
-        rescue(fn () => Notification::send(User::where('is_super_admin', true)->whereNull('suspended_at')->get(), new AdminNotice('capacity', $title, $body, '/admin/partners?tab=capacity')));
+        AdminAlerts::fire('capacity', ['title' => $title, 'detail' => $body], [['Live sessions', "{$s['live']} of {$s['max']} ({$s['pct']}%)"]], '/admin/partners?tab=capacity');
 
         return $level;
     }

@@ -2,8 +2,8 @@
 
 The demo and partner forms on **msgcrm.in** post to one public endpoint. MsgCRM checks the submission
 for spam, decides **qualified** or **not a fit**, and stores it. Qualified leads become a contact and
-deal in the platform workspace and alert the admins. Every valid lead is also sent to Meta's
-Conversions API (server side). Admin screens: **Admin → Marketing leads** and **Admin → Settings → Marketing leads**.
+deal in the platform workspace and alert the admins (Admin → System → Admin alerts). Valid leads are
+also sent to Meta's Conversions API (server side): `Lead` for qualified ones, `LeadNotFit` for the rest. Admin screens: **Admin → Marketing leads** and **Admin → Settings → Marketing leads**.
 
 ## Endpoint
 
@@ -39,7 +39,7 @@ Accept: application/json
 | `fbclid` | string ≤500 | no | From the URL |
 | `fbc` | string | no | `_fbc` cookie (`fb.1.<ms>.<fbclid>`). If it's missing, the server builds it from `fbclid` |
 | `fbp` | string | no | `_fbp` cookie (`fb.1.<ms>.<random>`) |
-| `event_id` | string ≤100, `[A-Za-z0-9._:-]` | recommended | The same id you pass to the browser pixel's `Lead` event, so Meta de-duplicates browser and server events |
+| `event_id` | string ≤100, `[A-Za-z0-9._:-]` | recommended | The same id you pass to the browser pixel's `Lead` event (fired only when the answer is `qualified`), so Meta de-duplicates browser and server events |
 | `page_url` | URL ≤500 | no | Used as `event_source_url` |
 | `user_agent` | string ≤500 | no | Only used if the request has no User-Agent header |
 | `turnstile_token` | string | when Turnstile is on | The Turnstile widget's token (the widget's own field name `cf-turnstile-response` is accepted too) |
@@ -89,8 +89,11 @@ Send people to `https://login.msgcrm.in/register?ref=CODE`. The code is kept for
 
 - `status`: `"qualified"` or `"not_fit"`. Show the matching thank-you page. `qualified_event_id` is `null` when the status is `not_fit`.
 - `duplicate: true`: the same phone already sent the form within 24 h. You get the earlier answer and nothing new is stored.
-- `event_id` is your `event_id`, or `lead-<id>` if you didn't send one. Optionally fire
-  `fbq('trackCustom', 'QualifiedLead', {}, { eventID: qualified_event_id })` in the browser. The server already sends it, and the shared id de-duplicates the two.
+- `event_id` is your `event_id`, or `lead-<id>` if you didn't send one.
+- **Browser pixel:** fire `fbq('track', 'Lead', {}, { eventID: event_id })` **only when `status` is `qualified`** (the server sends
+  `Lead` only for qualified leads, with the same id, so Meta de-duplicates). Optionally also
+  `fbq('trackCustom', 'QualifiedLead', {}, { eventID: qualified_event_id })`. For `not_fit` you may fire
+  `fbq('trackCustom', 'LeadNotFit', {}, { eventID: event_id })`; never `Lead`.
 - A filled honeypot also gets a plain `200` `not_fit` answer, but nothing is stored.
 
 **422: fix the form**
@@ -117,7 +120,6 @@ Send people to `https://login.msgcrm.in/register?ref=CODE`. The code is kept for
 
 ```js
 const eventId = crypto.randomUUID();
-fbq('track', 'Lead', {}, { eventID: eventId });            // browser pixel, same id
 const cookie = (n) => document.cookie.match('(^|;)\\s*' + n + '=([^;]+)')?.pop();
 const q = new URLSearchParams(location.search);
 const res = await fetch('https://loginapi.msgcrm.in/api/public/leads', {
@@ -132,6 +134,7 @@ const res = await fetch('https://loginapi.msgcrm.in/api/public/leads', {
   }),
 });
 const data = await res.json();
+if (data.ok && data.status === 'qualified') fbq('track', 'Lead', {}, { eventID: data.event_id }); // same id as the server event
 if (data.ok) location.href = data.status === 'qualified' ? '/thank-you' : '/thanks';
 else showErrors(data.errors ?? { _: [data.message] });
 ```
@@ -140,10 +143,11 @@ else showErrors(data.errors ?? { _: [data.message] });
 
 1. **Checks, in this order:** honeypot → per-IP limit (10/hour) → validation (incl. disposable e-mail) → Turnstile (if a secret is set; if Cloudflare can't be reached the lead is accepted and flagged) → 24-hour duplicate check by phone → per phone / per e-mail limit (3/day).
 2. **Qualification:** not a fit if `business_type` is in the blocked list (default `student, job_seeker, personal_use`), or a blocked word appears as a whole word in the business name, message, city, interests or services (default: job, jobs, salary, loan, astrology, horoscope, part time, work from home, earn money, betting, crypto). Both lists are editable.
-3. **Qualified:** a contact is created (or reused, by phone) in the platform workspace, with tags `Demo request` / `Partner lead`, the business type, and `Ad: <ad name>`. A note holds every answer. A deal goes into the "Demo requests" / "Partner leads" pipeline at stage "New" (both created on the first lead). Super admins get a bell + e-mail + browser push. Nothing is sent on WhatsApp.
+3. **Qualified:** a contact is created (or reused, by phone) in the platform workspace, with tags `Demo request` / `Partner lead`, the business type, and `Ad: <ad name>`. A note holds every answer. A deal goes into the "Demo requests" / "Partner leads" pipeline at stage "New" (both created on the first lead). An admin alert goes out (Admin → System → Admin alerts: e-mail with every field, a short WhatsApp to the admin's own phone, bell, push). Not-fit leads are only in the 9:00 IST daily summary e-mail. The lead itself is never messaged on WhatsApp.
 4. **Meta CAPI** (when on), queued with retries:
-   - `Lead`: every stored lead, with `event_id`.
+   - `Lead`: qualified leads only, with `event_id` (matches the browser pixel).
    - `QualifiedLead`: qualified leads, with `event_id-q`.
+   - `LeadNotFit` (custom, no value): not-fit leads, with `event_id`.
    - `CompleteRegistration`: when the lead signs up on login.msgcrm.in, matched by e-mail or phone within 180 days.
    - `Purchase`: on that workspace's first approved payment, with value in INR.
    - Email, phone, first name, city and country are sent SHA-256 hashed. `fbc`, `fbp`, IP and user agent are sent as is.

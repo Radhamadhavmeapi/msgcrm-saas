@@ -8,6 +8,7 @@ use App\Models\SupportTicket;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Notifications\AppNotification;
+use App\Support\AdminAlerts\PlatformEvents;
 use App\Support\Audit;
 use App\Support\Notify;
 use App\Support\Permissions\AdminPermissions;
@@ -46,7 +47,16 @@ class Tickets
             return $t;
         });
         Audit::log('support.ticket_opened', $ticket, ['subject' => $ticket->subject, 'priority' => $ticket->priority], workspaceId: $ws?->id, resellerId: $ws?->reseller_id);
-        self::notifyStaff($ticket, __('New ticket :ref: :subject', ['ref' => $ticket->reference(), 'subject' => $ticket->subject]), Str::limit($data['body'], 140));
+        $title = __('New ticket :ref: :subject', ['ref' => $ticket->reference(), 'subject' => $ticket->subject]);
+        if ($ticket->handledByPlatform()) {
+            // Super admins hear about it from Admin alerts (email, bell, push; WhatsApp when urgent); other support staff get the bell.
+            PlatformEvents::ticket($ticket, $user, (string) $data['body']);
+            foreach (self::platformStaff()->reject(fn (User $u) => $u->is_super_admin) as $u) {
+                self::notifyStaff($ticket, $title, Str::limit($data['body'], 140), $u);
+            }
+        } else {
+            self::notifyStaff($ticket, $title, Str::limit($data['body'], 140));
+        }
 
         return $ticket;
     }

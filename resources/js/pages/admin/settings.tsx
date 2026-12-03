@@ -30,7 +30,6 @@ type Props = {
     locales: Record<string, string>;
     yourIp: string;
     mailUsesSettings: boolean;
-    alertNumbers?: { id: number; name: string | null; phone: string | null; status: string; workspace: string | null }[];
     activeAlerts?: { id: number; key: string; level: string; title: string; status: string; first_seen_at: string; resolved_at: string | null }[];
     marketingWorkspaces?: { id: number; name: string }[];
 };
@@ -139,7 +138,7 @@ export default function AdminSettings(props: Props) {
     );
 }
 
-function SettingsForm({ tab, sections, values, secretsSet, timezones, plans, locales, yourIp, mailUsesSettings, alertNumbers, activeAlerts, marketingWorkspaces }: Props) {
+function SettingsForm({ tab, sections, values, secretsSet, timezones, plans, locales, yourIp, mailUsesSettings, activeAlerts, marketingWorkspaces }: Props) {
     const { t } = useTrans();
     const ask = useAsk();
     const initial: Record<string, unknown> = Object.fromEntries(Object.entries(values).map(([k, v]) => [f(k), FILE_KEYS.includes(k) ? null : (v ?? (typeof v === 'boolean' ? false : ''))]));
@@ -453,30 +452,29 @@ function SettingsForm({ tab, sections, values, secretsSet, timezones, plans, loc
                     footer={
                         <div className="flex flex-wrap gap-2">
                             {save}
-                            <Button type="button" variant="outline" onClick={() => router.post('/admin/settings/alerts/test', {}, { preserveScroll: true })}>
-                                <Send />
-                                {t('Send test alert')}
+                            <Button type="button" variant="outline" asChild>
+                                <Link href="/admin/admin-alerts">
+                                    <Send />
+                                    {t('Recipients, channels and test sends')}
+                                </Link>
                             </Button>
                         </div>
                     }
                     onSubmit={submit}
                 >
                     {toggle('alerts.enabled', t('Send alerts'))}
-                    <div className="grid gap-5 sm:grid-cols-2">
-                        {text('alerts.emails', t('Email to'), { placeholder: 'you@example.com, ops@example.com', hint: t('Comma separated. Empty: every super admin.') })}
-                        {text('alerts.whatsapp_to', t('WhatsApp to'), { placeholder: '+91 98765 43210', hint: t('Your own phone(s) with country code, comma separated.') })}
-                        {select(
-                            'alerts.whatsapp_number_id',
-                            t('Platform alerts number (sends the WhatsApp alerts)'),
-                            [['', t('None (no WhatsApp alerts)')], ...(alertNumbers ?? []).map((n) => [String(n.id), `${n.name || t('Number')} ${n.phone ? '+' + n.phone : ''} · ${n.workspace ?? ''}${n.status === 'connected' ? '' : ' (' + t('not connected') + ')'}`] as [string, string])],
-                            t('One of your own connected numbers. If the engine itself is down, email and push still go.'),
-                        )}
-                        {toggle('alerts.push', t('Browser push to super admins'), t('Uses the Web Push keys from Push notifications.'))}
-                    </div>
+                    <p className="text-sm text-muted-foreground" data-test="alerts-module-link">
+                        {t('Who gets alerts, on which channel (e-mail, WhatsApp, bell, push), quiet hours and the WhatsApp sender are set in')}{' '}
+                        <Link href="/admin/admin-alerts" className="font-medium text-primary underline-offset-4 hover:underline">
+                            {t('Admin alerts')}
+                        </Link>
+                        .
+                    </p>
                     <div className="grid gap-5 sm:grid-cols-3">
                         {text('alerts.queue_stuck_jobs', t('Queue stuck: jobs older than 5 min'), { type: 'number' })}
                         {text('alerts.failed_jobs_spike', t('Failed jobs in 15 min'), { type: 'number' })}
                         {text('alerts.disk_pct', t('Disk use above (%)'), { type: 'number' })}
+                        {text('alerts.memory_pct', t('RAM use above (%)'), { type: 'number' })}
                         {text('alerts.number_down_minutes', t('Number disconnected for (minutes)'), { type: 'number' })}
                         {text('alerts.ssl_days', t('SSL expires within (days)'), { type: 'number' })}
                         {text('alerts.remind_hours', t('Remind every (hours, 0 = never)'), { type: 'number' })}
@@ -510,11 +508,19 @@ function SettingsForm({ tab, sections, values, secretsSet, timezones, plans, loc
                             {text('marketing.partner_pipeline', t('Pipeline for partner leads'))}
                             {text('marketing.stage', t('Stage for new leads'))}
                         </div>
-                        {toggle('marketing.alerts', t('Alert me about qualified leads'), t('Bell, email and browser push to super admins. "Not a fit" leads never alert.'))}
+                        <p className="text-xs text-muted-foreground">
+                            {t('Lead alerts (e-mail, WhatsApp, bell, push) and the daily not-fit summary are set in')}{' '}
+                            <Link href="/admin/admin-alerts?tab=events" className="font-medium text-primary underline-offset-4 hover:underline">
+                                {t('Admin alerts')}
+                            </Link>
+                            .
+                        </p>
                     </Card>
                     <Card title={t('Spam protection')} icon={ShieldCheck} footer={save} onSubmit={submitFor('spam')}>
                         {secret('marketing.turnstile_secret', t('Cloudflare Turnstile secret key'))}
-                        <p className="-mt-2 text-xs text-muted-foreground">{t('Empty = the check is skipped. The site key goes on the website; the secret stays here.')}</p>
+                        <p className="-mt-2 text-xs text-muted-foreground" data-test="turnstile-note">
+                            {t('Add the site key on the website first, then save the secret here.')} {t('Empty = the check is skipped.')}
+                        </p>
                         <div className="grid gap-5 sm:grid-cols-3">
                             {text('marketing.limit_ip_hour', t('Submissions per IP per hour'), { type: 'number' })}
                             {text('marketing.limit_contact_day', t('Per phone / e-mail per day'), { type: 'number' })}
@@ -532,7 +538,7 @@ function SettingsForm({ tab, sections, values, secretsSet, timezones, plans, loc
                     </Card>
                     <Card
                         title={t('Meta Conversions API')}
-                        description={t('Server-side events to Meta: Lead for every valid form, QualifiedLead for qualified ones, CompleteRegistration when the lead signs up and Purchase on their first payment.')}
+                        description={t('Server-side events to Meta: Lead and QualifiedLead for qualified leads (same event ID as the browser pixel, so Meta de-duplicates), LeadNotFit for not-fit leads, CompleteRegistration when the lead signs up and Purchase on their first payment.')}
                         icon={Bot}
                         footer={
                             <div className="flex flex-wrap gap-2">
@@ -546,10 +552,22 @@ function SettingsForm({ tab, sections, values, secretsSet, timezones, plans, loc
                         onSubmit={submitFor('capi')}
                     >
                         {toggle('marketing.capi_enabled', t('Send events to Meta'))}
+                        {String(values['marketing.capi_test_code'] ?? '').trim() === '' ? (
+                            <div className="flex items-center gap-2" data-test="capi-mode">
+                                <Badge className="bg-success/15 text-success hover:bg-success/15">{t('Live — real events count for ads')}</Badge>
+                            </div>
+                        ) : (
+                            <div className="flex flex-wrap items-center gap-2 rounded-md border border-warning/40 bg-warning/10 p-2" data-test="capi-mode">
+                                <Badge className="bg-warning/25 font-semibold text-foreground hover:bg-warning/25">{t('TEST MODE — events go only to Test events')}</Badge>
+                                <Button type="button" size="sm" variant="outline" data-test="clear-test-code" onClick={() => router.post('/admin/settings/marketing/clear-test-code', {}, { preserveScroll: true })}>
+                                    {t('Clear test code')}
+                                </Button>
+                            </div>
+                        )}
                         <div className="grid gap-5 sm:grid-cols-2">
                             {text('marketing.pixel_id', t('Pixel (dataset) ID'), { placeholder: '123456789012345' })}
                             {secret('marketing.capi_token', t('Access token'))}
-                            {text('marketing.capi_test_code', t('Test event code (optional)'), { placeholder: 'TEST12345', hint: t('While set, every event shows only under Test events in Events Manager. Clear it to go live.') })}
+                            {text('marketing.capi_test_code', t('Test event code (optional)'), { placeholder: t('e.g. TEST12345'), hint: t('While set, every event shows only under Test events in Events Manager. Clear it to go live.') })}
                             {text('marketing.capi_version', t('Graph API version'), { placeholder: 'v26.0' })}
                         </div>
                     </Card>

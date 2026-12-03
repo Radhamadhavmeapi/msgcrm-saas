@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Payment;
 use App\Models\Plan;
 use App\Models\Workspace;
+use App\Support\AdminAlerts\PlatformEvents;
 use App\Support\Audit;
 use App\Support\Billing\Billing;
 use App\Support\Billing\BillingException;
@@ -92,6 +93,7 @@ class PaymentController extends Controller
         $p->forceFill(['status' => 'refunded', 'notes' => trim(($p->notes ? $p->notes."\n" : '').'Refunded: '.$data['reason'])])->save();
         Referrals::reverse($p, $request->user());
         Audit::log('billing.payment_refunded', $p, ['reason' => $data['reason']], actor: $request->user());
+        PlatformEvents::refund($p, $request->user(), $data['reason']);
 
         return back()->with('success', __('Payment marked as refunded. Any referral commission on it was reversed.'));
     }

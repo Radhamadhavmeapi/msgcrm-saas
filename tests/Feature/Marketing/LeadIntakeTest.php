@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\AdminAlertDelivery;
 use App\Models\Contact;
 use App\Models\ContactNote;
 use App\Models\Deal;
@@ -10,7 +11,7 @@ use App\Models\Plan;
 use App\Models\Scopes\WorkspaceScope;
 use App\Models\Setting;
 use App\Models\User;
-use App\Notifications\MarketingLeadNotification;
+use App\Notifications\AdminAlertNotification;
 use App\Support\Billing\Billing;
 use App\Support\Billing\Pricing;
 use App\Support\Marketing\LeadQualifier;
@@ -64,8 +65,11 @@ test('a qualified demo request becomes a contact + deal in the platform workspac
     expect($pipeline->name)->toBe('Demo requests')->and($deal->stage()->withoutGlobalScopes()->first()->name)->toBe('New')->and($deal->title)->toBe('Demo: Patel Sweets');
     expect(ContactNote::withoutGlobalScopes()->where('contact_id', $contact->id)->value('body'))->toContain('Customers per month: 500-1000')->toContain('Ad: Video ad 3');
 
-    Notification::assertSentTo($this->admin, MarketingLeadNotification::class, fn ($n, $channels) => $channels === ['database', 'mail'] && str_contains($n->title, 'Patel Sweets'));
-    Notification::assertNotSentTo($this->owner, MarketingLeadNotification::class);
+    Notification::assertSentTo($this->admin, AdminAlertNotification::class, fn ($n, $channels) => $channels === ['database'] && $n->title === 'New lead: Patel Sweets (Pune) – qualified');
+    Notification::assertNotSentTo($this->owner, AdminAlertNotification::class);
+    $mail = AdminAlertDelivery::where('event', 'lead_qualified')->where('channel', 'email')->sole();
+    expect($mail->recipient)->toBe('webstore028@gmail.com')->and($mail->subject)->toBe('New lead: Patel Sweets (Pune) – qualified')
+        ->and($mail->body)->toContain('Phone: +91 98765 43210')->toContain('Monthly customers: 500-1000')->toContain('UTM campaign: Diwali leads')->toContain('Ad: Video ad 3');
 
     // Partner leads go to their own pipeline; the same pipeline is reused, not duplicated.
     $this->postJson(LEADS, leadForm(['form' => 'partner', 'phone' => '+91 99887 76655', 'email' => 'ravi@agency.example', 'business_name' => 'Ravi Digital', 'website' => 'ravidigital.example', 'clients_count' => '10-25', 'services' => ['ads', 'websites'], 'event_id' => 'ev-200']), SITE)
@@ -198,9 +202,10 @@ test('Meta CAPI: Lead + QualifiedLead with hashed user data, site event_id, test
         && $r['access_token'] === 'EAAG-secret-token' && $r['test_event_code'] === 'TEST42' && $r['data'][0]['event_id'] === 'ev-123'
         && ! str_contains($r->url(), 'secret'));
 
-    // Not a fit: Lead only.
+    // Not a fit: no "Lead" (ads optimise on real leads), a custom "LeadNotFit" with the same event_id instead.
     $this->postJson(LEADS, leadForm(['phone' => '9877777777', 'email' => 'q@q.example', 'business_type' => 'student', 'event_id' => 'ev-9']), SITE)->assertOk();
-    expect(MetaCapiEvent::where('event_id', 'like', 'ev-9%')->pluck('event_name')->all())->toBe(['Lead']);
+    expect(MetaCapiEvent::where('event_id', 'like', 'ev-9%')->get(['event_name', 'event_id'])->toArray())->toBe([['event_name' => 'LeadNotFit', 'event_id' => 'ev-9']])
+        ->and(MetaCapiEvent::where('event_id', 'ev-9')->value('payload'))->not->toHaveKey('custom_data.value');
 });
 
 test('Meta CAPI: off = logged as skipped; 4xx fails for good; 5xx retries', function () {
