@@ -12,6 +12,16 @@ use Throwable;
 /** Sends an AppNotification to a workspace's managers (or one user), in each user's own language and brand. */
 class Notify
 {
+    /** One notice to one user under the brand of a workspace (white-label partner's name, links and e-mail sender). */
+    public static function inBrand(?int $workspaceId, ?User $user, AppNotification $n): void
+    {
+        if (! $user) {
+            return;
+        }
+        $ws = $workspaceId ? Workspace::withoutGlobalScopes()->find($workspaceId) : null;
+        $ws ? BrandContext::forWorkspace($ws, fn () => $user->notify($n)) : $user->notify($n);
+    }
+
     /**
      * @param  callable(): array{0: string, 1: string}  $text  returns [title, body]; called per recipient locale
      */

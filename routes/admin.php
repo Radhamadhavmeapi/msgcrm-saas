@@ -12,6 +12,8 @@ use App\Http\Controllers\Admin\InvoiceController;
 use App\Http\Controllers\Admin\MarketingLeadController;
 use App\Http\Controllers\Admin\NumberController;
 use App\Http\Controllers\Admin\OverviewController;
+use App\Http\Controllers\Admin\PartnerController;
+use App\Http\Controllers\Admin\PartnerPlanController;
 use App\Http\Controllers\Admin\PaymentController;
 use App\Http\Controllers\Admin\PlanController;
 use App\Http\Controllers\Admin\ResellerController;
@@ -99,6 +101,7 @@ Route::middleware(['auth', 'verified', 'super-admin', 'not-impersonating', 'admi
     Route::post('payments/manual', [PaymentController::class, 'manual'])->name('payments.manual');
     Route::post('payments/{payment}/approve', [PaymentController::class, 'approve'])->whereNumber('payment')->name('payments.approve');
     Route::post('payments/{payment}/reject', [PaymentController::class, 'reject'])->whereNumber('payment')->name('payments.reject');
+    Route::post('payments/{payment}/refund', [PaymentController::class, 'refund'])->whereNumber('payment')->name('payments.refund');
     Route::get('payments/{payment}/proof', [PaymentController::class, 'proof'])->whereNumber('payment')->name('payments.proof');
     Route::get('subscriptions', [SubscriptionController::class, 'index'])->name('subscriptions.index');
     Route::post('subscriptions/bulk', [SubscriptionController::class, 'bulk'])->name('subscriptions.bulk');
@@ -123,6 +126,24 @@ Route::middleware(['auth', 'verified', 'super-admin', 'not-impersonating', 'admi
     Route::get('tickets/{ticket}/messages/{message}/files/{index}', [TicketController::class, 'file'])->whereNumber(['ticket', 'message', 'index'])->name('tickets.file');
     Route::post('canned-replies', [TicketController::class, 'storeCanned'])->name('canned-replies.store');
     Route::delete('canned-replies/{reply}', [TicketController::class, 'destroyCanned'])->whereNumber('reply')->name('canned-replies.destroy');
+    // Partner programme (App\Support\Partners).
+    Route::get('partner-plans', [PartnerPlanController::class, 'index'])->name('partner-plans.index');
+    Route::post('partner-plans', [PartnerPlanController::class, 'store'])->name('partner-plans.store');
+    Route::put('partner-plans/settings', [PartnerPlanController::class, 'settings'])->name('partner-plans.settings');
+    Route::put('partner-plans/{plan}', [PartnerPlanController::class, 'store'])->whereNumber('plan')->name('partner-plans.update');
+    Route::delete('partner-plans/{plan}', [PartnerPlanController::class, 'destroy'])->whereNumber('plan')->name('partner-plans.destroy');
+    Route::get('partners', [PartnerController::class, 'index'])->name('partners.index');
+    Route::post('partners/{partner}/plan', [PartnerController::class, 'assignPlan'])->whereNumber('partner')->name('partners.plan');
+    Route::post('partners/{partner}/waive', [PartnerController::class, 'waive'])->whereNumber('partner')->name('partners.waive');
+    Route::post('partners/applications/{lead}/approve', [PartnerController::class, 'approve'])->whereNumber('lead')->name('partners.approve');
+    Route::post('partners/applications/{lead}/reject', [PartnerController::class, 'reject'])->whereNumber('lead')->name('partners.reject');
+    Route::delete('partners/applications/{lead}', [PartnerController::class, 'destroyApplication'])->whereNumber('lead')->name('partners.application.destroy');
+    Route::post('partners/payouts/{payout}/paid', [PartnerController::class, 'payoutPaid'])->whereNumber('payout')->name('partners.payout.paid');
+    Route::post('partners/payouts/{payout}/reject', [PartnerController::class, 'payoutReject'])->whereNumber('payout')->name('partners.payout.reject');
+    Route::post('partners/tasks/{task}', [PartnerController::class, 'task'])->whereNumber('task')->name('partners.task');
+    Route::put('partners/capacity', [PartnerController::class, 'capacity'])->name('partners.capacity');
+    Route::post('partners/charges/{charge}/waive', [PartnerController::class, 'waiveCharge'])->whereNumber('charge')->name('partners.charge.waive');
+
     Route::get('marketing-leads', [MarketingLeadController::class, 'index'])->name('marketing-leads.index');
     Route::get('marketing-leads/export', [MarketingLeadController::class, 'export'])->middleware('throttle:10,1,leads-export')->name('marketing-leads.export');
     Route::post('marketing-leads/events/{event}/retry', [MarketingLeadController::class, 'retry'])->whereNumber('event')->middleware('throttle:30,1,capi-retry')->name('marketing-leads.retry');

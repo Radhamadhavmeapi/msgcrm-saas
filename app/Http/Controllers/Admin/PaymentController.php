@@ -6,9 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Models\Payment;
 use App\Models\Plan;
 use App\Models\Workspace;
+use App\Support\Audit;
 use App\Support\Billing\Billing;
 use App\Support\Billing\BillingException;
 use App\Support\Billing\Pricing;
+use App\Support\Partners\Referrals;
 use App\Support\Settings\Settings;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -80,6 +82,18 @@ class PaymentController extends Controller
         Billing::reject($p, $request->user(), $data['reason']);
 
         return back()->with('success', __('Payment rejected. The customer was told why.'));
+    }
+
+    /** Record a refund made outside the app (the plan is not changed). Reverses any referral commission on it. */
+    public function refund(Request $request, int $payment): RedirectResponse
+    {
+        $p = Payment::withoutGlobalScopes()->where('status', 'approved')->findOrFail($payment);
+        $data = $request->validate(['reason' => ['required', 'string', 'max:500']]);
+        $p->forceFill(['status' => 'refunded', 'notes' => trim(($p->notes ? $p->notes."\n" : '').'Refunded: '.$data['reason'])])->save();
+        Referrals::reverse($p, $request->user());
+        Audit::log('billing.payment_refunded', $p, ['reason' => $data['reason']], actor: $request->user());
+
+        return back()->with('success', __('Payment marked as refunded. Any referral commission on it was reversed.'));
     }
 
     public function proof(int $payment): StreamedResponse

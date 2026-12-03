@@ -9,12 +9,14 @@ use App\Models\User;
 use App\Models\Workspace;
 use App\Notifications\AppNotification;
 use App\Support\Audit;
+use App\Support\Notify;
 use App\Support\Permissions\AdminPermissions;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Support tickets, shared by the customer app, the reseller panel and the admin inbox.
@@ -85,7 +87,7 @@ class Tickets
             'resolved_at' => in_array($status, ['resolved', 'closed'], true) ? now() : null,
         ])->save();
         Audit::log('support.replied', $t, ['status' => $status], workspaceId: $t->workspace_id, resellerId: $t->reseller_id);
-        $t->user?->notify(new AppNotification('support', __('Support replied: :subject', ['subject' => $t->subject]), Str::limit($body, 200), "/support/{$t->id}"));
+        Notify::inBrand($t->workspace_id, $t->user, new AppNotification('support', __('Support replied: :subject', ['subject' => $t->subject]), Str::limit($body, 200), "/support/{$t->id}"));
     }
 
     public static function setStatus(SupportTicket $t, string $status, ?User $by): void
@@ -122,7 +124,7 @@ class Tickets
     }
 
     /** Serve an attachment if it belongs to this message. */
-    public static function download(SupportMessage $m, int $index): \Symfony\Component\HttpFoundation\StreamedResponse
+    public static function download(SupportMessage $m, int $index): StreamedResponse
     {
         $a = ($m->attachments ?? [])[$index] ?? null;
         abort_unless($a && Storage::disk('local')->exists($a['path']), 404);

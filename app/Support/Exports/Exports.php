@@ -6,6 +6,7 @@ use App\Jobs\RunExport;
 use App\Models\Export;
 use App\Models\User;
 use App\Notifications\AppNotification;
+use App\Support\Notify;
 use App\Support\SpreadsheetSafe;
 use App\Support\Tenancy\CurrentWorkspace;
 use Illuminate\Support\Facades\Storage;
@@ -86,13 +87,13 @@ class Exports
                 'finished_at' => now(), 'expires_at' => now()->addHours(Export::TTL_HOURS),
             ])->save();
             if ($notify) {
-                $export->user?->notify(new AppNotification('export_ready', __('Your export is ready'), __(':file is ready to download for the next 24 hours.', ['file' => $export->file_name]), "/exports/{$export->id}/download"));
+                Notify::inBrand($export->workspace_id, $export->user, new AppNotification('export_ready', __('Your export is ready'), __(':file is ready to download for the next 24 hours.', ['file' => $export->file_name]), "/exports/{$export->id}/download"));
             }
         } catch (Throwable $e) {
             report($e);
             $export->forceFill(['status' => 'failed', 'error' => Str::limit($e->getMessage(), 280), 'finished_at' => now()])->save();
             if ($notify) {
-                $export->user?->notify(new AppNotification('export_ready', __('Export failed'), __(':file could not be created. Please try again.', ['file' => $export->file_name]), '/exports'));
+                Notify::inBrand($export->workspace_id, $export->user, new AppNotification('export_ready', __('Export failed'), __(':file could not be created. Please try again.', ['file' => $export->file_name]), '/exports'));
             }
         }
     }

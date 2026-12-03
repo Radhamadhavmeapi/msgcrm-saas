@@ -47,6 +47,38 @@ Accept: application/json
 
 Unknown fields are ignored.
 
+### Partner applications (msgcrm.in/partners)
+
+Send `source: "partners"` (the live form may also send `form: "partner"`; both work). Extra optional fields:
+
+| Field | Type | Notes |
+|---|---|---|
+| `agency_name` | string ≤150 | Used as `business_name` when that is missing |
+| `website` | domain or URL ≤200 | |
+| `city` | string ≤80 | |
+| `clients_range` | `1-10` \| `11-50` \| `51-200` \| `200+` | Anything else → 422 |
+| `services` | string[] (≤20) | |
+| `partner_plan` | `referral` \| `reseller` \| `free-whitelabel` \| `paid-whitelabel` \| `whitelabel-2yr` \| `not-sure` | Unknown slug → 422 |
+
+`business_type` is optional for partners (defaults to `agency`). Partner applications that pass Turnstile and the
+honeypot are always `qualified`; they appear in Admin → Partners → Applications. CAPI `Lead` uses your `event_id`.
+
+### Partner plans
+
+`GET https://loginapi.msgcrm.in/api/public/partner-plans` (cached 10 minutes, CORS for msgcrm.in):
+
+```json
+{ "ok": true, "gst_note": "All prices in INR, before 18% GST.",
+  "plans": [ { "slug": "paid-whitelabel", "name": "Paid White-label", "type": "whitelabel", "fee": 24999, "currency": "INR", "gst_rate": 18,
+               "term_months": 12, "included_accounts": 10,
+               "wholesale": { "starter_year": 2499, "premium_year": 3499, "starter_month": null, "premium_month": null },
+               "priority_support": false, "android_app_included": false, "conditions_summary": "No conditions. …" } ] }
+```
+
+### Referral sign-up
+
+Send people to `https://login.msgcrm.in/register?ref=CODE`. The code is kept for 60 days and attributed at sign-up.
+
 ## Responses
 
 **200: accepted**

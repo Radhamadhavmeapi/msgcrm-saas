@@ -28,7 +28,7 @@ class Billing
     public static function create(Workspace $ws, ?User $user, array $quote, string $method, array $extra = []): Payment
     {
         return Payment::withoutGlobalScopes()->create([
-            'workspace_id' => $ws->id, 'reseller_id' => $ws->reseller_id, 'collected_by_reseller' => $method !== 'wallet' && $method !== 'manual' ? PaymentConfig::for($ws)->byReseller() : (bool) ($extra['collected_by_reseller'] ?? false), 'user_id' => $user?->id,
+            'workspace_id' => $ws->id, 'reseller_id' => $ws->reseller_id, 'collected_by_reseller' => $quote['purpose'] !== 'partner' && $method !== 'wallet' && $method !== 'manual' ? PaymentConfig::for($ws)->byReseller() : (bool) ($extra['collected_by_reseller'] ?? false), 'user_id' => $user?->id,
             'purpose' => $quote['purpose'], 'plan_id' => $quote['plan_id'], 'interval' => $quote['interval'], 'addons' => $quote['addons'],
             'coupon_id' => $quote['coupon_id'], 'subtotal' => $quote['subtotal'], 'discount' => $quote['discount'], 'tax' => $quote['tax'],
             'total' => $quote['total'], 'currency' => 'INR', 'method' => $method, 'status' => 'pending', ...$extra,

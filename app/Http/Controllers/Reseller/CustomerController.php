@@ -9,6 +9,8 @@ use App\Models\Reseller;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Support\Audit;
+use App\Support\Partners\Partners;
+use App\Support\Settings\Settings;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -71,6 +73,13 @@ class CustomerController extends Controller
     {
         return Inertia::render('reseller/customers/create', [
             'canAdd' => $reseller->canAddWorkspace(),
+            'partner' => [
+                'is_partner' => $reseller->isPartner(),
+                'monthly' => $reseller->partnerPlan?->wholesale_starter_month !== null,
+                'interval' => $reseller->wholesale_interval,
+                'trials' => ['active' => Partners::activeTrials($reseller), 'max' => (int) (Settings::get('partners.max_trials') ?? 10)],
+                'included_left' => max(0, $reseller->included_accounts_total - $reseller->included_accounts_used),
+            ],
         ]);
     }
 
@@ -82,7 +91,16 @@ class CustomerController extends Controller
             'phone' => ['nullable', 'string', 'max:32'],
             'workspace_name' => ['required', 'string', 'max:100'],
             'password' => ['nullable', ...array_filter($this->passwordRules(), fn ($r) => $r !== 'required')],
+            // Partner programme: charge the wholesale price now (included accounts first) or start a free trial.
+            'billing' => ['nullable', Rule::in(['charge', 'trial'])],
+            'tier' => ['nullable', Rule::in(['starter', 'premium'])],
+            'interval' => ['nullable', Rule::in(['year', 'month'])],
         ]);
+
+        abort_if($reseller->isPartner() && $reseller->partnerPlan?->type === 'referral', 403, __('Referral partners refer customers with their link instead.'));
+        if ($reseller->isPartner() && ($data['billing'] ?? 'charge') === 'trial' && Partners::activeTrials($reseller) >= (int) (Settings::get('partners.max_trials') ?? 10)) {
+            return back()->withErrors(['billing' => __('You already have :n customer trials running. Convert or end one first.', ['n' => Settings::get('partners.max_trials') ?? 10])]);
+        }
 
         if (! $reseller->canAddWorkspace()) {
             return back()->withErrors(['workspace_name' => __('You have reached your customer limit (:limit).', ['limit' => $reseller->max_workspaces])]);
@@ -105,6 +123,13 @@ class CustomerController extends Controller
 
             return $user;
         });
+
+        if ($reseller->isPartner()) {
+            $ws = $user->currentWorkspace;
+            ($data['billing'] ?? 'charge') === 'trial'
+                ? Partners::startTrial($reseller, $ws, $data['tier'] ?? 'starter')
+                : Partners::chargeCustomer($reseller, $ws, $data['tier'] ?? 'starter', $data['interval'] ?? $reseller->wholesale_interval ?? 'year');
+        }
 
         Audit::log('reseller.customer_created', $user->currentWorkspace, ['email' => $user->email], workspaceId: $user->current_workspace_id, resellerId: $reseller->id);
 

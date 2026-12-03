@@ -69,7 +69,7 @@ class BillingController extends Controller
             if ($in['purpose'] === 'partner') {
                 // Only the partner's owner pays partner charges, always to the platform (never the wallet).
                 $reseller = $request->user()->ownedReseller ?? abort(403);
-                abort_if($method === 'wallet' || $ws->reseller_id !== null, 422, __('Pay partner charges by Razorpay, UPI or bank transfer from your own account.'));
+                abort_if($method === 'wallet', 422, __('Pay partner charges by Razorpay, UPI or bank transfer.'));
                 $in['reseller_id'] = $reseller->id;
             }
             $quote = Pricing::quote($ws, $in);
@@ -82,7 +82,8 @@ class BillingController extends Controller
 
                 return response()->json(['payment_id' => $p->id, 'status' => $p->status]);
             }
-            $cfg = PaymentConfig::for($ws);
+            // Partner charges are always paid to the platform (its methods, its GST invoice), never to a reseller.
+            $cfg = $quote['purpose'] === 'partner' ? PaymentConfig::platform() : PaymentConfig::for($ws);
             if ($method === 'razorpay') {
                 abort_unless($cfg->enabled('razorpay'), 422, __('Razorpay is not enabled.'));
                 $p = Billing::create($ws, $request->user(), $quote, 'razorpay');

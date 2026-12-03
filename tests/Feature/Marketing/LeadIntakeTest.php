@@ -156,7 +156,7 @@ test('spam: honeypot, disposable e-mail, Turnstile, per-IP and per-contact limit
 
 test('CORS: only the marketing origins; preflight answers', function () {
     $this->call('OPTIONS', LEADS, [], [], [], ['HTTP_ORIGIN' => 'https://www.msgcrm.in', 'HTTP_ACCESS_CONTROL_REQUEST_METHOD' => 'POST'])
-        ->assertNoContent()->assertHeader('Access-Control-Allow-Origin', 'https://www.msgcrm.in')->assertHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+        ->assertNoContent()->assertHeader('Access-Control-Allow-Origin', 'https://www.msgcrm.in')->assertHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
     $this->call('OPTIONS', LEADS, [], [], [], ['HTTP_ORIGIN' => 'https://evil.example', 'HTTP_ACCESS_CONTROL_REQUEST_METHOD' => 'POST'])
         ->assertForbidden()->assertHeaderMissing('Access-Control-Allow-Origin');
     $this->postJson(LEADS, leadForm(), ['Origin' => 'https://evil.example'])->assertForbidden()->assertJson(['error' => 'origin_not_allowed']);

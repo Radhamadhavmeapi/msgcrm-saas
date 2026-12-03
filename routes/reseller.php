@@ -6,12 +6,26 @@ use App\Http\Controllers\Reseller\DomainController;
 use App\Http\Controllers\Reseller\OverviewController;
 use App\Http\Controllers\Reseller\PaymentController;
 use App\Http\Controllers\Reseller\PlanController;
+use App\Http\Controllers\Reseller\ProgrammeController;
+use App\Http\Controllers\Reseller\TicketController;
 use Illuminate\Support\Facades\Route;
 
 // Reseller panel (PLAN §6). EnsureReseller binds the signed-in owner's Reseller, which every
 // controller receives by type-hint; there is no {reseller} route parameter to tamper with.
 Route::middleware(['auth', 'verified', 'reseller'])->prefix('reseller')->name('reseller.')->group(function () {
     Route::get('/', OverviewController::class)->name('overview');
+
+    // Partner programme (App\Support\Partners).
+    Route::get('programme', [ProgrammeController::class, 'index'])->name('programme');
+    Route::post('programme/plan', [ProgrammeController::class, 'changePlan'])->name('programme.plan');
+    Route::post('programme/interval', [ProgrammeController::class, 'interval'])->name('programme.interval');
+    Route::post('programme/addons', [ProgrammeController::class, 'buyAddon'])->middleware('throttle:30,1')->name('programme.addons');
+    Route::post('programme/payouts', [ProgrammeController::class, 'requestPayout'])->middleware('throttle:5,1')->name('programme.payouts');
+    Route::post('programme/customers/{customer}/tier', [ProgrammeController::class, 'customerTier'])->whereNumber('customer')->name('programme.customer-tier');
+    Route::post('programme/customers/{customer}/renew', [ProgrammeController::class, 'customerRenew'])->whereNumber('customer')->name('programme.customer-renew');
+    Route::post('programme/customers/{customer}/charge', [ProgrammeController::class, 'customerCharge'])->whereNumber('customer')->name('programme.customer-charge');
+    Route::get('agreement', [ProgrammeController::class, 'agreement'])->name('agreement');
+    Route::post('agreement', [ProgrammeController::class, 'acceptAgreement'])->name('agreement.accept');
 
     Route::get('customers', [CustomerController::class, 'index'])->name('customers.index');
     Route::get('customers/create', [CustomerController::class, 'create'])->name('customers.create');
@@ -21,15 +35,15 @@ Route::middleware(['auth', 'verified', 'reseller'])->prefix('reseller')->name('r
     Route::post('customers/{customer}/suspend', [CustomerController::class, 'suspend'])->whereNumber('customer')->name('customers.suspend');
     Route::post('customers/{customer}/activate', [CustomerController::class, 'activate'])->whereNumber('customer')->name('customers.activate');
 
-    Route::get('tickets', [\App\Http\Controllers\Reseller\TicketController::class, 'index'])->name('tickets.index');
-    Route::get('tickets/{ticket}', [\App\Http\Controllers\Reseller\TicketController::class, 'show'])->whereNumber('ticket')->name('tickets.show');
-    Route::post('tickets/{ticket}/reply', [\App\Http\Controllers\Reseller\TicketController::class, 'reply'])->whereNumber('ticket')->name('tickets.reply');
-    Route::post('tickets/{ticket}/status', [\App\Http\Controllers\Reseller\TicketController::class, 'status'])->whereNumber('ticket')->name('tickets.status');
-    Route::post('tickets/{ticket}/escalate', [\App\Http\Controllers\Reseller\TicketController::class, 'escalate'])->whereNumber('ticket')->name('tickets.escalate');
-    Route::get('tickets/{ticket}/messages/{message}/files/{index}', [\App\Http\Controllers\Reseller\TicketController::class, 'file'])->whereNumber(['ticket', 'message', 'index'])->name('tickets.file');
+    Route::get('tickets', [TicketController::class, 'index'])->name('tickets.index');
+    Route::get('tickets/{ticket}', [TicketController::class, 'show'])->whereNumber('ticket')->name('tickets.show');
+    Route::post('tickets/{ticket}/reply', [TicketController::class, 'reply'])->whereNumber('ticket')->name('tickets.reply');
+    Route::post('tickets/{ticket}/status', [TicketController::class, 'status'])->whereNumber('ticket')->name('tickets.status');
+    Route::post('tickets/{ticket}/escalate', [TicketController::class, 'escalate'])->whereNumber('ticket')->name('tickets.escalate');
+    Route::get('tickets/{ticket}/messages/{message}/files/{index}', [TicketController::class, 'file'])->whereNumber(['ticket', 'message', 'index'])->name('tickets.file');
 
-    Route::post('canned-replies', [\App\Http\Controllers\Reseller\TicketController::class, 'storeCanned'])->name('canned-replies.store');
-    Route::delete('canned-replies/{reply}', [\App\Http\Controllers\Reseller\TicketController::class, 'destroyCanned'])->whereNumber('reply')->name('canned-replies.destroy');
+    Route::post('canned-replies', [TicketController::class, 'storeCanned'])->name('canned-replies.store');
+    Route::delete('canned-replies/{reply}', [TicketController::class, 'destroyCanned'])->whereNumber('reply')->name('canned-replies.destroy');
 
     Route::get('branding', [BrandingController::class, 'edit'])->name('branding.edit');
     Route::post('branding', [BrandingController::class, 'update'])->name('branding.update');

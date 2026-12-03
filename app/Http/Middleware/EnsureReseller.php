@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\Reseller;
+use App\Support\Settings\Settings;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -21,6 +22,11 @@ class EnsureReseller
         abort_unless($reseller->isActive(), 403, __('This reseller account is suspended.'));
 
         app()->instance(Reseller::class, $reseller);
+
+        // Partners accept the current partner agreement before using the panel (version in Settings → partners.agreement_version).
+        if ($reseller->isPartner() && $reseller->agreement_version !== Settings::get('partners.agreement_version') && ! $request->is('reseller/agreement')) {
+            return redirect()->route('reseller.agreement');
+        }
 
         return $next($request);
     }

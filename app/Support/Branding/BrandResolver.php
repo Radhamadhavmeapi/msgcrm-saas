@@ -17,6 +17,7 @@ class BrandResolver
      */
     public function resolve(string $host): ?Brand
     {
+        $this->matchedVia = null; // the resolver is shared: never carry the previous request's match over
         $host = Str::lower($host);
 
         if (in_array($host, $this->platformHosts(), true)) {

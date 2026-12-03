@@ -86,7 +86,7 @@ class Pricing
         }
 
         $taxable = round($subtotal - $discount, 2);
-        $cfg = PaymentConfig::for($ws);
+        $cfg = $purpose === 'partner' ? PaymentConfig::platform() : PaymentConfig::for($ws);
         $rate = $purpose === 'wallet' ? 0.0 : (float) ($cfg->seller['gst_rate'] ?? Settings::get('billing.gst_rate') ?? 18);
         $tax = round($taxable * $rate / 100, 2);
         $intra = self::intraState($ws, $cfg);

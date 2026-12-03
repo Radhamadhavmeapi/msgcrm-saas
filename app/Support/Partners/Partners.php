@@ -48,7 +48,8 @@ class Partners
     /** The partner's customer workspaces. */
     public static function customers(Reseller $r): Builder
     {
-        return Workspace::withoutGlobalScopes()->where('reseller_id', $r->id);
+        // The partner's own account (used to pay us) is not a customer.
+        return Workspace::withoutGlobalScopes()->where('reseller_id', $r->id)->where('owner_id', '!=', $r->owner_user_id);
     }
 
     /** Live paid customers: wholesale paid up to a date in the future. */
@@ -324,7 +325,7 @@ class Partners
             'partner_plan_id' => $plan->id, 'pending_partner_plan_id' => null, 'partner_status' => 'active',
             'partner_started_at' => now(), 'partner_term_ends_at' => $plan->term_months ? now()->addMonths($plan->term_months) : null,
             'included_accounts_total' => $plan->included_accounts, 'included_accounts_used' => 0,
-            'wholesale_interval' => $plan->wholesale_starter_month !== null ? $r->wholesale_interval : 'year',
+            'wholesale_interval' => $plan->wholesale_starter_month !== null ? ($r->wholesale_interval ?? 'year') : 'year',
             'referral_code' => $r->referral_code ?? self::newReferralCode(),
             'warning_since' => null, 'warning_reason' => null,
         ])->save();

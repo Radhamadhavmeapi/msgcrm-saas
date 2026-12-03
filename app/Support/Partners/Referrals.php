@@ -57,7 +57,8 @@ class Referrals
         if (! $ws || ! $r || ! $r->isPartner() || $ws->reseller_id === $r->id) {
             return; // no double-dipping: the partner bills its own customers
         }
-        $first = Payment::withoutGlobalScopes()->where('workspace_id', $ws->id)->where('status', 'approved')->whereNotIn('purpose', ['wallet', 'partner'])->min('reviewed_at') ?? $p->reviewed_at ?? now();
+        // The 12 months run from the first payment ever made (a later refund doesn't restart them).
+        $first = Payment::withoutGlobalScopes()->where('workspace_id', $ws->id)->whereIn('status', ['approved', 'refunded'])->whereNotIn('purpose', ['wallet', 'partner'])->min('reviewed_at') ?? $p->reviewed_at ?? now();
         if (now()->gt(Carbon::parse($first)->addMonths((int) (Settings::get('partners.referral_months') ?? 12)))) {
             return;
         }

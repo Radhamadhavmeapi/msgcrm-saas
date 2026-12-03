@@ -1,5 +1,5 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { Check, CreditCard, FileImage, KeyRound, Landmark, Plus, Receipt, X } from 'lucide-react';
+import { Check, CreditCard, FileImage, KeyRound, Landmark, Plus, Receipt, Undo2, X } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { useState } from 'react';
 import { PaymentReview } from '@/components/admin/payment-review';
@@ -131,6 +131,8 @@ export default function AdminPayments(p: Props) {
     const [manual, setManual] = useState(false);
     const [rejecting, setRejecting] = useState<Row | null>(null);
     const [reason, setReason] = useState('');
+    const [refunding, setRefunding] = useState<Row | null>(null);
+    const [refundReason, setRefundReason] = useState('');
     const tabs = [
         ['review', t('To review')],
         ['pending', t('Started')],
@@ -228,6 +230,12 @@ export default function AdminPayments(p: Props) {
                                         </a>
                                     </Button>
                                 )}
+                                {x.status === 'approved' && (
+                                    <Button size="sm" variant="ghost" onClick={() => setRefunding(x)}>
+                                        <Undo2 className="size-3.5" />
+                                        {t('Mark refunded')}
+                                    </Button>
+                                )}
                                 {(x.status === 'review' || x.status === 'pending') && (
                                     <>
                                         <Button size="sm" variant="gradient" onClick={() => ask(t('Approve :amount from :ws? The purchase is applied right away.', { amount: inr(x.total), ws: x.workspace }), () => router.post(`/admin/payments/${x.id}/approve`, {}, { preserveScroll: true }))}>
@@ -264,6 +272,32 @@ export default function AdminPayments(p: Props) {
                             }
                         >
                             {t('Reject')}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+            <Dialog open={!!refunding} onOpenChange={(o) => !o && setRefunding(null)}>
+                <DialogContent className="rounded-2xl sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle>{t('Mark payment as refunded')}</DialogTitle>
+                        <DialogDescription>{t('Use after refunding outside the app. Reverses referral commission; the plan is not changed.')}</DialogDescription>
+                    </DialogHeader>
+                    {refunding && (
+                        <p className="text-sm">
+                            {refunding.workspace} · {refunding.label} · <span className="font-medium">{inr(refunding.total)}</span>
+                        </p>
+                    )}
+                    <Input value={refundReason} onChange={(e) => setRefundReason(e.target.value)} maxLength={500} placeholder={t('e.g. Refunded by bank transfer on request')} aria-label={t('Reason')} />
+                    <DialogFooter>
+                        <Button
+                            variant="destructive"
+                            disabled={!refundReason.trim()}
+                            onClick={() =>
+                                refunding &&
+                                router.post(`/admin/payments/${refunding.id}/refund`, { reason: refundReason }, { preserveScroll: true, onSuccess: () => { setRefunding(null); setRefundReason(''); } })
+                            }
+                        >
+                            {t('Mark refunded')}
                         </Button>
                     </DialogFooter>
                 </DialogContent>

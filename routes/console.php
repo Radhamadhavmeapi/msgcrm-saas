@@ -4,6 +4,8 @@ use App\Support\Admin\Backups;
 use App\Support\Admin\ServerMetrics;
 use App\Support\Exports\Exports;
 use App\Support\Groups\GroupWatch;
+use App\Support\Partners\Capacity;
+use App\Support\Partners\Partners;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -38,6 +40,11 @@ Schedule::call(function () {
 
 // Off-server backup (encrypted, S3-compatible) once a day at 03:10 IST, when remote storage is set up.
 Schedule::command('backup:remote --if-configured')->dailyAt('21:40')->withoutOverlapping(180)->runInBackground();
+
+// Partner programme: conditions, domain sleep / wake, renewal charges, read-only for overdue charges (06:30 IST).
+Schedule::call(fn () => Partners::runDaily())->name('partners:daily')->dailyAt('01:00')->withoutOverlapping(120);
+// Capacity guard: admin notice at 80% / 100% of whatsapp.max_live_sessions.
+Schedule::call(fn () => Capacity::check())->name('capacity:check')->everyFiveMinutes()->withoutOverlapping();
 
 // Watchdog: alerts the platform admin about outages (email + WhatsApp + push), de-duplicated.
 Schedule::command('platform:watchdog')->everyMinute()->withoutOverlapping(5)->runInBackground();
