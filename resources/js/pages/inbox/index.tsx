@@ -377,8 +377,9 @@ export default function InboxPage(props: Props) {
             <Head title={t('Live Chat')} />
             <div ref={fill.ref} style={fill.style} className="flex h-[calc(100svh-4rem)] min-h-0 overflow-hidden border-t">
                 {/* Conversation list */}
-                <aside className={cn('flex w-full shrink-0 flex-col border-r bg-card/40 md:w-80', active && 'hidden md:flex')} aria-label={t('Conversations')}>
-                    <div className="grid gap-2 border-b p-3">
+                <aside className={cn('flex w-full min-w-0 shrink-0 flex-col border-r bg-card/40 md:w-80', active && 'hidden md:flex')} aria-label={t('Conversations')} data-test="inbox-list">
+                    {/* minmax(0,1fr): the header may never grow wider than the 320 px pane (it used to spill under the chat pane at 1280–1440 px). */}
+                    <div className="grid grid-cols-[minmax(0,1fr)] gap-2 border-b p-3" data-test="inbox-list-header">
                         <div className="flex items-center justify-between gap-2">
                             <h1 className="flex items-center gap-2 text-lg font-semibold">
                                 <MessagesSquare className="size-5 text-brand" />
@@ -403,7 +404,7 @@ export default function InboxPage(props: Props) {
                                 <Switch checked={props.me.available} onCheckedChange={(v) => router.patch('/live-chat/availability', { available: v }, { preserveScroll: true, preserveState: true, only: ['me'] })} aria-label={t('Available for new chats')} />
                                 <span className={props.me.available ? 'text-brand' : 'text-muted-foreground'}>{props.me.available ? t('Available') : t('Away')}</span>
                             </label>
-                            <Button variant={selecting ? 'secondary' : 'ghost'} size="sm" className="ml-auto h-7 px-2 text-xs" onClick={() => { setSelecting((v) => !v); setSelected([]); }}>
+                            <Button variant={selecting ? 'secondary' : 'ghost'} size="sm" className="ml-auto h-7 px-2 text-xs" onClick={() => { setSelecting((v) => !v); setSelected([]); }} data-test="inbox-select">
                                 {selecting ? t('Done') : t('Select')}
                             </Button>
                             <SavedViews page="inbox" views={props.savedViews} filters={filters} onApply={(v) => router.get('/live-chat', v as Record<string, string>)} />
@@ -433,7 +434,7 @@ export default function InboxPage(props: Props) {
                             <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
                             <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Search name or number')} className="h-9 pl-8" aria-label={t('Search conversations')} />
                         </div>
-                        <div role="tablist" className="flex gap-1 overflow-x-auto">
+                        <div role="tablist" className="flex flex-wrap gap-1">
                             {views.map((v) => (
                                 <button
                                     key={v.id}
@@ -447,9 +448,9 @@ export default function InboxPage(props: Props) {
                                 </button>
                             ))}
                         </div>
-                        <div className="flex gap-1.5">
+                        <div className="grid grid-cols-2 gap-1.5" data-test="inbox-filters">
                             <Select value={filters.status ?? 'open'} onValueChange={(v) => visit({ status: v === 'open' ? null : v, c: null }, ['conversations', 'filters'])}>
-                                <SelectTrigger className="h-8 flex-1 text-xs" aria-label={t('Status')}>
+                                <SelectTrigger className="h-8 w-full min-w-0 text-xs" aria-label={t('Status')}>
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -461,7 +462,7 @@ export default function InboxPage(props: Props) {
                                 </SelectContent>
                             </Select>
                             <Select value={filters.assignee ?? 'all'} onValueChange={(v) => visit({ assignee: v === 'all' ? null : v, c: null }, ['conversations', 'filters'])}>
-                                <SelectTrigger className="h-8 flex-1 text-xs" aria-label={t('Assignee')}>
+                                <SelectTrigger className="h-8 w-full min-w-0 text-xs" aria-label={t('Assignee')}>
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -472,7 +473,7 @@ export default function InboxPage(props: Props) {
                             </Select>
                             {numbers.length > 1 && (
                                 <Select value={filters.number ?? 'all'} onValueChange={(v) => visit({ number: v === 'all' ? null : v, c: null }, ['conversations', 'filters'])}>
-                                    <SelectTrigger className="h-8 flex-1 text-xs" aria-label={t('Number')}>
+                                    <SelectTrigger className="h-8 w-full min-w-0 text-xs" aria-label={t('Number')}>
                                         <SelectValue />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -487,7 +488,7 @@ export default function InboxPage(props: Props) {
                             )}
                             {labels.length > 0 && (
                                 <Select value={filters.label ?? 'all'} onValueChange={(v) => visit({ label: v === 'all' ? null : v, c: null }, ['conversations', 'filters'])}>
-                                    <SelectTrigger className="h-8 flex-1 text-xs" aria-label={t('Label')}>
+                                    <SelectTrigger className="h-8 w-full min-w-0 text-xs" aria-label={t('Label')}>
                                         <SelectValue />
                                     </SelectTrigger>
                                     <SelectContent>

@@ -17,6 +17,7 @@ use App\Services\WhatsAppEngine;
 use App\Support\Audit;
 use App\Support\NumberHealth;
 use App\Support\Phone;
+use App\Support\SpreadsheetSafe;
 use App\Support\Tenancy\CurrentWorkspace;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -152,7 +153,7 @@ class NumberToolsController extends Controller
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF");
             fputcsv($out, ['time', 'direction', 'phone', 'name', 'type', 'message', 'status', 'source'], escape: '');
-            $safe = fn ($v) => is_string($v) && preg_match('/^[=+\-@\t\r]/', $v) ? "'".$v : $v;
+            $safe = fn ($v) => SpreadsheetSafe::cell($v);
             $q->chunkById(2000, function ($rows) use ($out, $safe) {
                 foreach ($rows as $m) {
                     fputcsv($out, array_map($safe, [$m->created_at?->toDateTimeString(), $m->direction, '+'.$m->remote_phone, $m->remote_name, $m->type, $m->body, $m->status, $m->source]), escape: '');

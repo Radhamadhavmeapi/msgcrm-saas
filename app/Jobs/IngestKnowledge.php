@@ -67,7 +67,7 @@ class IngestKnowledge implements ShouldQueue
                 throw new \RuntimeException(__('Only public web addresses can be added.'));
             }
             try {
-                $res = SafeHttp::fetch((string) $src->location, 5 * 1024 * 1024, 15, 'MsgCRM-Knowledge/1.0');
+                $res = SafeHttp::fetch((string) $src->location, 5 * 1024 * 1024, 15, 'Knowledge-Fetcher/1.0');
             } catch (\RuntimeException $e) {
                 throw new \RuntimeException($e->getMessage() === 'too_large' ? __('The page is too large (over 5 MB).') : __('Only public web addresses can be added.'));
             }

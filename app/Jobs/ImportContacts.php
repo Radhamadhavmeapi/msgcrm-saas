@@ -13,6 +13,7 @@ use App\Support\Audit;
 use App\Support\Contacts\SpreadsheetReader;
 use App\Support\Notify;
 use App\Support\Phone;
+use App\Support\SpreadsheetSafe;
 use App\Support\Tenancy\CurrentWorkspace;
 use App\Support\Usage;
 use Illuminate\Bus\Queueable;
@@ -203,7 +204,7 @@ class ImportContacts implements ShouldQueue
         $fh = fopen('php://temp', 'w+');
         fputcsv($fh, ['row', 'phone', 'error'], escape: '');
         foreach ($errors as $e) {
-            fputcsv($fh, array_map(fn ($v) => is_string($v) && preg_match('/^[=+\-@\t\r]/', $v) ? "'".$v : $v, $e), escape: '');
+            fputcsv($fh, SpreadsheetSafe::row($e), escape: '');
         }
         rewind($fh);
         Storage::disk('local')->put($path, stream_get_contents($fh));

@@ -304,7 +304,7 @@ class ApiController extends Controller
 
         // Pinned to the vetted address and read with a size cap (never buffered past the largest allowed kind).
         try {
-            $res = SafeHttp::fetch($url, max(array_column(Media::KINDS, 'max')), 20, 'MsgCRM-API/1.0');
+            $res = SafeHttp::fetch($url, max(array_column(Media::KINDS, 'max')), 20, 'Media-Fetcher/1.0');
         } catch (\Throwable) {
             throw ValidationException::withMessages(['media_url' => 'The file could not be fetched or is not a supported type/size.']);
         }

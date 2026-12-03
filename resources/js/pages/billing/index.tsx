@@ -291,6 +291,7 @@ export default function Billing(p: Props) {
     const { t, locale } = useTrans();
     const [yearly, setYearly] = useState(false);
     const [buy, setBuy] = useState<Purchase | null>(null);
+    const [proofFor, setProofFor] = useState<Payment | null>(null); // add the UTR / receipt later, or resubmit a rejected payment
     const [topup, setTopup] = useState(String(Math.max(p.walletMin, 500)));
     const [extraNumbers, setExtraNumbers] = useState(1);
     const [extraMessages, setExtraMessages] = useState(5000);
@@ -479,6 +480,12 @@ export default function Billing(p: Props) {
                                                         </a>
                                                     </Button>
                                                 )}
+                                                {(x.status === 'pending' || x.status === 'rejected') && (x.method === 'upi' || x.method === 'bank') && (
+                                                    <Button size="sm" variant={x.status === 'rejected' ? 'outline' : 'ghost'} onClick={() => setProofFor(x)} data-test={`proof-${x.id}`}>
+                                                        <Receipt className="size-3.5" />
+                                                        {x.status === 'rejected' ? t('Resubmit') : x.method === 'upi' ? t('Add UTR') : t('Add receipt')}
+                                                    </Button>
+                                                )}
                                                 {x.status === 'pending' && (
                                                     <Button size="sm" variant="ghost" onClick={() => router.post(`/billing/payments/${x.id}/cancel`, {}, { preserveScroll: true })}>
                                                         {t('Cancel')}
@@ -496,6 +503,20 @@ export default function Billing(p: Props) {
                 <Profile profile={p.subscription.profile} />
             </PageBody>
             {buy && <Checkout key={JSON.stringify(buy)} purchase={buy} p={p} onClose={() => setBuy(null)} />}
+            {proofFor && (
+                <Dialog open onOpenChange={(o) => !o && setProofFor(null)}>
+                    <DialogContent className="rounded-2xl sm:max-w-md">
+                        <DialogHeader>
+                            <DialogTitle>{proofFor.status === 'rejected' ? t('Resubmit your payment details') : proofFor.method === 'upi' ? t('Add the UTR for this payment') : t('Add the bank receipt for this payment')}</DialogTitle>
+                            <DialogDescription>
+                                {t(':label · :amount. Use this only for money you already sent; do not pay again.', { label: proofFor.label, amount: inr(proofFor.total, locale) })}
+                                {proofFor.reject_reason && <span className="mt-1 block text-destructive-foreground">{t('Rejected because: :reason', { reason: proofFor.reject_reason })}</span>}
+                            </DialogDescription>
+                        </DialogHeader>
+                        <ProofForm payment={proofFor.id} method={proofFor.method as 'upi' | 'bank'} onDone={() => setProofFor(null)} />
+                    </DialogContent>
+                </Dialog>
+            )}
         </>
     );
 }

@@ -4686,5 +4686,19 @@
     "Turn on the Conversions API, add the pixel ID, access token and a test event code, and save first.": "पहले Conversions API चालू करें, pixel ID, ऐक्सेस टोकन और टेस्ट इवेंट कोड डालें और सेव करें।",
     "Test event sent. Meta received :n event(s); check Events Manager → Test events.": "टेस्ट इवेंट भेजा गया। Meta को :n इवेंट मिले; Events Manager → Test events देखें।",
     "Meta did not accept the test event: :error": "Meta ने टेस्ट इवेंट स्वीकार नहीं किया: :error",
-    ":origin is not a valid origin (https://domain, no path).": ":origin सही ओरिजिन नहीं है (https://domain, बिना path के)।"
+    ":origin is not a valid origin (https://domain, no path).": ":origin सही ओरिजिन नहीं है (https://domain, बिना path के)।",
+    "Contact merged: :from → :to": "कॉन्टैक्ट मर्ज हुआ: :from → :to",
+    "Resubmit": "फिर से भेजें",
+    "Add UTR": "UTR जोड़ें",
+    "Add receipt": "रसीद जोड़ें",
+    "Resubmit your payment details": "पेमेंट की जानकारी फिर से भेजें",
+    "Add the UTR for this payment": "इस पेमेंट का UTR जोड़ें",
+    "Add the bank receipt for this payment": "इस पेमेंट की बैंक रसीद जोड़ें",
+    ":label · :amount. Use this only for money you already sent; do not pay again.": ":label · :amount. यह सिर्फ़ पहले से भेजे गए पैसे के लिए है; दोबारा पेमेंट न करें।",
+    "Rejected because: :reason": "रिजेक्ट होने का कारण: :reason",
+    "Your WhatsApp number": "आपका WhatsApp नंबर",
+    "Optional. Notices you switch on for WhatsApp in Notifications go to this number. Include the country code.": "ज़रूरी नहीं। Notifications में WhatsApp के लिए चालू की गई सूचनाएँ इस नंबर पर आएँगी। देश का कोड भी लिखें।",
+    "Enter a valid WhatsApp number with country code, e.g. +91 98765 43210.": "देश के कोड के साथ सही WhatsApp नंबर लिखें, जैसे +91 98765 43210।",
+    "From the connection events we recorded.": "हमारे दर्ज किए गए कनेक्शन इवेंट से।",
+    "Verify X-Webhook-Signature: t=<time>,v1=HMAC-SHA256(secret, \"<time>.<raw body>\"). Shown once.": "X-Webhook-Signature जाँचें: t=<time>,v1=HMAC-SHA256(secret, \"<time>.<raw body>\")। केवल एक बार दिखता है।"
 }

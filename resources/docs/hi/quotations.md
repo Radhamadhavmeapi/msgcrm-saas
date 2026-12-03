@@ -14,7 +14,7 @@ keywords: कोटेशन, कोटेशन PDF, अनुमान, एस
 - एक कनेक्टेड WhatsApp नंबर। देखें [QR कोड से नंबर कनेक्ट करें](/docs/connect-qr)।
 - कॉन्टैक्ट से जुड़ी एक डील। देखें [डील बनाएँ](/docs/create-deal)।
 - जल्दी आइटम चुनने के लिए आपके प्रोडक्ट। देखें [अपने प्रोडक्ट और दाम जोड़ें](/docs/products)।
-- चाहें तो **Billing** → **Billing details (for GST invoices)** में अपना पता और GSTIN भरें। देखें [प्लान और बिलिंग](/docs/billing-plans)।
+- चाहें तो **Billing** → **Billing details (for GST invoices)** में अपना बिज़नेस / कानूनी नाम, पता और GSTIN भरें। कोटेशन में यही बेचने वाले के रूप में दिखते हैं। देखें [प्लान और बिलिंग](/docs/billing-plans)।
 
 ## स्टेप्स
 

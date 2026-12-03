@@ -100,16 +100,17 @@ test('without its own methods the platform collects for reseller customers', fun
 test('domains: DNS verification marks the domain for SSL; provisioning reports back', function () {
     $this->app->instance(DnsLookup::class, new class extends DnsLookup
     {
+        /** @var array<string, list<string>> TXT values per record name */
         public array $txt = [];
 
         public function txt(string $name): array
         {
-            return $this->txt;
+            return $this->txt[$name] ?? [];
         }
 
         public function cname(string $name): array
         {
-            return $name === 'app.acme.in' ? [strtolower((string) config('msgsaas.custom_domain_cname_target'))] : [];
+            return in_array($name, ['app.acme.in', 'old.acme.in'], true) ? [strtolower((string) config('msgsaas.custom_domain_cname_target'))] : [];
         }
 
         public function a(string $name): array
@@ -119,15 +120,21 @@ test('domains: DNS verification marks the domain for SSL; provisioning reports b
     });
     $d = ResellerDomain::create(['reseller_id' => $this->reseller->id, 'domain' => 'app.acme.in']);
     $this->actingAs($this->rOwner)->post("/reseller/domains/{$d->id}/verify")->assertRedirect();
-    expect($d->fresh())->verified_at->toBeNull()->last_error->toContain('_msgcrm-verify.app.acme.in');
+    expect($d->fresh())->verified_at->toBeNull()->last_error->toContain('_domain-verify.app.acme.in')->not->toContain('msgcrm');
 
-    app(DnsLookup::class)->txt = [$d->verification_token];
+    app(DnsLookup::class)->txt = ['_domain-verify.app.acme.in' => [$d->verification_token]];
     $this->artisan('domains:verify')->assertSuccessful();
     expect($d->fresh())->verified_at->not->toBeNull()->ssl_status->toBe('issuing');
     $this->artisan('domains:pending')->expectsOutput('["app.acme.in"]')->assertSuccessful();
     $this->artisan('domains:mark app.acme.in active')->assertSuccessful();
     expect($d->fresh()->ssl_status)->toBe('active');
     $this->actingAs($this->other->owner)->post("/reseller/domains/{$d->id}/verify")->assertNotFound();
+
+    // Domains set up with the old record name keep verifying.
+    $old = ResellerDomain::create(['reseller_id' => $this->reseller->id, 'domain' => 'old.acme.in']);
+    app(DnsLookup::class)->txt = ['_msgcrm-verify.old.acme.in' => [$old->verification_token]];
+    $this->artisan('domains:verify')->assertSuccessful();
+    expect($old->fresh()->verified_at)->not->toBeNull();
 });
 
 test('reseller customers get reseller-branded billing emails with links on the reseller domain', function () {

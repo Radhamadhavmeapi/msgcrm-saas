@@ -40,3 +40,6 @@ npm run build --silent >/dev/null 2>&1 || fail "frontend build failed"
 log "Smoke test ($SMOKE_BASE)"
 curl -fsS -o /dev/null --max-time 5 "$SMOKE_BASE/up" || fail "dev server not reachable at $SMOKE_BASE"
 PHP_BIN="$PHP" SMOKE_BASE="$SMOKE_BASE" node tests/e2e/smoke.mjs || fail "smoke test failed"
+
+log "Layout checks ($SMOKE_BASE)"
+LAYOUT_BASE="$SMOKE_BASE" node tests/e2e/layout.mjs || fail "layout checks failed"

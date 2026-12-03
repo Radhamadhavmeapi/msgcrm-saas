@@ -121,7 +121,7 @@ test('webhooks: signed deliveries for incoming messages, retries with backoff, m
     $events = collect($this->hooks)->map(fn ($r) => $r->data()['event'])->all();
     expect($events)->toContain('message.incoming')->toContain('contact.created');
     $req = collect($this->hooks)->first(fn ($r) => $r->data()['event'] === 'message.incoming');
-    preg_match('/^t=(\d+),v1=([a-f0-9]{64})$/', $req->header('X-MsgCRM-Signature')[0], $m);
+    preg_match('/^t=(\d+),v1=([a-f0-9]{64})$/', $req->header('X-Webhook-Signature')[0], $m);
     expect(hash_equals(hash_hmac('sha256', $m[1].'.'.$req->body(), $secret), $m[2]))->toBeTrue()
         ->and($req->data()['data'])->toMatchArray(['from' => '919811122233', 'text' => 'Hello']);
 

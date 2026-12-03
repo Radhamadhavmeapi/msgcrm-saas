@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\ApiKey;
 use App\Models\WebhookEndpoint;
 use App\Support\Audit;
+use App\Support\Branding\Brand;
 use App\Support\Flows\SafeHttp;
 use App\Support\Tenancy\CurrentWorkspace;
 use App\Support\Webhooks\Webhooks;
@@ -112,7 +113,7 @@ class DeveloperToolsController extends Controller
             'campaign.completed' => ['id' => 7, 'name' => 'Diwali hampers', 'status' => 'completed', 'total' => 120, 'sent' => 118, 'delivered' => 115, 'read' => 90, 'replied' => 14, 'failed' => 2, 'skipped' => 0],
             'flow.completed', 'flow.handoff' => ['flow_id' => 3, 'flow' => 'Lead capture', 'contact_id' => 42, 'phone' => '919876543210', 'data' => ['name' => 'Asha', 'city' => 'Mumbai']],
             'form.submitted' => ['form_id' => 2, 'form' => 'Website enquiry', 'contact_id' => 42, 'fields' => ['name' => 'Asha Rao', 'phone' => '919876543210', 'message' => 'Call me back']],
-            default => ['message' => 'Hello from MsgCRM'],
+            default => ['message' => 'Hello from '.app(Brand::class)->appName],
         };
     }
 }

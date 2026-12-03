@@ -60,8 +60,14 @@ class ResellerDomain extends Model
             && $this->ssl_valid_until->isAfter(now()->addDays(self::SSL_MIN_DAYS));
     }
 
-    /** DNS TXT record the reseller adds to prove they own the domain. */
+    /** DNS TXT record the reseller adds to prove they own the domain (brand-neutral name). */
     public function txtRecordName(): string
+    {
+        return '_domain-verify.'.$this->domain;
+    }
+
+    /** The old record name, still accepted so domains set up before 2026-12-13 keep verifying. */
+    public function legacyTxtRecordName(): string
     {
         return '_msgcrm-verify.'.$this->domain;
     }

@@ -80,7 +80,7 @@ test('webhook tester sends a signed sample event and shows the reply; private UR
     expect($r->json('status'))->toBe(200)->and($r->json('response_body'))->toContain('received')->and($r->json('secret'))->toBeNull();
     $sent = $this->hooks[0];
     $body = $sent->body();
-    preg_match('/t=(\d+),v1=([0-9a-f]+)/', $sent->header('X-MsgCRM-Signature')[0], $m);
+    preg_match('/t=(\d+),v1=([0-9a-f]+)/', $sent->header('X-Webhook-Signature')[0], $m);
     expect(hash_hmac('sha256', $m[1].'.'.$body, 'whsec_abc'))->toBe($m[2])
         ->and(json_decode($body, true))->toMatchArray(['event' => 'message.incoming', 'test' => true]);
 

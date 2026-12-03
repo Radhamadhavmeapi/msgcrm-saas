@@ -52,8 +52,8 @@ Example: Patel Sweets pays a yearly plan from its current account using IMPS and
 
 - NEFT can take a few hours. IMPS is usually instant. Submit the reference only after the money has left your account.
 - Double-check the IFSC and account number before you pay. Money sent to a wrong account is hard to get back.
-- If you close the window before submitting, the payment stays **Pending**. Click **Cancel** on it, start again, and submit the reference of the transfer you already made. Do not pay twice.
-- If it is **Rejected**, read the reason under the status. If money left your bank, do not pay again. Open a [support ticket](/docs/support-tickets) with the receipt.
+- If you close the window before submitting, the payment stays **Pending**. Click **Add receipt** on that row in **Payments & invoices** and submit the reference and receipt of the transfer you already made. Do not pay twice.
+- If it is **Rejected**, read the reason under the status. If money left your bank, do not pay again: click **Resubmit**, fix the reference or attach a clearer receipt, and submit. Still stuck? Open a [support ticket](/docs/support-tickets) with the receipt.
 
 > [!WARNING]
 > Pay only to the bank account shown in :app. If someone sends you different bank details by phone or WhatsApp, check with support first.

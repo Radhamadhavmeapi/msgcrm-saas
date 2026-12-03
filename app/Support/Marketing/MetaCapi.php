@@ -104,7 +104,7 @@ class MetaCapi
             return true;
         }
         $token = (string) Settings::get('marketing.capi_token');
-        $url = sprintf('https://graph.facebook.com/%s/%s/events', rawurlencode((string) (Settings::get('marketing.capi_version') ?: 'v24.0')), rawurlencode((string) Settings::get('marketing.pixel_id')));
+        $url = sprintf('https://graph.facebook.com/%s/%s/events', rawurlencode((string) (Settings::get('marketing.capi_version') ?: 'v26.0')), rawurlencode((string) Settings::get('marketing.pixel_id')));
         $body = array_filter(['data' => [$event->payload], 'test_event_code' => $event->test_event_code]);
         $event->increment('attempts');
 

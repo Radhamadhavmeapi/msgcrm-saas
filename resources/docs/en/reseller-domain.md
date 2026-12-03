@@ -46,7 +46,7 @@ Example: Sharma Digital adds `app.sharmaconnect.in`. An hour later their custome
 | Type | What it does | Name (host) | Value |
 |---|---|---|---|
 | **CNAME** | Sends visitors of your address to the app's servers | your domain, e.g. `app.sharmaconnect.in` | the target shown on the card |
-| **TXT** | Proves the domain is yours (like a secret note only the owner can write) | `_msgcrm-verify.` + your domain | a long code shown on the card |
+| **TXT** | Proves the domain is yours (like a secret note only the owner can write) | `_domain-verify.` + your domain | a long code shown on the card |
 
 Each value has a copy button. Use it, so nothing is mistyped.
 
@@ -61,7 +61,7 @@ Every registrar looks a bit different, but the steps are the same. (GoDaddy: **M
 5. In **Value** (or **Points to** / **Target**), paste the CNAME target from :app.
 6. Leave **TTL** (how long the record is remembered) at the default, or choose 1 hour. Save.
 7. Click **Add record** again. Choose **Type**: `TXT`.
-8. In **Name**, type `_msgcrm-verify.app` (the TXT name from :app without `.sharmaconnect.in`).
+8. In **Name**, type `_domain-verify.app` (the TXT name from :app without `.sharmaconnect.in`).
 9. In **Value**, paste the long code from :app. Save.
 
 > [!TIP]

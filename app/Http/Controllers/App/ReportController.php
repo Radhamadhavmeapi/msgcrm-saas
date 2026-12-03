@@ -5,6 +5,7 @@ namespace App\Http\Controllers\App;
 use App\Http\Controllers\Controller;
 use App\Support\Audit;
 use App\Support\Reports\Analytics;
+use App\Support\SpreadsheetSafe;
 use App\Support\Tenancy\CurrentWorkspace;
 use Dompdf\Dompdf;
 use Dompdf\Options;
@@ -40,7 +41,7 @@ class ReportController extends Controller
                 fputcsv($out, array_keys($rows[0]));
                 foreach ($rows as $r) {
                     // Neutralise spreadsheet formulas in user-provided text.
-                    fputcsv($out, array_map(fn ($v) => is_string($v) && preg_match('/^[=+\-@\t\r]/', $v) ? "'".$v : $v, $r));
+                    fputcsv($out, SpreadsheetSafe::row($r));
                 }
             }
             fclose($out);

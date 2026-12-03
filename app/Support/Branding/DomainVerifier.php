@@ -6,7 +6,7 @@ use App\Models\ResellerDomain;
 use App\Support\Audit;
 
 /**
- * Ownership: TXT _msgcrm-verify.<domain> = token. Routing: CNAME to the platform host, or an A record
+ * Ownership: TXT _domain-verify.<domain> = token (the old _msgcrm-verify.<domain> is still accepted). Routing: CNAME to the platform host, or an A record
  * with the platform's IP. Both must hold; then SSL issuing is queued for the server's provisioning job.
  */
 class DomainVerifier
@@ -16,7 +16,8 @@ class DomainVerifier
     public function check(ResellerDomain $d): bool
     {
         $target = strtolower((string) config('msgsaas.custom_domain_cname_target'));
-        $owned = in_array($d->verification_token, $this->dns->txt($d->txtRecordName()), true);
+        $owned = in_array($d->verification_token, $this->dns->txt($d->txtRecordName()), true)
+            || in_array($d->verification_token, $this->dns->txt($d->legacyTxtRecordName()), true);
         $cname = $this->dns->cname($d->domain);
         $platformIps = $this->dns->a($target);
         $routed = in_array($target, $cname, true) || ($platformIps && array_intersect($this->dns->a($d->domain), $platformIps));

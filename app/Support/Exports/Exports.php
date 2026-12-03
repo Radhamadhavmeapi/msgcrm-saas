@@ -6,6 +6,7 @@ use App\Jobs\RunExport;
 use App\Models\Export;
 use App\Models\User;
 use App\Notifications\AppNotification;
+use App\Support\SpreadsheetSafe;
 use App\Support\Tenancy\CurrentWorkspace;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -100,7 +101,7 @@ class Exports
     private static function writeTable(Exporter $exporter, string $format, string $abs): int
     {
         $n = 0;
-        $safe = fn ($v) => is_string($v) && preg_match('/^[=+\-@\t\r]/', $v) ? "'".$v : ($v instanceof \DateTimeInterface ? $v->format('Y-m-d H:i:s') : $v);
+        $safe = fn ($v) => $v instanceof \DateTimeInterface ? $v->format('Y-m-d H:i:s') : SpreadsheetSafe::cell($v);
 
         if ($format === 'xlsx') {
             $writer = new XlsxWriter;

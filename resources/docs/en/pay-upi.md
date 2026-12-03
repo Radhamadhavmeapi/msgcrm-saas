@@ -99,12 +99,14 @@ Example: Patel Sweets renews its plan. The owner scans the QR with PhonePe, pays
 
 - The status shows **Rejected**, with the reason under it. You also get an email.
 - Common reasons: wrong UTR, amount not matching the Total, or money not received yet.
-- **If money left your bank, do not pay again.** Click **Renew** (or **Choose**) again, then **Pay by UPI QR**, and type the **correct UTR of the payment you already made**. Do not scan and pay the new QR. Attach the screenshot.
+- **If money left your bank, do not pay again.** Click **Resubmit** on the rejected row, type the **correct UTR of the payment you already made**, attach the screenshot and click **Submit for confirmation**. It goes back to **In review**.
+
+   ![The Resubmit window for a rejected UPI payment, showing the reason and the UTR box](/docs-img/account/resubmit-dialog.webp)
 - Still stuck? Open a [support ticket](/docs/support-tickets), choose **Billing & payments**, and attach the payment screenshot.
 
 ### Other common mistakes
 
-- **Closed the window before typing the UTR?** The payment stays **Pending** and cannot be edited. Click **Cancel** on that row. Then start again as above and type the UTR of the payment you already made. Do not pay twice.
+- **Closed the window before typing the UTR?** The payment stays **Pending**. In **Payments & invoices**, click **Add UTR** on that row, type the UTR of the payment you already made and click **Submit for confirmation**. Do not pay again.
 - **"Enter the 12-digit UTR / UPI reference number."** You typed the wrong number. Use only letters and digits, 10 to 22 characters. No spaces.
 - **"This reference was already submitted."** That UTR is already used for another payment. Check you copied the right one.
 - **Paid a different amount?** Do not try to fix it with a second payment. Open a support ticket with the screenshot.

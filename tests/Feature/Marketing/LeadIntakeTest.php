@@ -194,7 +194,7 @@ test('Meta CAPI: Lead + QualifiedLead with hashed user data, site event_id, test
         ->and($events[0]->payload)->toMatchArray(['event_name' => 'Lead', 'action_source' => 'website', 'event_source_url' => 'https://msgcrm.in/demo?utm_source=facebook']);
     expect(json_encode(MetaCapiEvent::all()->toArray()))->not->toContain('EAAG-secret-token');
 
-    Http::assertSent(fn (HttpRequest $r) => $r->url() === 'https://graph.facebook.com/v24.0/123456789/events'
+    Http::assertSent(fn (HttpRequest $r) => $r->url() === 'https://graph.facebook.com/v26.0/123456789/events'
         && $r['access_token'] === 'EAAG-secret-token' && $r['test_event_code'] === 'TEST42' && $r['data'][0]['event_id'] === 'ev-123'
         && ! str_contains($r->url(), 'secret'));
 
@@ -253,7 +253,7 @@ test('admin: Marketing leads page, per-ad counts, export; settings tab with encr
     $this->actingAs($this->admin)->get("/admin/marketing-leads?lead={$id}")->assertInertia(fn ($p) => $p->where('detail.id', $id)->has('detail.events'));
     $this->actingAs($this->admin)->get('/admin/marketing-leads/export?format=csv')->assertOk();
 
-    $this->actingAs($this->admin)->post('/admin/settings/marketing', ['section' => 'capi', 'marketing__capi_enabled' => true, 'marketing__pixel_id' => '987', 'marketing__capi_token' => 'EAAsecret', 'marketing__capi_version' => 'v24.0'])->assertSessionHasNoErrors();
+    $this->actingAs($this->admin)->post('/admin/settings/marketing', ['section' => 'capi', 'marketing__capi_enabled' => true, 'marketing__pixel_id' => '987', 'marketing__capi_token' => 'EAAsecret', 'marketing__capi_version' => 'v26.0'])->assertSessionHasNoErrors();
     expect(Setting::where('key', 'marketing.capi_token')->value('value'))->not->toContain('EAAsecret')->and(Settings::get('marketing.capi_token'))->toBe('EAAsecret');
     $this->actingAs($this->admin)->get('/admin/settings/marketing')->assertOk()->assertInertia(fn ($p) => $p->where('secretsSet', fn ($s) => $s['marketing.capi_token'] === true)->where('values', fn ($v) => ! isset($v['marketing.capi_token']) || $v['marketing.capi_token'] !== 'EAAsecret'));
 

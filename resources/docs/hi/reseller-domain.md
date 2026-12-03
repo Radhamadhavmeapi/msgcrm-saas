@@ -40,7 +40,7 @@ keywords: custom domain, अपना डोमेन, डोमेन, dns, cna
 | Type | क्या करता है | Name (host) | Value |
 |---|---|---|---|
 | **CNAME** | आपके पते पर आने वालों को ऐप के servers पर भेजता है | आपका डोमेन, जैसे `app.sharmaconnect.in` | कार्ड पर दिखा target |
-| **TXT** | साबित करता है कि डोमेन आपका है (एक secret नोट, जो सिर्फ़ मालिक लिख सकता है) | `_msgcrm-verify.` + आपका डोमेन | कार्ड पर दिखा लंबा code |
+| **TXT** | साबित करता है कि डोमेन आपका है (एक secret नोट, जो सिर्फ़ मालिक लिख सकता है) | `_domain-verify.` + आपका डोमेन | कार्ड पर दिखा लंबा code |
 
 हर value के पास copy बटन है। उसी से कॉपी करें, ताकि कुछ गलत न लिखा जाए।
 
@@ -55,7 +55,7 @@ keywords: custom domain, अपना डोमेन, डोमेन, dns, cna
 5. **Value** (या **Points to** / **Target**) में :app से CNAME target पेस्ट करें।
 6. **TTL** (record कितनी देर याद रहे) default रहने दें, या 1 hour चुनें। सेव करें।
 7. फिर से **Add record** पर क्लिक करें। **Type**: `TXT` चुनें।
-8. **Name** में `_msgcrm-verify.app` लिखें (:app वाला TXT name, बिना `.sharmaconnect.in` के)।
+8. **Name** में `_domain-verify.app` लिखें (:app वाला TXT name, बिना `.sharmaconnect.in` के)।
 9. **Value** में :app से लंबा code पेस्ट करें। सेव करें।
 
 > [!TIP]

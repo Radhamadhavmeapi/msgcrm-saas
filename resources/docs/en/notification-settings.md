@@ -19,7 +19,7 @@ Example: The owner of Patel Sweets turns on WhatsApp alerts for "Number disconne
 
 ## Before you start
 
-- For WhatsApp notices, your mobile number must be saved on your account. The **Profile** page has no phone field yet, so ask support to add it with a [support ticket](/docs/support-tickets).
+- For WhatsApp notices, save your own WhatsApp number in **Settings** → **Profile** → **Your WhatsApp number** (with the country code, like `+91 98XXX XX210`).
 - WhatsApp notices work only if the platform has switched them on. If not, you see a grey note at the top.
 
 ## Steps
@@ -52,7 +52,7 @@ Example: The owner of Patel Sweets turns on WhatsApp alerts for "Number disconne
 
 - Email is on by default for most notices. WhatsApp is off by default.
 - Keep **Number disconnected** and **Plan renewal** on. They protect your sending.
-- WhatsApp switches are grey? Either your mobile number is not saved yet (ask support), or WhatsApp notices are not enabled on this platform.
+- WhatsApp switches are grey? Either your WhatsApp number is not saved yet (add it in **Settings** → **Profile**), or WhatsApp notices are not enabled on this platform.
 - Sound and pop-up alerts for new chats are lower on the same page, under **Live Chat alerts**. See [Chat notifications](/docs/chat-notifications).
 - These settings are for **you** only. Each team member sets their own.
 

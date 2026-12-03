@@ -52,7 +52,7 @@ What moves to the kept contact:
 What doesn't move:
 
 - The other phone numbers. Only the kept contact's number stays. The others are written in the note.
-- Deals. Check the **Deals** tab of each contact before you merge.
+- Deals, tasks, notes, messages and chats. They all move to the contact you keep, so nothing is lost.
 
 More tips:
 

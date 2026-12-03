@@ -550,7 +550,7 @@ function SettingsForm({ tab, sections, values, secretsSet, timezones, plans, loc
                             {text('marketing.pixel_id', t('Pixel (dataset) ID'), { placeholder: '123456789012345' })}
                             {secret('marketing.capi_token', t('Access token'))}
                             {text('marketing.capi_test_code', t('Test event code (optional)'), { placeholder: 'TEST12345', hint: t('While set, every event shows only under Test events in Events Manager. Clear it to go live.') })}
-                            {text('marketing.capi_version', t('Graph API version'), { placeholder: 'v24.0' })}
+                            {text('marketing.capi_version', t('Graph API version'), { placeholder: 'v26.0' })}
                         </div>
                     </Card>
                 </>

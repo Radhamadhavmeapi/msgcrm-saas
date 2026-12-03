@@ -12,13 +12,13 @@ class WebhookEndpoint extends Model
 
     public const EVENTS = ['message.incoming', 'message.status', 'number.status', 'contact.created', 'campaign.completed', 'flow.completed', 'flow.handoff', 'form.submitted', 'deal.stage_changed', 'deal.won', 'deal.lost'];
 
-    protected $fillable = ['workspace_id', 'url', 'secret', 'events', 'is_active', 'failures', 'last_success_at', 'last_failure_at'];
+    protected $fillable = ['workspace_id', 'url', 'secret', 'legacy_signature_header', 'events', 'is_active', 'failures', 'last_success_at', 'last_failure_at'];
 
     protected $hidden = ['secret'];
 
     protected function casts(): array
     {
-        return ['secret' => 'encrypted', 'events' => 'array', 'is_active' => 'boolean', 'last_success_at' => 'datetime', 'last_failure_at' => 'datetime'];
+        return ['secret' => 'encrypted', 'legacy_signature_header' => 'boolean', 'events' => 'array', 'is_active' => 'boolean', 'last_success_at' => 'datetime', 'last_failure_at' => 'datetime'];
     }
 
     public function deliveries(): HasMany

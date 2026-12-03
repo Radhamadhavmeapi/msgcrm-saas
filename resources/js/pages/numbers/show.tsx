@@ -1,4 +1,4 @@
-import { Form, Head, Link, router } from '@inertiajs/react';
+import { Form, Head, Link, router, usePage } from '@inertiajs/react';
 import {
     Activity,
     AlertTriangle,
@@ -351,6 +351,7 @@ const eventIcon: Record<string, TimelineItem['icon']> = {
 };
 
 export default function NumberShow({ number: initial, linking: initialLinking, stats, insights, logs, recent, timezone, canManage, workspaceId }: Props) {
+    const appName = (usePage().props as { brand?: { app_name?: string } }).brand?.app_name ?? '';
     const { t, locale } = useTrans();
     const initialList = useMemo(() => [initial], [initial]);
     const { numbers, linking } = useNumbersLive(workspaceId, initialList, initialLinking);
@@ -752,7 +753,7 @@ export default function NumberShow({ number: initial, linking: initialLinking, s
                         </dl>
                     </Section>
 
-                    <Section title={t('Connection')} icon={Plug} description={t('From connection events recorded by MsgCRM.')}>
+                    <Section title={t('Connection')} icon={Plug} description={t('From the connection events we recorded.')}>
                         <div className="grid gap-4">
                             <div className="grid grid-cols-2 gap-3">
                                 <UptimeStat label={t('Uptime 24h')} u={connection.uptime_24h} />
@@ -1095,7 +1096,7 @@ export default function NumberShow({ number: initial, linking: initialLinking, s
                                             </div>
                                             <div className="grid gap-2">
                                                 <Label htmlFor="text">{t('Message')}</Label>
-                                                <Textarea id="text" name="text" rows={3} maxLength={1000} defaultValue={t('Hello from :app 👋', { app: 'MsgCRM' })} required />
+                                                <Textarea id="text" name="text" rows={3} maxLength={1000} defaultValue={t('Hello from :app 👋', { app: appName })} required />
                                                 <InputError message={errors.text} />
                                             </div>
                                             <Button variant="gradient" disabled={processing || !connected} className="w-fit">

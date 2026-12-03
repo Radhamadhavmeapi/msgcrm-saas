@@ -146,7 +146,7 @@ export default function Developer(p: Props) {
 
                 {p.tab === 'webhooks' && (
                     <section className="grid gap-3">
-                        {p.newSecret && <Secret title={t('Signing secret')} value={p.newSecret} note={t('Verify X-MsgCRM-Signature: t=<time>,v1=HMAC-SHA256(secret, "<time>.<raw body>"). Shown once.')} />}
+                        {p.newSecret && <Secret title={t('Signing secret')} value={p.newSecret} note={t('Verify X-Webhook-Signature: t=<time>,v1=HMAC-SHA256(secret, "<time>.<raw body>"). Shown once.')} />}
                         <div className="flex justify-end">
                             <Button variant="gradient" onClick={() => setHooking(true)}>
                                 <Plus />

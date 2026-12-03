@@ -20,7 +20,7 @@ Example: Patel Sweets sends Acme a quotation for 50 Diwali hampers, and Acme get
 - A connected WhatsApp number. See [Connect your number with a QR code](/docs/connect-qr).
 - A deal linked to a contact. See [Create a deal](/docs/create-deal).
 - Your products, if you want to pick items quickly. See [Add your products and prices](/docs/products).
-- Optional: your address and GSTIN under **Billing** → **Billing details (for GST invoices)**. See [Plans and billing](/docs/billing-plans).
+- Optional: your business / legal name, address and GSTIN under **Billing** → **Billing details (for GST invoices)**. The quotation shows them as the seller. See [Plans and billing](/docs/billing-plans).
 
 ## Steps
 

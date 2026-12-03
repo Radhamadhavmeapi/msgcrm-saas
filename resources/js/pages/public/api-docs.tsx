@@ -34,7 +34,7 @@ export default function ApiDocs({ spec, apiBase, events, backoff, brandName, log
                 <section className="grid content-start gap-2 rounded-2xl border bg-card/80 p-5 text-sm shadow-soft" id="webhooks">
                     <h2 className="font-semibold">{t('Webhooks')}</h2>
                     <p>{t('Add an endpoint under Developer → Webhooks and choose the events. We POST JSON and sign it:')}</p>
-                    <p>{code('X-MsgCRM-Signature: t=<unix>,v1=<HMAC-SHA256(secret, "<t>.<body>")>')}</p>
+                    <p>{code('X-Webhook-Signature: t=<unix>,v1=<HMAC-SHA256(secret, "<t>.<body>")>')}</p>
                     <p className="text-muted-foreground">{t('Failed deliveries are retried after :times.', { times: backoff.map(human).join(', ') })}</p>
                     <div className="flex flex-wrap gap-1">{events.map((e) => <span key={e} className="rounded-full border px-2 py-0.5 font-mono text-[11px]">{e}</span>)}</div>
                 </section>

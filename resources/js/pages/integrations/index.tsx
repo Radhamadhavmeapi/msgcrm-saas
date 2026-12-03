@@ -1,4 +1,4 @@
-import { Head, router, useForm } from '@inertiajs/react';
+import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { Copy, FileSpreadsheet, Plug, ShoppingBag, ShoppingCart, Trash2, Webhook } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { useState } from 'react';
@@ -39,12 +39,16 @@ const META: Record<string, { icon: typeof Plug; tone: TileTone }> = {
     sheets: { icon: FileSpreadsheet, tone: 'teal' },
 };
 
-function sheetsScript(url: string): string {
-    return `// MsgCRM ↔ Google Sheets. Extensions → Apps Script, paste, save, then:
-// 1) Triggers → Add trigger → onEdit-like "On change" for sendNewRows (new rows → MsgCRM)
-// 2) Deploy → New deployment → Web app (anyone) and paste its URL as a MsgCRM webhook
+/** Google Apps Script for Sheets, written with the brand the customer sees (white-label: no platform name). */
+function sheetsScript(url: string, app: string): string {
+    const name = (app || 'CRM').replace(/['\\\n\r]/g, '').slice(0, 60);
+
+    return `// ${name} ↔ Google Sheets. Extensions → Apps Script, paste, save, then:
+// 1) Triggers → Add trigger → onEdit-like "On change" for sendNewRows (new rows → ${name})
+// 2) Deploy → New deployment → Web app (anyone) and paste its URL as a ${name} webhook
 //    (Developer → Webhooks) to append incoming messages / new contacts to the sheet.
-const MSGCRM_URL = '${url}';
+const WEBHOOK_URL = '${url}';
+const LOG_SHEET = '${name}';
 
 function sendNewRows() {
   const sheet = SpreadsheetApp.getActiveSheet();
@@ -55,7 +59,7 @@ function sendNewRows() {
   for (let i = last; i < rows.length; i++) {
     const data = {};
     head.forEach((h, j) => (data[h.toLowerCase()] = String(rows[i][j])));
-    if (data.phone) UrlFetchApp.fetch(MSGCRM_URL, { method: 'post', contentType: 'application/json', payload: JSON.stringify(data), muteHttpExceptions: true });
+    if (data.phone) UrlFetchApp.fetch(WEBHOOK_URL, { method: 'post', contentType: 'application/json', payload: JSON.stringify(data), muteHttpExceptions: true });
   }
   props.setProperty('lastRow', String(rows.length));
 }
@@ -63,16 +67,17 @@ function sendNewRows() {
 function doPost(e) {
   const body = JSON.parse(e.postData.contents);
   const d = body.data || {};
-  SpreadsheetApp.getActiveSpreadsheet().getSheetByName('MsgCRM') ||
-    SpreadsheetApp.getActiveSpreadsheet().insertSheet('MsgCRM').appendRow(['time', 'event', 'phone', 'name', 'text']);
-  SpreadsheetApp.getActiveSpreadsheet().getSheetByName('MsgCRM')
-    .appendRow([body.created_at, body.event, d.from || d.phone || '', d.name || '', d.text || '']);
+  const book = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = book.getSheetByName(LOG_SHEET) || book.insertSheet(LOG_SHEET);
+  if (sheet.getLastRow() === 0) sheet.appendRow(['time', 'event', 'phone', 'name', 'text']);
+  sheet.appendRow([body.created_at, body.event, d.from || d.phone || '', d.name || '', d.text || '']);
   return ContentService.createTextOutput('ok');
 }`;
 }
 
 function IntegrationDialog({ row, type, open, onOpenChange, p }: { row: Row | null; type: string; open: boolean; onOpenChange: (o: boolean) => void; p: Props }) {
     const { t } = useTrans();
+    const appName = (usePage().props as { brand?: { app_name?: string } }).brand?.app_name ?? '';
     const [, copy] = useClipboard();
     const label: Record<string, string> = {
         order_created: t('Order placed'),
@@ -129,12 +134,12 @@ function IntegrationDialog({ row, type, open, onOpenChange, p }: { row: Row | nu
                         <div className="grid gap-1.5">
                             <div className="flex items-center justify-between">
                                 <Label>{t('Apps Script')}</Label>
-                                <Button type="button" size="sm" variant="outline" onClick={() => copy(sheetsScript(row.url))}>
+                                <Button type="button" size="sm" variant="outline" onClick={() => copy(sheetsScript(row.url, appName))}>
                                     <Copy className="size-3.5" />
                                     {t('Copy script')}
                                 </Button>
                             </div>
-                            <pre className="max-h-48 overflow-auto rounded-lg bg-zinc-950 p-3 text-[11px] text-zinc-100">{sheetsScript(row.url)}</pre>
+                            <pre className="max-h-48 overflow-auto rounded-lg bg-zinc-950 p-3 text-[11px] text-zinc-100">{sheetsScript(row.url, appName)}</pre>
                         </div>
                     )}
                     <div className="grid gap-3 sm:grid-cols-2">

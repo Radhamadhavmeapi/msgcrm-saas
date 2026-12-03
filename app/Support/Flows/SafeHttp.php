@@ -118,7 +118,7 @@ class SafeHttp
      *
      * @return array{status: int, type: string, body: string}
      */
-    public static function fetch(string $url, int $maxBytes, int $timeout = 15, string $userAgent = 'MsgCRM/1.0'): array
+    public static function fetch(string $url, int $maxBytes, int $timeout = 15, string $userAgent = 'Fetcher/1.0'): array
     {
         $res = Http::timeout($timeout)->withOptions([...self::pin($url), 'stream' => true])->withUserAgent($userAgent)->get($url);
         if ((int) $res->header('Content-Length') > $maxBytes) {
@@ -143,7 +143,7 @@ class SafeHttp
         $method = in_array(strtoupper($method), ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], true) ? strtoupper($method) : 'GET';
 
         try {
-            $req = Http::timeout(8)->withOptions(self::pin($url))->withHeaders(array_slice($headers, 0, 20))->withUserAgent('MsgCRM-Flows/1.0');
+            $req = Http::timeout(8)->withOptions(self::pin($url))->withHeaders(array_slice($headers, 0, 20))->withUserAgent('Flows-HTTP/1.0');
             $res = $body !== null && $method !== 'GET' ? $req->withBody($body, 'application/json')->send($method, $url) : $req->send($method, $url);
 
             if (strlen($res->body()) > 256 * 1024) {

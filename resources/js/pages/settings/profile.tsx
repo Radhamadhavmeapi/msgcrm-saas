@@ -100,6 +100,21 @@ export default function Profile({
                                 </div>
                             )}
 
+                            <div className="grid gap-2">
+                                <Label htmlFor="phone">{t('Your WhatsApp number')}</Label>
+                                <Input
+                                    id="phone"
+                                    type="tel"
+                                    className="mt-1 block w-full"
+                                    defaultValue={(auth.user as { phone?: string | null }).phone ? `+${(auth.user as { phone?: string | null }).phone}` : ''}
+                                    name="phone"
+                                    autoComplete="tel"
+                                    placeholder="+91 98765 43210"
+                                />
+                                <p className="text-xs text-muted-foreground">{t('Optional. Notices you switch on for WhatsApp in Notifications go to this number. Include the country code.')}</p>
+                                <InputError className="mt-2" message={errors.phone} />
+                            </div>
+
                             {mustVerifyEmail &&
                                 auth.user.email_verified_at === null && (
                                     <div>

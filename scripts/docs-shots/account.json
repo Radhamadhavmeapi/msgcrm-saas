@@ -469,5 +469,34 @@
       "name": "Close ticket"
     },
     "note": "An open ticket of Patel Sweets with at least one staff reply, the reply box and the Close ticket button. Do not click Close ticket or Send."
+  },
+  {
+    "file": "account/resubmit-dialog.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/billing",
+    "actions": [
+      {
+        "scroll": {
+          "text": "Payments & invoices"
+        }
+      },
+      {
+        "click": {
+          "role": "button",
+          "name": "Resubmit"
+        }
+      },
+      {
+        "wait": 600
+      }
+    ],
+    "clip": {
+      "css": "[role=dialog]"
+    },
+    "highlight": {
+      "label": "UTR / UPI reference number"
+    },
+    "note": "The Resubmit dialog for the rejected UPI payment (reason shown). Never click Submit for confirmation."
   }
 ]

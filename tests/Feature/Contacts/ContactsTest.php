@@ -187,7 +187,7 @@ test('export is filtered, CSV-injection safe and audited', function () {
     contactIn($this->workspace, ['name' => 'Other', 'phone' => '919876543211', 'opted_out_at' => now()]);
 
     $csv = $this->actingAs($this->owner)->get('/contacts/export?status=subscribed')->assertOk()->streamedContent();
-    expect($csv)->toContain("'=HYPERLINK")->toContain('+919876543210')->not->toContain('Other');
+    expect($csv)->toContain("'=HYPERLINK")->toContain('+919876543210')->not->toContain("'+91")->not->toContain('Other');
     expect(AuditLog::where('action', 'contact.exported')->exists())->toBeTrue();
 });
 

@@ -2,45 +2,52 @@
 
 namespace App\Http\Controllers\App\Contacts;
 
+use App\Http\Controllers\App\Crm\PipelineController;
 use App\Http\Controllers\Controller;
 use App\Jobs\CheckWhatsAppNumbers;
 use App\Models\AuditLog;
-use App\Models\Company;
-use App\Models\SavedView;
 use App\Models\CampaignRecipient;
-use App\Models\Conversation;
-use App\Models\Deal;
-use App\Models\DealActivity;
-use App\Models\DealFile;
-use App\Models\Media;
-use App\Models\Pipeline;
+use App\Models\Company;
 use App\Models\Contact;
 use App\Models\ContactNote;
 use App\Models\ContactTask;
+use App\Models\Conversation;
 use App\Models\CustomField;
+use App\Models\Deal;
+use App\Models\DealActivity;
+use App\Models\DealFile;
+use App\Models\FlowSession;
 use App\Models\LifecycleStage;
+use App\Models\MarketingLead;
+use App\Models\Media;
 use App\Models\Message;
+use App\Models\Pipeline;
+use App\Models\SavedView;
 use App\Models\Segment;
 use App\Models\Tag;
 use App\Models\WaNumber;
 use App\Support\Audit;
-use App\Support\Crm\LeadScore;
-use App\Support\Crm\CrmSettings;
 use App\Support\Contacts\ContactFilter;
+use App\Support\Crm\CrmSettings;
+use App\Support\Crm\LeadScore;
 use App\Support\Permissions\WorkspacePermissions;
 use App\Support\Phone;
+use App\Support\SpreadsheetSafe;
 use App\Support\Tenancy\CurrentWorkspace;
 use App\Support\Usage;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Arr;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use OpenSpout\Common\Entity\Row;
+use OpenSpout\Writer\XLSX\Writer;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -76,7 +83,7 @@ class ContactController extends Controller
             ...$this->lookups($current),
             'savedViews' => SavedView::forPage('contacts', $request->user()->id),
             'scoreRules' => Arr::only(CrmSettings::get($current->get(), 'score'), ['hot', 'warm']),
-            'sources' => array_values(array_unique([...\App\Http\Controllers\App\Crm\PipelineController::SOURCES, ...Contact::query()->whereNotNull('source')->distinct()->limit(30)->pluck('source')->all()])),
+            'sources' => array_values(array_unique([...PipelineController::SOURCES, ...Contact::query()->whereNotNull('source')->distinct()->limit(30)->pluck('source')->all()])),
             'companies' => Company::orderBy('name')->limit(300)->get(['id', 'name']),
             'exportColumns' => self::EXPORT_COLUMNS,
         ]);
@@ -152,7 +159,7 @@ class ContactController extends Controller
     }
 
     /** Inline edit of one CRM attribute (Live Chat panel, contact header): owner, stage, company, tags or a custom field. */
-    public function inline(Request $request, CurrentWorkspace $current, int $contact): RedirectResponse|\Illuminate\Http\JsonResponse
+    public function inline(Request $request, CurrentWorkspace $current, int $contact): RedirectResponse|JsonResponse
     {
         $row = Contact::findOrFail($contact);
         $data = $request->validate([
@@ -224,7 +231,7 @@ class ContactController extends Controller
             'timeline' => $timeline,
             'pipeline' => $pipeline ? ['id' => $pipeline->id, 'stages' => $pipeline->stages->map->only(['id', 'name', 'color', 'probability', 'type'])] : null,
             'currency' => $crm['currency'],
-            'sources' => \App\Http\Controllers\App\Crm\PipelineController::SOURCES,
+            'sources' => PipelineController::SOURCES,
             'companies' => Company::orderBy('name')->limit(300)->get(['id', 'name']),
         ];
     }
@@ -405,14 +412,24 @@ class ContactController extends Controller
 
                 DB::table('contact_tag')->insertOrIgnore(DB::table('contact_tag')->where('contact_id', $o->id)->pluck('tag_id')->map(fn ($t) => ['contact_id' => $primary->id, 'tag_id' => $t])->all());
                 DB::table('contact_segment')->insertOrIgnore(DB::table('contact_segment')->where('contact_id', $o->id)->pluck('segment_id')->map(fn ($s) => ['contact_id' => $primary->id, 'segment_id' => $s])->all());
+                // Everything that belonged to the merged contact moves to the kept one (unique keys are per phone, so nothing collides).
                 ContactNote::where('contact_id', $o->id)->update(['contact_id' => $primary->id]);
                 ContactTask::where('contact_id', $o->id)->update(['contact_id' => $primary->id]);
                 Message::where('contact_id', $o->id)->update(['contact_id' => $primary->id]);
+                Conversation::where('contact_id', $o->id)->update(['contact_id' => $primary->id]);
+                CampaignRecipient::where('contact_id', $o->id)->update(['contact_id' => $primary->id]);
+                FlowSession::where('contact_id', $o->id)->update(['contact_id' => $primary->id]);
+                MarketingLead::where('contact_id', $o->id)->update(['contact_id' => $primary->id]);
+                foreach (Deal::where('contact_id', $o->id)->get() as $deal) {
+                    $deal->forceFill(['contact_id' => $primary->id])->save();
+                    $deal->log('contact_merged', ['from' => $o->name ?: '+'.$o->phone, 'to' => $primary->name ?: '+'.$primary->phone]);
+                }
                 ContactNote::create(['contact_id' => $primary->id, 'user_id' => auth()->id(), 'body' => __('Merged from :name (+:phone).', ['name' => $o->name ?? '—', 'phone' => $o->phone])]);
                 $o->delete();
             }
             $primary->save();
         });
+        rescue(fn () => LeadScore::recalc($primary->fresh()));
         Audit::log('contact.merged', $primary, ['merged' => $others->pluck('id')->all()]);
 
         return redirect()->route('contacts.show', $primary->id)->with('success', __(':count contacts merged.', ['count' => $others->count()]));
@@ -445,19 +462,19 @@ class ContactController extends Controller
                 $vals[] = is_bool($v) ? ($v ? 'yes' : 'no') : $v;
             }
 
-            return array_map(fn ($v) => is_string($v) && preg_match('/^[=+\-@\t\r]/', $v) ? "'".$v : $v, $vals);
+            return SpreadsheetSafe::row($vals);
         };
         $header = [...$columns, ...$customs->pluck('key')->all()];
         $name = 'contacts-'.now()->format('Y-m-d');
 
         if ($xlsx) {
             return response()->streamDownload(function () use ($query, $header, $row) {
-                $writer = new \OpenSpout\Writer\XLSX\Writer;
+                $writer = new Writer;
                 $writer->openToFile('php://output');
-                $writer->addRow(\OpenSpout\Common\Entity\Row::fromValues($header));
+                $writer->addRow(Row::fromValues($header));
                 $query->chunkById(1000, function ($rows) use ($writer, $row) {
                     foreach ($rows as $c) {
-                        $writer->addRow(\OpenSpout\Common\Entity\Row::fromValues(array_map(fn ($v) => $v === null ? '' : $v, $row($c))));
+                        $writer->addRow(Row::fromValues(array_map(fn ($v) => $v === null ? '' : $v, $row($c))));
                     }
                 });
                 $writer->close();

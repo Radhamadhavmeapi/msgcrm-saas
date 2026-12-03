@@ -96,11 +96,12 @@ Anyone could send a fake request to your address. To be sure it came from :app, 
 Each webhook has this header:
 
 ```
-X-MsgCRM-Signature: t=1764736500,v1=5f2c…e91a
+X-Webhook-Signature: t=1764736500,v1=5f2c…e91a
 ```
 
 - `t` is the time it was sent (Unix seconds).
 - `v1` is HMAC-SHA256 (a standard way to sign data) of the text `t` + `.` + the raw body, using your signing secret, written in hex.
+- Webhooks added before 13 December 2026 also get the same value in an older header name, so code written for it keeps working. New code should read `X-Webhook-Signature`.
 
 Your server rebuilds `v1` and compares. Use the **raw** body exactly as received, before any JSON parsing.
 
@@ -110,7 +111,7 @@ Your server rebuilds `v1` and compares. Use the **raw** body exactly as received
 <?php
 $secret = getenv('WA_WEBHOOK_SECRET'); // whsec_...
 $body = file_get_contents('php://input');
-$header = $_SERVER['HTTP_X_MSGCRM_SIGNATURE'] ?? '';
+$header = $_SERVER['HTTP_X_WEBHOOK_SIGNATURE'] ?? '';
 
 parse_str(str_replace(',', '&', $header), $sig); // ['t' => ..., 'v1' => ...]
 $expected = hash_hmac('sha256', ($sig['t'] ?? '') . '.' . $body, $secret);
@@ -133,7 +134,7 @@ const crypto = require('crypto');
 const app = express();
 
 app.post('/hooks/whatsapp', express.raw({ type: 'application/json' }), (req, res) => {
-  const header = req.get('X-MsgCRM-Signature') || '';
+  const header = req.get('X-Webhook-Signature') || '';
   const sig = Object.fromEntries(header.split(',').map((p) => p.split('=')));
   const expected = crypto
     .createHmac('sha256', process.env.WA_WEBHOOK_SECRET)
@@ -162,7 +163,7 @@ app = Flask(__name__)
 @app.post("/hooks/whatsapp")
 def hook():
     body = request.get_data()
-    sig = dict(p.split("=", 1) for p in request.headers.get("X-MsgCRM-Signature", "").split(",") if "=" in p)
+    sig = dict(p.split("=", 1) for p in request.headers.get("X-Webhook-Signature", "").split(",") if "=" in p)
     expected = hmac.new(os.environ["WA_WEBHOOK_SECRET"].encode(), f"{sig.get('t', '')}.".encode() + body, hashlib.sha256).hexdigest()
     if not hmac.compare_digest(expected, sig.get("v1", "")) or abs(time.time() - int(sig.get("t", 0))) > 300:
         abort(401)

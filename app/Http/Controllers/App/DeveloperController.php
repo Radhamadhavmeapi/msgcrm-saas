@@ -11,6 +11,7 @@ use App\Models\WaNumber;
 use App\Models\WebhookDelivery;
 use App\Models\WebhookEndpoint;
 use App\Support\Audit;
+use App\Support\Branding\Brand;
 use App\Support\Flows\SafeHttp;
 use App\Support\Tenancy\CurrentWorkspace;
 use App\Support\Webhooks\Webhooks;
@@ -107,7 +108,7 @@ class DeveloperController extends Controller
     public function ping(CurrentWorkspace $current, int $endpoint): RedirectResponse
     {
         $e = WebhookEndpoint::findOrFail($endpoint);
-        $d = WebhookDelivery::create(['webhook_endpoint_id' => $e->id, 'event' => 'ping', 'payload' => ['id' => 'evt_'.Str::lower(Str::ulid()), 'event' => 'ping', 'created_at' => now()->toIso8601String(), 'workspace_id' => $current->id(), 'data' => ['message' => 'Hello from MsgCRM']], 'status' => 'pending']);
+        $d = WebhookDelivery::create(['webhook_endpoint_id' => $e->id, 'event' => 'ping', 'payload' => ['id' => 'evt_'.Str::lower(Str::ulid()), 'event' => 'ping', 'created_at' => now()->toIso8601String(), 'workspace_id' => $current->id(), 'data' => ['message' => 'Hello from '.app(Brand::class)->appName]], 'status' => 'pending']);
         DeliverWebhook::dispatch($d->id);
 
         return back()->with('success', __('Test event sent. Check the delivery log.'));
@@ -125,6 +126,6 @@ class DeveloperController extends Controller
     /** Re-signs nothing: exposed so the docs page can show how signatures are built. */
     public static function exampleSignature(): string
     {
-        return Webhooks::headers('whsec_example', '{"event":"ping"}', 1700000000)['X-MsgCRM-Signature'];
+        return Webhooks::headers('whsec_example', '{"event":"ping"}', 1700000000)[Webhooks::SIGNATURE_HEADER];
     }
 }

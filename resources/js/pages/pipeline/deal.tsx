@@ -115,6 +115,7 @@ export default function DealPage(p: Props) {
             case 'quotation': return { icon: FileText, text: t('Quotation :number sent to :to', { number: x.number, to: x.sent_to }) };
             case 'payment': return { icon: BadgeIndianRupee, text: t('Payment received: :amount by :method', { amount: money(x.amount, d.currency), method: String(x.method).toUpperCase() }) + (x.reference ? ` · ${x.reference}` : ''), tone: 'text-brand' };
             case 'automation': return { icon: Zap, text: t('Automation (:action): :result', { action: x.action, result: x.result }) };
+            case 'contact_merged': return { icon: Handshake, text: t('Contact merged: :from → :to', { from: String(x.from ?? '—'), to: String(x.to ?? '—') }) };
             case 'note_body': return { icon: StickyNote, text: <span className="whitespace-pre-wrap">{x.body}</span> };
             case 'message': return { icon: MessageCircle, text: <span className={cn('whitespace-pre-wrap', x.direction === 'in' ? '' : 'text-muted-foreground')}>{x.direction === 'in' ? '← ' : '→ '}{x.body}</span> };
             default: return { icon: Flag, text: e.kind };

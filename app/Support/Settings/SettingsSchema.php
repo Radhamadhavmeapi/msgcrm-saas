@@ -147,7 +147,7 @@ class SettingsSchema
             'marketing.pixel_id' => $f('marketing', 'string'),
             'marketing.capi_token' => $f('marketing', 'secret'),
             'marketing.capi_test_code' => $f('marketing', 'string'),
-            'marketing.capi_version' => $f('marketing', 'string', 'v24.0'),
+            'marketing.capi_version' => $f('marketing', 'string', 'v26.0'),
 
             'alerts.enabled' => $f('alerts', 'bool', true),
             'alerts.emails' => $f('alerts', 'string'),           // comma separated; empty = every super admin

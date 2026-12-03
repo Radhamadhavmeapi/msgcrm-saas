@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Support\Branding\Brand;
 use Illuminate\Http\JsonResponse;
 
 /** OpenAPI 3.1 description of the v1 API (also rendered in-app under Developer -> API docs). */
@@ -25,7 +26,7 @@ class DocsController extends Controller
 
         return [
             'openapi' => '3.1.0',
-            'info' => ['title' => 'MsgCRM API', 'version' => '1.0.0', 'description' => 'Send WhatsApp messages, manage contacts, campaigns, groups and chatbot flows. Authenticate with "Authorization: Bearer msk_…". Add an "Idempotency-Key" header to POST requests to make retries safe. Errors always look like {"error": {"code", "message", "details"?}}.'],
+            'info' => ['title' => rescue(fn () => app(Brand::class)->appName, 'WhatsApp', false).' API', 'version' => '1.0.0', 'description' => 'Send WhatsApp messages, manage contacts, campaigns, groups and chatbot flows. Authenticate with "Authorization: Bearer msk_…". Add an "Idempotency-Key" header to POST requests to make retries safe. Errors always look like {"error": {"code", "message", "details"?}}.'],
             'servers' => [['url' => 'https://loginapi.msgcrm.in/api/v1']],
             'security' => [['bearer' => []]],
             'components' => [

@@ -135,8 +135,7 @@
           "role": "button",
           "name": "Select",
           "exact": true
-        },
-        "dispatch": true
+        }
       },
       {
         "wait": 400
@@ -146,16 +145,14 @@
           "role": "checkbox",
           "name": "Select ",
           "nth": 0
-        },
-        "dispatch": true
+        }
       },
       {
         "click": {
           "role": "checkbox",
           "name": "Select ",
           "nth": 1
-        },
-        "dispatch": true
+        }
       },
       {
         "wait": 400

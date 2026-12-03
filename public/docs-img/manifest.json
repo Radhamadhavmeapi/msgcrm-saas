@@ -70,7 +70,12 @@
   "at": "2026-12-03"
  },
  "account/payments-invoices.webp": {
-  "kb": 69,
+  "kb": 70,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "account/resubmit-dialog.webp": {
+  "kb": 24,
   "viewport": "desktop",
   "at": "2026-12-03"
  },
@@ -580,7 +585,7 @@
   "at": "2026-12-03"
  },
  "live-chat/alerts-prompt.webp": {
-  "kb": 50,
+  "kb": 46,
   "viewport": "desktop",
   "at": "2026-12-03"
  },
@@ -590,7 +595,7 @@
   "at": "2026-12-03"
  },
  "live-chat/bulk-select.webp": {
-  "kb": 49,
+  "kb": 43,
   "viewport": "desktop",
   "at": "2026-12-03"
  },
@@ -610,7 +615,7 @@
   "at": "2026-12-03"
  },
  "live-chat/inbox-mobile-list.webp": {
-  "kb": 67,
+  "kb": 62,
   "viewport": "mobile",
   "at": "2026-12-03"
  },
@@ -640,7 +645,7 @@
   "at": "2026-12-03"
  },
  "live-chat/quick-reply-slash.webp": {
-  "kb": 87,
+  "kb": 86,
   "viewport": "desktop",
   "at": "2026-12-03"
  },
@@ -650,7 +655,7 @@
   "at": "2026-12-03"
  },
  "live-chat/status-menu.webp": {
-  "kb": 88,
+  "kb": 87,
   "viewport": "desktop",
   "at": "2026-12-03"
  },
@@ -840,7 +845,7 @@
   "at": "2026-12-03"
  },
  "numbers/health-score.webp": {
-  "kb": 76,
+  "kb": 77,
   "viewport": "desktop",
   "at": "2026-12-03"
  },
