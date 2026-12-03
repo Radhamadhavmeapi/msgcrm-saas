@@ -379,3 +379,18 @@ One module for every admin notification (docs/ADMIN_ALERTS.md): Admin → System
 - Tests: `tests/Feature/Admin/AdminAlertsTest.php` (13); PHP 617, engine 63, smoke 522 pages (incl. Admin alerts save).
 - Workspace 1 (sender number #3) moved under the platform with `platform:adopt-workspace 1 --owner=1` (backup in
   storage/app/private/workspace-adoptions/); Demo Reseller left as legacy with 0 customers.
+
+## Follow-ups (admin) + contact/deal drawer (2026-12-03)
+
+- **Admin → Sales & growth → Follow-ups** (docs/FOLLOWUPS.md, permission module `marketing`): direct MsgCRM leads and
+  sign-ups only (no partner / legacy-reseller customers, not-fit or TEST leads), synced every 10 min into `followup_people`.
+  Tabs People / Templates (per stage, WhatsApp + e-mail, reset) / Automation (OFF by default; opt-in only, 30/day, 60–90 s
+  gaps, 10:00–19:00 IST, stops on pay / reply / done; bulk send needs the typed count) / Tracker / Settings. Reply → admin
+  alert `followup_reply`; daily 9:30 IST digest `followups_digest` (e-mail). Dashboard "Needs attention" card.
+- **Opt-in**: website demo form sends no WhatsApp consent (only the printed "agree to be contacted" line), so website
+  leads are e-mail-only until they message us or an admin marks them opted in; intake now accepts `whatsapp_consent`.
+- **Drawer**: contact/deal side drawer on Contact stages, Deals pipeline, contacts list, Follow-ups, Marketing leads
+  (`?contact=` / `?deal=`, Back/Esc/×/outside close, arrow keys, "Open full page" with return). Renamed "Contact stages" /
+  "Deals pipeline"; guides pipelines-stages, kanban-board, contact-profile + screenshots updated. Call (tel:) buttons and
+  call wording removed from CRM copy and demo data.
+- Live (1c7c33f): 4 people, automation off, 0 follow-ups sent. Tests: PHP 628, engine 63, drawer e2e 12 checks, smoke.
