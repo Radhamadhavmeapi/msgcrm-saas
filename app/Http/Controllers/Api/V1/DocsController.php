@@ -27,7 +27,7 @@ class DocsController extends Controller
         return [
             'openapi' => '3.1.0',
             'info' => ['title' => rescue(fn () => app(Brand::class)->appName, 'WhatsApp', false).' API', 'version' => '1.0.0', 'description' => 'Send WhatsApp messages, manage contacts, campaigns, groups and chatbot flows. Authenticate with "Authorization: Bearer msk_…". Add an "Idempotency-Key" header to POST requests to make retries safe. Errors always look like {"error": {"code", "message", "details"?}}.'],
-            'servers' => [['url' => 'https://loginapi.msgcrm.in/api/v1']],
+            'servers' => [['url' => Brand::apiBase()]],
             'security' => [['bearer' => []]],
             'components' => [
                 'securitySchemes' => ['bearer' => ['type' => 'http', 'scheme' => 'bearer']],

@@ -12,9 +12,10 @@ import { useTrans } from '@/hooks/use-trans';
 
 type Props = {
     passwordRules: string;
+    referral?: string | null;
 };
 
-export default function Register({ passwordRules }: Props) {
+export default function Register({ passwordRules, referral }: Props) {
     const { t } = useTrans();
     return (
         <>
@@ -27,6 +28,8 @@ export default function Register({ passwordRules }: Props) {
             >
                 {({ processing, errors }) => (
                     <>
+                        {/* Partner referral code from /register?ref=CODE (kept in a cookie for 60 days). */}
+                        {referral && <input type="hidden" name="ref" value={referral} />}
                         <div className="grid gap-6">
                             <div className="grid gap-2">
                                 <Label htmlFor="name">{t('Name')}</Label>

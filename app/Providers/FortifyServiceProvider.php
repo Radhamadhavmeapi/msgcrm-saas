@@ -4,17 +4,22 @@ namespace App\Providers;
 
 use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
+use App\Http\Responses\PanelLoginResponse;
 use App\Models\User;
 use App\Support\Branding\Brand;
+use App\Support\Partners\Referrals;
 use App\Support\Settings\Settings;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
+use Laravel\Fortify\Contracts\LoginResponse;
+use Laravel\Fortify\Contracts\TwoFactorLoginResponse;
 use Laravel\Fortify\Features;
 use Laravel\Fortify\Fortify;
 
@@ -26,8 +31,8 @@ class FortifyServiceProvider extends ServiceProvider
     public function register(): void
     {
         // After login: the intended page, else the panel the user was last in (admin / reseller / workspace).
-        $this->app->singleton(\Laravel\Fortify\Contracts\LoginResponse::class, \App\Http\Responses\PanelLoginResponse::class);
-        $this->app->singleton(\Laravel\Fortify\Contracts\TwoFactorLoginResponse::class, \App\Http\Responses\PanelLoginResponse::class);
+        $this->app->singleton(LoginResponse::class, PanelLoginResponse::class);
+        $this->app->singleton(TwoFactorLoginResponse::class, PanelLoginResponse::class);
     }
 
     /**
@@ -60,7 +65,8 @@ class FortifyServiceProvider extends ServiceProvider
 
             $brand = app(Brand::class);
 
-            if (! $brand->isPlatform() && $user->reseller_id !== $brand->resellerId()) {
+            // The /p/<slug> fallback on the platform host shows a partner's brand but still lets anyone sign in.
+            if (! $brand->isPlatform() && ! $brand->fallback && $user->reseller_id !== $brand->resellerId()) {
                 return null;
             }
 
@@ -96,9 +102,18 @@ class FortifyServiceProvider extends ServiceProvider
             'status' => $request->session()->get('status'),
         ]));
 
-        Fortify::registerView(fn () => Inertia::render('auth/register', [
-            'passwordRules' => Password::defaults()->toPasswordRulesString(),
-        ]));
+        // ?ref=CODE (partner referral link) is kept in a 60-day cookie so it survives leaving and coming back.
+        Fortify::registerView(function (Request $request) {
+            $ref = strtoupper(substr((string) ($request->query('ref') ?: $request->cookie('ref')), 0, 16));
+            if ($request->filled('ref') && Referrals::partnerForCode($ref)) {
+                Cookie::queue('ref', $ref, 60 * 24 * 60);
+            }
+
+            return Inertia::render('auth/register', [
+                'passwordRules' => Password::defaults()->toPasswordRulesString(),
+                'referral' => preg_match('/^[A-Z0-9]{4,16}$/', $ref) ? $ref : null,
+            ]);
+        });
 
         Fortify::twoFactorChallengeView(fn () => Inertia::render('auth/two-factor-challenge'));
 

@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Models\Workspace;
 use App\Models\WorkspaceInvitation;
 use App\Support\Branding\Brand;
+use App\Support\Partners\Referrals;
 use App\Support\Settings\Settings;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -69,6 +70,9 @@ class CreateNewUser implements CreatesNewUsers
                 ])->save();
                 $user->switchWorkspace($workspace);
             }
+
+            // Partner referral (/register?ref=CODE or the 60-day cookie): attributed once, locked.
+            Referrals::attribute($user, (string) ($input['ref'] ?? request()?->cookie('ref') ?? ''));
 
             return $user;
         });

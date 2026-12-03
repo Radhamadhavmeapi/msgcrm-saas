@@ -3,6 +3,7 @@
 namespace App\Support\Marketing;
 
 use App\Models\MarketingLead;
+use App\Models\PartnerPlan;
 use App\Support\Phone;
 use App\Support\Settings\Settings;
 use Illuminate\Http\Request;
@@ -41,6 +42,15 @@ class LeadIntake
         }
         RateLimiter::hit($ipKey, 3600);
 
+        // Partner applications (msgcrm.in/partners) send source "partners" (and/or form "partner"): normalise to the partner form.
+        if ($request->input('source') === 'partners' || $request->input('form') === 'partner') {
+            $request->merge(array_filter([
+                'form' => 'partner',
+                'business_name' => $request->filled('business_name') ? null : $request->input('agency_name'),
+                'business_type' => $request->filled('business_type') ? null : 'agency',
+            ], fn ($v) => $v !== null));
+        }
+
         $v = Validator::make($request->all(), self::rules($request));
         $v->after(function ($v) use ($request) {
             if ($request->filled('phone') && ! Phone::normalize((string) $request->input('phone'))) {
@@ -78,7 +88,9 @@ class LeadIntake
         RateLimiter::hit('leads:phone:'.$phone, 86400);
         RateLimiter::hit('leads:email:'.sha1($email), 86400);
 
-        $reasons = LeadQualifier::reasons($d);
+        // Partner applications that passed Turnstile and the honeypot are always qualified (they go to Admin → Partners → Applications).
+        $isPartner = $d['form'] === 'partner';
+        $reasons = $isPartner ? [] : LeadQualifier::reasons($d);
         $lead = DB::transaction(fn () => MarketingLead::create([
             'form' => $d['form'],
             'status' => $reasons ? 'not_fit' : 'qualified',
@@ -94,7 +106,12 @@ class LeadIntake
             'interests' => $d['interests'] ?? null,
             'message' => $d['message'] ?? null,
             'website' => $d['website'] ?? null,
-            'clients_count' => $d['clients_count'] ?? null,
+            'clients_count' => $d['clients_range'] ?? $d['clients_count'] ?? null,
+            'source' => $d['source'] ?? null,
+            'agency_name' => isset($d['agency_name']) ? trim($d['agency_name']) : null,
+            'partner_plan' => $d['partner_plan'] ?? null,
+            'application_status' => $isPartner ? 'new' : null,
+            'is_test' => str_starts_with(mb_strtoupper(trim((string) $d['name'])), 'TEST'),
             'services' => $d['services'] ?? null,
             'utm_source' => $d['utm_source'] ?? null,
             'utm_medium' => $d['utm_medium'] ?? null,
@@ -148,6 +165,10 @@ class LeadIntake
             'message' => $str(1000),
             'website' => $partner ? ['nullable', 'string', 'max:200', 'regex:/^(https?:\/\/)?[a-z0-9.-]+\.[a-z]{2,}(\/\S*)?$/i'] : ['prohibited'],
             'clients_count' => $partner ? $str(30) : ['prohibited'],
+            'source' => ['nullable', 'string', 'max:20', 'regex:/^[a-z0-9_-]+$/'],
+            'agency_name' => $partner ? $str(150) : ['prohibited'],
+            'clients_range' => $partner ? ['nullable', 'in:1-10,11-50,51-200,200+'] : ['prohibited'],
+            'partner_plan' => $partner ? ['nullable', 'in:'.implode(',', [...PartnerPlan::pluck('slug')->all(), 'not-sure'])] : ['prohibited'],
             'services' => $partner ? $list() : ['prohibited'],
             'services.*' => ['string', 'max:60'],
             'utm_source' => $str(200), 'utm_medium' => $str(200), 'utm_campaign' => $str(200), 'utm_content' => $str(200), 'utm_term' => $str(200),

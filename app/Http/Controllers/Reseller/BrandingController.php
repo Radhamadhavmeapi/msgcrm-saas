@@ -3,11 +3,12 @@
 namespace App\Http\Controllers\Reseller;
 
 use App\Http\Controllers\Controller;
+use App\Jobs\GenerateEmailLogos;
 use App\Models\Reseller;
 use App\Support\Audit;
 use App\Support\Branding\Brand;
-use Illuminate\Http\RedirectResponse;
 use App\Support\Uploads\BrandImage;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
@@ -21,7 +22,7 @@ class BrandingController extends Controller
 
         return Inertia::render('reseller/branding', [
             'branding' => [
-                ...$branding->only(['app_name', 'primary_color', 'support_email', 'support_phone', 'footer_text']),
+                ...$branding->only(['app_name', 'primary_color', 'support_email', 'support_phone', 'footer_text', 'support_whatsapp', 'terms_url', 'privacy_url', 'mail_from_name']),
                 'logo_url' => Brand::assetUrl($branding->logo_path),
                 'favicon_url' => Brand::assetUrl($branding->favicon_path),
             ],
@@ -37,6 +38,10 @@ class BrandingController extends Controller
             'support_email' => ['nullable', 'email', 'max:255'],
             'support_phone' => ['nullable', 'string', 'max:32'],
             'footer_text' => ['nullable', 'string', 'max:500'],
+            'support_whatsapp' => ['nullable', 'string', 'max:32', 'regex:/^\+?[\d\s\-()]{8,20}$/'],
+            'terms_url' => ['nullable', 'url:https', 'max:255'],
+            'privacy_url' => ['nullable', 'url:https', 'max:255'],
+            'mail_from_name' => ['nullable', 'string', 'max:80', 'regex:/^[^<>"\r\n]*$/'],
             // Validated only when a new file is uploaded; SVGs are sanitized (served from our own origin).
             'logo' => BrandImage::rules($request, 'logo', BrandImage::LOGO, 1024),
             'favicon' => BrandImage::rules($request, 'favicon', BrandImage::FAVICON, 256),
@@ -45,7 +50,7 @@ class BrandingController extends Controller
         ]);
 
         $branding = $reseller->branding()->firstOrCreate([], ['app_name' => $reseller->name]);
-        $branding->fill(collect($data)->only(['app_name', 'primary_color', 'support_email', 'support_phone', 'footer_text'])->all());
+        $branding->fill(collect($data)->only(['app_name', 'primary_color', 'support_email', 'support_phone', 'footer_text', 'support_whatsapp', 'terms_url', 'privacy_url', 'mail_from_name'])->all());
 
         foreach (['logo', 'favicon'] as $field) {
             $column = "{$field}_path";
@@ -65,7 +70,7 @@ class BrandingController extends Controller
 
         // Email clients do not show SVG/WebP: a PNG copy is made on the queue for their emails.
         if ($request->hasFile('logo') || $request->boolean('remove_logo')) {
-            \App\Jobs\GenerateEmailLogos::dispatch($reseller->id);
+            GenerateEmailLogos::dispatch($reseller->id);
         }
 
         Audit::log('reseller.branding_updated', $branding, ['changed' => $changed], resellerId: $reseller->id);

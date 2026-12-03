@@ -24,10 +24,14 @@ class BrandContext
         app()->instance(Brand::class, Brand::forReseller($reseller));
         $host = self::host($reseller);
         $host && URL::forceRootUrl('https://'.$host);
+        // White-label e-mails go out under the partner's name (same sending address).
+        $fromName = config('mail.from.name');
+        config(['mail.from.name' => app(Brand::class)->mailFromName ?: app(Brand::class)->appName]);
 
         try {
             return $fn();
         } finally {
+            config(['mail.from.name' => $fromName]);
             $previous ? app()->instance(Brand::class, $previous) : app()->forgetInstance(Brand::class);
             $host && URL::forceRootUrl(null); // back to the request's own root
         }
@@ -36,7 +40,7 @@ class BrandContext
     /** Verified custom domain with SSL, else the fallback subdomain, else null (platform host). */
     public static function host(Reseller $r): ?string
     {
-        $d = $r->domains->first(fn ($d) => $d->verified_at && $d->ssl_status === 'active');
+        $d = $r->domainSleeping() ? null : $r->domains->first(fn ($d) => $d->verified_at && $d->ssl_status === 'active');
         if ($d) {
             return $d->domain;
         }

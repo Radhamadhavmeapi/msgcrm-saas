@@ -39,6 +39,7 @@ use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\ManifestController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\PartnerFallbackController;
 use App\Http\Controllers\PublicDocsController;
 use App\Http\Controllers\PublicLinkController;
 use App\Http\Controllers\Settings\BusinessDetailsController;
@@ -59,6 +60,9 @@ Route::get('invitations/{token}', [InvitationController::class, 'show'])->name('
 
 // Public click-to-chat, widget script and chat forms (work order §13): no login.
 // Public docs (no login): help centre + API reference, English / Hindi (?lang=hi).
+// Partner fallback login on the platform domain (custom domain sleeping): /p/<slug> remembers the partner's brand.
+Route::get('p/-/clear', [PartnerFallbackController::class, 'clear'])->name('partner.fallback.clear');
+Route::get('p/{slug}', [PartnerFallbackController::class, 'show'])->where('slug', '[a-z0-9-]{1,63}')->middleware('throttle:60,1')->name('partner.fallback');
 Route::get('docs', [PublicDocsController::class, 'index'])->name('docs');
 Route::get('docs/api', [PublicDocsController::class, 'api'])->name('docs.api');
 Route::get('docs/search', [PublicDocsController::class, 'search'])->middleware('throttle:60,1')->name('docs.search');

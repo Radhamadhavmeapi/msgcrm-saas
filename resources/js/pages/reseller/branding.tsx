@@ -18,6 +18,10 @@ type Branding = {
     support_email: string | null;
     support_phone: string | null;
     footer_text: string | null;
+    support_whatsapp: string | null;
+    terms_url: string | null;
+    privacy_url: string | null;
+    mail_from_name: string | null;
     logo_url: string | null;
     favicon_url: string | null;
 };
@@ -30,6 +34,10 @@ export default function ResellerBranding({ branding }: { branding: Branding }) {
         support_email: branding.support_email ?? '',
         support_phone: branding.support_phone ?? '',
         footer_text: branding.footer_text ?? '',
+        support_whatsapp: branding.support_whatsapp ?? '',
+        terms_url: branding.terms_url ?? '',
+        privacy_url: branding.privacy_url ?? '',
+        mail_from_name: branding.mail_from_name ?? '',
         logo: null as File | null,
         favicon: null as File | null,
         remove_logo: false,
@@ -137,6 +145,15 @@ export default function ResellerBranding({ branding }: { branding: Branding }) {
                                     </div>
                                 </div>
                                 <div className="grid gap-2">
+                                    <div className="grid gap-4 sm:grid-cols-2">
+                                        {([['support_whatsapp', t('Support WhatsApp'), '+91 98765 43210'], ['mail_from_name', t('E-mail sender name'), t('Your brand name')], ['terms_url', t('Terms of service link'), 'https://'], ['privacy_url', t('Privacy policy link'), 'https://']] as const).map(([k, label, ph]) => (
+                                            <div key={k} className="grid gap-2">
+                                                <Label htmlFor={k}>{label}</Label>
+                                                <Input id={k} value={form.data[k]} placeholder={ph} onChange={(e) => form.setData(k, e.target.value)} />
+                                                <InputError message={form.errors[k]} />
+                                            </div>
+                                        ))}
+                                    </div>
                                     <Label htmlFor="footer_text">{t('Footer text')}</Label>
                                     <Textarea id="footer_text" value={form.data.footer_text} onChange={(e) => form.setData('footer_text', e.target.value)} maxLength={500} rows={2} />
                                     <InputError message={form.errors.footer_text} />

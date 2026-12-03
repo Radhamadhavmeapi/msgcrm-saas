@@ -44,6 +44,9 @@ final class Brand
         public readonly ?string $supportWhatsapp = null,
         public readonly ?string $termsUrl = null,
         public readonly ?string $privacyUrl = null,
+        /** Reseller brand shown on the platform host via /p/<slug> (domain sleeping, or no custom domain). */
+        public readonly bool $fallback = false,
+        public readonly ?string $mailFromName = null,
     ) {}
 
     public static function platform(): self
@@ -74,7 +77,7 @@ final class Brand
         return $dark === self::DEFAULT_LOGO_DARK && $light !== self::DEFAULT_LOGO ? $light : $dark;
     }
 
-    public static function forReseller(Reseller $reseller): self
+    public static function forReseller(Reseller $reseller, bool $fallback = false): self
     {
         $b = $reseller->branding;
 
@@ -87,6 +90,11 @@ final class Brand
             supportPhone: $b?->support_phone,
             footerText: $b?->footer_text,
             reseller: $reseller,
+            supportWhatsapp: $b?->support_whatsapp,
+            termsUrl: $b?->terms_url,
+            privacyUrl: $b?->privacy_url,
+            fallback: $fallback,
+            mailFromName: $b?->mail_from_name ?: ($b?->app_name ?: $reseller->name),
         );
     }
 
@@ -201,6 +209,17 @@ final class Brand
         $mime = str_starts_with($bytes, "\xFF\xD8\xFF") ? 'image/jpeg' : 'image/png';
 
         return "data:{$mime};base64,".base64_encode($bytes);
+    }
+
+    /** API base URL as this brand's customers should see it: their partner's own domain on white-label. */
+    public static function apiBase(): string
+    {
+        $b = app()->bound(self::class) ? app(self::class) : null;
+        if ($b && ! $b->isPlatform() && ! $b->fallback && app()->bound('request')) {
+            return request()->getSchemeAndHttpHost().'/api/v1';
+        }
+
+        return 'https://'.(config('msgsaas.api_host') ?: 'loginapi.msgcrm.in').'/api/v1';
     }
 
     public function isPlatform(): bool

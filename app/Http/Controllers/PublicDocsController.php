@@ -81,7 +81,7 @@ class PublicDocsController extends Controller
     {
         return Inertia::render('public/api-docs', [
             'spec' => DocsController::document(),
-            'apiBase' => 'https://loginapi.msgcrm.in/api/v1',
+            'apiBase' => Brand::apiBase(),
             'events' => WebhookEndpoint::EVENTS,
             'backoff' => Webhooks::BACKOFF,
             ...$this->shared($brand),

@@ -34,7 +34,7 @@ class PublicApiCors
     private function headers(Response $r, string $origin): Response
     {
         $r->headers->set('Access-Control-Allow-Origin', $origin);
-        $r->headers->set('Access-Control-Allow-Methods', 'POST, OPTIONS');
+        $r->headers->set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
         $r->headers->set('Access-Control-Allow-Headers', 'Content-Type, Accept');
         $r->headers->set('Access-Control-Max-Age', '86400');
         $r->headers->set('Vary', 'Origin');

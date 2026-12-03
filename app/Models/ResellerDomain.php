@@ -55,6 +55,7 @@ class ResellerDomain extends Model
     public function servesHttps(): bool
     {
         return $this->verified_at !== null
+            && ! $this->reseller?->domainSleeping()
             && $this->ssl_status === 'active'
             && $this->ssl_valid_until !== null
             && $this->ssl_valid_until->isAfter(now()->addDays(self::SSL_MIN_DAYS));

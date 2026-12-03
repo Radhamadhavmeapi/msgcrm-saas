@@ -8,6 +8,9 @@ use Illuminate\Support\Str;
 
 class BrandResolver
 {
+    /** How the last resellerForHost() matched: "domain" (custom domain) | "subdomain" | null. */
+    public ?string $matchedVia = null;
+
     /**
      * Platform hosts serve the platform brand. Otherwise: a verified reseller custom domain,
      * or "<slug>.<RESELLER_SUBDOMAIN_BASE>". Returns null for hosts we do not serve.
@@ -27,6 +30,7 @@ class BrandResolver
 
     public function resellerForHost(string $host): ?Reseller
     {
+        $this->matchedVia = null;
         $domain = ResellerDomain::query()
             ->where('domain', $host)
             ->whereNotNull('verified_at')
@@ -34,6 +38,8 @@ class BrandResolver
             ->first();
 
         if ($domain) {
+            $this->matchedVia = 'domain';
+
             return $domain->reseller;
         }
 
@@ -43,6 +49,8 @@ class BrandResolver
             $slug = Str::beforeLast($host, '.'.$base);
 
             if (! str_contains($slug, '.') && ! in_array($slug, config('msgsaas.reserved_subdomains'), true)) {
+                $this->matchedVia = 'subdomain';
+
                 return Reseller::with('branding')->where('slug', $slug)->first();
             }
         }

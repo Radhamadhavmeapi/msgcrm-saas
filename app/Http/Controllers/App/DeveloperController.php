@@ -42,7 +42,7 @@ class DeveloperController extends Controller
             'events' => WebhookEndpoint::EVENTS,
             'newKey' => session('newKey'),
             'newSecret' => session('newSecret'),
-            'apiBase' => 'https://loginapi.msgcrm.in/api/v1',
+            'apiBase' => Brand::apiBase(),
             'spec' => in_array($tab, ['docs', 'playground'], true) ? DocsController::document() : null,
             'numbers' => $tab === 'playground' ? WaNumber::orderBy('name')->get(['id', 'name', 'phone', 'status']) : [],
             'logs' => $tab === 'logs' ? ApiRequestLog::when($request->integer('key'), fn ($q, $k) => $q->where('api_key_id', $k))->latest('id')->limit(ApiRequestLog::KEEP)
