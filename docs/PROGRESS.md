@@ -340,3 +340,20 @@ Admin uses the MeAPI-family green/ink theme everywhere, with violet only on the 
 8. ✅ **Meta CAPI** default Graph API v26.0 (a saved v24.0 is moved to v26.0 by the migration).
 - Help guides updated (EN + HI): duplicates-merge, pay-upi (+ new Resubmit screenshot), pay-bank-transfer, quotations, notification-settings, webhooks, reseller-domain. Screenshots retaken: Live Chat (30), Developers + Reseller (25), Account (25).
 - Tests: `tests/Feature/Fixes/DecemberFixesTest.php` (7), updated reseller domain / API / developer-tools / contacts export tests; PHP 586 passing; layout check passing.
+
+## Partner programme (2026-12-03)
+
+Built on the existing reseller system (docs/PARTNERS.md); nothing parallel.
+
+- **Tables / migration `2026_12_14_000100_partner_programme`**: `partner_plans` (5 seeded plans, all values editable), partner columns on `resellers` (plan, status, term, included accounts, referral code, commission balance, agreement, waiver, warning / sleep timestamps; existing resellers = `legacy`), `reseller_brandings` (support WhatsApp, terms, privacy, e-mail sender name), `workspaces` (partner tier / interval / paid-until / trial / auto-renew, `read_only_at`, `first_paid_at`), `users.referred_by_reseller_id`, `partner_charges`, `partner_payouts`, `partner_addon_tasks`, partner application fields on `marketing_leads`.
+- **Wholesale** (`App\Support\Partners\Partners`): included accounts first, Premium-difference rule, proration to the partner's billing date, monthly for the Reseller plan, 10% / 20% volume discount at 50 / 100 live paid customers, renewal charges 7 days ahead, Starter→Premium difference. Partners pay through the normal checkout (`payments.purpose = partner`, platform methods, GST invoice).
+- **Read-only** workspaces (wholesale unpaid 7 days after due): web changes refused with a toast, API 423, sending paused, banner; restored on payment. Nothing deleted.
+- **Conditions** (`partners:daily`): free white-label 3 paid in 90 days then ≥ 1 live paid → `warning` + e-mail; 60 days without a live paid customer → custom domain sleeps (neutral page), wakes on the next paid customer; admin waiver; term renewals and scheduled downgrades.
+- **Fallback login** for sleeping domains: `https://login.msgcrm.in/p/<slug>` (partner brand on our domain via the `partner_brand` cookie).
+- **Referrals** (`Referrals`): `/register?ref=CODE` (60-day cookie), locked attribution, 20% before GST for 12 months, reversed by Admin → Payments → "Mark refunded", none on partner-billed customers; payouts from ₹1,000 paid by the admin with a reference.
+- **Add-ons**: extra number / agent (prorated), Android app (included in 2-year), landing page, user guide (+ fulfilment tasks).
+- **Capacity guard**: `whatsapp.max_live_sessions` = 20; friendly message at the limit; admin bell + e-mail at 80% / 100% (`capacity:check`).
+- **White-label**: linked-device name "<brand> (Mac OS)" for white-label customers (engine `browser_name`), branded e-mail sender, terms / privacy / support WhatsApp, API base on the partner domain, branded ticket-reply and export notices.
+- **UI**: `/reseller/programme` (partner dashboard), `/reseller/agreement` (version 2026-12-v1), partner options when creating customers; Admin → Partner plans, Admin → Partners (partners, applications, payouts, add-on tasks, capacity).
+- **Website contract**: `source: "partners"` lead fields (agency_name, website, city, clients_range, services[], partner_plan) → always qualified → Applications; `GET /api/public/partner-plans`.
+- Tests: `tests/Feature/Partners/PartnerProgrammeTest.php` (17), engine test for the device name; PHP 603, engine 63, smoke 520 pages.
