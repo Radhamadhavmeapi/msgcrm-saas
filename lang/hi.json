@@ -4555,7 +4555,7 @@
     "Getting started · Step :n of :total": "शुरुआत · स्टेप :n / :total",
     "Guide": "गाइड",
     "Guides": "गाइड",
-    "Headings start with ##, steps with \"1.\", images ![alt](/docs/img/...). Tips: > [!TIP], > [!WARNING]. Write :app for the product name.": "हेडिंग ## से, स्टेप \"1.\" से, फ़ोटो ![alt](/docs/img/...) से शुरू करें। टिप: > [!TIP], > [!WARNING]। प्रोडक्ट के नाम के लिए :app लिखें।",
+    "Headings start with ##, steps with \"1.\", images ![alt](/docs-img/...). Tips: > [!TIP], > [!WARNING]. Write :app for the product name.": "हेडिंग ## से, स्टेप \"1.\" से, फ़ोटो ![alt](/docs-img/...) से शुरू करें। टिप: > [!TIP], > [!WARNING]। प्रोडक्ट के नाम के लिए :app लिखें।",
     "Helpful": "मददगार",
     "Hide this guide (all languages)": "यह गाइड छिपाएँ (सभी भाषाएँ)",
     "In-app": "ऐप में",
