@@ -1,0 +1,761 @@
+[
+  {
+    "file": "live-chat/inbox-overview.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/live-chat",
+    "actions": [
+      {
+        "click": {
+          "role": "option",
+          "nth": 0
+        }
+      },
+      {
+        "wait": 1200
+      }
+    ],
+    "note": "Three panes: chat list (left), the first open chat with several messages (middle), customer CRM panel (right). Prefer a chat with a few in/out messages, a label and an assignee.",
+    "sidebar": "collapsed"
+  },
+  {
+    "file": "live-chat/inbox-mobile-list.webp",
+    "as": "demo",
+    "viewport": "mobile",
+    "path": "/live-chat",
+    "actions": [
+      {
+        "wait": 1000
+      }
+    ],
+    "note": "Phone view: only the chat list. The 'Never miss a customer message' card with 'Turn on notifications' should be visible at the top (it shows while browser notification permission is 'default'). Used by inbox-layout and install-app."
+  },
+  {
+    "file": "live-chat/inbox-mobile-chat.webp",
+    "as": "demo",
+    "viewport": "mobile",
+    "path": "/live-chat",
+    "actions": [
+      {
+        "click": {
+          "role": "option",
+          "nth": 0
+        }
+      },
+      {
+        "wait": 1200
+      }
+    ],
+    "highlight": {
+      "role": "button",
+      "name": "Back"
+    },
+    "note": "Phone view of an open chat full screen, back arrow at top left highlighted."
+  },
+  {
+    "file": "live-chat/assign-menu.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/live-chat",
+    "actions": [
+      {
+        "click": {
+          "role": "option",
+          "nth": 0
+        }
+      },
+      {
+        "wait": 1000
+      },
+      {
+        "click": {
+          "role": "button",
+          "name": "Assign",
+          "exact": true
+        }
+      },
+      {
+        "wait": 500
+      }
+    ],
+    "highlight": {
+      "role": "menuitem",
+      "name": "Assign to me"
+    },
+    "note": "Assign dropdown open in the chat header: Assign to me, team member names, Unassign. The header button has no visible text at 1280px; its accessible name comes from title='Assign'. Needs a 2nd workspace member (e.g. Diya Patel).",
+    "sidebar": "collapsed"
+  },
+  {
+    "file": "live-chat/transfer-dialog.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/live-chat",
+    "actions": [
+      {
+        "click": {
+          "role": "option",
+          "nth": 0
+        }
+      },
+      {
+        "wait": 1000
+      },
+      {
+        "click": {
+          "role": "button",
+          "name": "Transfer",
+          "exact": true
+        }
+      },
+      {
+        "wait": 500
+      },
+      {
+        "fill": {
+          "label": "Note",
+          "exact": true
+        },
+        "value": "Wants 50 boxes, please send the price list"
+      }
+    ],
+    "clip": {
+      "css": "[role=dialog]"
+    },
+    "note": "Transfer chat dialog with a teammate preselected and a note. Do NOT click Transfer. Needs a 2nd workspace member.",
+    "sidebar": "collapsed"
+  },
+  {
+    "file": "live-chat/bulk-select.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/live-chat",
+    "actions": [
+      {
+        "click": {
+          "role": "button",
+          "name": "Select",
+          "exact": true
+        },
+        "dispatch": true
+      },
+      {
+        "wait": 400
+      },
+      {
+        "click": {
+          "role": "checkbox",
+          "name": "Select ",
+          "nth": 0
+        },
+        "dispatch": true
+      },
+      {
+        "click": {
+          "role": "checkbox",
+          "name": "Select ",
+          "nth": 1
+        },
+        "dispatch": true
+      },
+      {
+        "wait": 400
+      }
+    ],
+    "highlight": {
+      "text": "2 selected"
+    },
+    "note": "Chat list in select mode, two chats ticked, bulk bar with Assign / Resolve / Label / star. Do not click any bulk action.",
+    "sidebar": "collapsed"
+  },
+  {
+    "file": "live-chat/status-menu.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/live-chat",
+    "actions": [
+      {
+        "click": {
+          "role": "option",
+          "nth": 0
+        }
+      },
+      {
+        "wait": 1000
+      },
+      {
+        "click": {
+          "role": "button",
+          "name": "More statuses"
+        }
+      },
+      {
+        "wait": 500
+      }
+    ],
+    "highlight": {
+      "role": "menuitem",
+      "name": "Pick date & time…"
+    },
+    "note": "Status dropdown next to Resolve: Pending (waiting on customer), 'Snooze until' with 1 hour / 3 hours / Tomorrow 9:00 / Next Monday 9:00, Pick date & time…. Do not click an option. The first chat must be Open (default list filter).",
+    "sidebar": "collapsed"
+  },
+  {
+    "file": "live-chat/snooze-dialog.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/live-chat",
+    "actions": [
+      {
+        "click": {
+          "role": "option",
+          "nth": 0
+        }
+      },
+      {
+        "wait": 1000
+      },
+      {
+        "click": {
+          "role": "button",
+          "name": "More statuses"
+        }
+      },
+      {
+        "wait": 400
+      },
+      {
+        "click": {
+          "role": "menuitem",
+          "name": "Pick date & time…"
+        }
+      },
+      {
+        "wait": 500
+      }
+    ],
+    "clip": {
+      "css": "[role=dialog]"
+    },
+    "note": "'Snooze until' dialog with the date-time input and Snooze button. Do not click Snooze.",
+    "sidebar": "collapsed"
+  },
+  {
+    "file": "live-chat/note-mode.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/live-chat",
+    "actions": [
+      {
+        "click": {
+          "role": "option",
+          "nth": 0
+        }
+      },
+      {
+        "wait": 1000
+      },
+      {
+        "click": {
+          "role": "tab",
+          "name": "Note",
+          "exact": true
+        }
+      },
+      {
+        "fill": {
+          "label": "Internal note",
+          "exact": true
+        },
+        "value": "@Diya please confirm the 5 kg kaju katli price"
+      }
+    ],
+    "highlight": {
+      "role": "tab",
+      "name": "Note",
+      "exact": true
+    },
+    "note": "Composer in Note mode (yellow box) with an @mention typed. Do NOT press Enter or click Add note. Ideally the chat already shows one yellow 'Internal note' bubble (seed one).",
+    "sidebar": "collapsed"
+  },
+  {
+    "file": "live-chat/quick-replies-settings.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/live-chat/stats",
+    "actions": [
+      {
+        "scroll": {
+          "text": "Quick replies"
+        }
+      },
+      {
+        "fill": {
+          "label": "Shortcut"
+        },
+        "value": "timings"
+      },
+      {
+        "fill": {
+          "label": "Title"
+        },
+        "value": "Shop timings"
+      }
+    ],
+    "highlight": {
+      "role": "button",
+      "name": "Add quick reply"
+    },
+    "note": "Team & settings page, Quick replies card: existing quick replies listed (seed /price and /address), form with Shortcut and Title filled. Do not click Add quick reply."
+  },
+  {
+    "file": "live-chat/quick-reply-slash.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/live-chat",
+    "actions": [
+      {
+        "click": {
+          "role": "option",
+          "nth": 0
+        }
+      },
+      {
+        "wait": 1000
+      },
+      {
+        "fill": {
+          "label": "Message",
+          "exact": true
+        },
+        "value": "/pri"
+      },
+      {
+        "wait": 500
+      }
+    ],
+    "highlight": {
+      "role": "listbox",
+      "name": "Quick replies"
+    },
+    "note": "Message box with '/pri' typed and the quick-reply suggestion list above it. Needs a quick reply with shortcut 'price'. Never press Enter/click Send. Typing in Reply mode also posts a 'typing' presence to the engine (/live-chat/{id}/typing) - not a message, but be aware on a live number.",
+    "sidebar": "collapsed"
+  },
+  {
+    "file": "live-chat/crm-panel.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/live-chat",
+    "actions": [
+      {
+        "click": {
+          "role": "option",
+          "nth": 0
+        }
+      },
+      {
+        "wait": 1200
+      }
+    ],
+    "clip": {
+      "css": "aside[aria-label='Contact details']"
+    },
+    "note": "Right-hand CRM panel: name, heat badge, Stage, Owner, Tags, custom fields, Deals with Create deal, Tasks with Add task, Notes with Add note. Best a contact with a deal, a task and a contact note.",
+    "sidebar": "collapsed"
+  },
+  {
+    "file": "live-chat/alerts-prompt.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/live-chat",
+    "actions": [
+      {
+        "wait": 1000
+      }
+    ],
+    "highlight": {
+      "role": "button",
+      "name": "Turn on notifications"
+    },
+    "note": "The 'Never miss a customer message' card at the top of the chat list. Appears only when Notification.permission is 'default' (fresh browser context) and not dismissed in the last 7 days. Do not click Turn on notifications.",
+    "sidebar": "collapsed",
+    "notificationPrompt": true
+  },
+  {
+    "file": "live-chat/notification-settings.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/settings/notifications",
+    "actions": [
+      {
+        "scroll": {
+          "text": "Live Chat alerts"
+        }
+      },
+      {
+        "wait": 400
+      }
+    ],
+    "highlight": {
+      "text": "Alert me about"
+    },
+    "note": "Settings > Notifications, 'Live Chat alerts' section: All chats / Only assigned to me / Only mentions, Play a sound + sound select + Preview, Push notifications switch, Save alerts, and the 'This device' box below if it fits."
+  },
+  {
+    "file": "live-chat/install-device-mobile.webp",
+    "as": "demo",
+    "viewport": "mobile",
+    "path": "/settings/notifications",
+    "actions": [
+      {
+        "scroll": {
+          "text": "This device"
+        }
+      },
+      {
+        "wait": 400
+      }
+    ],
+    "highlight": {
+      "text": "This device"
+    },
+    "note": "Phone view of the 'This device' box. The 'Install the app' button only appears when the browser fires beforeinstallprompt (normally not in headless) - the shot just shows the box and notification switch."
+  },
+  {
+    "file": "live-chat/csat-settings.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/live-chat/stats",
+    "actions": [
+      {
+        "scroll": {
+          "text": "Service levels, CSAT and assignment"
+        }
+      },
+      {
+        "wait": 400
+      }
+    ],
+    "highlight": {
+      "text": "Ask for a 1–5 rating after a chat is resolved (CSAT)"
+    },
+    "note": "'Service levels, CSAT and assignment' card: SLA minutes/hours, Round robin switch, CSAT switch ON with the rating question editor visible. Needs CSAT enabled in workspace crm_settings (csat.enabled = true)."
+  },
+  {
+    "file": "live-chat/team-settings.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/live-chat/stats",
+    "actions": [
+      {
+        "wait": 800
+      }
+    ],
+    "highlight": {
+      "text": "CSAT",
+      "exact": true,
+      "nth": 0
+    },
+    "note": "Top of Team & settings: header stats incl. CSAT x / 5 and the agents table with CSAT column. Demo conversations already have some csat_score values (DemoCrm) - they must be within 30 days and have resolved_by set to show per agent."
+  },
+  {
+    "file": "live-chat/transcript-menu.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/live-chat",
+    "actions": [
+      {
+        "click": {
+          "role": "option",
+          "nth": 0
+        }
+      },
+      {
+        "wait": 1000
+      },
+      {
+        "click": {
+          "testid": "transcript-menu"
+        }
+      },
+      {
+        "wait": 400
+      }
+    ],
+    "highlight": {
+      "role": "menuitem",
+      "name": "PDF"
+    },
+    "note": "Download transcript dropdown in the chat header with PDF and Text (TXT). Do not click an item.",
+    "sidebar": "collapsed"
+  },
+  {
+    "file": "numbers/groups-list.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/groups",
+    "actions": [
+      {
+        "wait": 800
+      }
+    ],
+    "highlight": {
+      "role": "button",
+      "name": "Refresh groups"
+    },
+    "note": "Groups page with group cards (one with Admin badge and welcome/moderation icons), header buttons Refresh groups, Export all members, New group, Post to groups, the 'Group posts per day' control, and a 'Group posts' list. Needs seeded groups + one group post."
+  },
+  {
+    "file": "numbers/group-members.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/groups",
+    "actions": [
+      {
+        "click": {
+          "text": "Patel Sweets Lovers"
+        }
+      },
+      {
+        "wait": 2000
+      }
+    ],
+    "clip": {
+      "css": "[role=dialog]"
+    },
+    "note": "Group side panel, Members tab: Add people from your contacts, member count + export, Save to contacts with tag, member list. Members are fetched live from the engine (GET /groups/{id}); if the dev engine has no real group the panel shows 'Could not load the group.' - needs a fake/seeded engine response."
+  },
+  {
+    "file": "numbers/group-post-dialog.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/groups",
+    "actions": [
+      {
+        "click": {
+          "role": "button",
+          "name": "Post to groups"
+        }
+      },
+      {
+        "wait": 500
+      },
+      {
+        "fill": {
+          "label": "Name",
+          "exact": true
+        },
+        "value": "Daily deal"
+      },
+      {
+        "click": {
+          "role": "checkbox",
+          "nth": 0
+        }
+      },
+      {
+        "fill": {
+          "label": "Message",
+          "exact": true
+        },
+        "value": "{Good morning|Hello} everyone! Fresh jalebi is ready 🧡"
+      }
+    ],
+    "clip": {
+      "css": "[role=dialog]"
+    },
+    "note": "Post to groups dialog: name, one group ticked, message, When, Repeat, pause seconds. NEVER click 'Post now' / 'Schedule'."
+  },
+  {
+    "file": "numbers/group-automation.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/groups",
+    "actions": [
+      {
+        "click": {
+          "text": "Patel Sweets Lovers"
+        }
+      },
+      {
+        "wait": 1000
+      },
+      {
+        "click": {
+          "testid": "group-tab-automation"
+        }
+      },
+      {
+        "wait": 500
+      }
+    ],
+    "clip": {
+      "css": "[role=dialog]"
+    },
+    "note": "Automation tab of an ADMIN group: Welcome new members ON with a welcome text, Keyword auto-replies switch, Moderation ON with link/spam options. Seed the group with welcome_enabled + moderation enabled. Do not click Save."
+  },
+  {
+    "file": "numbers/channels-list.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/channels",
+    "actions": [
+      {
+        "wait": 800
+      }
+    ],
+    "highlight": {
+      "role": "button",
+      "name": "Post an update"
+    },
+    "note": "Channels page: a channel card 'Patel Sweets Updates' with followers and Owner badge, header buttons Add channel / Post an update, and the Channel posts list. Needs seeded channel + posts."
+  },
+  {
+    "file": "numbers/channel-add-dialog.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/channels",
+    "actions": [
+      {
+        "click": {
+          "role": "button",
+          "name": "Add channel"
+        }
+      },
+      {
+        "wait": 500
+      }
+    ],
+    "clip": {
+      "css": "[role=dialog]"
+    },
+    "note": "Add a channel dialog: Create new / Add existing, Number, Channel name, Description. Do not submit. 'Add channel' header button needs a connected number."
+  },
+  {
+    "file": "numbers/channel-post-dialog.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/channels",
+    "actions": [
+      {
+        "click": {
+          "role": "button",
+          "name": "Post an update",
+          "nth": 0
+        }
+      },
+      {
+        "wait": 500
+      },
+      {
+        "fill": {
+          "label": "Text",
+          "exact": true
+        },
+        "value": "{{greeting}} everyone! Our Diwali menu is out 🪔"
+      }
+    ],
+    "clip": {
+      "css": "[role=dialog]"
+    },
+    "note": "Post an update dialog: Channel, Type, Text, When, Repeat. NEVER click Post now / Schedule. Needs a channel with role OWNER or ADMIN."
+  },
+  {
+    "file": "numbers/status-updates.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/numbers/{number}/tools",
+    "actions": [
+      {
+        "scroll": {
+          "text": "Status updates"
+        }
+      },
+      {
+        "wait": 400
+      }
+    ],
+    "highlight": {
+      "role": "heading",
+      "name": "Status updates"
+    },
+    "note": "{number} = the 'Sales line' number. Profile & tools page, Status updates card: type, 'All subscribed contacts', text, When, Post now; plus a list with one sent (N viewers) and one scheduled status. Do not click Post now."
+  },
+  {
+    "file": "numbers/warmup-card.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/numbers/{number}/tools",
+    "actions": [
+      {
+        "scroll": {
+          "text": "Number warm-up"
+        }
+      },
+      {
+        "wait": 400
+      }
+    ],
+    "highlight": {
+      "role": "button",
+      "name": "Start warm-up"
+    },
+    "note": "{number} = 'Sales line'. Number warm-up card with the other number(s) checkbox, Days 14, Day 1 messages 6, Max per day 40, Start warm-up. Needs a 2nd connected number in the workspace (else it only shows 'Warm-up needs at least two of your own numbers'). Optionally also an active warm-up row 'Day 3 of 14'. Do not click Start warm-up."
+  },
+  {
+    "file": "numbers/number-detail.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/numbers/{number}",
+    "actions": [
+      {
+        "wait": 1000
+      }
+    ],
+    "highlight": {
+      "role": "button",
+      "name": "Pause sending"
+    },
+    "note": "{number} = 'Sales line'. Number page header: Health, Uptime 7d, Sent today, Received today, buttons Chats / Logs / Click-to-chat / Pause sending / Profile & tools; ideally one or two risk cards (e.g. Opt-outs Medium) below."
+  },
+  {
+    "file": "numbers/health-score.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/numbers/{number}",
+    "actions": [
+      {
+        "scroll": {
+          "text": "Health score"
+        }
+      },
+      {
+        "wait": 400
+      }
+    ],
+    "highlight": {
+      "text": "Health score"
+    },
+    "note": "{number} = 'Sales line'. Row with WhatsApp profile, Connection (Uptime 24h/7d, Drops this week, Session age, Last disconnect) and Health score (ring + factor points + tips)."
+  },
+  {
+    "file": "numbers/pause-confirm.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/numbers/{number}",
+    "actions": [
+      {
+        "click": {
+          "role": "button",
+          "name": "Pause sending"
+        }
+      },
+      {
+        "wait": 500
+      }
+    ],
+    "clip": {
+      "css": "[role=dialog]"
+    },
+    "note": "{number} = 'Sales line' (must NOT already be paused). 'Pause sending from this number?' confirmation. NEVER click the dialog's Pause sending button - press Escape after the shot."
+  }
+]

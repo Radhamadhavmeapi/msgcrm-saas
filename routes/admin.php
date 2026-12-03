@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\AuditLogController;
 use App\Http\Controllers\Admin\BackupController;
 use App\Http\Controllers\Admin\CouponController;
 use App\Http\Controllers\Admin\GalleryController;
+use App\Http\Controllers\Admin\HelpCentreController;
 use App\Http\Controllers\Admin\ImpersonationController;
 use App\Http\Controllers\Admin\InvoiceController;
 use App\Http\Controllers\Admin\NumberController;
@@ -121,6 +122,12 @@ Route::middleware(['auth', 'verified', 'super-admin', 'not-impersonating', 'admi
     Route::get('tickets/{ticket}/messages/{message}/files/{index}', [TicketController::class, 'file'])->whereNumber(['ticket', 'message', 'index'])->name('tickets.file');
     Route::post('canned-replies', [TicketController::class, 'storeCanned'])->name('canned-replies.store');
     Route::delete('canned-replies/{reply}', [TicketController::class, 'destroyCanned'])->whereNumber('reply')->name('canned-replies.destroy');
+    Route::get('help-centre', [HelpCentreController::class, 'index'])->name('help-centre.index');
+    Route::post('help-centre/preview', [HelpCentreController::class, 'preview'])->middleware('throttle:60,1')->name('help-centre.preview');
+    Route::get('help-centre/{slug}', [HelpCentreController::class, 'edit'])->where('slug', '[a-z0-9-]{2,60}')->name('help-centre.edit');
+    Route::put('help-centre/{slug}/{locale}', [HelpCentreController::class, 'update'])->where(['slug' => '[a-z0-9-]{2,60}', 'locale' => 'en|hi'])->name('help-centre.update');
+    Route::delete('help-centre/{slug}/{locale}', [HelpCentreController::class, 'reset'])->where(['slug' => '[a-z0-9-]{2,60}', 'locale' => 'en|hi'])->name('help-centre.reset');
+
     Route::get('announcements', [AnnouncementController::class, 'index'])->name('announcements.index');
     Route::post('announcements', [AnnouncementController::class, 'store'])->name('announcements.store');
     Route::patch('announcements/{announcement}', [AnnouncementController::class, 'update'])->name('announcements.update');

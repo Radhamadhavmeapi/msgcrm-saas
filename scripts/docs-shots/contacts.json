@@ -1,0 +1,572 @@
+[
+  {
+    "file": "contacts/add-contact-button.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/contacts",
+    "highlight": {
+      "role": "button",
+      "name": "Add contact",
+      "exact": true
+    },
+    "note": "Contacts list of Patel Sweets with the Add contact button (top right) highlighted."
+  },
+  {
+    "file": "contacts/add-contact-form.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/contacts",
+    "actions": [
+      {
+        "click": {
+          "role": "button",
+          "name": "Add contact",
+          "exact": true
+        }
+      },
+      {
+        "wait": 500
+      },
+      {
+        "fill": {
+          "label": "WhatsApp number"
+        },
+        "value": "+91 98765 43210"
+      },
+      {
+        "fill": {
+          "label": "Name",
+          "exact": true
+        },
+        "value": "Kavya Sharma"
+      }
+    ],
+    "clip": {
+      "css": "[role=dialog]"
+    },
+    "note": "The Add contact dialog with WhatsApp number and Name filled; tags and custom fields (City, Birthday, Orders) visible. Do not submit."
+  },
+  {
+    "file": "contacts/import-upload.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/contacts/import",
+    "highlight": [
+      {
+        "text": "Drop a CSV or Excel file here, or click to choose"
+      },
+      {
+        "text": "Download a sample file"
+      }
+    ],
+    "note": "Import contacts page, step 1 (Upload file): the drop box and the Download a sample file link."
+  },
+  {
+    "file": "contacts/import-map.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/contacts/import/{import_pending}",
+    "highlight": {
+      "text": "Phone number",
+      "nth": 0
+    },
+    "note": "Needs a seeded PENDING import (status 'pending', file with headings phone,name,email,company,tags,City and ~5 rows of fake data). Shows step 2 (Map columns): a dropdown above each column, the phone column set to Phone number, and the preview rows."
+  },
+  {
+    "file": "contacts/import-options.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/contacts/import/{import_pending}",
+    "actions": [
+      {
+        "scroll": {
+          "text": "If a contact with the same number already exists"
+        }
+      },
+      {
+        "wait": 300
+      }
+    ],
+    "highlight": [
+      {
+        "text": "If a contact with the same number already exists"
+      },
+      {
+        "text": "Tag everyone in this file"
+      },
+      {
+        "text": "These people agreed to receive WhatsApp messages from us"
+      }
+    ],
+    "note": "Same pending import as import-map. Bottom of step 2: the three duplicate options, Tag everyone in this file, the opt-in checkbox and the Import … rows button. Do not click Import."
+  },
+  {
+    "file": "contacts/import-done.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/contacts/import/{import_done}",
+    "highlight": {
+      "role": "link",
+      "name": "Download error report"
+    },
+    "note": "Needs a seeded FINISHED import (status 'done', e.g. total 120, created 104, updated 9, skipped 3, failed 4, with an error_file_path so has_errors is true). Shows step 3 with the Created/Updated/Skipped/Failed boxes and the Download error report button."
+  },
+  {
+    "file": "contacts/tags-settings.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/contacts/settings/tags",
+    "actions": [
+      {
+        "fill": {
+          "label": "Name",
+          "exact": true
+        },
+        "value": "Festive buyers"
+      }
+    ],
+    "highlight": {
+      "role": "button",
+      "name": "Add tag",
+      "exact": true
+    },
+    "note": "Fields & tags > Tags tab: the 5 demo tags with contact counts, and the Add tag form with a name typed and the preview pill. Do not submit."
+  },
+  {
+    "file": "contacts/tags-bulk.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/contacts",
+    "actions": [
+      {
+        "click": {
+          "role": "checkbox",
+          "name": "Select row",
+          "nth": 0
+        }
+      },
+      {
+        "click": {
+          "role": "checkbox",
+          "name": "Select row",
+          "nth": 1
+        }
+      },
+      {
+        "click": {
+          "role": "button",
+          "name": "Tag",
+          "exact": true
+        }
+      },
+      {
+        "wait": 400
+      }
+    ],
+    "highlight": {
+      "role": "menu"
+    },
+    "note": "Two contacts ticked, the selection bar visible and the Tag dropdown open listing tags (and the Remove tag section). Do not pick a tag."
+  },
+  {
+    "file": "contacts/fields-add.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/contacts/settings/fields",
+    "actions": [
+      {
+        "fill": {
+          "label": "Label"
+        },
+        "value": "Customer type"
+      }
+    ],
+    "highlight": {
+      "role": "button",
+      "name": "Add field",
+      "exact": true
+    },
+    "note": "Fields & tags > Custom fields tab: City (Dropdown), Birthday (Date), Orders (Number) listed, and the Add field form with a label typed. Do not submit."
+  },
+  {
+    "file": "contacts/fields-bulk-edit.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/contacts",
+    "actions": [
+      {
+        "click": {
+          "role": "checkbox",
+          "name": "Select row",
+          "nth": 0
+        }
+      },
+      {
+        "click": {
+          "role": "checkbox",
+          "name": "Select row",
+          "nth": 1
+        }
+      },
+      {
+        "click": {
+          "role": "button",
+          "name": "More",
+          "exact": true
+        }
+      },
+      {
+        "click": {
+          "role": "menuitem",
+          "name": "Edit a field…"
+        }
+      },
+      {
+        "wait": 400
+      },
+      {
+        "click": {
+          "role": "combobox",
+          "name": "Field"
+        }
+      },
+      {
+        "click": {
+          "role": "option",
+          "name": "City"
+        }
+      },
+      {
+        "wait": 300
+      }
+    ],
+    "clip": {
+      "css": "[role=dialog]"
+    },
+    "note": "The Edit a field dialog for 2 contacts with field City chosen and the Apply to 2 contacts button. Do not apply."
+  },
+  {
+    "file": "contacts/profile-fields-tab.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/contacts/{contact}",
+    "actions": [
+      {
+        "click": {
+          "role": "tab",
+          "name": "Fields"
+        }
+      },
+      {
+        "wait": 400
+      },
+      {
+        "scroll": {
+          "role": "button",
+          "name": "Edit details"
+        }
+      }
+    ],
+    "highlight": {
+      "role": "button",
+      "name": "Edit details"
+    },
+    "note": "Contact = Asha Shah (first contact seeded in Patel Sweets: has messages, a note, a task, a deal and company Acme Logistics). Fields tab: Company select, Stage select, owner/email/tags, custom fields City/Birthday/Orders, Edit details + Open chat, and the Consent box if it fits."
+  },
+  {
+    "file": "contacts/segments-save.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/contacts?filters=1&whatsapp=yes",
+    "highlight": {
+      "role": "button",
+      "name": "Save as segment"
+    },
+    "note": "Contacts list with the Filters panel open (WhatsApp = On WhatsApp) and the Save as segment button highlighted."
+  },
+  {
+    "file": "contacts/segments-add-to-list.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/contacts",
+    "actions": [
+      {
+        "click": {
+          "role": "checkbox",
+          "name": "Select row",
+          "nth": 0
+        }
+      },
+      {
+        "click": {
+          "role": "checkbox",
+          "name": "Select row",
+          "nth": 1
+        }
+      },
+      {
+        "click": {
+          "role": "button",
+          "name": "More",
+          "exact": true
+        }
+      },
+      {
+        "wait": 400
+      }
+    ],
+    "highlight": {
+      "role": "menuitem",
+      "name": "Add to Diwali hamper list"
+    },
+    "note": "Two contacts ticked and the More menu open; the 'Add to Diwali hamper list' item (demo static list) highlighted. Do not click it."
+  },
+  {
+    "file": "contacts/segments-list.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/contacts/segments",
+    "note": "Segments page with the two demo segments: Mumbai VIPs (Dynamic) and Diwali hamper list (List), plus New dynamic segment / New list buttons."
+  },
+  {
+    "file": "contacts/profile-header.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/contacts/{contact}",
+    "highlight": [
+      {
+        "role": "button",
+        "name": "Chat",
+        "exact": true
+      },
+      {
+        "css": "[role=tablist]"
+      }
+    ],
+    "note": "Contact = Asha Shah (as above). Top card with badges (Hot/Warm/Cold score, stage, owner, company, source, Subscribed, On WhatsApp), Sent/Received/Campaigns counts, quick buttons and the tab row; Timeline visible below."
+  },
+  {
+    "file": "contacts/profile-actions-menu.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/contacts/{contact}",
+    "actions": [
+      {
+        "click": {
+          "role": "button",
+          "name": "Actions"
+        }
+      },
+      {
+        "wait": 400
+      }
+    ],
+    "highlight": {
+      "role": "menu"
+    },
+    "note": "Contact = Asha Shah. The Actions (three dots) menu open: Edit, Check WhatsApp, Add to Diwali hamper list, Delete. Do not click any item."
+  },
+  {
+    "file": "contacts/lead-score-list.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/contacts?sort=score&dir=desc",
+    "highlight": [
+      {
+        "text": "🔥 Hot leads"
+      },
+      {
+        "role": "columnheader",
+        "name": "Score"
+      }
+    ],
+    "note": "Contacts sorted by score (highest first): the Hot leads quick filter and the Score column with Hot/Warm/Cold badges. Ideally a few demo contacts score Hot (>= 60)."
+  },
+  {
+    "file": "contacts/lead-score-settings.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/pipeline/settings",
+    "actions": [
+      {
+        "scroll": {
+          "text": "Ever replied"
+        }
+      },
+      {
+        "wait": 300
+      }
+    ],
+    "highlight": {
+      "text": "Lead score",
+      "exact": true
+    },
+    "note": "Pipeline & CRM settings, the Lead score card with all point fields (Ever replied … Warm from) and Save settings. Requires the CRM pipeline plan feature on the demo workspace. Do not save."
+  },
+  {
+    "file": "contacts/checker-bulk.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/contacts",
+    "actions": [
+      {
+        "click": {
+          "role": "checkbox",
+          "name": "Select row",
+          "nth": 0
+        }
+      },
+      {
+        "click": {
+          "role": "checkbox",
+          "name": "Select row",
+          "nth": 1
+        }
+      },
+      {
+        "click": {
+          "role": "button",
+          "name": "More",
+          "exact": true
+        }
+      },
+      {
+        "wait": 400
+      }
+    ],
+    "highlight": {
+      "role": "menuitem",
+      "name": "Check WhatsApp"
+    },
+    "note": "Two contacts ticked and the More menu open with Check WhatsApp highlighted. Do NOT click it (it would queue a real check)."
+  },
+  {
+    "file": "contacts/checker-filter.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/contacts?filters=1&whatsapp=no",
+    "highlight": {
+      "role": "combobox",
+      "name": "WhatsApp"
+    },
+    "note": "Filters panel open with WhatsApp = Not on WhatsApp; the list shows the demo contacts with the grey 'Not on WhatsApp' badge in the Status column."
+  },
+  {
+    "file": "contacts/export-dialog.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/contacts",
+    "actions": [
+      {
+        "click": {
+          "role": "button",
+          "name": "Export",
+          "exact": true
+        }
+      },
+      {
+        "wait": 500
+      }
+    ],
+    "clip": {
+      "css": "[role=dialog]"
+    },
+    "note": "Export contacts dialog: Excel (.xlsx) / CSV buttons, Select all / Only phone and name, the column checkboxes and Download. Do not click Download."
+  },
+  {
+    "file": "contacts/duplicates.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/contacts/duplicates",
+    "highlight": {
+      "role": "button",
+      "name": "Merge",
+      "nth": 0
+    },
+    "note": "Needs demo duplicates: e.g. two contacts both named 'Priya Mehta' with different numbers, and two sharing an email. Shows a Same name group with the first contact selected and the Merge button. Do NOT click Merge."
+  },
+  {
+    "file": "contacts/companies-list.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/companies",
+    "highlight": [
+      {
+        "role": "button",
+        "name": "New company"
+      },
+      {
+        "text": "Create from contacts' company field"
+      }
+    ],
+    "note": "Companies page with the 4 demo companies (Contacts and Open deals columns). The 'Create from contacts' company field (n)' button shows only when some contacts have an unlinked company text; the demo has such contacts ('… & Sons'). Do not click it."
+  },
+  {
+    "file": "contacts/companies-new.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/companies",
+    "actions": [
+      {
+        "click": {
+          "role": "button",
+          "name": "New company"
+        }
+      },
+      {
+        "wait": 400
+      },
+      {
+        "fill": {
+          "label": "Name",
+          "exact": true
+        },
+        "value": "Sharma Traders"
+      }
+    ],
+    "clip": {
+      "css": "[role=dialog]"
+    },
+    "note": "The New company dialog with Name filled; Phone, Email, Website, GSTIN, Address, Notes and Save visible. Do not save."
+  },
+  {
+    "file": "contacts/tasks-page.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/tasks",
+    "highlight": {
+      "role": "button",
+      "name": "Add task"
+    },
+    "note": "My tasks page with Overdue / Today / Upcoming groups from the demo tasks, and the Add task button highlighted."
+  },
+  {
+    "file": "contacts/tasks-add.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/contacts/{contact}",
+    "actions": [
+      {
+        "click": {
+          "role": "button",
+          "name": "Add task",
+          "nth": 0
+        }
+      },
+      {
+        "wait": 400
+      },
+      {
+        "fill": {
+          "label": "Task",
+          "exact": true
+        },
+        "value": "Send wedding price list"
+      }
+    ],
+    "clip": {
+      "css": "[role=dialog]"
+    },
+    "note": "Contact = Asha Shah. The Add task dialog opened from the top card: Task filled, Due, Remind me, Assign to, Notes (optional). Do not submit."
+  }
+]

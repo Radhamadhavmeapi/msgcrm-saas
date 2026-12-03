@@ -1,0 +1,100 @@
+---
+title: The contact page (360° view)
+summary: See everything about one customer on one page: chats, deals, notes, tasks, campaigns, files and consent.
+section: contacts
+order: 6
+minutes: 6
+level: beginner
+app: /contacts
+next: [tasks, lead-score, crm-panel]
+keywords: contact page, contact profile, 360 view, customer history, timeline, notes, deals, files, consent, audit
+---
+
+## What this does
+
+Each contact has its own page. It shows the whole story with that person, newest first, and lets you act on it.
+
+Example: Before calling a regular buyer, Patel Sweets opens her page. They see her last order chat, an open deal and a note: "Prefers delivery after 6 pm."
+
+## Before you start
+
+- Have at least one contact. See [Add a contact](/docs/add-contact).
+
+## Steps
+
+### Open the page
+
+1. Open **Contacts** in the left menu.
+2. Click a contact's name in the list. You can type in the search box first to find them.
+
+### Read the top card
+
+3. Look at the top card. It shows:
+   - The name and number. Click the number to copy it.
+   - Badges: the [lead score](/docs/lead-score) (Hot, Warm or Cold), stage, owner, company and lead source.
+   - **Subscribed** or **Opted out**, and **On WhatsApp** or **Not on WhatsApp** if it was checked.
+   - Counts: messages **Sent**, messages **Received**, and **Campaigns**.
+
+   ![A contact page with the top card, quick buttons and tabs](/docs/img/contacts/profile-header.webp)
+
+4. Use the quick buttons under the counts:
+   - **Chat**: opens a small chat window. Click **Open in Live Chat** there for the full inbox.
+   - **New deal**: starts a sale for this person. See [Create a deal](/docs/create-deal).
+   - **Add task**: a follow-up with a reminder. See [Tasks](/docs/tasks).
+   - **Add note**: jumps to the **Notes** tab.
+   - **Call**: calls the number from your phone or computer.
+
+### Use the tabs
+
+5. Click a tab to see one kind of information:
+   - **Timeline**: everything in date order. Messages, notes, tasks and deal events (won, lost, quotation, payment).
+   - **Deals**: this person's deals, with stage and value. Click **New deal** to add one.
+   - **Notes**: private notes for your team. Type in the box and click **Add note**. Customers never see notes.
+   - **Tasks**: quick to-dos for this contact. Tick one to mark it done.
+   - **Campaigns**: each campaign they were in, with its status and whether they read or replied.
+   - **Files**: photos, documents and voice notes from chats and deals.
+   - **Fields**: company, stage, owner, email, tags and custom fields. Also the AI summary and consent.
+   - **Messages**: the chat history from all your numbers.
+   - **Audit**: a log of changes, like "Stage changed" or "Opted out", and who did it.
+
+### Change details from the Fields tab
+
+6. Click the **Fields** tab.
+7. Pick a **Company** to link this person to a company record. See [Companies](/docs/companies).
+8. Pick a **Stage** to move them along. It saves right away.
+9. Click **Edit details** to change name, email, tags or custom fields.
+10. Click **Open chat** to go to this person's chat in Live Chat.
+
+    ![The Fields tab with Company, Stage, details, the Consent box and Edit details](/docs/img/contacts/profile-fields-tab.webp)
+
+### More actions
+
+11. Click **Actions** (the three dots, top right of the card). You can:
+    - **Edit** the contact.
+    - **Check WhatsApp**: find out if the number uses WhatsApp. See [Check numbers on WhatsApp](/docs/number-checker).
+    - **Add to "list name"**: add them to a fixed list. See [Segments](/docs/segments).
+    - **Delete** the contact (owner and admins only).
+
+    ![The Actions menu open with Edit, Check WhatsApp, Add to list and Delete](/docs/img/contacts/profile-actions-menu.webp)
+
+## Check it worked
+
+- A note you add appears at the top of **Notes** and in the **Timeline**.
+- A stage you change shows as a badge in the top card and in **Audit**.
+
+## Tips & common mistakes
+
+- **AI summary**: on the **Fields** tab, click **Summarise chat** for a short recap of recent messages. It shows only if AI is on for your plan. See [AI replies](/docs/ai-replies).
+- **Consent** (on the **Fields** tab) shows if and how the person opted in or out. Buttons there let you **Opt out**, **Record opt-in** or **Opt back in**. See [Opt-out and consent](/docs/opt-out).
+- The **Timeline** shows the last 200 events. The **Messages** tab shows the last 100 messages.
+- Agents see the same details in Live Chat, next to the chat. See [The CRM panel in Live Chat](/docs/crm-panel).
+- Deleting a contact can't be undone from this page. If you just want to stop messages, use **Opt out** instead.
+
+> [!WARNING]
+> Only use **Opt back in** if the person asked you to. Messaging someone who said STOP is a quick way to get reported. See [Avoid a WhatsApp ban](/docs/ban-safety).
+
+## Next
+
+- [Add follow-up tasks](/docs/tasks)
+- [Understand the lead score](/docs/lead-score)
+- [The CRM panel in Live Chat](/docs/crm-panel)

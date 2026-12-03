@@ -1,0 +1,1017 @@
+{
+ "account/billing-details-gst.webp": {
+  "kb": 13,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "account/billing-overview.webp": {
+  "kb": 64,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "account/billing-plans.webp": {
+  "kb": 64,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "account/business-details.webp": {
+  "kb": 70,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "account/checkout-bank.webp": {
+  "kb": 21,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "account/checkout-coupon.webp": {
+  "kb": 23,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "account/checkout-dialog.webp": {
+  "kb": 21,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "account/checkout-razorpay.webp": {
+  "kb": 21,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "account/confirm-password.webp": {
+  "kb": 51,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "account/invite-member-dialog.webp": {
+  "kb": 14,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "account/members-list.webp": {
+  "kb": 63,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "account/my-exports.webp": {
+  "kb": 44,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "account/notification-settings.webp": {
+  "kb": 67,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "account/panel-switcher.webp": {
+  "kb": 74,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "account/payments-invoices.webp": {
+  "kb": 69,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "account/roles-permissions.webp": {
+  "kb": 63,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "account/security-2fa.webp": {
+  "kb": 58,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "account/support-list.webp": {
+  "kb": 41,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "account/support-new-ticket.webp": {
+  "kb": 21,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "account/support-ticket-thread.webp": {
+  "kb": 50,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "account/wallet-card.webp": {
+  "kb": 11,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "account/wallet-topup-dialog.webp": {
+  "kb": 14,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "account/workspace-general.webp": {
+  "kb": 43,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "account/workspace-switcher.webp": {
+  "kb": 64,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "automation/ai-auto-reply.webp": {
+  "kb": 76,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "automation/ai-page.webp": {
+  "kb": 72,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "automation/birthday-greeting.webp": {
+  "kb": 66,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "automation/business-hours.webp": {
+  "kb": 70,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "automation/flow-add-step.webp": {
+  "kb": 14,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "automation/flow-builder-canvas.webp": {
+  "kb": 78,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "automation/flow-gallery-preview.webp": {
+  "kb": 29,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "automation/flow-gallery.webp": {
+  "kb": 83,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "automation/flow-new-dialog.webp": {
+  "kb": 45,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "automation/flow-settings.webp": {
+  "kb": 18,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "automation/flow-test-mode.webp": {
+  "kb": 69,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "automation/keyword-list.webp": {
+  "kb": 89,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "automation/keyword-when.webp": {
+  "kb": 45,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "automation/knowledge-list.webp": {
+  "kb": 73,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "automation/missed-call.webp": {
+  "kb": 66,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "automation/opt-out-consent.webp": {
+  "kb": 50,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "automation/recipes-builder-filled.webp": {
+  "kb": 51,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "automation/recipes-gallery.webp": {
+  "kb": 86,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "automation/rule-builder-dialog.webp": {
+  "kb": 46,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "automation/schedule-dialog.webp": {
+  "kb": 32,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "automation/test-it-result.webp": {
+  "kb": 90,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "automation/welcome-message.webp": {
+  "kb": 68,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "contacts/add-contact-button.webp": {
+  "kb": 73,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "contacts/add-contact-form.webp": {
+  "kb": 21,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "contacts/checker-bulk.webp": {
+  "kb": 70,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "contacts/checker-filter.webp": {
+  "kb": 74,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "contacts/companies-list.webp": {
+  "kb": 52,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "contacts/companies-new.webp": {
+  "kb": 11,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "contacts/duplicates.webp": {
+  "kb": 65,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "contacts/export-dialog.webp": {
+  "kb": 24,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "contacts/fields-add.webp": {
+  "kb": 50,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "contacts/fields-bulk-edit.webp": {
+  "kb": 9,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "contacts/import-done.webp": {
+  "kb": 60,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "contacts/import-map.webp": {
+  "kb": 87,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "contacts/import-options.webp": {
+  "kb": 89,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "contacts/import-upload.webp": {
+  "kb": 62,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "contacts/lead-score-list.webp": {
+  "kb": 79,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "contacts/lead-score-settings.webp": {
+  "kb": 69,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "contacts/profile-actions-menu.webp": {
+  "kb": 64,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "contacts/profile-fields-tab.webp": {
+  "kb": 48,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "contacts/profile-header.webp": {
+  "kb": 61,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "contacts/segments-add-to-list.webp": {
+  "kb": 70,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "contacts/segments-list.webp": {
+  "kb": 46,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "contacts/segments-save.webp": {
+  "kb": 76,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "contacts/tags-bulk.webp": {
+  "kb": 71,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "contacts/tags-settings.webp": {
+  "kb": 56,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "contacts/tasks-add.webp": {
+  "kb": 15,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "contacts/tasks-page.webp": {
+  "kb": 62,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "developers/api-key-new-dialog.webp": {
+  "kb": 16,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "developers/api-key-revoke.webp": {
+  "kb": 54,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "developers/api-keys-page.webp": {
+  "kb": 54,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "developers/integration-connected.webp": {
+  "kb": 63,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "developers/integration-woo-dialog.webp": {
+  "kb": 48,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "developers/integrations-page.webp": {
+  "kb": 63,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "developers/playground-code.webp": {
+  "kb": 82,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "developers/playground-send.webp": {
+  "kb": 81,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "developers/playground.webp": {
+  "kb": 82,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "developers/request-log.webp": {
+  "kb": 79,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "developers/webhook-new-dialog.webp": {
+  "kb": 21,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "developers/webhook-tester.webp": {
+  "kb": 50,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "developers/webhooks-list.webp": {
+  "kb": 58,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "faq/billing-usage.webp": {
+  "kb": 64,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "faq/campaign-failed.webp": {
+  "kb": 61,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "faq/contact-consent.webp": {
+  "kb": 49,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "faq/contacts-opted-out.webp": {
+  "kb": 80,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "faq/forgot-password.webp": {
+  "kb": 52,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "faq/keep-numbers-healthy.webp": {
+  "kb": 66,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "faq/number-capacity.webp": {
+  "kb": 69,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "faq/number-connection.webp": {
+  "kb": 76,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "getting-started/account-menu.webp": {
+  "kb": 10,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "getting-started/command-menu.webp": {
+  "kb": 13,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "getting-started/connect-dialog-pairing.webp": {
+  "kb": 28,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "getting-started/connect-dialog-qr.webp": {
+  "kb": 23,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "getting-started/dashboard-overview.webp": {
+  "kb": 63,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "getting-started/dashboard-sidebar.webp": {
+  "kb": 20,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "getting-started/dashboard-topbar.webp": {
+  "kb": 5,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "getting-started/numbers-connect.webp": {
+  "kb": 66,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "getting-started/numbers-connected.webp": {
+  "kb": 66,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "getting-started/onboarding-checklist.webp": {
+  "kb": 15,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "getting-started/product-tour.webp": {
+  "kb": 9,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "getting-started/quick-send.webp": {
+  "kb": 62,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "getting-started/register-form.webp": {
+  "kb": 59,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "getting-started/verify-email-notice.webp": {
+  "kb": 49,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "growth/form-dialog.webp": {
+  "kb": 30,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "growth/form-public.webp": {
+  "kb": 30,
+  "viewport": "mobile",
+  "at": "2026-12-03"
+ },
+ "growth/forms-list.webp": {
+  "kb": 45,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "growth/link-dialog.webp": {
+  "kb": 17,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "growth/links-analytics.webp": {
+  "kb": 63,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "growth/links-page.webp": {
+  "kb": 63,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "growth/qr-designer.webp": {
+  "kb": 56,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "growth/widget-dialog.webp": {
+  "kb": 20,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "growth/widget-snippet.webp": {
+  "kb": 48,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "live-chat/alerts-prompt.webp": {
+  "kb": 50,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "live-chat/assign-menu.webp": {
+  "kb": 86,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "live-chat/bulk-select.webp": {
+  "kb": 49,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "live-chat/crm-panel.webp": {
+  "kb": 16,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "live-chat/csat-settings.webp": {
+  "kb": 64,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "live-chat/inbox-mobile-chat.webp": {
+  "kb": 57,
+  "viewport": "mobile",
+  "at": "2026-12-03"
+ },
+ "live-chat/inbox-mobile-list.webp": {
+  "kb": 67,
+  "viewport": "mobile",
+  "at": "2026-12-03"
+ },
+ "live-chat/inbox-overview.webp": {
+  "kb": 83,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "live-chat/install-device-mobile.webp": {
+  "kb": 49,
+  "viewport": "mobile",
+  "at": "2026-12-03"
+ },
+ "live-chat/note-mode.webp": {
+  "kb": 84,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "live-chat/notification-settings.webp": {
+  "kb": 61,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "live-chat/quick-replies-settings.webp": {
+  "kb": 58,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "live-chat/quick-reply-slash.webp": {
+  "kb": 87,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "live-chat/snooze-dialog.webp": {
+  "kb": 9,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "live-chat/status-menu.webp": {
+  "kb": 88,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "live-chat/team-settings.webp": {
+  "kb": 58,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "live-chat/transcript-menu.webp": {
+  "kb": 85,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "live-chat/transfer-dialog.webp": {
+  "kb": 10,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "messaging/ab-results.webp": {
+  "kb": 62,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "messaging/ab-toggle.webp": {
+  "kb": 68,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "messaging/campaign-actions.webp": {
+  "kb": 67,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "messaging/campaign-recipients.webp": {
+  "kb": 67,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "messaging/campaign-report.webp": {
+  "kb": 61,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "messaging/campaign-step-audience.webp": {
+  "kb": 61,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "messaging/campaign-step-message.webp": {
+  "kb": 67,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "messaging/campaign-step-numbers.webp": {
+  "kb": 59,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "messaging/campaign-step-review.webp": {
+  "kb": 65,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "messaging/campaign-step-speed.webp": {
+  "kb": 69,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "messaging/campaign-step-window.webp": {
+  "kb": 57,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "messaging/campaigns-list.webp": {
+  "kb": 47,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "messaging/drip-steps.webp": {
+  "kb": 66,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "messaging/format-toolbar.webp": {
+  "kb": 71,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "messaging/gallery-preview.webp": {
+  "kb": 30,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "messaging/gallery.webp": {
+  "kb": 79,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "messaging/media-library.webp": {
+  "kb": 49,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "messaging/media-new-folder.webp": {
+  "kb": 6,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "messaging/number-caps.webp": {
+  "kb": 65,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "messaging/quick-send-schedule.webp": {
+  "kb": 58,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "messaging/quick-send.webp": {
+  "kb": 77,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "messaging/reports-campaigns.webp": {
+  "kb": 53,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "messaging/reports.webp": {
+  "kb": 57,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "messaging/spin-helper.webp": {
+  "kb": 84,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "messaging/template-editor.webp": {
+  "kb": 73,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "messaging/templates-list.webp": {
+  "kb": 64,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "messaging/variables-panel.webp": {
+  "kb": 80,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "numbers/channel-add-dialog.webp": {
+  "kb": 15,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "numbers/channel-post-dialog.webp": {
+  "kb": 28,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "numbers/channels-list.webp": {
+  "kb": 54,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "numbers/group-automation.webp": {
+  "kb": 53,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "numbers/group-members.webp": {
+  "kb": 11,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "numbers/group-post-dialog.webp": {
+  "kb": 39,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "numbers/groups-list.webp": {
+  "kb": 54,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "numbers/health-score.webp": {
+  "kb": 76,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "numbers/number-detail.webp": {
+  "kb": 77,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "numbers/pause-confirm.webp": {
+  "kb": 17,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "numbers/status-updates.webp": {
+  "kb": 62,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "numbers/warmup-card.webp": {
+  "kb": 71,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "pipeline/board-mobile-menu.webp": {
+  "kb": 51,
+  "viewport": "mobile",
+  "at": "2026-12-03"
+ },
+ "pipeline/board-overview.webp": {
+  "kb": 84,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "pipeline/close-deal-dialog.webp": {
+  "kb": 11,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "pipeline/deal-card-menu.webp": {
+  "kb": 87,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "pipeline/deal-line-items.webp": {
+  "kb": 72,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "pipeline/new-deal-button.webp": {
+  "kb": 85,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "pipeline/new-deal-dialog.webp": {
+  "kb": 23,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "pipeline/product-dialog.webp": {
+  "kb": 13,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "pipeline/products-page.webp": {
+  "kb": 58,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "pipeline/quotation-send-dialog.webp": {
+  "kb": 14,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "pipeline/quotation-settings.webp": {
+  "kb": 65,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "pipeline/reports-page.webp": {
+  "kb": 59,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "pipeline/reports-tables.webp": {
+  "kb": 61,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "pipeline/settings-add-pipeline.webp": {
+  "kb": 50,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "pipeline/settings-stages.webp": {
+  "kb": 49,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "pipeline/settings-tab.webp": {
+  "kb": 85,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "pipeline/stage-automation-add.webp": {
+  "kb": 54,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "pipeline/stage-automation-task.webp": {
+  "kb": 58,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "reseller/branding.webp": {
+  "kb": 44,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "reseller/customer-create.webp": {
+  "kb": 35,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "reseller/customer-plan-dialog.webp": {
+  "kb": 11,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "reseller/customers.webp": {
+  "kb": 61,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "reseller/domain-dns-records.webp": {
+  "kb": 48,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "reseller/domains-add.webp": {
+  "kb": 48,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "reseller/overview.webp": {
+  "kb": 51,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "reseller/payment-methods-dialog.webp": {
+  "kb": 38,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "reseller/payment-review.webp": {
+  "kb": 35,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "reseller/payments.webp": {
+  "kb": 36,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "reseller/plan-dialog.webp": {
+  "kb": 25,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "reseller/plans.webp": {
+  "kb": 35,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ }
+}

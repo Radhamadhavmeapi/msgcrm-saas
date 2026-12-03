@@ -41,6 +41,9 @@ function frontendTranslationKeys(): array
     }
 
     foreach (File::allFiles(app_path()) as $file) {
+        if (str_ends_with($file->getPathname(), 'Console/Commands/DocsDemo.php')) {
+            continue; // dev-only demo records for the help-centre screenshots, not UI text
+        }
         preg_match_all("/'(?:title|description)' => '((?:[^'\\\\]|\\\\.)*)'/", $file->getContents(), $m);
         preg_match_all("/'features' => \\[(.*?)\\]/s", $file->getContents(), $lists);
         foreach ($lists[1] as $list) {

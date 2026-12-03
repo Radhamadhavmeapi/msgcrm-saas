@@ -1,0 +1,490 @@
+[
+  {
+    "file": "automation/recipes-gallery.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/automation/recipes",
+    "highlight": {
+      "role": "button",
+      "name": "Use recipe",
+      "nth": 0
+    },
+    "note": "Recipes tab with the nine recipe cards; first 'Use recipe' button (Answer price questions) highlighted."
+  },
+  {
+    "file": "automation/recipes-builder-filled.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/automation/recipes",
+    "actions": [
+      {
+        "click": {
+          "role": "button",
+          "name": "Use recipe",
+          "nth": 0
+        }
+      },
+      {
+        "wait": 800
+      }
+    ],
+    "clip": {
+      "css": "[role=dialog]"
+    },
+    "note": "Rule builder opened from the 'Answer price questions' recipe: 'What this rule does' sentence, keywords price/rate/cost/kitna filled in. Do NOT click Save rule."
+  },
+  {
+    "file": "automation/keyword-list.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/automation/keywords",
+    "highlight": {
+      "role": "button",
+      "name": "New rule"
+    },
+    "note": "Keyword replies tab: the 4 demo rule cards (sentence, fired in 7 days, switch) and the Test it box on the right; New rule button highlighted."
+  },
+  {
+    "file": "automation/keyword-when.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/automation/keywords",
+    "actions": [
+      {
+        "click": {
+          "role": "button",
+          "name": "New rule"
+        }
+      },
+      {
+        "wait": 600
+      },
+      {
+        "fill": {
+          "label": "Rule name"
+        },
+        "value": "Menu"
+      },
+      {
+        "fill": {
+          "label": "Any of these words"
+        },
+        "value": "menu, catalog, list"
+      },
+      {
+        "wait": 400
+      }
+    ],
+    "highlight": {
+      "label": "Any of these words"
+    },
+    "clip": {
+      "css": "[role=dialog]"
+    },
+    "note": "New rule dialog: WHEN card with 'A message has keywords' selected, 'contains' and the words menu, catalog, list shown as chips. Do NOT save."
+  },
+  {
+    "file": "automation/rule-builder-dialog.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/automation/keywords",
+    "actions": [
+      {
+        "click": {
+          "role": "button",
+          "name": "New rule"
+        }
+      },
+      {
+        "wait": 600
+      },
+      {
+        "fill": {
+          "label": "Rule name"
+        },
+        "value": "VIP orders"
+      },
+      {
+        "fill": {
+          "label": "Any of these words"
+        },
+        "value": "order, bulk"
+      },
+      {
+        "click": {
+          "role": "button",
+          "name": "Add condition"
+        }
+      },
+      {
+        "wait": 400
+      }
+    ],
+    "clip": {
+      "css": "[role=dialog]"
+    },
+    "note": "Rule builder showing the summary box and the numbered WHEN / IF / THEN cards (one condition row added under IF). Do NOT save."
+  },
+  {
+    "file": "automation/test-it-result.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/automation/keywords",
+    "actions": [
+      {
+        "fill": {
+          "label": "Sample message"
+        },
+        "value": "rate kya hai"
+      },
+      {
+        "click": {
+          "role": "button",
+          "name": "Run test"
+        }
+      },
+      {
+        "wait": 1500
+      }
+    ],
+    "highlight": {
+      "text": "Test it",
+      "exact": true
+    },
+    "note": "Test it box after Run test: 'Rule … fires' with the green reply bubble. Run test is a dry run and sends nothing. A demo rule should match 'rate' (e.g. a price rule)."
+  },
+  {
+    "file": "automation/welcome-message.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/automation/welcome",
+    "highlight": {
+      "role": "switch",
+      "name": "Welcome message"
+    },
+    "note": "Welcome & away tab for 'Sales line' with the Welcome message switch ON and the message box visible. Needs demo setting welcome_enabled = true (see report). Do NOT click Save automatic replies."
+  },
+  {
+    "file": "automation/business-hours.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/automation/welcome",
+    "actions": [
+      {
+        "scroll": {
+          "text": "Away message (outside business hours)"
+        }
+      },
+      {
+        "wait": 400
+      }
+    ],
+    "highlight": [
+      {
+        "text": "Monday",
+        "exact": true
+      },
+      {
+        "text": "Time zone",
+        "exact": true
+      }
+    ],
+    "note": "The days list (switch + opening and closing time per day, Sunday 'Closed') and the Time zone field inside the 'Away message (outside business hours)' card."
+  },
+  {
+    "file": "automation/missed-call.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/automation/welcome",
+    "actions": [
+      {
+        "scroll": {
+          "text": "Missed-call reply"
+        }
+      },
+      {
+        "wait": 400
+      }
+    ],
+    "highlight": {
+      "text": "Decline the call automatically"
+    },
+    "note": "Missed-call reply card switched ON with the 'Decline the call automatically' checkbox and message box. Needs demo setting missed_call_enabled = true."
+  },
+  {
+    "file": "automation/ai-auto-reply.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/automation/welcome",
+    "actions": [
+      {
+        "scroll": {
+          "text": "AI auto-reply"
+        }
+      },
+      {
+        "click": {
+          "role": "switch",
+          "name": "AI auto-reply"
+        }
+      },
+      {
+        "wait": 400
+      },
+      {
+        "scroll": {
+          "text": "Assistant name"
+        }
+      }
+    ],
+    "highlight": {
+      "text": "Hand over when confidence is below"
+    },
+    "note": "AI auto-reply card with fields Assistant name, Tone, Language, confidence slider, Extra instructions, handover message. The click only switches it on locally (demo default is off); never click Save automatic replies. If the demo already has AI on, drop the click."
+  },
+  {
+    "file": "automation/opt-out-consent.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/contacts/{consent_contact}",
+    "actions": [
+      {
+        "click": {
+          "role": "tab",
+          "name": "Fields"
+        }
+      },
+      {
+        "wait": 600
+      },
+      {
+        "scroll": {
+          "text": "Consent",
+          "exact": true
+        }
+      }
+    ],
+    "highlight": {
+      "text": "Consent",
+      "exact": true
+    },
+    "note": "Contact profile, Consent card with 'Opt out' and 'Record opt-in' buttons. Use a subscribed demo contact with no opt-in recorded. Do not click the buttons."
+  },
+  {
+    "file": "automation/schedule-dialog.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/automation/schedules",
+    "actions": [
+      {
+        "click": {
+          "role": "button",
+          "name": "New schedule"
+        }
+      },
+      {
+        "wait": 600
+      },
+      {
+        "fill": {
+          "placeholder": "e.g. Monday offers"
+        },
+        "value": "Monday offers"
+      }
+    ],
+    "clip": {
+      "css": "[role=dialog]"
+    },
+    "note": "New scheduled message dialog: Name, From number, To, Message, Repeat, At, Date, Time zone. Do NOT click Save schedule."
+  },
+  {
+    "file": "automation/birthday-greeting.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/automation/schedules",
+    "actions": [
+      {
+        "scroll": {
+          "text": "Birthdays & anniversaries"
+        }
+      },
+      {
+        "wait": 400
+      }
+    ],
+    "highlight": {
+      "text": "New date greeting"
+    },
+    "note": "Birthdays & anniversaries section with the New date greeting form (Name, Date field, Send at, Message). Needs a Date custom field 'Birthday' (else it shows 'Add a date field first'). Ideally one saved greeting and one scheduled message above it."
+  },
+  {
+    "file": "automation/flow-new-dialog.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/flows",
+    "actions": [
+      {
+        "click": {
+          "role": "button",
+          "name": "New flow"
+        }
+      },
+      {
+        "wait": 600
+      }
+    ],
+    "clip": {
+      "css": "[role=dialog]"
+    },
+    "note": "New flow dialog with Name, 'Blank flow' and the 8 template cards. Do NOT click 'Create and open builder'."
+  },
+  {
+    "file": "automation/flow-builder-canvas.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/flows/{flow}",
+    "actions": [
+      {
+        "wait": 1200
+      },
+      {
+        "click": {
+          "css": ".react-flow__node-menu",
+          "nth": 0
+        }
+      },
+      {
+        "wait": 600
+      }
+    ],
+    "highlight": {
+      "css": "aside[aria-label='Add a step']"
+    },
+    "note": "Builder of a demo flow that has a Menu step (e.g. FAQ bot): canvas with boxes and arrows, 'Add a step' list on the left, the Menu step settings on the right. Do not drag anything (autosave)."
+  },
+  {
+    "file": "automation/flow-settings.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/flows/{flow}",
+    "actions": [
+      {
+        "wait": 1000
+      },
+      {
+        "click": {
+          "role": "button",
+          "name": "Settings"
+        }
+      },
+      {
+        "wait": 600
+      }
+    ],
+    "clip": {
+      "css": "[role=dialog]"
+    },
+    "note": "Flow settings dialog: Name, 'Start this flow when' = A message has a keyword, keywords, Talk to a person keyword, Give up waiting after. Do NOT click Save settings. Same demo flow as above."
+  },
+  {
+    "file": "automation/flow-test-mode.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/flows/{flow}",
+    "actions": [
+      {
+        "wait": 1000
+      },
+      {
+        "click": {
+          "role": "button",
+          "name": "Test"
+        }
+      },
+      {
+        "wait": 400
+      },
+      {
+        "click": {
+          "role": "button",
+          "name": "Start test"
+        }
+      },
+      {
+        "wait": 1500
+      }
+    ],
+    "highlight": {
+      "css": "aside[aria-label='Test mode']"
+    },
+    "note": "Test mode panel on the right with the bot's first message (menu). Simulation only, nothing is sent."
+  },
+  {
+    "file": "automation/flow-add-step.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/flows/{flow}",
+    "actions": [
+      {
+        "wait": 1000
+      }
+    ],
+    "clip": {
+      "css": "aside[aria-label='Add a step']"
+    },
+    "note": "Close-up of the 'Add a step' list: Send message, Menu, Ask a question, Condition, Update contact, Wait, Hand over to team, HTTP request, Webhook out, AI reply, Go to flow, End."
+  },
+  {
+    "file": "automation/flow-gallery.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/templates/gallery?tab=flows",
+    "highlight": {
+      "testid": "gallery-grid"
+    },
+    "note": "Flow gallery: 8 flow cards with step counts and trigger keywords."
+  },
+  {
+    "file": "automation/flow-gallery-preview.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/templates/gallery?tab=flows",
+    "actions": [
+      {
+        "click": {
+          "testid": "gallery-card",
+          "nth": 0
+        }
+      },
+      {
+        "wait": 600
+      }
+    ],
+    "highlight": {
+      "testid": "gallery-use"
+    },
+    "clip": {
+      "css": "[role=dialog]"
+    },
+    "note": "Preview dialog of the first gallery flow as WhatsApp bubbles, with the 'Use flow' button highlighted. Do NOT click Use flow."
+  },
+  {
+    "file": "automation/ai-page.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/ai",
+    "note": "AI assistant page: stats (tokens, sources, passages, provider), Knowledge base form with File / Web page / Text tabs, Try it box and 'Where AI works'. Best with AI configured for the demo workspace so no yellow warning shows."
+  },
+  {
+    "file": "automation/knowledge-list.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/ai",
+    "highlight": {
+      "text": "Ready",
+      "exact": true,
+      "nth": 0
+    },
+    "note": "Knowledge source list with at least one 'Ready' source (e.g. 'Patel Sweets price list.pdf' or a text source 'Delivery & returns'). Needs seeded knowledge sources."
+  }
+]

@@ -1,0 +1,251 @@
+[
+  {
+    "file": "developers/api-keys-page.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/developer/keys",
+    "highlight": {"role": "button", "name": "New key"},
+    "note": "Developer page, API keys tab: header stats, tab bar, Base URL line and at least one key in the list. New key button highlighted. Needs seeded API keys."
+  },
+  {
+    "file": "developers/api-key-new-dialog.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/developer/keys",
+    "actions": [
+      {"click": {"role": "button", "name": "New key"}},
+      {"wait": 400},
+      {"fill": {"label": "Name"}, "value": "Website orders"}
+    ],
+    "clip": {"css": "[role=dialog]"},
+    "note": "New API key dialog with Name filled, the 8 scope checkboxes (3 ticked by default) and Requests per minute = 60. Do NOT click Create key."
+  },
+  {
+    "file": "developers/api-key-revoke.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/developer/keys",
+    "highlight": {"role": "button", "name": "Revoke", "nth": 0},
+    "note": "Key list: a key row with msk_ prefix, scope badges, 'N requests/min · last used ...' line and the Revoke button highlighted. Do NOT click Revoke. Needs a seeded active key that has last_used_at set."
+  },
+  {
+    "file": "developers/playground.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/developer/playground",
+    "highlight": {"role": "button", "name": "Send request"},
+    "note": "Playground tab with endpoint list on the left (GET /me selected), API key and Number selects, Send request highlighted. Needs at least one active API key, otherwise the page shows 'Create an API key first'. Do NOT click Send request."
+  },
+  {
+    "file": "developers/playground-code.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/developer/playground",
+    "actions": [
+      {"scroll": {"role": "tab", "name": "cURL"}}
+    ],
+    "highlight": {"role": "tab", "name": "cURL"},
+    "note": "The code sample area below the request form: tabs cURL / PHP / Node.js / Python and the code block. Needs an active API key."
+  },
+  {
+    "file": "developers/playground-send.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/developer/playground",
+    "actions": [
+      {"click": {"text": "/messages", "exact": true}},
+      {"wait": 400}
+    ],
+    "highlight": {"label": "JSON body"},
+    "note": "Playground with POST /messages selected: the URL line, API key / Number selects and the example JSON body (number_id, to, type, text). The orange 'Real request' warning is visible. NEVER click Send request (it really sends a WhatsApp message)."
+  },
+  {
+    "file": "developers/request-log.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/developer/logs",
+    "note": "Request log tab: key filter chips (All keys + key names) and a table with several calls: some 200/201, at least one 403 with error code insufficient_scope and one 422 (e.g. opted_out or validation_failed), Source column showing API and Playground. Needs seeded api_request_logs rows."
+  },
+  {
+    "file": "developers/webhook-new-dialog.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/developer/webhooks",
+    "actions": [
+      {"click": {"role": "button", "name": "New webhook"}},
+      {"wait": 400},
+      {"fill": {"label": "URL (https)"}, "value": "https://patelsweets.in/hooks/whatsapp"}
+    ],
+    "clip": {"css": "[role=dialog]"},
+    "note": "New webhook dialog: URL filled, the 11 event checkboxes (message.incoming and message.status ticked). Do NOT click Create webhook."
+  },
+  {
+    "file": "developers/webhooks-list.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/developer/webhooks",
+    "highlight": {"role": "button", "name": "Send test", "nth": 0},
+    "note": "Webhooks tab with one saved endpoint (URL, event badges, 'last success ...' line), Send test highlighted, and the delivery log table below with a few rows (ping success 200, message.incoming success, one failed ×3 with a 500 response). Do NOT click Send test. Needs a seeded webhook endpoint + deliveries."
+  },
+  {
+    "file": "developers/webhook-tester.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/developer/tester",
+    "highlight": {"role": "button", "name": "Send test event"},
+    "note": "Webhook tester tab: Send to, Event (message.incoming) selects and the Send test event button with the 'Signed like real deliveries' hint. Do NOT click the button. Works with or without a saved endpoint (falls back to 'Another URL…' + URL field)."
+  },
+  {
+    "file": "developers/integrations-page.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/integrations",
+    "highlight": {"role": "button", "name": "WooCommerce"},
+    "note": "Integrations page with the four cards (WooCommerce, Shopify, Zapier / Make / Pabbly, Google Sheets). WooCommerce card highlighted."
+  },
+  {
+    "file": "developers/integration-woo-dialog.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/integrations",
+    "actions": [
+      {"click": {"role": "button", "name": "WooCommerce"}},
+      {"wait": 400},
+      {"click": {"role": "switch", "name": "Order placed"}},
+      {"wait": 300}
+    ],
+    "clip": {"css": "[role=dialog]"},
+    "note": "Connect WooCommerce dialog: instructions, Name, Signing secret, Send from (First connected number), tag box (No tag), 'Save customers as contacts', WhatsApp messages with 'Order placed' switched on showing the template select and message box. Do NOT submit. If the dialog scrolls, the top part through the Order placed rule is what matters."
+  },
+  {
+    "file": "developers/integration-connected.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/integrations",
+    "actions": [
+      {"scroll": {"text": "Connected", "exact": true}}
+    ],
+    "highlight": {"role": "button", "name": "Settings"},
+    "note": "The 'Connected' section with one WooCommerce integration: name, ':n events · last ...', Settings button highlighted, and the event log (processed order_created 'Message queued for +91…', one ignored 'No valid phone number'). Needs a seeded integration with integration_events."
+  },
+  {
+    "file": "reseller/overview.webp",
+    "as": "reseller",
+    "viewport": "desktop",
+    "path": "/reseller",
+    "note": "Reseller Overview: 4 stat cards, Revenue card with 6-month bars and ':n to review' link, Usage across customers meters, Your limits. Needs reseller customers and some approved payments for non-empty numbers."
+  },
+  {
+    "file": "reseller/branding.webp",
+    "as": "reseller",
+    "viewport": "desktop",
+    "path": "/reseller/branding",
+    "highlight": {"role": "button", "name": "Save branding"},
+    "note": "Branding form (App name, Brand colour, Logo, Favicon, Support email/phone, Footer text) and the Preview card on the right. Save branding highlighted. Do NOT click Save. Nicer with a seeded app name like 'Sharma Connect' and a colour."
+  },
+  {
+    "file": "reseller/domains-add.webp",
+    "as": "reseller",
+    "viewport": "desktop",
+    "path": "/reseller/domains",
+    "actions": [
+      {"fill": {"placeholder": "app.yourcompany.com"}, "value": "app.sharmaconnect.in"}
+    ],
+    "highlight": {"role": "button", "name": "Add domain"},
+    "note": "Domains page: rollout notice, 'Add a domain' card with the domain typed in, Add domain highlighted. Do NOT click Add domain."
+  },
+  {
+    "file": "reseller/domain-dns-records.webp",
+    "as": "reseller",
+    "viewport": "desktop",
+    "path": "/reseller/domains",
+    "actions": [
+      {"scroll": {"text": "CNAME", "exact": true}}
+    ],
+    "highlight": {"text": "Add these DNS records at your domain provider:"},
+    "note": "A pending (unverified) domain card: Pending badge, SSL: Pending, Check now button, and the CNAME and TXT rows with copy buttons, plus 'We check automatically every 10 minutes'. Needs a seeded unverified reseller domain, e.g. app.sharmaconnect.in."
+  },
+  {
+    "file": "reseller/plans.webp",
+    "as": "reseller",
+    "viewport": "desktop",
+    "path": "/reseller/plans",
+    "highlight": {"role": "button", "name": "New plan"},
+    "note": "Plans page with 2-3 plan cards (price / month, numbers · messages, customers count, Edit) and New plan highlighted. Needs seeded reseller plans (e.g. Starter ₹499, Business ₹999, Pro ₹1,999)."
+  },
+  {
+    "file": "reseller/plan-dialog.webp",
+    "as": "reseller",
+    "viewport": "desktop",
+    "path": "/reseller/plans",
+    "actions": [
+      {"click": {"role": "button", "name": "New plan"}},
+      {"wait": 400},
+      {"fill": {"label": "Name"}, "value": "Business"},
+      {"fill": {"label": "₹ / month"}, "value": "999"}
+    ],
+    "clip": {"css": "[role=dialog]"},
+    "note": "New plan dialog: name, ₹ / month, ₹ / year, the 8 limit fields, Features checkboxes, 'Customers can buy it' and 'Active' switches. Do NOT click Save."
+  },
+  {
+    "file": "reseller/customers.webp",
+    "as": "reseller",
+    "viewport": "desktop",
+    "path": "/reseller/customers",
+    "highlight": {"role": "link", "name": "Add customer"},
+    "note": "Customers list (Workspace, Owner, Members, Status, Plan with 'until' date, Created, Suspend action) and the Add customer button highlighted. Emails are masked. Needs a few seeded reseller customers, one with a plan + expiry."
+  },
+  {
+    "file": "reseller/customer-create.webp",
+    "as": "reseller",
+    "viewport": "desktop",
+    "path": "/reseller/customers/create",
+    "actions": [
+      {"fill": {"label": "Full name"}, "value": "Dr. Anand Iyer"},
+      {"fill": {"label": "Email address"}, "value": "clinic@example.com"},
+      {"fill": {"label": "Workspace name"}, "value": "Iyer Clinic"}
+    ],
+    "highlight": {"role": "button", "name": "Create customer"},
+    "note": "Add customer form filled with fake data; Password left empty with its hint visible. Do NOT click Create customer. If the reseller is at its customer limit the page shows a limit message instead (raise the limit for the demo reseller)."
+  },
+  {
+    "file": "reseller/customer-plan-dialog.webp",
+    "as": "reseller",
+    "viewport": "desktop",
+    "path": "/reseller/customers",
+    "actions": [
+      {"click": {"css": "tbody tr:first-child td button.text-left"}},
+      {"wait": 400}
+    ],
+    "clip": {"css": "[role=dialog]"},
+    "note": "'Plan for <customer>' dialog opened from the Plan cell of the first row: plan select, Expires on date, Save. Do NOT click Save."
+  },
+  {
+    "file": "reseller/payments.webp",
+    "as": "reseller",
+    "viewport": "desktop",
+    "path": "/reseller/payments",
+    "highlight": {"role": "button", "name": "Payment methods"},
+    "note": "Payments page: header with Payment methods / Manual payment buttons, status tabs (To review, Approved, Rejected, All) and the list. Payment methods highlighted."
+  },
+  {
+    "file": "reseller/payment-methods-dialog.webp",
+    "as": "reseller",
+    "viewport": "desktop",
+    "path": "/reseller/payments",
+    "actions": [
+      {"click": {"role": "button", "name": "Payment methods"}},
+      {"wait": 400}
+    ],
+    "clip": {"css": "[role=dialog]"},
+    "note": "'Your payment methods' dialog: UPI, Bank transfer, Razorpay (with webhook URL line) and Invoice details sections. Do NOT click Save. Nicer with seeded UPI ID + bank details."
+  },
+  {
+    "file": "reseller/payment-review.webp",
+    "as": "reseller",
+    "viewport": "desktop",
+    "path": "/reseller/payments?status=review",
+    "highlight": {"role": "button", "name": "Approve", "nth": 0},
+    "note": "A payment in the To review tab: '<workspace> · <plan>', #id · date · UPI · Ref <UTR>, amount, 'review' badge, Proof, Approve (highlighted) and Reject buttons. NEVER click Approve or Reject. Needs a seeded reseller-collected payment with status review and an uploaded proof."
+  }
+]

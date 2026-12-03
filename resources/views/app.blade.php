@@ -64,5 +64,6 @@
     <body class="font-sans antialiased">
         <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-md focus:bg-primary focus:px-3 focus:py-2 focus:text-primary-foreground">{{ __('Skip to content') }}</a>
         <x-inertia::app />
+        @isset($seoHtml)<noscript><article>{!! $seoHtml !!}</article></noscript>@endisset
     </body>
 </html>

@@ -1,0 +1,473 @@
+[
+  {
+    "file": "account/members-list.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/settings/members",
+    "highlight": {
+      "testid": "invite-member"
+    },
+    "note": "Settings > Members: member table (ideally owner + an Agent + a Viewer) and the Invite member button highlighted."
+  },
+  {
+    "file": "account/invite-member-dialog.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/settings/members",
+    "actions": [
+      {
+        "click": {
+          "testid": "invite-member"
+        }
+      },
+      {
+        "wait": 500
+      },
+      {
+        "fill": {
+          "label": "Email address"
+        },
+        "value": "ravi.patel@example.com"
+      }
+    ],
+    "clip": {
+      "css": "[role=dialog]"
+    },
+    "note": "Invite member dialog with email filled and Role = Agent (default). Do NOT click Send invitation."
+  },
+  {
+    "file": "account/roles-permissions.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/settings/members",
+    "actions": [
+      {
+        "scroll": {
+          "text": "Roles & permissions"
+        }
+      },
+      {
+        "wait": 400
+      }
+    ],
+    "highlight": {
+      "text": "Roles & permissions"
+    },
+    "note": "The Roles & permissions matrix (Owner/Admin/Agent/Viewer columns with View and Manage checkboxes). Do not click Save permissions or Reset to defaults."
+  },
+  {
+    "file": "account/workspace-general.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/settings/workspace",
+    "highlight": [
+      {
+        "label": "Workspace name"
+      },
+      {
+        "label": "Time zone"
+      }
+    ],
+    "note": "Settings > General with Workspace name and Time zone fields. Do not click Save."
+  },
+  {
+    "file": "account/workspace-switcher.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/dashboard",
+    "actions": [
+      {
+        "click": {
+          "css": "[data-sidebar=header] [data-sidebar=menu-button]"
+        }
+      },
+      {
+        "wait": 400
+      }
+    ],
+    "highlight": {
+      "text": "Create workspace"
+    },
+    "note": "Workspace switcher dropdown open at the top of the sidebar (list of workspaces + Create workspace). If the locator misses, click the sidebar button that shows 'Patel Sweets'."
+  },
+  {
+    "file": "account/business-details.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/settings/business",
+    "full": true,
+    "note": "Settings > Business details form with the {{variable}} chips next to each label. Ideally filled with Patel Sweets demo values (masked number). Do not click Save."
+  },
+  {
+    "file": "account/billing-overview.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/billing",
+    "highlight": {
+      "text": "Renews / expires"
+    },
+    "note": "Top of Billing: header stats (Plan, Renews / expires, Wallet) and the three usage meters."
+  },
+  {
+    "file": "account/billing-plans.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/billing",
+    "actions": [
+      {
+        "scroll": {
+          "role": "heading",
+          "name": "Plans"
+        }
+      },
+      {
+        "wait": 400
+      }
+    ],
+    "highlight": {
+      "role": "button",
+      "name": "Renew",
+      "exact": true
+    },
+    "note": "Plan cards with the current plan (Current badge, Renew button) and other plans (Choose). Monthly/Yearly toggle visible if any plan has a yearly price."
+  },
+  {
+    "file": "account/checkout-dialog.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/billing",
+    "actions": [
+      {
+        "click": {
+          "role": "button",
+          "name": "Renew",
+          "exact": true
+        }
+      },
+      {
+        "wait": 1200
+      }
+    ],
+    "clip": {
+      "css": "[role=dialog]"
+    },
+    "highlight": {
+      "role": "button",
+      "name": "Pay by UPI QR"
+    },
+    "note": "Checkout dialog (Renew <plan>): price lines, CGST + SGST / IGST, Total, Coupon code box and payment buttons; Pay by UPI QR highlighted. NEVER click any pay button. Needs UPI (and ideally bank + Razorpay) enabled in platform payment settings. If Patel Sweets has no current paid plan, click the first 'Choose' instead."
+  },
+  {
+    "file": "account/checkout-bank.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/billing",
+    "actions": [
+      {
+        "click": {
+          "role": "button",
+          "name": "Renew",
+          "exact": true
+        }
+      },
+      {
+        "wait": 1200
+      }
+    ],
+    "clip": {
+      "css": "[role=dialog]"
+    },
+    "highlight": {
+      "role": "button",
+      "name": "Bank transfer"
+    },
+    "note": "Same checkout dialog, Bank transfer button highlighted. Needs bank transfer enabled (account name, number, IFSC). Do NOT click it (that creates a payment)."
+  },
+  {
+    "file": "account/checkout-razorpay.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/billing",
+    "actions": [
+      {
+        "click": {
+          "role": "button",
+          "name": "Renew",
+          "exact": true
+        }
+      },
+      {
+        "wait": 1200
+      }
+    ],
+    "clip": {
+      "css": "[role=dialog]"
+    },
+    "highlight": {
+      "text": "online (card, UPI, netbanking)"
+    },
+    "note": "Same checkout dialog, the 'Pay ₹… online (card, UPI, netbanking)' button highlighted. Needs Razorpay enabled (test keys are fine). Do NOT click it."
+  },
+  {
+    "file": "account/checkout-coupon.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/billing",
+    "actions": [
+      {
+        "click": {
+          "role": "button",
+          "name": "Renew",
+          "exact": true
+        }
+      },
+      {
+        "wait": 1000
+      },
+      {
+        "fill": {
+          "placeholder": "Coupon code"
+        },
+        "value": "DIWALI10"
+      },
+      {
+        "wait": 1200
+      }
+    ],
+    "clip": {
+      "css": "[role=dialog]"
+    },
+    "highlight": [
+      {
+        "placeholder": "Coupon code"
+      },
+      {
+        "text": "Coupon discount"
+      }
+    ],
+    "note": "Checkout dialog with coupon DIWALI10 applied: green 'Coupon discount' line and reduced Total. Needs an active platform coupon DIWALI10 (10% off, all plans). Do not click any pay button."
+  },
+  {
+    "file": "account/payments-invoices.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/billing",
+    "actions": [
+      {
+        "scroll": {
+          "role": "heading",
+          "name": "Payments & invoices"
+        }
+      },
+      {
+        "wait": 400
+      }
+    ],
+    "highlight": {
+      "role": "link",
+      "name": "Invoice",
+      "nth": 0
+    },
+    "note": "Payments & invoices table. Should show an Approved row with the Invoice button, an 'In review' UPI row and a 'Rejected' UPI row with its reason (e.g. 'UTR not found in bank statement'). Used by pay-upi and invoices."
+  },
+  {
+    "file": "account/billing-details-gst.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/billing",
+    "actions": [
+      {
+        "scroll": {
+          "text": "Billing details (for GST invoices)"
+        }
+      },
+      {
+        "wait": 400
+      }
+    ],
+    "clip": {
+      "css": "form:has(input[aria-label=GSTIN])"
+    },
+    "note": "The 'Billing details (for GST invoices)' form (legal name, GSTIN, state code, billing email, WhatsApp, address, Save details). Ideally prefilled: Patel Sweets Pvt Ltd, GSTIN 27ABCDE1234F1Z5, state 27. Do not click Save details."
+  },
+  {
+    "file": "account/wallet-card.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/billing",
+    "actions": [
+      {
+        "scroll": {
+          "role": "button",
+          "name": "Top up"
+        }
+      },
+      {
+        "wait": 400
+      }
+    ],
+    "clip": {
+      "css": "section:has(input[aria-label='Top-up amount'])"
+    },
+    "highlight": {
+      "role": "button",
+      "name": "Top up"
+    },
+    "note": "Wallet box: balance, amount field, Top up button and the latest wallet entries."
+  },
+  {
+    "file": "account/wallet-topup-dialog.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/billing",
+    "actions": [
+      {
+        "click": {
+          "role": "button",
+          "name": "Top up"
+        }
+      },
+      {
+        "wait": 1200
+      }
+    ],
+    "clip": {
+      "css": "[role=dialog]"
+    },
+    "note": "Wallet top-up dialog: Wallet top-up line, Total (no GST), payment buttons (no coupon box). NEVER click a pay button."
+  },
+  {
+    "file": "account/notification-settings.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/settings/notifications",
+    "note": "Notifications table with Email and WhatsApp switches per notice. Do not click Save."
+  },
+  {
+    "file": "account/confirm-password.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/settings/security",
+    "note": "Must show the 'Confirm password' page (Laravel password.confirm) that appears before Security settings. Needs a session whose password was not confirmed in the last 3 hours (fresh login). Do not fill or submit."
+  },
+  {
+    "file": "account/security-2fa.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/settings/security",
+    "actions": [
+      {
+        "confirmPassword": true
+      },
+      {
+        "scroll": {
+          "text": "Two-factor authentication"
+        }
+      },
+      {
+        "wait": 400
+      }
+    ],
+    "highlight": {
+      "role": "button",
+      "name": "Enable 2FA"
+    },
+    "note": "The Confirm password page may appear first: if so, fill the demo password in 'Password' and click 'Confirm password', then continue. Shot = Two-factor authentication section with Enable 2FA highlighted (demo user must have 2FA OFF). Do NOT click Enable 2FA."
+  },
+  {
+    "file": "account/panel-switcher.webp",
+    "as": "admin",
+    "viewport": "desktop",
+    "path": "/admin",
+    "actions": [
+      {
+        "click": {
+          "testid": "panel-switcher"
+        }
+      },
+      {
+        "wait": 400
+      }
+    ],
+    "highlight": {
+      "text": "Switch panel"
+    },
+    "note": "Top-bar panel switcher open, listing Workspace / Reseller panel / Admin panel. Requires a login with at least 2 panels (e.g. super admin who is also a workspace member, or the reseller owner with a workspace). If 'admin' has only one panel, use 'reseller' with path /reseller."
+  },
+  {
+    "file": "account/my-exports.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/exports",
+    "highlight": {
+      "role": "link",
+      "name": "Download",
+      "nth": 0
+    },
+    "note": "My exports list with a ready file (Download + 'Available until'), ideally also one 'Preparing…' and one 'Expired' row."
+  },
+  {
+    "file": "account/support-list.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/support",
+    "highlight": {
+      "testid": "new-ticket"
+    },
+    "note": "Contact support page with ticket list (status badges like 'With support', 'Waiting for you') and the New ticket button highlighted."
+  },
+  {
+    "file": "account/support-new-ticket.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/support",
+    "actions": [
+      {
+        "click": {
+          "testid": "new-ticket"
+        }
+      },
+      {
+        "wait": 500
+      },
+      {
+        "fill": {
+          "label": "Subject"
+        },
+        "value": "Campaign stopped at 40%"
+      },
+      {
+        "fill": {
+          "label": "What happened?"
+        },
+        "value": "My Diwali campaign stopped at 40% and shows 'number cap reached'. Please check."
+      }
+    ],
+    "clip": {
+      "css": "[role=dialog]"
+    },
+    "note": "New ticket dialog (Contact support) filled in. NEVER click Send to support."
+  },
+  {
+    "file": "account/support-ticket-thread.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/support",
+    "actions": [
+      {
+        "click": {
+          "css": "[data-test=ticket-list] li a",
+          "nth": 0
+        }
+      },
+      {
+        "wait": 800
+      }
+    ],
+    "highlight": {
+      "role": "button",
+      "name": "Close ticket"
+    },
+    "note": "An open ticket of Patel Sweets with at least one staff reply, the reply box and the Close ticket button. Do not click Close ticket or Send."
+  }
+]

@@ -27,6 +27,8 @@ test('non-admins get 403 on every admin route', function () {
         'reply' => \App\Models\CannedReply::create(['title' => 't', 'body' => 'b'])->id,
         'tab' => 'general',
         'uuid' => 'abc',
+        'slug' => array_key_first(\App\Support\Docs\HelpCentre::files()),
+        'locale' => 'en',
     ];
 
     $checked = 0;

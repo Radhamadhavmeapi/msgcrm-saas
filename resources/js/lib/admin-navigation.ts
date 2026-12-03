@@ -1,4 +1,4 @@
-import { Activity, Building2, CreditCard, DatabaseBackup, FileText, Gauge, Layers, LayoutTemplate, LifeBuoy, LineChart, Mail, Megaphone, Repeat, ScrollText, Settings, ShieldAlert, ShieldCheck, Smartphone, Store, TicketPercent, Users } from 'lucide-react';
+import { Activity, BookOpen, Building2, CreditCard, DatabaseBackup, FileText, Gauge, Layers, LayoutTemplate, LifeBuoy, LineChart, Mail, Megaphone, Repeat, ScrollText, Settings, ShieldAlert, ShieldCheck, Smartphone, Store, TicketPercent, Users } from 'lucide-react';
 import type { NavGroup } from '@/types/navigation';
 
 /** Admin sidebar, grouped. `module` = admin permission module; 'super' = super admins only. */
@@ -31,6 +31,7 @@ export const adminNavGroups: NavGroup[] = [
             { title: 'Abuse & safety', href: '/admin/abuse', icon: ShieldAlert, module: 'safety' },
             { title: 'Announcements', href: '/admin/announcements', icon: Megaphone, module: 'announcements' },
             { title: 'Template gallery', href: '/admin/gallery', icon: LayoutTemplate, module: 'gallery' },
+            { title: 'Help centre', href: '/admin/help-centre', icon: BookOpen, module: 'help' },
         ],
     },
     {

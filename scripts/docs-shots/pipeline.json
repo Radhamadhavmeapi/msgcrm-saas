@@ -1,0 +1,291 @@
+[
+  {
+    "file": "pipeline/settings-tab.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/pipeline",
+    "highlight": {"role": "tab", "name": "Pipeline settings"},
+    "note": "Kanban board of the Sales pipeline; the Pipeline settings tab in the tab row is highlighted."
+  },
+  {
+    "file": "pipeline/settings-stages.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/pipeline/settings",
+    "actions": [{"scroll": {"role": "button", "name": "Add stage"}}, {"wait": 400}],
+    "highlight": {"role": "button", "name": "Add stage"},
+    "note": "The Sales pipeline card with its stage rows (colour, name, type, probability, arrows) and the Add stage button highlighted. Nothing is saved."
+  },
+  {
+    "file": "pipeline/settings-add-pipeline.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/pipeline/settings",
+    "actions": [
+      {"scroll": {"placeholder": "New pipeline, e.g. Admissions"}},
+      {"fill": {"placeholder": "New pipeline, e.g. Admissions"}, "value": "Wedding orders"},
+      {"wait": 300}
+    ],
+    "highlight": {"role": "button", "name": "Add pipeline"},
+    "note": "The new-pipeline name box filled with 'Wedding orders' and the Add pipeline button highlighted. Do NOT click Add pipeline."
+  },
+  {
+    "file": "pipeline/new-deal-button.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/pipeline",
+    "highlight": {"role": "button", "name": "New deal"},
+    "note": "Board with the New deal button (top right of the page header) highlighted."
+  },
+  {
+    "file": "pipeline/new-deal-dialog.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/pipeline",
+    "actions": [
+      {"click": {"role": "button", "name": "New deal"}},
+      {"wait": 500},
+      {"fill": {"label": "Title"}, "value": "50 Diwali hampers for Acme"},
+      {"fill": {"label": "Value (INR)"}, "value": "75000"},
+      {"wait": 300}
+    ],
+    "clip": {"css": "[role=dialog]"},
+    "note": "New deal dialog with Title and Value filled; Create deal button visible. Do NOT click Create deal. If the Value label differs (it is 'Value (:currency)'), drop that fill step."
+  },
+  {
+    "file": "pipeline/board-overview.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/pipeline",
+    "note": "The whole board: summary stats at top, tabs, filters and stage columns with deal cards."
+  },
+  {
+    "file": "pipeline/deal-card-menu.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/pipeline",
+    "actions": [
+      {"click": {"role": "button", "name": "Deal actions", "nth": 0}},
+      {"wait": 400}
+    ],
+    "highlight": {"role": "menuitem", "name": "Move to stage"},
+    "note": "First deal card's ⋯ menu open (WhatsApp chat, Call, Add task, Move to stage, Mark won, Mark lost, Edit); Move to stage highlighted. Do not click any item."
+  },
+  {
+    "file": "pipeline/close-deal-dialog.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/pipeline",
+    "actions": [
+      {"click": {"role": "button", "name": "Deal actions", "nth": 0}},
+      {"wait": 300},
+      {"click": {"role": "menuitem", "name": "Mark won"}},
+      {"wait": 500},
+      {"click": {"role": "radio", "name": "Fast response"}}
+    ],
+    "clip": {"css": "[role=dialog]"},
+    "note": "The 'Mark as won' dialog with the won reasons list and one reason selected. Do NOT click the Mark won button inside the dialog. The first card is an open deal (New lead)."
+  },
+  {
+    "file": "pipeline/board-mobile-menu.webp",
+    "as": "demo",
+    "viewport": "mobile",
+    "path": "/pipeline",
+    "actions": [
+      {"scroll": {"role": "button", "name": "Deal actions", "nth": 0}},
+      {"click": {"role": "button", "name": "Deal actions", "nth": 0}},
+      {"wait": 400}
+    ],
+    "highlight": {"role": "menuitem", "name": "Move to stage"},
+    "note": "Phone view: first deal card's ⋯ menu open with Move to stage highlighted (drag and drop is awkward on touch)."
+  },
+  {
+    "file": "pipeline/products-page.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/pipeline/products",
+    "highlight": {"role": "button", "name": "New product"},
+    "note": "Products & services page with the 6 demo products (Kaju katli etc.) and the New product button highlighted."
+  },
+  {
+    "file": "pipeline/product-dialog.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/pipeline/products",
+    "actions": [
+      {"click": {"role": "button", "name": "New product"}},
+      {"wait": 500},
+      {"fill": {"label": "Name"}, "value": "Wedding sweet box (24 pcs)"},
+      {"fill": {"label": "SKU"}, "value": "WB-24"},
+      {"fill": {"label": "Price"}, "value": "1800"},
+      {"fill": {"label": "GST %"}, "value": "5"}
+    ],
+    "clip": {"css": "[role=dialog]"},
+    "note": "New product dialog filled in. Do NOT click Save."
+  },
+  {
+    "file": "pipeline/quotation-settings.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/pipeline/settings",
+    "actions": [{"scroll": {"text": "Quotations", "exact": true}}, {"wait": 400}],
+    "highlight": [{"role": "button", "name": "Choose logo"}, {"label": "Terms"}],
+    "note": "The Quotations card (Valid for, Choose logo, Terms, Save settings). Nothing is saved."
+  },
+  {
+    "file": "pipeline/deal-line-items.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/deals/{deal}",
+    "actions": [{"click": {"role": "tab", "name": "Line items"}}, {"wait": 500}],
+    "highlight": [{"role": "link", "name": "Quotation PDF"}, {"role": "button", "name": "Send on WhatsApp"}],
+    "note": "{deal} = the open demo deal 'Diwali hampers for staff' (first deal, New lead stage, has a contact who is not opted out and 2 line items). Shows the Line items tab with the table, Quotation PDF and Send on WhatsApp highlighted."
+  },
+  {
+    "file": "pipeline/quotation-send-dialog.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/deals/{deal}",
+    "actions": [
+      {"click": {"role": "tab", "name": "Line items"}},
+      {"wait": 400},
+      {"click": {"role": "button", "name": "Send on WhatsApp"}},
+      {"wait": 500}
+    ],
+    "clip": {"css": "[role=dialog]"},
+    "note": "Same deal as above. The 'Send quotation on WhatsApp' dialog with the Send from number (Sales line) and caption. NEVER click Send — it really sends the PDF on WhatsApp. Just screenshot the open dialog."
+  },
+  {
+    "file": "pipeline/stage-automation-add.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/pipeline/settings",
+    "actions": [
+      {"scroll": {"role": "combobox", "name": "Add automation", "nth": 2}},
+      {"click": {"role": "combobox", "name": "Add automation", "nth": 2}},
+      {"wait": 400}
+    ],
+    "highlight": {"role": "option", "name": "Send WhatsApp template"},
+    "note": "The '+ When a deal enters: add action' drop-down of the 3rd stage (Proposal sent) open, listing the 7 actions. Do not pick anything and do not save."
+  },
+  {
+    "file": "pipeline/stage-automation-task.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/pipeline/settings",
+    "actions": [
+      {"scroll": {"role": "combobox", "name": "Add automation", "nth": 2}},
+      {"click": {"role": "combobox", "name": "Add automation", "nth": 2}},
+      {"wait": 300},
+      {"click": {"role": "option", "name": "Create task"}},
+      {"wait": 300},
+      {"fill": {"label": "Task title"}, "value": "Call back about the quotation"},
+      {"fill": {"label": "Days"}, "value": "2"}
+    ],
+    "highlight": {"label": "Task title"},
+    "note": "A Create task action added (unsaved) under the Proposal sent stage: 'Create task [Call back about the quotation] due in [2] days, for the deal owner'. Do NOT click Save pipeline."
+  },
+  {
+    "file": "pipeline/reports-page.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/pipeline/reports",
+    "actions": [{"wait": 800}],
+    "note": "Sales reports: four KPI boxes, Closed between dates, and the two charts (Pipeline value by stage, Forecast by month)."
+  },
+  {
+    "file": "pipeline/reports-tables.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/pipeline/reports",
+    "actions": [{"wait": 800}, {"scroll": {"text": "By owner", "exact": true}}, {"wait": 400}],
+    "note": "Lower part of the reports page: By owner, By source tables and Why deals were lost bars."
+  },
+  {
+    "file": "growth/links-page.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/links",
+    "highlight": {"role": "button", "name": "New link"},
+    "note": "Links & QR, Links tab with the seeded links (needs demo data: 2-3 chat links) and the New link button highlighted."
+  },
+  {
+    "file": "growth/link-dialog.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/links",
+    "actions": [
+      {"click": {"role": "button", "name": "New link"}},
+      {"wait": 500},
+      {"fill": {"label": "Name"}, "value": "Instagram bio"},
+      {"fill": {"label": "Prefilled message"}, "value": "Hi! I want to order sweets."},
+      {"fill": {"label": "Short path (optional)"}, "value": "insta-sweets"}
+    ],
+    "clip": {"css": "[role=dialog]"},
+    "note": "New click-to-chat link dialog filled in (number chip 'Sales line' below the number box). Do NOT click Save link."
+  },
+  {
+    "file": "growth/qr-designer.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/links/qr",
+    "actions": [{"wait": 800}],
+    "highlight": [{"role": "button", "name": "PNG"}, {"role": "button", "name": "SVG"}],
+    "note": "QR codes tab: Link picker, Colour, Background, Logo, PNG/SVG buttons and the QR preview. Needs at least one chat link."
+  },
+  {
+    "file": "growth/links-analytics.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/links",
+    "actions": [{"scroll": {"text": "Devices", "exact": true}}, {"wait": 400}],
+    "note": "The four analytics boxes under the links list: Devices, Countries, Referrers, Sources. Needs demo link clicks in the last 30 days (otherwise the boxes are hidden)."
+  },
+  {
+    "file": "growth/widget-dialog.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/links/widgets",
+    "actions": [{"click": {"role": "button", "name": "New widget"}}, {"wait": 600}],
+    "clip": {"css": "[role=dialog]"},
+    "note": "New website widget dialog with defaults and the live preview on the right. Needs at least one chat link (button is disabled otherwise). Do NOT click Save widget."
+  },
+  {
+    "file": "growth/widget-snippet.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/links/widgets",
+    "highlight": {"role": "button", "name": "Copy", "nth": 0},
+    "note": "Website widget tab with one saved widget, the 'Paste this before </body> on your website:' line, the <script> snippet and the Copy button highlighted. Needs demo widget."
+  },
+  {
+    "file": "growth/forms-list.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/links/forms",
+    "highlight": {"role": "button", "name": "New form"},
+    "note": "Chat forms tab with one seeded form (name, /f/ URL, submissions count) and the New form button highlighted."
+  },
+  {
+    "file": "growth/form-dialog.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/links/forms",
+    "actions": [
+      {"click": {"role": "button", "name": "New form"}},
+      {"wait": 500},
+      {"fill": {"placeholder": "Internal name"}, "value": "Diwali enquiry"},
+      {"fill": {"placeholder": "Title shown to visitors"}, "value": "Diwali hampers – ask us on WhatsApp"}
+    ],
+    "clip": {"css": "[role=dialog]"},
+    "note": "New chat form dialog: name, title, fields list, number, tag, prefilled message. Do NOT click Save form."
+  },
+  {
+    "file": "growth/form-public.webp",
+    "as": "guest",
+    "viewport": "mobile",
+    "path": "/f/diwali-enquiry",
+    "actions": [{"wait": 600}],
+    "note": "The public chat form as a visitor sees it on a phone (title, fields, WhatsApp number, consent checkbox, button). Needs the seeded form with slug 'diwali-enquiry'. Do NOT submit."
+  }
+]

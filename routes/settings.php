@@ -17,7 +17,7 @@ Route::middleware(['auth'])->group(function () {
     Route::post('push/test', [PushController::class, 'test'])->middleware('throttle:5,1')->name('push.test');
     Route::put('settings/chat-alerts', [PushController::class, 'alerts'])->name('chat-alerts.update');
     Route::post('onboarding', [NotificationPreferencesController::class, 'onboarding'])->middleware('throttle:30,1')->name('onboarding.update');
-    Route::get('help', fn (\App\Support\Branding\Brand $brand) => \Inertia\Inertia::render('help/index', ['articles' => \App\Support\Docs\HelpArticles::all($brand->appName)]))->name('help');
+    Route::get('help/{article?}', \App\Http\Controllers\HelpController::class)->where('article', '[a-z0-9-]{2,60}')->name('help');
 
     Route::get('settings/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('settings/profile', [ProfileController::class, 'update'])->name('profile.update');

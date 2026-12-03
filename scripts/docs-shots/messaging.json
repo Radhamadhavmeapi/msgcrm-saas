@@ -1,0 +1,1050 @@
+[
+  {
+    "as": "demo",
+    "viewport": "desktop",
+    "file": "messaging/templates-list.webp",
+    "path": "/templates",
+    "highlight": {
+      "role": "link",
+      "name": "New template"
+    },
+    "note": "Templates page with the 4 demo template cards; the New template button (top right) highlighted."
+  },
+  {
+    "as": "demo",
+    "viewport": "desktop",
+    "file": "messaging/template-editor.webp",
+    "path": "/templates/create",
+    "actions": [
+      {
+        "fill": {
+          "label": "Template name"
+        },
+        "value": "Diwali offer"
+      },
+      {
+        "fill": {
+          "css": "#tpl-body"
+        },
+        "value": "{Hi|Hello|Namaste} {{first_name|there}} 🪔\n\nOur *Diwali hampers* are here: 20% off till Sunday.\nReply YES to book yours!"
+      },
+      {
+        "wait": 800
+      }
+    ],
+    "highlight": {
+      "role": "button",
+      "name": "Save template"
+    },
+    "note": "New template form (Text type) with name and message filled, the Live preview phone on the right showing the formatted message. Save template highlighted but NOT clicked."
+  },
+  {
+    "as": "demo",
+    "viewport": "desktop",
+    "file": "messaging/gallery.webp",
+    "path": "/templates/gallery",
+    "highlight": {
+      "testid": "gallery-search"
+    },
+    "note": "Template gallery: header, Message templates/Flows tabs, search + industry + language filters, use-case and format chips, template cards. Needs gallery items synced (msgsaas:gallery-sync)."
+  },
+  {
+    "as": "demo",
+    "viewport": "desktop",
+    "file": "messaging/gallery-preview.webp",
+    "path": "/templates/gallery",
+    "actions": [
+      {
+        "fill": {
+          "testid": "gallery-search"
+        },
+        "value": "diwali"
+      },
+      {
+        "wait": 500
+      },
+      {
+        "click": {
+          "testid": "gallery-card",
+          "nth": 0
+        }
+      },
+      {
+        "wait": 800
+      }
+    ],
+    "clip": {
+      "css": "[role=dialog]"
+    },
+    "highlight": {
+      "testid": "gallery-use"
+    },
+    "note": "Preview dialog of a Diwali gallery template: language pills, WhatsApp preview, Variables line, Use template button highlighted. Do NOT click Use template."
+  },
+  {
+    "as": "demo",
+    "viewport": "desktop",
+    "file": "messaging/variables-panel.webp",
+    "path": "/templates/create",
+    "actions": [
+      {
+        "click": {
+          "role": "button",
+          "name": "All variables"
+        }
+      },
+      {
+        "wait": 1000
+      }
+    ],
+    "highlight": {
+      "css": "[data-radix-popper-content-wrapper]"
+    },
+    "note": "The All variables popover open under the message toolbar: search box, the fallback/spintax hint and the Contact group with variables and examples."
+  },
+  {
+    "as": "demo",
+    "viewport": "desktop",
+    "file": "messaging/spin-helper.webp",
+    "path": "/templates/create",
+    "actions": [
+      {
+        "fill": {
+          "css": "#tpl-body"
+        },
+        "value": "{Hi|Hello|Namaste} {{first_name|there}}, our Diwali hampers are here! {🎉|🪔|✨}"
+      },
+      {
+        "click": {
+          "role": "button",
+          "name": "Spin",
+          "exact": true
+        }
+      },
+      {
+        "wait": 400
+      },
+      {
+        "click": {
+          "role": "button",
+          "name": "Show"
+        }
+      },
+      {
+        "wait": 1200
+      }
+    ],
+    "highlight": {
+      "css": "[data-radix-popper-content-wrapper]"
+    },
+    "note": "The Spin popover open: 'Add a spin' with the options box and Insert, and 'Preview variants' listing several different versions of the message."
+  },
+  {
+    "as": "demo",
+    "viewport": "desktop",
+    "file": "messaging/format-toolbar.webp",
+    "path": "/templates/create",
+    "actions": [
+      {
+        "fill": {
+          "css": "#tpl-body"
+        },
+        "value": "*Diwali sale* is live! 🪔\n_This week only_: ~₹800~ ₹640 per box.\nUse code ```DIWALI20```"
+      },
+      {
+        "wait": 800
+      }
+    ],
+    "highlight": {
+      "role": "toolbar",
+      "name": "Formatting"
+    },
+    "note": "Message box with formatting marks typed; the Formatting toolbar (Bold, Italic, Strikethrough, Monospace, emoji) highlighted; Live preview on the right shows bold/italic/strike/mono rendered."
+  },
+  {
+    "as": "demo",
+    "viewport": "desktop",
+    "file": "messaging/media-library.webp",
+    "path": "/media",
+    "highlight": {
+      "role": "button",
+      "name": "Upload"
+    },
+    "note": "Media library: folders list (All files, No folder), Storage box with per-type limits, file grid (demo has diwali-hampers.jpg). Upload button highlighted; do not upload."
+  },
+  {
+    "as": "demo",
+    "viewport": "desktop",
+    "file": "messaging/media-new-folder.webp",
+    "path": "/media",
+    "actions": [
+      {
+        "click": {
+          "role": "button",
+          "name": "New folder"
+        }
+      },
+      {
+        "wait": 400
+      },
+      {
+        "fill": {
+          "label": "Name"
+        },
+        "value": "Diwali"
+      }
+    ],
+    "clip": {
+      "css": "[role=dialog]"
+    },
+    "highlight": {
+      "role": "button",
+      "name": "Create folder"
+    },
+    "note": "New folder dialog with 'Diwali' typed. Do NOT click Create folder."
+  },
+  {
+    "as": "demo",
+    "viewport": "desktop",
+    "file": "messaging/quick-send.webp",
+    "path": "/quick-send",
+    "full": true,
+    "actions": [
+      {
+        "fill": {
+          "label": "Or paste numbers (one per line or comma separated)"
+        },
+        "value": "98765 43210\n91234 56789"
+      },
+      {
+        "fill": {
+          "role": "textbox",
+          "name": "Message"
+        },
+        "value": "Hi {{first_name|there}}, fresh kaju katli is ready! Pick up after 5 pm 🎉"
+      },
+      {
+        "wait": 1000
+      }
+    ],
+    "highlight": {
+      "role": "button",
+      "name": "Send now"
+    },
+    "note": "Quick Send page: From = Sales line, two pasted numbers, a written message, WhatsApp preview on the right. Send now highlighted. NEVER click Send now."
+  },
+  {
+    "as": "demo",
+    "viewport": "desktop",
+    "file": "messaging/quick-send-schedule.webp",
+    "path": "/quick-send",
+    "actions": [
+      {
+        "click": {
+          "role": "switch",
+          "name": "Schedule for later"
+        }
+      },
+      {
+        "wait": 300
+      },
+      {
+        "fill": {
+          "label": "Send at"
+        },
+        "value": "2026-12-10T10:00"
+      },
+      {
+        "scroll": {
+          "role": "switch",
+          "name": "Schedule for later"
+        }
+      }
+    ],
+    "highlight": {
+      "role": "switch",
+      "name": "Schedule for later"
+    },
+    "note": "Schedule for later switched on with the date/time box filled and the time zone line under it. The button now reads Schedule; do NOT click it."
+  },
+  {
+    "as": "demo",
+    "viewport": "desktop",
+    "file": "messaging/campaigns-list.webp",
+    "path": "/campaigns",
+    "highlight": {
+      "role": "link",
+      "name": "New campaign"
+    },
+    "note": "Campaigns page with stats and the 'Diwali hampers 2026' campaign row; New campaign button highlighted."
+  },
+  {
+    "as": "demo",
+    "viewport": "desktop",
+    "file": "messaging/campaign-step-audience.webp",
+    "path": "/campaigns/create",
+    "actions": [
+      {
+        "fill": {
+          "label": "Campaign name"
+        },
+        "value": "Diwali offer 2026"
+      },
+      {
+        "wait": 1500
+      }
+    ],
+    "highlight": {
+      "text": "people will receive this."
+    },
+    "note": "Wizard step 1 Audience: stepper, campaign name filled, All contacts selected, '60 people will receive this.' box highlighted."
+  },
+  {
+    "as": "demo",
+    "viewport": "desktop",
+    "file": "messaging/campaign-step-message.webp",
+    "path": "/campaigns/create",
+    "actions": [
+      {
+        "fill": {
+          "label": "Campaign name"
+        },
+        "value": "Diwali offer 2026"
+      },
+      {
+        "wait": 1500
+      },
+      {
+        "click": {
+          "role": "button",
+          "name": "Next",
+          "exact": true
+        }
+      },
+      {
+        "wait": 500
+      },
+      {
+        "click": {
+          "role": "combobox",
+          "name": "Template"
+        }
+      },
+      {
+        "wait": 300
+      },
+      {
+        "click": {
+          "role": "option",
+          "name": "Diwali hamper offer"
+        }
+      },
+      {
+        "wait": 800
+      }
+    ],
+    "highlight": {
+      "role": "combobox",
+      "name": "Template"
+    },
+    "note": "Wizard step 2 Message: One message / Drip sequence choice, Use a template with 'Diwali hamper offer' chosen, coupon fields, A/B switch, preview on the right."
+  },
+  {
+    "as": "demo",
+    "viewport": "desktop",
+    "file": "messaging/campaign-step-numbers.webp",
+    "path": "/campaigns/create",
+    "actions": [
+      {
+        "fill": {
+          "label": "Campaign name"
+        },
+        "value": "Diwali offer 2026"
+      },
+      {
+        "wait": 1500
+      },
+      {
+        "click": {
+          "role": "button",
+          "name": "Next",
+          "exact": true
+        }
+      },
+      {
+        "wait": 500
+      },
+      {
+        "click": {
+          "role": "combobox",
+          "name": "Template"
+        }
+      },
+      {
+        "wait": 300
+      },
+      {
+        "click": {
+          "role": "option",
+          "name": "Diwali hamper offer"
+        }
+      },
+      {
+        "wait": 800
+      },
+      {
+        "click": {
+          "role": "button",
+          "name": "Next",
+          "exact": true
+        }
+      },
+      {
+        "wait": 500
+      }
+    ],
+    "highlight": {
+      "text": "Sales line"
+    },
+    "note": "Wizard step 3 Numbers: the Sales line number row ticked with its Connected badge."
+  },
+  {
+    "as": "demo",
+    "viewport": "desktop",
+    "file": "messaging/campaign-step-speed.webp",
+    "path": "/campaigns/create",
+    "actions": [
+      {
+        "fill": {
+          "label": "Campaign name"
+        },
+        "value": "Diwali offer 2026"
+      },
+      {
+        "wait": 1500
+      },
+      {
+        "click": {
+          "role": "button",
+          "name": "Next",
+          "exact": true
+        }
+      },
+      {
+        "wait": 500
+      },
+      {
+        "click": {
+          "role": "combobox",
+          "name": "Template"
+        }
+      },
+      {
+        "wait": 300
+      },
+      {
+        "click": {
+          "role": "option",
+          "name": "Diwali hamper offer"
+        }
+      },
+      {
+        "wait": 800
+      },
+      {
+        "click": {
+          "role": "button",
+          "name": "Next",
+          "exact": true
+        }
+      },
+      {
+        "wait": 500
+      },
+      {
+        "click": {
+          "role": "button",
+          "name": "Next",
+          "exact": true
+        }
+      },
+      {
+        "wait": 500
+      }
+    ],
+    "highlight": [
+      {
+        "label": "Minimum gap (seconds)"
+      },
+      {
+        "label": "Maximum gap (seconds)"
+      }
+    ],
+    "note": "Wizard step 4 Speed with defaults (8/20 s gap, no hourly/daily limit, pause 5 min after every 50), the 'About … messages an hour' estimate and the 'Slower is safer' hint."
+  },
+  {
+    "as": "demo",
+    "viewport": "desktop",
+    "file": "messaging/campaign-step-window.webp",
+    "path": "/campaigns/create",
+    "actions": [
+      {
+        "fill": {
+          "label": "Campaign name"
+        },
+        "value": "Diwali offer 2026"
+      },
+      {
+        "wait": 1500
+      },
+      {
+        "click": {
+          "role": "button",
+          "name": "Next",
+          "exact": true
+        }
+      },
+      {
+        "wait": 500
+      },
+      {
+        "click": {
+          "role": "combobox",
+          "name": "Template"
+        }
+      },
+      {
+        "wait": 300
+      },
+      {
+        "click": {
+          "role": "option",
+          "name": "Diwali hamper offer"
+        }
+      },
+      {
+        "wait": 800
+      },
+      {
+        "click": {
+          "role": "button",
+          "name": "Next",
+          "exact": true
+        }
+      },
+      {
+        "wait": 500
+      },
+      {
+        "click": {
+          "role": "button",
+          "name": "Next",
+          "exact": true
+        }
+      },
+      {
+        "wait": 500
+      },
+      {
+        "click": {
+          "role": "button",
+          "name": "Next",
+          "exact": true
+        }
+      },
+      {
+        "wait": 500
+      },
+      {
+        "click": {
+          "role": "switch",
+          "name": "Only send during these hours"
+        }
+      },
+      {
+        "wait": 300
+      },
+      {
+        "fill": {
+          "label": "From"
+        },
+        "value": "10:00"
+      },
+      {
+        "fill": {
+          "label": "Until"
+        },
+        "value": "19:00"
+      }
+    ],
+    "highlight": {
+      "role": "switch",
+      "name": "Only send during these hours"
+    },
+    "note": "Wizard step 5 Schedule: Start now selected, Time zone Asia/Kolkata, 'Only send during these hours' on with 10:00 to 19:00."
+  },
+  {
+    "as": "demo",
+    "viewport": "desktop",
+    "file": "messaging/campaign-step-review.webp",
+    "path": "/campaigns/create",
+    "actions": [
+      {
+        "fill": {
+          "label": "Campaign name"
+        },
+        "value": "Diwali offer 2026"
+      },
+      {
+        "wait": 1500
+      },
+      {
+        "click": {
+          "role": "button",
+          "name": "Next",
+          "exact": true
+        }
+      },
+      {
+        "wait": 500
+      },
+      {
+        "click": {
+          "role": "combobox",
+          "name": "Template"
+        }
+      },
+      {
+        "wait": 300
+      },
+      {
+        "click": {
+          "role": "option",
+          "name": "Diwali hamper offer"
+        }
+      },
+      {
+        "wait": 800
+      },
+      {
+        "click": {
+          "role": "button",
+          "name": "Next",
+          "exact": true
+        }
+      },
+      {
+        "wait": 500
+      },
+      {
+        "click": {
+          "role": "button",
+          "name": "Next",
+          "exact": true
+        }
+      },
+      {
+        "wait": 500
+      },
+      {
+        "click": {
+          "role": "button",
+          "name": "Next",
+          "exact": true
+        }
+      },
+      {
+        "wait": 500
+      },
+      {
+        "click": {
+          "role": "button",
+          "name": "Next",
+          "exact": true
+        }
+      },
+      {
+        "wait": 800
+      }
+    ],
+    "highlight": {
+      "role": "button",
+      "name": "Launch campaign"
+    },
+    "note": "Wizard step 6 Review summary (Name, Audience, Message, Numbers, Speed, When, Send window). Launch campaign highlighted. NEVER click Launch campaign."
+  },
+  {
+    "as": "demo",
+    "viewport": "desktop",
+    "file": "messaging/number-caps.webp",
+    "path": "/numbers/{number}",
+    "actions": [
+      {
+        "scroll": {
+          "text": "Name and sending caps."
+        }
+      },
+      {
+        "wait": 300
+      }
+    ],
+    "highlight": [
+      {
+        "label": "Per hour"
+      },
+      {
+        "label": "Per day"
+      }
+    ],
+    "note": "Number detail page of the 'Sales line' number, scrolled to the Settings box (Name, Per hour, Per day, Save). Do not click Save. {number} = id of 'Sales line'."
+  },
+  {
+    "as": "demo",
+    "viewport": "desktop",
+    "file": "messaging/ab-toggle.webp",
+    "path": "/campaigns/create",
+    "actions": [
+      {
+        "fill": {
+          "label": "Campaign name"
+        },
+        "value": "Diwali offer 2026"
+      },
+      {
+        "wait": 1500
+      },
+      {
+        "click": {
+          "role": "button",
+          "name": "Next",
+          "exact": true
+        }
+      },
+      {
+        "wait": 500
+      },
+      {
+        "click": {
+          "role": "combobox",
+          "name": "Template"
+        }
+      },
+      {
+        "wait": 300
+      },
+      {
+        "click": {
+          "role": "option",
+          "name": "Diwali hamper offer"
+        }
+      },
+      {
+        "wait": 800
+      },
+      {
+        "click": {
+          "role": "switch",
+          "name": "A/B test with a second template"
+        }
+      },
+      {
+        "wait": 300
+      },
+      {
+        "scroll": {
+          "role": "combobox",
+          "name": "Variant B"
+        }
+      },
+      {
+        "wait": 400
+      },
+      {
+        "click": {
+          "role": "combobox",
+          "name": "Variant B"
+        }
+      },
+      {
+        "wait": 800
+      },
+      {
+        "press": "o"
+      },
+      {
+        "wait": 300
+      },
+      {
+        "press": "Enter"
+      },
+      {
+        "wait": 500
+      }
+    ],
+    "highlight": {
+      "role": "switch",
+      "name": "A/B test with a second template"
+    },
+    "note": "Wizard step 2 with Variant A = Diwali hamper offer, A/B switch on, Variant B = Order confirmation, 'Split: 50% A / 50% B' slider."
+  },
+  {
+    "as": "demo",
+    "viewport": "desktop",
+    "file": "messaging/ab-results.webp",
+    "path": "/campaigns",
+    "actions": [
+      {
+        "click": {
+          "text": "Diwali hampers 2026"
+        }
+      },
+      {
+        "wait": 1500
+      },
+      {
+        "scroll": {
+          "text": "A/B results"
+        }
+      },
+      {
+        "wait": 400
+      }
+    ],
+    "highlight": {
+      "text": "A/B results"
+    },
+    "note": "Report of 'Diwali hampers 2026' scrolled to the By number table and the A/B results boxes (Variant A/B with sent, read, replied and the Leading badge)."
+  },
+  {
+    "as": "demo",
+    "viewport": "desktop",
+    "file": "messaging/drip-steps.webp",
+    "path": "/campaigns/create",
+    "actions": [
+      {
+        "fill": {
+          "label": "Campaign name"
+        },
+        "value": "Diwali offer 2026"
+      },
+      {
+        "wait": 1500
+      },
+      {
+        "click": {
+          "role": "button",
+          "name": "Next",
+          "exact": true
+        }
+      },
+      {
+        "wait": 500
+      },
+      {
+        "click": {
+          "text": "Drip sequence",
+          "exact": true
+        }
+      },
+      {
+        "wait": 300
+      },
+      {
+        "click": {
+          "role": "combobox",
+          "name": "Template"
+        }
+      },
+      {
+        "wait": 300
+      },
+      {
+        "click": {
+          "role": "option",
+          "name": "Diwali hamper offer"
+        }
+      },
+      {
+        "wait": 800
+      },
+      {
+        "click": {
+          "role": "button",
+          "name": "Add follow-up"
+        }
+      },
+      {
+        "wait": 300
+      },
+      {
+        "click": {
+          "role": "button",
+          "name": "Add follow-up"
+        }
+      },
+      {
+        "wait": 300
+      },
+      {
+        "fill": {
+          "role": "spinbutton",
+          "name": "Wait",
+          "nth": 0
+        },
+        "value": "2"
+      },
+      {
+        "fill": {
+          "role": "spinbutton",
+          "name": "Wait",
+          "nth": 1
+        },
+        "value": "5"
+      },
+      {
+        "fill": {
+          "role": "textbox",
+          "name": "Follow-up message",
+          "nth": 0
+        },
+        "value": "Hi {{first_name|there}}, just checking in. Any questions about our hampers?"
+      },
+      {
+        "fill": {
+          "role": "textbox",
+          "name": "Follow-up message",
+          "nth": 1
+        },
+        "value": "Last reminder {{first_name|there}}: Diwali hamper booking closes tomorrow 🪔"
+      },
+      {
+        "scroll": {
+          "role": "button",
+          "name": "Add follow-up"
+        }
+      },
+      {
+        "wait": 400
+      }
+    ],
+    "highlight": {
+      "role": "checkbox",
+      "name": "Stop the sequence for anyone who replies"
+    },
+    "note": "Wizard step 2 with Drip sequence selected: first message template, Step 2 (2 days later) and Step 3 (5 days later) written follow-ups, Add follow-up button and the stop-on-reply checkbox highlighted."
+  },
+  {
+    "as": "demo",
+    "viewport": "desktop",
+    "file": "messaging/campaign-report.webp",
+    "path": "/campaigns",
+    "actions": [
+      {
+        "click": {
+          "text": "Diwali hampers 2026"
+        }
+      },
+      {
+        "wait": 1500
+      }
+    ],
+    "highlight": {
+      "role": "button",
+      "name": "Pause"
+    },
+    "note": "Top of the 'Diwali hampers 2026' report: name, status, Sent/Delivered/Read/Replied stats, Pause button, progress bar, Setup box. Pause button highlighted (shown only while running). Do NOT click Pause."
+  },
+  {
+    "as": "demo",
+    "viewport": "desktop",
+    "file": "messaging/campaign-recipients.webp",
+    "path": "/campaigns",
+    "actions": [
+      {
+        "click": {
+          "text": "Diwali hampers 2026"
+        }
+      },
+      {
+        "wait": 1500
+      },
+      {
+        "scroll": {
+          "role": "heading",
+          "name": "Recipients"
+        }
+      },
+      {
+        "wait": 400
+      }
+    ],
+    "highlight": {
+      "role": "heading",
+      "name": "Recipients"
+    },
+    "note": "Recipients section: status filter chips with counts and the table (Recipient, Variant, Status, From, Sent)."
+  },
+  {
+    "as": "demo",
+    "viewport": "desktop",
+    "file": "messaging/campaign-actions.webp",
+    "path": "/campaigns",
+    "actions": [
+      {
+        "click": {
+          "text": "Diwali hampers 2026"
+        }
+      },
+      {
+        "wait": 1500
+      },
+      {
+        "click": {
+          "role": "button",
+          "name": "More actions"
+        }
+      },
+      {
+        "wait": 400
+      }
+    ],
+    "highlight": {
+      "role": "menuitem",
+      "name": "Export report (CSV)"
+    },
+    "note": "More actions menu open on the campaign report (Retry failed if any, Duplicate, Export CSV, Export Excel, Cancel campaign). Click NOTHING in the menu."
+  },
+  {
+    "as": "demo",
+    "viewport": "desktop",
+    "file": "messaging/reports.webp",
+    "path": "/reports",
+    "highlight": {
+      "role": "link",
+      "name": "Download PDF"
+    },
+    "note": "Reports page: date range buttons (Last 7/30/90 days, dates, Apply), the summary stat row and the Messages per day chart. Download PDF highlighted."
+  },
+  {
+    "as": "demo",
+    "viewport": "desktop",
+    "file": "messaging/reports-campaigns.webp",
+    "path": "/reports",
+    "actions": [
+      {
+        "scroll": {
+          "role": "heading",
+          "name": "Campaign comparison"
+        }
+      },
+      {
+        "wait": 500
+      }
+    ],
+    "highlight": {
+      "role": "heading",
+      "name": "Campaign comparison"
+    },
+    "note": "Reports scrolled to the Campaign comparison table (with its CSV button) and the Team performance / Chatbot flows sections below."
+  }
+]

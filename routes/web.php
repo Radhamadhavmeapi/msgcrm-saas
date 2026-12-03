@@ -61,7 +61,9 @@ Route::get('invitations/{token}', [InvitationController::class, 'show'])->name('
 // Public docs (no login): help centre + API reference, English / Hindi (?lang=hi).
 Route::get('docs', [PublicDocsController::class, 'index'])->name('docs');
 Route::get('docs/api', [PublicDocsController::class, 'api'])->name('docs.api');
-Route::get('docs/{article}', [PublicDocsController::class, 'article'])->where('article', '[a-z0-9-]{2,40}')->name('docs.article');
+Route::get('docs/search', [PublicDocsController::class, 'search'])->middleware('throttle:60,1')->name('docs.search');
+Route::post('docs/feedback', [PublicDocsController::class, 'feedback'])->middleware('throttle:20,1')->name('docs.feedback');
+Route::get('docs/{article}', [PublicDocsController::class, 'article'])->where('article', '[a-z0-9-]{2,60}')->name('docs.article');
 Route::get('sitemap.xml', [PublicDocsController::class, 'sitemap'])->name('sitemap');
 Route::get('robots.txt', [PublicDocsController::class, 'robots'])->name('robots');
 

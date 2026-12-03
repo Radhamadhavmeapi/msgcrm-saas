@@ -1,0 +1,14 @@
+[
+  {"id": "getting-started", "en": "Getting started", "hi": "शुरुआत करें", "icon": "rocket"},
+  {"id": "contacts", "en": "Contacts & CRM", "hi": "कॉन्टैक्ट्स और CRM", "icon": "users"},
+  {"id": "pipeline", "en": "Pipeline & sales", "hi": "पाइपलाइन और बिक्री", "icon": "kanban"},
+  {"id": "messaging", "en": "Messaging & campaigns", "hi": "मैसेज और कैंपेन", "icon": "send"},
+  {"id": "live-chat", "en": "Live Chat", "hi": "लाइव चैट", "icon": "messages"},
+  {"id": "automation", "en": "Automation & chatbots", "hi": "ऑटोमेशन और चैटबॉट", "icon": "bot"},
+  {"id": "numbers", "en": "Numbers, groups & channels", "hi": "नंबर, ग्रुप और चैनल", "icon": "smartphone"},
+  {"id": "growth", "en": "Links, QR & website", "hi": "लिंक, QR और वेबसाइट", "icon": "qr"},
+  {"id": "developers", "en": "Developers & API", "hi": "डेवलपर और API", "icon": "code"},
+  {"id": "account", "en": "Account & billing", "hi": "अकाउंट और बिलिंग", "icon": "settings"},
+  {"id": "reseller", "en": "Reseller guide", "hi": "रीसेलर गाइड", "icon": "store"},
+  {"id": "faq", "en": "FAQ & troubleshooting", "hi": "सवाल-जवाब और समस्याएँ", "icon": "help"}
+]

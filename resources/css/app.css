@@ -470,3 +470,71 @@
         scroll-behavior: auto !important;
     }
 }
+
+/* Help centre article body (HTML from App\Support\Docs\HelpCentre). */
+.docs-prose {
+    font-size: 1rem;
+    line-height: 1.75;
+    color: var(--foreground);
+    overflow-wrap: anywhere;
+}
+.docs-prose > * + * { margin-top: 1rem; }
+.docs-prose h2 {
+    margin-top: 2.5rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--border);
+    font-size: 1.35rem;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+    scroll-margin-top: 5rem;
+}
+.docs-prose h2:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.docs-prose h3 { margin-top: 1.75rem; font-size: 1.1rem; font-weight: 650; scroll-margin-top: 5rem; }
+.docs-prose a { color: var(--color-brand); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.docs-prose strong { font-weight: 650; }
+.docs-prose ul { list-style: disc; padding-left: 1.4rem; }
+.docs-prose ul > li + li, .docs-prose ol > li + li { margin-top: 0.4rem; }
+.docs-prose ul ul { margin-top: 0.4rem; }
+.docs-prose ol { list-style: none; padding-left: 0; counter-reset: step; }
+.docs-prose ol > li { counter-increment: step; position: relative; padding-left: 2.6rem; min-height: 1.9rem; }
+.docs-prose ol > li + li { margin-top: 1.1rem; }
+.docs-prose ol > li::before {
+    content: counter(step);
+    position: absolute; left: 0; top: 0.05rem;
+    display: grid; place-items: center;
+    width: 1.8rem; height: 1.8rem; border-radius: 999px;
+    background: linear-gradient(135deg, var(--brand-from), var(--brand-to));
+    color: #fff; font-size: 0.85rem; font-weight: 700;
+}
+.docs-prose li > p + p, .docs-prose li > p + img, .docs-prose li > p > img { margin-top: 0.75rem; }
+.docs-prose img {
+    display: block; max-width: 100%; height: auto;
+    border-radius: 0.9rem; border: 1px solid var(--border);
+    box-shadow: 0 8px 30px -12px rgb(0 0 0 / 0.25);
+    cursor: zoom-in; background: var(--muted);
+}
+.docs-prose code { font-family: var(--font-mono); font-size: 0.88em; padding: 0.1rem 0.35rem; border-radius: 0.4rem; background: var(--muted); }
+.docs-prose pre {
+    position: relative; overflow-x: auto; padding: 1rem 1.1rem; border-radius: 0.9rem;
+    background: #0f1720; color: #e6edf3; font-size: 0.85rem; line-height: 1.6; border: 1px solid var(--border);
+}
+.docs-prose pre code { background: none; padding: 0; font-size: inherit; color: inherit; }
+.docs-prose .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 0.9rem; }
+.docs-prose table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.docs-prose th, .docs-prose td { padding: 0.55rem 0.8rem; text-align: left; vertical-align: top; border-bottom: 1px solid var(--border); }
+.docs-prose th { background: var(--muted); font-weight: 600; }
+.docs-prose tr:last-child td { border-bottom: 0; }
+.docs-prose blockquote { border-left: 3px solid var(--border); padding: 0.25rem 0 0.25rem 1rem; color: var(--muted-foreground); }
+.docs-prose blockquote.callout { border: 1px solid; border-left-width: 4px; border-radius: 0.8rem; padding: 0.8rem 1rem; color: var(--foreground); }
+.docs-prose blockquote.callout > * + * { margin-top: 0.4rem; }
+.docs-prose .callout-title { font-weight: 700; font-size: 0.8rem; letter-spacing: 0.04em; text-transform: uppercase; }
+.docs-prose .callout-tip { border-color: rgb(22 191 139 / 0.45); background: rgb(22 191 139 / 0.08); }
+.docs-prose .callout-tip .callout-title { color: #0a8f5f; }
+.docs-prose .callout-note { border-color: rgb(59 130 246 / 0.4); background: rgb(59 130 246 / 0.07); }
+.docs-prose .callout-note .callout-title { color: #2563eb; }
+.docs-prose .callout-warning { border-color: rgb(245 158 11 / 0.5); background: rgb(245 158 11 / 0.09); }
+.docs-prose .callout-warning .callout-title { color: #b45309; }
+.dark .docs-prose .callout-tip .callout-title { color: #3fd6a4; }
+.dark .docs-prose .callout-note .callout-title { color: #7fb0ff; }
+.dark .docs-prose .callout-warning .callout-title { color: #fbbf24; }
+.docs-prose hr { border-color: var(--border); }

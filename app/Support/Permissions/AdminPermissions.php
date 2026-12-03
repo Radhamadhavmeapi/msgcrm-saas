@@ -14,7 +14,7 @@ class AdminPermissions
     public const MODULES = [
         'overview' => 'Overview', 'users' => 'Users', 'workspaces' => 'Workspaces', 'resellers' => 'Resellers', 'numbers' => 'Numbers',
         'plans' => 'Plans', 'payments' => 'Payments & invoices', 'coupons' => 'Coupons', 'announcements' => 'Announcements',
-        'gallery' => 'Template gallery', 'settings' => 'Settings', 'audit' => 'Audit logs', 'system' => 'System',
+        'gallery' => 'Template gallery', 'help' => 'Help centre', 'settings' => 'Settings', 'audit' => 'Audit logs', 'system' => 'System',
         'revenue' => 'Revenue reports', 'support' => 'Support tickets', 'safety' => 'Abuse & safety',
     ];
 
@@ -22,7 +22,7 @@ class AdminPermissions
     public const ROUTES = [
         'overview' => 'overview', 'users' => 'users', 'workspaces' => 'workspaces', 'resellers' => 'resellers', 'numbers' => 'numbers',
         'plans' => 'plans', 'payments' => 'payments', 'invoices' => 'payments', 'coupons' => 'coupons', 'announcements' => 'announcements',
-        'gallery' => 'gallery', 'settings' => 'settings', 'audit-logs' => 'audit', 'system' => 'system', 'roles' => null, 'admins' => null,
+        'gallery' => 'gallery', 'help-centre' => 'help', 'settings' => 'settings', 'audit-logs' => 'audit', 'system' => 'system', 'roles' => null, 'admins' => null,
         'subscriptions' => 'payments', 'revenue' => 'revenue', 'tickets' => 'support', 'canned-replies' => 'support', 'changelog' => 'announcements',
         'abuse' => 'safety', 'backups' => null, 'search' => 'overview',
     ];
@@ -55,7 +55,7 @@ class AdminPermissions
         if (! $name || ! str_starts_with($name, 'admin.')) {
             return null;
         }
-        $ability = in_array(strtoupper($method), ['GET', 'HEAD', 'OPTIONS'], true) || $name === 'admin.settings.preview' ? 'view' : 'manage';
+        $ability = in_array(strtoupper($method), ['GET', 'HEAD', 'OPTIONS'], true) || in_array($name, ['admin.settings.preview', 'admin.help-centre.preview'], true) ? 'view' : 'manage';
         if (in_array($name, self::SUPER_ONLY, true)) {
             return [null, $ability];
         }

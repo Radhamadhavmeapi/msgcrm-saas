@@ -1,0 +1,444 @@
+[
+  {
+    "file": "getting-started/register-form.webp",
+    "as": "guest",
+    "viewport": "desktop",
+    "path": "/register",
+    "highlight": {
+      "role": "button",
+      "name": "Create account"
+    },
+    "note": "Empty sign-up form (Name, Email address, Password, Confirm password). Do NOT submit."
+  },
+  {
+    "file": "getting-started/verify-email-notice.webp",
+    "as": "unverified",
+    "viewport": "desktop",
+    "path": "/email/verify",
+    "highlight": {
+      "role": "button",
+      "name": "Resend verification email"
+    },
+    "note": "The Email verification notice with the Resend verification email button and Log out link. /email/verify needs a logged-in UNVERIFIED user; as a true guest it redirects to /login. Needs an unverified demo login (or registration.require_verification on + a fresh unverified user). Do NOT click Resend."
+  },
+  {
+    "file": "getting-started/product-tour.webp",
+    "as": "demo-fresh",
+    "viewport": "desktop",
+    "path": "/dashboard",
+    "actions": [
+      {
+        "wait": 1200
+      }
+    ],
+    "clip": {
+      "css": "[role=dialog]"
+    },
+    "note": "The 'Welcome aboard!' product tour dialog (step 1 of 6, Skip tour / Next). Only shows while users.onboarding.tour_done is not true for the demo owner: reset it before this shot. Do not click Skip tour or Next (Skip saves tour_done)."
+  },
+  {
+    "file": "getting-started/dashboard-overview.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/dashboard",
+    "actions": [
+      {
+        "press": "Escape"
+      },
+      {
+        "wait": 1500
+      }
+    ],
+    "note": "Whole dashboard: greeting, New campaign / Connect number buttons, 5 stat cards, 'Messages, last 14 days' chart and the 'Get started' checklist card. Escape closes the product tour if it is open (that saves tour_done, so take product-tour.webp first)."
+  },
+  {
+    "file": "getting-started/dashboard-sidebar.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/dashboard",
+    "actions": [
+      {
+        "press": "Escape"
+      },
+      {
+        "wait": 800
+      }
+    ],
+    "clip": {
+      "css": "[data-sidebar=sidebar]"
+    },
+    "highlight": {
+      "text": "Messages this month"
+    },
+    "note": "The left sidebar: workspace switcher with plan badge at the top, groups Overview / Messaging / AI & automation / Workspace, and the usage card (Messages this month, Numbers, See plans) at the bottom."
+  },
+  {
+    "file": "getting-started/dashboard-topbar.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/dashboard",
+    "actions": [
+      {
+        "press": "Escape"
+      },
+      {
+        "wait": 800
+      }
+    ],
+    "clip": {
+      "css": "header.sticky"
+    },
+    "highlight": {
+      "testid": "command-menu-trigger"
+    },
+    "note": "The top bar: sidebar toggle, breadcrumbs, Search... (Ctrl K), What's new, Notifications bell, theme toggle, language switcher, account avatar."
+  },
+  {
+    "file": "getting-started/command-menu.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/dashboard",
+    "actions": [
+      {
+        "press": "Escape"
+      },
+      {
+        "wait": 800
+      },
+      {
+        "click": {
+          "testid": "command-menu-trigger"
+        }
+      },
+      {
+        "wait": 600
+      }
+    ],
+    "clip": {
+      "css": "[role=dialog]"
+    },
+    "note": "Command menu open (same as Ctrl K): search box 'Type a command or search...' with Actions (Connect number, New campaign, Import contacts...), Go to and Preferences groups. Don't select anything."
+  },
+  {
+    "file": "getting-started/account-menu.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/dashboard",
+    "actions": [
+      {
+        "press": "Escape"
+      },
+      {
+        "wait": 800
+      },
+      {
+        "click": {
+          "role": "button",
+          "name": "Account menu"
+        }
+      },
+      {
+        "wait": 500
+      }
+    ],
+    "clip": {
+      "css": "[role=menu]"
+    },
+    "note": "Account menu open: Profile, Settings, My exports, Contact support, Help centre, Theme, Language, Log out. Never click Log out."
+  },
+  {
+    "file": "getting-started/numbers-connect.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/numbers",
+    "actions": [
+      {
+        "wait": 800
+      }
+    ],
+    "highlight": {
+      "role": "button",
+      "name": "Connect number"
+    },
+    "note": "Numbers page with the Sales line card and the Connect number button (top right). The button is disabled if the demo plan's max_numbers is 1 — the demo plan must allow at least 2 numbers."
+  },
+  {
+    "file": "getting-started/connect-dialog-qr.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/numbers?connect=1",
+    "actions": [
+      {
+        "wait": 1000
+      }
+    ],
+    "clip": {
+      "css": "[role=dialog]"
+    },
+    "highlight": {
+      "role": "button",
+      "name": "Show QR code"
+    },
+    "note": "'Connect a WhatsApp number' dialog on the Scan QR tab: the 3 phone steps, Name (optional) field and the Show QR code button. Do NOT click Show QR code (it creates a number)."
+  },
+  {
+    "file": "getting-started/connect-dialog-pairing.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/numbers?connect=1",
+    "actions": [
+      {
+        "wait": 1000
+      },
+      {
+        "click": {
+          "role": "tab",
+          "name": "Link with phone number"
+        }
+      },
+      {
+        "fill": {
+          "label": "Phone number with country code"
+        },
+        "value": "+91 98765 43210"
+      },
+      {
+        "wait": 400
+      }
+    ],
+    "clip": {
+      "css": "[role=dialog]"
+    },
+    "highlight": {
+      "role": "button",
+      "name": "Get pairing code"
+    },
+    "note": "Same dialog on the 'Link with phone number' tab with the phone field filled (masked by the bot). Do NOT click Get pairing code."
+  },
+  {
+    "file": "getting-started/numbers-connected.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/numbers",
+    "actions": [
+      {
+        "wait": 800
+      }
+    ],
+    "highlight": {
+      "text": "Sales line",
+      "exact": true
+    },
+    "note": "The Sales line number card showing the green Connected status."
+  },
+  {
+    "file": "getting-started/quick-send.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/quick-send",
+    "actions": [
+      {
+        "wait": 800
+      },
+      {
+        "fill": {
+          "placeholder": "Search contacts by name or number"
+        },
+        "value": "a"
+      },
+      {
+        "wait": 1200
+      },
+      {
+        "click": {
+          "role": "option",
+          "nth": 0
+        }
+      },
+      {
+        "fill": {
+          "role": "textbox",
+          "name": "Message",
+          "exact": true
+        },
+        "value": "Hi {{first_name|there}}, your kaju katli order is ready 🎉"
+      },
+      {
+        "wait": 1000
+      }
+    ],
+    "highlight": {
+      "role": "button",
+      "name": "Send now"
+    },
+    "note": "Quick Send form: From = Sales line, one contact chip under To, message typed in Write mode, WhatsApp preview on the right. NEVER click Send now."
+  },
+  {
+    "file": "getting-started/onboarding-checklist.webp",
+    "as": "starter",
+    "viewport": "desktop",
+    "path": "/dashboard",
+    "actions": [
+      {
+        "press": "Escape"
+      },
+      {
+        "wait": 1200
+      }
+    ],
+    "clip": {
+      "css": "section:has-text('steps done')"
+    },
+    "note": "The 'Get started' card: progress ring, ':done of :total steps done', six steps with ticks/circles and the Hide link. The card only renders if onboarding.checklist_hidden is not set AND at least one step is undone (demo likely has 5/6 done; 'Invite your team' undone if the workspace has 1 member). Never click Hide. Taken as the owner of the near-empty dev workspace \"Mehta Electronics\" so steps are still undone."
+  },
+  {
+    "file": "faq/number-connection.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/numbers/{number}",
+    "actions": [
+      {
+        "wait": 1000
+      },
+      {
+        "scroll": {
+          "text": "Last disconnect"
+        }
+      }
+    ],
+    "highlight": {
+      "text": "Last disconnect"
+    },
+    "note": "{number} = the Sales line number. Shows the Connection box (Uptime 24h/7d, Drops this week, Session age, Last disconnect, Last seen). Nicer with at least one recorded disconnect event (wa_number_events) so Last disconnect shows a reason."
+  },
+  {
+    "file": "faq/campaign-failed.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/campaigns/{campaign}",
+    "actions": [
+      {
+        "wait": 1000
+      },
+      {
+        "click": {
+          "role": "radio",
+          "name": "Failed"
+        }
+      },
+      {
+        "wait": 1000
+      }
+    ],
+    "highlight": {
+      "role": "button",
+      "name": "More actions"
+    },
+    "note": "{campaign} = the demo campaign. Recipients list filtered to Failed, More actions (⋯) button highlighted. Needs a few failed recipients with an error (e.g. 'invalid_phone'). Do not open the menu or click Retry."
+  },
+  {
+    "file": "faq/contacts-opted-out.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/contacts?status=opted_out",
+    "actions": [
+      {
+        "wait": 1000
+      }
+    ],
+    "highlight": {
+      "role": "radio",
+      "name": "Opted out"
+    },
+    "note": "Contacts list filtered to Opted out, red 'Opted out' badges. Needs 2-3 opted-out demo contacts (opt_out_source 'keyword:STOP')."
+  },
+  {
+    "file": "faq/contact-consent.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/contacts/{opted_out_contact}",
+    "actions": [
+      {
+        "click": {
+          "role": "tab",
+          "name": "Fields"
+        }
+      },
+      {
+        "wait": 600
+      },
+      {
+        "scroll": {
+          "text": "Consent",
+          "exact": true
+        }
+      }
+    ],
+    "highlight": {
+      "role": "button",
+      "name": "Opt back in"
+    },
+    "note": "{contact} = an opted-out demo contact (opt_out_source 'keyword:STOP'). Shows the Consent box 'Opted out … via keyword:STOP. No messages will be sent to this contact.' and the Opt back in button. Do NOT click it."
+  },
+  {
+    "file": "faq/keep-numbers-healthy.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/numbers",
+    "actions": [
+      {
+        "wait": 800
+      }
+    ],
+    "highlight": {
+      "text": "Keep numbers healthy"
+    },
+    "note": "Numbers page with the 'Keep numbers healthy' tips card next to the number card."
+  },
+  {
+    "file": "faq/forgot-password.webp",
+    "as": "guest",
+    "viewport": "desktop",
+    "path": "/forgot-password",
+    "highlight": {
+      "role": "button",
+      "name": "Email password reset link"
+    },
+    "note": "Forgot password page with the Email address field. Do NOT submit."
+  },
+  {
+    "file": "faq/billing-usage.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/billing",
+    "actions": [
+      {
+        "wait": 1000
+      }
+    ],
+    "highlight": {
+      "text": "WhatsApp numbers"
+    },
+    "note": "Billing page top: Plan / Renews / Wallet stats and the three usage meters (Messages this month, WhatsApp numbers, Contacts). Don't click any pay button."
+  },
+  {
+    "file": "faq/number-capacity.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/numbers/{number}",
+    "actions": [
+      {
+        "wait": 1000
+      },
+      {
+        "scroll": {
+          "text": "Next send slot"
+        }
+      }
+    ],
+    "highlight": {
+      "text": "Next send slot"
+    },
+    "note": "{number} = the Sales line number. The Capacity box with This hour / Today meters, Queued in campaigns and Next send slot. Looks best if the number has hourly_cap/daily_cap set (e.g. 60 / 300)."
+  }
+]
