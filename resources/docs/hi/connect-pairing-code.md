@@ -28,7 +28,7 @@ QR code स्कैन करने की जगह :app 8 अक्षरो�
 5. चाहें तो **Name (optional)** में नाम लिखें, जैसे "Clinic desk"।
 6. **Get pairing code** पर क्लिक करें।
 
-   ![Connect a WhatsApp number विंडो का Link with phone number टैब, फ़ोन नंबर भरा है और Get pairing code हाइलाइट है](/docs/img/getting-started/connect-dialog-pairing.webp)
+   ![Connect a WhatsApp number विंडो का Link with phone number टैब, फ़ोन नंबर भरा है और Get pairing code हाइलाइट है](/docs-img/getting-started/connect-dialog-pairing.webp)
 
 7. कुछ सेकंड रुकें। 8 अक्षरों का कोड दिखेगा, जैसे `ABCD-1234`। फ़ोन पर चाहिए तो **Copy code** दबाएँ।
 

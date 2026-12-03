@@ -28,7 +28,7 @@ Example: A customer asks Patel Sweets for 20 Diwali hampers. Amit clicks **Creat
 1. Open a chat in **Live Chat**. The panel is on the right.
 2. If you don't see it, click **Contact details** (the panel icon at the top right of the chat).
 
-   ![The customer panel next to a chat, showing stage, owner, tags, deals, tasks and notes](/docs/img/live-chat/crm-panel.webp)
+   ![The customer panel next to a chat, showing stage, owner, tags, deals, tasks and notes](/docs-img/live-chat/crm-panel.webp)
 
 3. At the top you see the name, number, lead score badge (hot, warm or cold) and where the customer came from. Click the name to open the full contact profile.
 4. Change **Stage** or **Owner** with the drop-downs.

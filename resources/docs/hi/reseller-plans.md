@@ -21,7 +21,7 @@ keywords: reseller plans, रीसेलर प्लान, pricing, दाम
 1. रीसेलर पैनल के मेनू में **Plans** पर क्लिक करें।
 2. **New plan** पर क्लिक करें।
 
-   ![Plans पेज: प्लान कार्ड और New plan बटन हाइलाइट किया हुआ](/docs/img/reseller/plans.webp)
+   ![Plans पेज: प्लान कार्ड और New plan बटन हाइलाइट किया हुआ](/docs-img/reseller/plans.webp)
 
 3. **Name** में प्लान का नाम लिखें, जैसे `Business`।
 4. **₹ / month** में महीने का दाम लिखें, जैसे `999`।
@@ -36,7 +36,7 @@ keywords: reseller plans, रीसेलर प्लान, pricing, दाम
    - **Campaigns per month**
    - **API calls per month**
 
-   ![New plan विंडो: नाम, दाम, limits, फ़ीचर और switch](/docs/img/reseller/plan-dialog.webp)
+   ![New plan विंडो: नाम, दाम, limits, फ़ीचर और switch](/docs-img/reseller/plan-dialog.webp)
 
 7. **Features** में टिक करें कि इस प्लान में क्या है: **api**, **webhooks** (integrations और webhooks), **chatbot**, **flow builder**, **ai** और **group tools**।
 8. प्लान को ग्राहकों के Billing पेज पर दिखाने के लिए **Customers can buy it** ऑन रखें। सिर्फ़ हाथ से देने वाले प्राइवेट प्लान के लिए इसे बंद करें।

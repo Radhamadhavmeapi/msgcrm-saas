@@ -29,7 +29,7 @@ Example: Iyer Clinic sees a red **Opt-outs** warning on its number. They pause s
 1. In the left menu, click **Numbers**.
 2. Click the number's card.
 
-   ![The number page with health, uptime, sent and received today at the top, and the action buttons](/docs/img/numbers/number-detail.webp)
+   ![The number page with health, uptime, sent and received today at the top, and the action buttons](/docs-img/numbers/number-detail.webp)
 
 3. At the top you see **Health**, **Uptime 7d**, **Sent today** and **Received today**.
 
@@ -48,7 +48,7 @@ Example: Iyer Clinic sees a red **Opt-outs** warning on its number. They pause s
 
 1. Find the **Health score** box. The score starts at 100 and covers the last 7 days.
 
-   ![The Connection and Health score boxes with uptime, drops and the points for each factor](/docs/img/numbers/health-score.webp)
+   ![The Connection and Health score boxes with uptime, drops and the points for each factor](/docs-img/numbers/health-score.webp)
 
 2. Each line adds or removes points:
    - **Disconnects (7 days)**: minus 10 for each, up to minus 40.
@@ -69,7 +69,7 @@ Example: Iyer Clinic sees a red **Opt-outs** warning on its number. They pause s
 1. Click **Pause sending** at the top.
 2. Read the message and click **Pause sending** to confirm.
 
-   ![The Pause sending from this number confirmation window](/docs/img/numbers/pause-confirm.webp)
+   ![The Pause sending from this number confirmation window](/docs-img/numbers/pause-confirm.webp)
 
 3. To start again, click **Resume sending**.
 

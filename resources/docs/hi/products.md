@@ -21,7 +21,7 @@ keywords: प्रोडक्ट, सर्विस, रेट लिस्�
 2. **Products** टैब पर क्लिक करें।
 3. **New product** पर क्लिक करें।
 
-   ![Products पेज, जिसमें New product बटन हाइलाइट है](/docs/img/pipeline/products-page.webp)
+   ![Products पेज, जिसमें New product बटन हाइलाइट है](/docs-img/pipeline/products-page.webp)
 
 4. **Name** लिखें।
 5. अगर आप आइटम कोड रखते हैं, तो **SKU** लिखें। यह ज़रूरी नहीं है।
@@ -32,7 +32,7 @@ keywords: प्रोडक्ट, सर्विस, रेट लिस्�
 10. **Available to add to deals** चालू रहने दें।
 11. **Save** पर क्लिक करें।
 
-    ![New product फ़ॉर्म, जिसमें नाम, SKU, दाम और GST भरे हैं](/docs/img/pipeline/product-dialog.webp)
+    ![New product फ़ॉर्म, जिसमें नाम, SKU, दाम और GST भरे हैं](/docs-img/pipeline/product-dialog.webp)
 
 ### डील में प्रोडक्ट जोड़ें
 

@@ -29,7 +29,7 @@ keywords: कॉन्टैक्ट पेज, प्रोफ़ाइल, 36
    - **Subscribed** या **Opted out**, और जाँच हुई हो तो **On WhatsApp** या **Not on WhatsApp**।
    - गिनती: भेजे गए मैसेज (**Sent**), आए मैसेज (**Received**) और **Campaigns**।
 
-   ![कॉन्टैक्ट पेज: ऊपर का कार्ड, क्विक बटन और टैब](/docs/img/contacts/profile-header.webp)
+   ![कॉन्टैक्ट पेज: ऊपर का कार्ड, क्विक बटन और टैब](/docs-img/contacts/profile-header.webp)
 
 4. गिनती के नीचे वाले क्विक बटन इस्तेमाल करें:
    - **Chat**: छोटी चैट विंडो खुलती है। पूरे इनबॉक्स के लिए वहाँ **Open in Live Chat** पर क्लिक करें।
@@ -59,7 +59,7 @@ keywords: कॉन्टैक्ट पेज, प्रोफ़ाइल, 36
 9. नाम, ईमेल, टैग या कस्टम फ़ील्ड बदलने के लिए **Edit details** पर क्लिक करें।
 10. Live Chat में इस व्यक्ति की चैट खोलने के लिए **Open chat** पर क्लिक करें।
 
-    ![Fields टैब: Company, Stage, जानकारी, Consent बॉक्स और Edit details](/docs/img/contacts/profile-fields-tab.webp)
+    ![Fields टैब: Company, Stage, जानकारी, Consent बॉक्स और Edit details](/docs-img/contacts/profile-fields-tab.webp)
 
 ### और काम
 
@@ -69,7 +69,7 @@ keywords: कॉन्टैक्ट पेज, प्रोफ़ाइल, 36
     - **Add to "लिस्ट का नाम"**: तय लिस्ट में जोड़ें। देखें [सेगमेंट](/docs/segments)।
     - कॉन्टैक्ट को **Delete** करें (सिर्फ़ owner और admin)।
 
-    ![Actions मेन्यू खुला, जिसमें Edit, Check WhatsApp, Add to list और Delete हैं](/docs/img/contacts/profile-actions-menu.webp)
+    ![Actions मेन्यू खुला, जिसमें Edit, Check WhatsApp, Add to list और Delete हैं](/docs-img/contacts/profile-actions-menu.webp)
 
 ## जाँचें कि काम हुआ
 

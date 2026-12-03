@@ -24,7 +24,7 @@ keywords: स्वागत मैसेज, welcome message, away message, द
 
 3. **Welcome message** का switch चालू करें।
 
-   ![Welcome & away टैब, Welcome message switch चालू](/docs/img/automation/welcome-message.webp)
+   ![Welcome & away टैब, Welcome message switch चालू](/docs-img/automation/welcome-message.webp)
 
 4. **Write a message** रहने दें और स्वागत लिखें, या लिस्ट से कोई **Template: …** चुनें।
    उदाहरण: `{{greeting}} {{first_name|there}}! Welcome to {{business_name}}.` ("{{greeting}}" अपने-आप Good morning, Good afternoon या Good evening बन जाता है।)

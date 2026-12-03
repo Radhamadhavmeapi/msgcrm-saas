@@ -29,7 +29,7 @@ Example: Sharma Traders' website gets `422 number_not_connected`. They reconnect
 3. Do what the "What to do" column says.
 4. To see recent errors, go to **Developer** → **Request log**. The **Status** column shows the number and the error code next to it.
 
-   ![The Request log with status numbers and error codes like insufficient_scope](/docs/img/developers/request-log.webp)
+   ![The Request log with status numbers and error codes like insufficient_scope](/docs-img/developers/request-log.webp)
 
 ### What an error looks like
 

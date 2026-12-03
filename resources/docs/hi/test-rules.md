@@ -27,7 +27,7 @@ keywords: टेस्ट, test, test it, dry run, rule आज़माएँ, �
 6. एक से ज़्यादा नंबर हों तो **On number** में नंबर चुनें।
 7. **Run test** क्लिक करें।
 
-   ![सैंपल मैसेज के साथ Test it बॉक्स और नतीजा कि कौन सा rule चलेगा](/docs/img/automation/test-it-result.webp)
+   ![सैंपल मैसेज के साथ Test it बॉक्स और नतीजा कि कौन सा rule चलेगा](/docs-img/automation/test-it-result.webp)
 
 ## जाँचें कि काम हुआ
 

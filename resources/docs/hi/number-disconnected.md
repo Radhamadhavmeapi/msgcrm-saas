@@ -32,7 +32,7 @@ keywords: डिस्कनेक्ट, लॉग आउट, नंबर ब�
 2. नंबर पर क्लिक करके उसे खोलें।
 3. **Connection** बॉक्स में **Last disconnect** देखें। वहाँ वजह लिखी होती है, जैसे "Logged out from the phone" या "Opened on another device"।
 
-   ![नंबर का पेज, जिसमें Connection बॉक्स और Last disconnect हाइलाइट है](/docs/img/faq/number-connection.webp)
+   ![नंबर का पेज, जिसमें Connection बॉक्स और Last disconnect हाइलाइट है](/docs-img/faq/number-connection.webp)
 
 ### अगर Disconnected या Connecting लिखा है
 

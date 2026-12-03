@@ -31,7 +31,7 @@ Example: Patel Sweets' plan has 1 number and 5,000 messages a month. Its number 
 1. Click **Billing** in the left menu.
 2. Look at the three bars: **Messages this month**, **WhatsApp numbers** and **Contacts**.
 
-   ![The Billing page with the usage bars for messages, numbers and contacts](/docs/img/faq/billing-usage.webp)
+   ![The Billing page with the usage bars for messages, numbers and contacts](/docs-img/faq/billing-usage.webp)
 
 3. Scroll to **Plans** to compare what each plan includes.
 
@@ -42,7 +42,7 @@ The same **Messages this month** and **Numbers** bars are at the bottom of the l
 1. Click **Numbers**, then open a number.
 2. Look at the **Capacity** box: **This hour**, **Today** and **Next send slot**.
 
-   ![A number's page with the Capacity box showing This hour and Today bars](/docs/img/faq/number-capacity.webp)
+   ![A number's page with the Capacity box showing This hour and Today bars](/docs-img/faq/number-capacity.webp)
 
 3. To change the caps, scroll to **Settings**, fill **Per hour** and **Per day**, and click **Save**.
 

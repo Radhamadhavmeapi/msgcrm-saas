@@ -27,7 +27,7 @@ Example: Sharma Digital makes three plans: "Starter" at ₹499 a month with 1 nu
 1. In the reseller panel menu, click **Plans**.
 2. Click **New plan**.
 
-   ![The Plans page with plan cards and the New plan button highlighted](/docs/img/reseller/plans.webp)
+   ![The Plans page with plan cards and the New plan button highlighted](/docs-img/reseller/plans.webp)
 
 3. In **Name**, type the plan name, e.g. `Business`.
 4. In **₹ / month**, type the monthly price, e.g. `999`.
@@ -42,7 +42,7 @@ Example: Sharma Digital makes three plans: "Starter" at ₹499 a month with 1 nu
    - **Campaigns per month**
    - **API calls per month**
 
-   ![The New plan window with name, prices, limits, features and switches](/docs/img/reseller/plan-dialog.webp)
+   ![The New plan window with name, prices, limits, features and switches](/docs-img/reseller/plan-dialog.webp)
 
 7. Under **Features**, tick what this plan includes: **api**, **webhooks** (integrations and webhooks), **chatbot**, **flow builder**, **ai** and **group tools**.
 8. Keep **Customers can buy it** on to show the plan on your customers' Billing page. Turn it off for a private plan you give only by hand.

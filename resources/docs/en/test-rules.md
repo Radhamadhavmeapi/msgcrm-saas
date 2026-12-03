@@ -33,7 +33,7 @@ Nothing is sent, saved or counted. Example: Patel Sweets types "kitna hai?" to c
 6. If you have more than one number, pick it in **On number**.
 7. Click **Run test**.
 
-   ![The Test it box with a sample message and the result showing which rule fires](/docs/img/automation/test-it-result.webp)
+   ![The Test it box with a sample message and the result showing which rule fires](/docs-img/automation/test-it-result.webp)
 
 ## Check it worked
 

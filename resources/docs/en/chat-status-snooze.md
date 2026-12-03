@@ -42,12 +42,12 @@ The four statuses:
 1. Open the chat.
 2. Click the small arrow next to **Resolve** (**More statuses**).
 
-   ![The status menu with Pending, the Snooze until options and Pick date and time](/docs/img/live-chat/status-menu.webp)
+   ![The status menu with Pending, the Snooze until options and Pick date and time](/docs-img/live-chat/status-menu.webp)
 
 3. Click **Pending (waiting on customer)**, or pick a snooze time: **1 hour**, **3 hours**, **Tomorrow 9:00** or **Next Monday 9:00**.
 4. For another time, click **Pick date & time…**, choose the date and time, and click **Snooze**.
 
-   ![The Snooze until window with a date and time box and the Snooze button](/docs/img/live-chat/snooze-dialog.webp)
+   ![The Snooze until window with a date and time box and the Snooze button](/docs-img/live-chat/snooze-dialog.webp)
 
 ### Star a chat
 

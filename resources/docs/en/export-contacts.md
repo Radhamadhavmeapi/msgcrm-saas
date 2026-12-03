@@ -28,7 +28,7 @@ Example: Patel Sweets exports all "Wholesale" contacts with name, phone and city
 4. Pick the format: **Excel (.xlsx)** or **CSV**.
 5. Tick the columns you want. Click **Select all** for every column, or **Only phone and name** for a short file.
 
-   ![The Export contacts window with the format buttons and column checkboxes](/docs/img/contacts/export-dialog.webp)
+   ![The Export contacts window with the format buttons and column checkboxes](/docs-img/contacts/export-dialog.webp)
 
 6. Click **Download**.
 

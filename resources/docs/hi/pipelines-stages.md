@@ -21,7 +21,7 @@ keywords: पाइपलाइन, स्टेज, सेल्स प्र�
 1. बाएँ मेन्यू में **Pipeline** पर क्लिक करें।
 2. **Pipeline settings** टैब पर क्लिक करें।
 
-   ![Pipeline पेज, जिसमें Pipeline settings टैब हाइलाइट है](/docs/img/pipeline/settings-tab.webp)
+   ![Pipeline पेज, जिसमें Pipeline settings टैब हाइलाइट है](/docs-img/pipeline/settings-tab.webp)
 
 3. अपनी पाइपलाइन के नाम वाला कार्ड ढूँढें। इसकी हर लाइन एक स्टेज है।
 4. स्टेज के नाम पर क्लिक करें और नया नाम लिखें।
@@ -30,7 +30,7 @@ keywords: पाइपलाइन, स्टेज, सेल्स प्र�
 7. स्टेज का रंग चुनने के लिए छोटे रंग वाले बॉक्स पर क्लिक करें।
 8. नया स्टेप जोड़ने के लिए **Add stage** पर क्लिक करें। नया स्टेज Won और Lost स्टेज से ठीक पहले जुड़ता है।
 
-   ![एक पाइपलाइन कार्ड, उसके स्टेज और हाइलाइट किया हुआ Add stage बटन](/docs/img/pipeline/settings-stages.webp)
+   ![एक पाइपलाइन कार्ड, उसके स्टेज और हाइलाइट किया हुआ Add stage बटन](/docs-img/pipeline/settings-stages.webp)
 
 9. क्रम बदलने के लिए लाइन पर ऊपर-नीचे वाले तीर इस्तेमाल करें।
 10. **Save pipeline** पर क्लिक करें।
@@ -41,7 +41,7 @@ keywords: पाइपलाइन, स्टेज, सेल्स प्र�
 2. **New pipeline, e.g. Admissions** वाले बॉक्स में नाम लिखें।
 3. **Add pipeline** पर क्लिक करें।
 
-   ![नई पाइपलाइन के बॉक्स में "Wedding orders" लिखा है और Add pipeline बटन हाइलाइट है](/docs/img/pipeline/settings-add-pipeline.webp)
+   ![नई पाइपलाइन के बॉक्स में "Wedding orders" लिखा है और Add pipeline बटन हाइलाइट है](/docs-img/pipeline/settings-add-pipeline.webp)
 
 4. नई पाइपलाइन में छह आम स्टेज आते हैं: New lead (10%), Qualified (30%), Proposal sent (60%), Negotiation (80%), Won और Lost। इन्हें ऊपर बताए तरीके से बदलें।
 5. बोर्ड पर यही पाइपलाइन सबसे पहले दिखाने के लिए **Default pipeline** चालू करें।

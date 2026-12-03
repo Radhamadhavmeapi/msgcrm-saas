@@ -23,14 +23,14 @@ keywords: बिलिंग, प्लान, अपग्रेड, रिन�
 2. ऊपर **Plan**, **Renews / expires** (प्लान का आखिरी दिन) और **Wallet** (आपका पहले से भरा बैलेंस) दिखते हैं।
 3. नीचे तीन बार हैं: **Messages this month**, **WhatsApp numbers** और **Contacts**। बार भर गया मतलब लिमिट पूरी हो गई।
 
-   ![Billing पेज, जिसमें प्लान का नाम, रिन्यू की तारीख और इस्तेमाल के बार हैं](/docs/img/account/billing-overview.webp)
+   ![Billing पेज, जिसमें प्लान का नाम, रिन्यू की तारीख और इस्तेमाल के बार हैं](/docs-img/account/billing-overview.webp)
 
 ### प्लान रिन्यू करें या बदलें
 
 1. **Plans** तक स्क्रॉल करें।
 2. अगर **Monthly** और **Yearly** दिखें, तो एक चुनें। Yearly में बचत भी दिखती है।
 
-   ![प्लान कार्ड, जिनमें कीमत, लिमिट और Renew व Choose बटन हैं](/docs/img/account/billing-plans.webp)
+   ![प्लान कार्ड, जिनमें कीमत, लिमिट और Renew व Choose बटन हैं](/docs-img/account/billing-plans.webp)
 
 3. अपने मौजूदा प्लान पर **Renew** या नए प्लान पर **Choose** पर क्लिक करें।
 4. एक विंडो खुलेगी, जिसमें कीमत, GST और **Total** होगा। पेमेंट का तरीका चुनें:

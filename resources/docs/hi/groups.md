@@ -25,7 +25,7 @@ Groups पेज पर वे WhatsApp ग्रुप दिखते है�
 2. एक से ज़्यादा नंबर हों तो **Number** ड्रॉप-डाउन में नंबर चुनें।
 3. **Refresh groups** पर क्लिक करें। आपके ग्रुप कार्ड की तरह दिखेंगे।
 
-   ![Groups पेज: ग्रुप कार्ड और Refresh groups, New group, Post to groups बटन](/docs/img/numbers/groups-list.webp)
+   ![Groups पेज: ग्रुप कार्ड और Refresh groups, New group, Post to groups बटन](/docs-img/numbers/groups-list.webp)
 
 4. **Admin** बैज का मतलब है आपका नंबर उस ग्रुप का admin है।
 
@@ -33,7 +33,7 @@ Groups पेज पर वे WhatsApp ग्रुप दिखते है�
 
 1. किसी ग्रुप कार्ड पर क्लिक करें। दाईं ओर **Members** टैब वाला पैनल खुलेगा।
 
-   ![ग्रुप पैनल का Members टैब: मेंबर लिस्ट और Save to contacts](/docs/img/numbers/group-members.webp)
+   ![ग्रुप पैनल का Members टैब: मेंबर लिस्ट और Save to contacts](/docs-img/numbers/group-members.webp)
 
 2. सभी मेंबर को कॉन्टैक्ट में सेव करने के लिए tag का नाम देखें और **Save to contacts** पर क्लिक करें।
 3. लोग जोड़ने के लिए (सिर्फ़ admin ग्रुप में) **Add people from your contacts** में कॉन्टैक्ट खोजें, 20 तक चुनें, और **Add 3 people** पर क्लिक करें (नंबर उतना होगा जितने लोग चुने)।
@@ -65,7 +65,7 @@ Groups पेज पर वे WhatsApp ग्रुप दिखते है�
 7. **Pause between groups (seconds)** देखें। पहले से 15–45 सेकंड का रैंडम गैप है।
 8. **Post now** या **Schedule** पर क्लिक करें।
 
-   ![Post to groups विंडो: ग्रुप पर टिक, मैसेज, समय, repeat और गैप](/docs/img/numbers/group-post-dialog.webp)
+   ![Post to groups विंडो: ग्रुप पर टिक, मैसेज, समय, repeat और गैप](/docs-img/numbers/group-post-dialog.webp)
 
 ## जाँचें कि काम हुआ
 

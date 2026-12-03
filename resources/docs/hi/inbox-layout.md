@@ -24,7 +24,7 @@ Live Chat में आपके जुड़े हुए नंबरों �
    - **बीच में:** खुली हुई चैट, नीचे मैसेज लिखने का बॉक्स।
    - **दाएँ:** ग्राहक की जानकारी (stage, tags, deals, tasks, notes)।
 
-   ![Live Chat: बाएँ चैट लिस्ट, बीच में खुली चैट और दाएँ ग्राहक की जानकारी](/docs/img/live-chat/inbox-overview.webp)
+   ![Live Chat: बाएँ चैट लिस्ट, बीच में खुली चैट और दाएँ ग्राहक की जानकारी](/docs-img/live-chat/inbox-overview.webp)
 
 3. लिस्ट में किसी चैट पर क्लिक करके उसे खोलें।
 4. ग्राहक ढूँढने के लिए **Search name or number** में नाम या नंबर लिखें।
@@ -49,12 +49,12 @@ Live Chat में आपके जुड़े हुए नंबरों �
 
 1. फ़ोन के browser में :app खोलें और **Live Chat** पर टैप करें। सिर्फ़ चैट लिस्ट दिखेगी।
 
-   ![फ़ोन पर Live Chat, सिर्फ़ चैट की लिस्ट](/docs/img/live-chat/inbox-mobile-list.webp)
+   ![फ़ोन पर Live Chat, सिर्फ़ चैट की लिस्ट](/docs-img/live-chat/inbox-mobile-list.webp)
 
 2. किसी चैट पर टैप करें। वह पूरी स्क्रीन पर खुलेगी।
 3. लिस्ट पर वापस जाने के लिए ऊपर बाएँ back तीर पर टैप करें।
 
-   ![फ़ोन पर खुली चैट, ऊपर बाएँ back तीर](/docs/img/live-chat/inbox-mobile-chat.webp)
+   ![फ़ोन पर खुली चैट, ऊपर बाएँ back तीर](/docs-img/live-chat/inbox-mobile-chat.webp)
 
 ## जाँचें कि काम हुआ
 

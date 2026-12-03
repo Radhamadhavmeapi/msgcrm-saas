@@ -52,7 +52,7 @@ keywords: इंपोर्ट, अपलोड, एक्सेल, excel, xls
 2. ऊपर दाईं ओर **Import** पर क्लिक करें।
 3. फ़ाइल को बॉक्स में खींचकर छोड़ें, या **Drop a CSV or Excel file here, or click to choose** पर क्लिक करके फ़ाइल चुनें।
 
-   ![Import contacts पेज, जिसमें अपलोड बॉक्स और सैंपल फ़ाइल का लिंक है](/docs/img/contacts/import-upload.webp)
+   ![Import contacts पेज, जिसमें अपलोड बॉक्स और सैंपल फ़ाइल का लिंक है](/docs-img/contacts/import-upload.webp)
 
 4. **Upload and map columns** पर क्लिक करें।
 
@@ -65,7 +65,7 @@ keywords: इंपोर्ट, अपलोड, एक्सेल, excel, xls
 7. जिन कॉलम की ज़रूरत नहीं, उन पर **Don't import** चुनें।
 8. हेडिंग के नीचे प्रीव्यू पंक्तियाँ देखें। इनमें आपकी फ़ाइल की पहली 5 पंक्तियाँ दिखती हैं।
 
-   ![कॉलम मैपिंग स्टेप: हर कॉलम के ऊपर ड्रॉपडाउन और नीचे प्रीव्यू पंक्तियाँ](/docs/img/contacts/import-map.webp)
+   ![कॉलम मैपिंग स्टेप: हर कॉलम के ऊपर ड्रॉपडाउन और नीचे प्रीव्यू पंक्तियाँ](/docs-img/contacts/import-map.webp)
 
 9. **If a contact with the same number already exists** के नीचे एक विकल्प चुनें:
    - **Fill in empty details only (recommended)**: जो पहले से है वह रहेगा, सिर्फ़ खाली जगहें भरेंगी।
@@ -74,7 +74,7 @@ keywords: इंपोर्ट, अपलोड, एक्सेल, excel, xls
 10. चाहें तो **Tag everyone in this file** में किसी टैग पर क्लिक करें, वह हर व्यक्ति को लग जाएगा।
 11. चाहें तो **These people agreed to receive WhatsApp messages from us** पर टिक करें, अगर सच में उन्होंने हामी भरी है। इससे उनकी अनुमति (opt-in) "import" स्रोत के साथ दर्ज हो जाती है।
 
-    ![डुप्लिकेट वाले विकल्प, Tag everyone in this file के टैग और opt-in चेकबॉक्स](/docs/img/contacts/import-options.webp)
+    ![डुप्लिकेट वाले विकल्प, Tag everyone in this file के टैग और opt-in चेकबॉक्स](/docs-img/contacts/import-options.webp)
 
 12. **Import … rows** पर क्लिक करें (इसमें आपकी पंक्तियों की गिनती दिखती है)।
 
@@ -83,7 +83,7 @@ keywords: इंपोर्ट, अपलोड, एक्सेल, excel, xls
 13. प्रोग्रेस बार देखें। आप पेज छोड़ सकते हैं। इंपोर्ट बैकग्राउंड में चलता रहेगा।
 14. पूरा होने पर चार बॉक्स पढ़ें: **Created**, **Updated**, **Skipped** और **Failed**।
 
-    ![पूरा हुआ इंपोर्ट, गिनतियाँ और Download error report बटन](/docs/img/contacts/import-done.webp)
+    ![पूरा हुआ इंपोर्ट, गिनतियाँ और Download error report बटन](/docs-img/contacts/import-done.webp)
 
 15. अगर कुछ पंक्तियाँ फ़ेल हुईं, तो **Download error report** पर क्लिक करें। यह एक CSV है जिसमें पंक्ति नंबर, फ़ोन और कारण लिखा होता है।
 16. फ़ाइल में वो पंक्तियाँ ठीक करें और सिर्फ़ उन्हें दोबारा इंपोर्ट करें।

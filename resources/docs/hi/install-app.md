@@ -40,14 +40,14 @@ Play Store या App Store से कुछ डाउनलोड नहीं 
 1. **Settings** → **Notifications** पर जाएँ।
 2. **This device** बॉक्स में **Install the app** पर क्लिक करें। यह बटन तभी दिखता है जब browser इंस्टॉल करने देता है।
 
-   ![फ़ोन पर Notifications सेटिंग पेज का This device बॉक्स](/docs/img/live-chat/install-device-mobile.webp)
+   ![फ़ोन पर Notifications सेटिंग पेज का This device बॉक्स](/docs-img/live-chat/install-device-mobile.webp)
 
 ### फ़ोन पर अलर्ट चालू करें
 
 1. होम स्क्रीन आइकन से :app खोलें।
 2. **Live Chat** में जाएँ और **Turn on notifications** पर टैप करें, फिर **Allow**।
 
-   ![फ़ोन पर Live Chat, ऊपर Turn on notifications कार्ड](/docs/img/live-chat/inbox-mobile-list.webp)
+   ![फ़ोन पर Live Chat, ऊपर Turn on notifications कार्ड](/docs-img/live-chat/inbox-mobile-list.webp)
 
 3. किन चैट के अलर्ट आएँ, यह चुनने के लिए [नई चैट के अलर्ट पाएँ](/docs/chat-notifications) देखें।
 

@@ -24,7 +24,7 @@ keywords: ai reply, ai auto reply, एआई जवाब, chatbot ai, gpt, clau
 2. एक से ज़्यादा नंबर हों तो **Number** लिस्ट में नंबर चुनें।
 3. **AI auto-reply** ढूँढें और उसका switch चालू करें।
 
-   ![AI auto-reply कार्ड: assistant का नाम, tone, भाषा, confidence slider और निर्देश](/docs/img/automation/ai-auto-reply.webp)
+   ![AI auto-reply कार्ड: assistant का नाम, tone, भाषा, confidence slider और निर्देश](/docs-img/automation/ai-auto-reply.webp)
 
 4. सेटिंग भरें:
    - **Assistant name**: वो नाम जो AI इस्तेमाल करेगा, जैसे "Priya from Patel Sweets"।

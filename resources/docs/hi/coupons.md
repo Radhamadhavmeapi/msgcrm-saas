@@ -24,7 +24,7 @@ keywords: कूपन, छूट, डिस्काउंट, प्रोम�
 4. अपना कोड लिखें। बड़े अक्षर अपने-आप बन जाते हैं।
 5. एक सेकंड रुकें। हरे रंग में **Coupon discount** लाइन आएगी, और **Total** कम हो जाएगा।
 
-   ![पेमेंट विंडो, जिसमें कूपन कोड लिखा है और Coupon discount लाइन दिख रही है](/docs/img/account/checkout-coupon.webp)
+   ![पेमेंट विंडो, जिसमें कूपन कोड लिखा है और Coupon discount लाइन दिख रही है](/docs-img/account/checkout-coupon.webp)
 
 6. हमेशा की तरह पेमेंट का तरीका चुनें। देखें [UPI से पेमेंट](/docs/pay-upi)।
 

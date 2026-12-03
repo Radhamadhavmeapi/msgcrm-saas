@@ -20,7 +20,7 @@ keywords: business hours, खुलने का समय, दुकान क�
 2. एक से ज़्यादा नंबर हों तो **Number** लिस्ट में नंबर चुनें। घंटे हर नंबर के अलग होते हैं।
 3. **Away message (outside business hours)** कार्ड ढूँढें। हफ़्ते के दिन वहीं लिखे हैं।
 
-   ![Business hours की लिस्ट, हर दिन का switch, खुलने और बंद होने का समय](/docs/img/automation/business-hours.webp)
+   ![Business hours की लिस्ट, हर दिन का switch, खुलने और बंद होने का समय](/docs-img/automation/business-hours.webp)
 
 4. हर दिन के लिए switch लगाएँ: चालू मतलब खुला, बंद मतलब **Closed**।
 5. खुले दिन के लिए खुलने का समय (पहला बॉक्स) और बंद होने का समय (दूसरा बॉक्स) डालें।

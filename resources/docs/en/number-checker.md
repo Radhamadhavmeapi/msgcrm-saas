@@ -31,7 +31,7 @@ Example: Patel Sweets imports 800 numbers from an old billing book. The checker 
 4. Click **More** in the bar that appears.
 5. Click **Check WhatsApp**.
 
-   ![Contacts selected and the More menu open with Check WhatsApp highlighted](/docs/img/contacts/checker-bulk.webp)
+   ![Contacts selected and the More menu open with Check WhatsApp highlighted](/docs-img/contacts/checker-bulk.webp)
 
 6. You see "Checking … contacts on WhatsApp. Results appear in a few minutes."
 
@@ -46,7 +46,7 @@ Example: Patel Sweets imports 800 numbers from an old billing book. The checker 
 10. Click **Filters**.
 11. Under **WhatsApp**, pick **Not on WhatsApp**. The list now shows only numbers without WhatsApp.
 
-    ![The Filters panel with WhatsApp set to Not on WhatsApp](/docs/img/contacts/checker-filter.webp)
+    ![The Filters panel with WhatsApp set to Not on WhatsApp](/docs-img/contacts/checker-filter.webp)
 
 ## Check it worked
 

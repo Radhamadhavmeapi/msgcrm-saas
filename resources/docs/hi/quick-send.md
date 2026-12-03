@@ -18,7 +18,7 @@ keywords: quick send, मैसेज भेजें, शेड्यूल म
 
 1. बाएँ मेन्यू में **Quick Send** पर क्लिक करें।
 
-   ![Quick Send पेज, जिसमें From, To, Message और Schedule सेक्शन हैं और Send now बटन हाइलाइट है](/docs/img/messaging/quick-send.webp)
+   ![Quick Send पेज, जिसमें From, To, Message और Schedule सेक्शन हैं और Send now बटन हाइलाइट है](/docs-img/messaging/quick-send.webp)
 
 2. **From** में वह नंबर चुनें जिससे भेजना है।
 3. **To** में लोगों को इनमें से किसी भी तरीके से जोड़ें:
@@ -30,7 +30,7 @@ keywords: quick send, मैसेज भेजें, शेड्यूल म
 6. दाईं ओर WhatsApp प्रिव्यू देखें।
 7. बाद में भेजने के लिए **Schedule for later** चालू करें और तारीख व समय चुनें।
 
-   ![Schedule for later स्विच चालू है, साथ में तारीख और समय का बॉक्स](/docs/img/messaging/quick-send-schedule.webp)
+   ![Schedule for later स्विच चालू है, साथ में तारीख और समय का बॉक्स](/docs-img/messaging/quick-send-schedule.webp)
 
 8. **Send now** पर क्लिक करें (या समय चुना है तो **Schedule**)।
 

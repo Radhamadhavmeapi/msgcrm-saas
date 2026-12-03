@@ -29,7 +29,7 @@ Example: Sharma Digital adds "Iyer Clinic" with the email of Dr. Iyer. Dr. Iyer 
 1. In the reseller panel menu, click **Customers**.
 2. Click **Add customer**.
 
-   ![The Customers page with the customer list and the Add customer button highlighted](/docs/img/reseller/customers.webp)
+   ![The Customers page with the customer list and the Add customer button highlighted](/docs-img/reseller/customers.webp)
 
 3. In **Full name**, type the customer's name.
 4. In **Email address**, type their email. They log in with it.
@@ -37,7 +37,7 @@ Example: Sharma Digital adds "Iyer Clinic" with the email of Dr. Iyer. Dr. Iyer 
 6. In **Workspace name**, type their business name, e.g. `Iyer Clinic`.
 7. Leave **Password (optional)** empty. :app then emails the customer a link to set their own password.
 
-   ![The Add customer form with Full name, Email address, Phone, Workspace name and Password](/docs/img/reseller/customer-create.webp)
+   ![The Add customer form with Full name, Email address, Phone, Workspace name and Password](/docs-img/reseller/customer-create.webp)
 
 8. Click **Create customer**.
 
@@ -47,7 +47,7 @@ Example: Sharma Digital adds "Iyer Clinic" with the email of Dr. Iyer. Dr. Iyer 
 2. In the window **Plan for …**, choose one of your plans, or **Default (no plan)**.
 3. Pick the date in **Expires on**. It must be after today. Leave it empty for no expiry.
 
-   ![The Plan for window with the plan box and the Expires on date](/docs/img/reseller/customer-plan-dialog.webp)
+   ![The Plan for window with the plan box and the Expires on date](/docs-img/reseller/customer-plan-dialog.webp)
 
 4. Click **Save**.
 

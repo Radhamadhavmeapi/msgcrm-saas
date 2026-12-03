@@ -43,7 +43,7 @@ Example: a customer replies STOP to a Patel Sweets offer. From then on, campaign
 8. Open **Contacts** and click the contact's name.
 9. Find the **Consent** card. It says when and how they opted in or out.
 
-   ![The Consent card on a contact profile with the Opt out and Record opt-in buttons](/docs/img/automation/opt-out-consent.webp)
+   ![The Consent card on a contact profile with the Opt out and Record opt-in buttons](/docs-img/automation/opt-out-consent.webp)
 
 10. Click **Opt out** if they asked you to stop (on the phone, in person, by email).
 11. Click **Record opt-in** when they agreed to get messages, for example at your shop counter.

@@ -28,7 +28,7 @@ Quick reply एक सेव किया हुआ जवाब है। च�
 6. मैसेज बॉक्स में जवाब लिखें। चाहें तो **{{first_name|there}}** जैसा variable डालें।
 7. **Add quick reply** पर क्लिक करें।
 
-   ![Team & settings पेज पर Quick replies बॉक्स: Shortcut, Title और मैसेज भरा हुआ](/docs/img/live-chat/quick-replies-settings.webp)
+   ![Team & settings पेज पर Quick replies बॉक्स: Shortcut, Title और मैसेज भरा हुआ](/docs-img/live-chat/quick-replies-settings.webp)
 
 ### चैट में quick reply इस्तेमाल करें
 
@@ -36,7 +36,7 @@ Quick reply एक सेव किया हुआ जवाब है। च�
 2. मैसेज बॉक्स में **/** और shortcut या title के पहले अक्षर लिखें, जैसे **/pri**।
 3. मिलते-जुलते quick replies की लिस्ट दिखेगी (6 तक)।
 
-   ![चैट बॉक्स में /pri लिखा है और ऊपर मिलते quick replies दिख रहे हैं](/docs/img/live-chat/quick-reply-slash.webp)
+   ![चैट बॉक्स में /pri लिखा है और ऊपर मिलते quick replies दिख रहे हैं](/docs-img/live-chat/quick-reply-slash.webp)
 
 4. जो चाहिए उस पर क्लिक करें, या पहला लेने के लिए **Tab** या **Enter** दबाएँ।
 5. ज़रूरत हो तो टेक्स्ट बदलें, फिर भेजने के लिए **Enter** दबाएँ।

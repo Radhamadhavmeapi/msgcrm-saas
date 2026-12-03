@@ -26,7 +26,7 @@ Example: Patel Sweets is open 9 AM to 8 PM, Monday to Saturday, and closed on Su
 2. If you have more than one number, pick it in the **Number** list. Hours are set per number.
 3. Find the card **Away message (outside business hours)**. The days of the week are listed there.
 
-   ![The business hours list with a switch, opening and closing time for each day](/docs/img/automation/business-hours.webp)
+   ![The business hours list with a switch, opening and closing time for each day](/docs-img/automation/business-hours.webp)
 
 4. For each day, use the switch: on means open, off means **Closed**.
 5. For an open day, set the opening time (first box) and the closing time (second box).

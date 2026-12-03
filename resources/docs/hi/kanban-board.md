@@ -19,7 +19,7 @@ keywords: कानबन, बोर्ड, ड्रैग और ड्रॉ�
 
 1. बाएँ मेन्यू में **Pipeline** पर क्लिक करें। **Board** टैब खुलता है।
 
-   ![स्टेज कॉलम और डील कार्ड वाला Pipeline बोर्ड](/docs/img/pipeline/board-overview.webp)
+   ![स्टेज कॉलम और डील कार्ड वाला Pipeline बोर्ड](/docs-img/pipeline/board-overview.webp)
 
 2. ऊपर के बॉक्स देखें: **Open deals**, **Pipeline value**, **Weighted value** और **Won (30 days)**। Weighted value = डील की रकम × स्टेज की प्रोबेबिलिटी।
 3. कॉलम का ऊपरी हिस्सा देखें। इसमें डील की गिनती, कुल रकम और "≈" के बाद weighted रकम दिखती है।
@@ -33,13 +33,13 @@ keywords: कानबन, बोर्ड, ड्रैग और ड्रॉ�
 3. **Won** या **Lost** कॉलम में छोड़ने पर एक बॉक्स कारण पूछता है। एक कारण पर क्लिक करें।
 4. **Mark won** या **Mark lost** पर क्लिक करें। हारी हुई डील के लिए कारण ज़रूरी है।
 
-   ![Mark as won बॉक्स, कारणों की लिस्ट के साथ](/docs/img/pipeline/close-deal-dialog.webp)
+   ![Mark as won बॉक्स, कारणों की लिस्ट के साथ](/docs-img/pipeline/close-deal-dialog.webp)
 
 ### कार्ड मेन्यू इस्तेमाल करें
 
 1. कार्ड पर **⋯** बटन पर क्लिक करें।
 
-   ![डील कार्ड का खुला मेन्यू, जिसमें Move to stage हाइलाइट है](/docs/img/pipeline/deal-card-menu.webp)
+   ![डील कार्ड का खुला मेन्यू, जिसमें Move to stage हाइलाइट है](/docs-img/pipeline/deal-card-menu.webp)
 
 2. एक काम चुनें:
    - **WhatsApp chat** इस ग्राहक की चैट साइड पैनल में खोलता है।
@@ -60,7 +60,7 @@ keywords: कानबन, बोर्ड, ड्रैग और ड्रॉ�
 1. छोटी स्क्रीन पर खींचना मुश्किल हो सकता है। इसकी जगह कार्ड पर **⋯** दबाएँ।
 2. **Move to stage** दबाएँ और स्टेज चुनें।
 
-   ![फ़ोन पर डील मेन्यू, जिसमें Move to stage हाइलाइट है](/docs/img/pipeline/board-mobile-menu.webp)
+   ![फ़ोन पर डील मेन्यू, जिसमें Move to stage हाइलाइट है](/docs-img/pipeline/board-mobile-menu.webp)
 
 ## जाँचें कि काम हुआ
 

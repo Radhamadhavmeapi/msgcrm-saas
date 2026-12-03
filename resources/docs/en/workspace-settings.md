@@ -27,7 +27,7 @@ Example: Patel Sweets sets the time zone to Asia/Kolkata so a campaign planned f
 
 1. In the left menu, click **Settings**. The **General** page opens.
 
-   ![The General settings page with Workspace name and Time zone](/docs/img/account/workspace-general.webp)
+   ![The General settings page with Workspace name and Time zone](/docs-img/account/workspace-general.webp)
 
 2. Type the new name in **Workspace name** (up to 100 characters).
 3. Open **Time zone** and pick your city. For India, pick **Asia/Kolkata**.
@@ -37,7 +37,7 @@ Example: Patel Sweets sets the time zone to Asia/Kolkata so a campaign planned f
 
 1. Click the workspace name at the top of the left menu.
 
-   ![The workspace menu open at the top of the sidebar, with Create workspace at the bottom](/docs/img/account/workspace-switcher.webp)
+   ![The workspace menu open at the top of the sidebar, with Create workspace at the bottom](/docs-img/account/workspace-switcher.webp)
 
 2. Click the workspace you want to open.
 3. Or click **Create workspace**, type a name, and click **Create workspace**.

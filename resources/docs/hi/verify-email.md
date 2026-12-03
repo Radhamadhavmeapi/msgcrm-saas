@@ -26,7 +26,7 @@ keywords: वेरिफ़ाई, ईमेल वेरिफ़िकेश�
 1. **Email verification** पेज पर ही रहें।
 2. **Resend verification email** पर क्लिक करें।
 
-   ![Email verification पेज, जिसमें Resend verification email बटन हाइलाइट है](/docs/img/getting-started/verify-email-notice.webp)
+   ![Email verification पेज, जिसमें Resend verification email बटन हाइलाइट है](/docs-img/getting-started/verify-email-notice.webp)
 
 3. हरा मैसेज आने तक रुकें: "A new verification link has been sent…"।
 4. इनबॉक्स फिर से देखें। **Spam**, **Promotions** और **Updates** फ़ोल्डर भी देखें।

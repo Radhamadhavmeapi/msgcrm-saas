@@ -24,7 +24,7 @@ Example: Patel Sweets' order bot uses **Ask a question** to get the order number
 
 1. In the builder, click a step type under **Add a step** on the left. The box appears on the canvas.
 
-   ![The Add a step list in the flow builder with all step types](/docs/img/automation/flow-add-step.webp)
+   ![The Add a step list in the flow builder with all step types](/docs-img/automation/flow-add-step.webp)
 
 2. Click the box to open its settings on the right.
 3. Every step except **Start** has **Label (optional)**: a short name shown on the box, for example "Ask city".

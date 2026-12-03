@@ -32,7 +32,7 @@ Example: Patel Sweets tags its shop buyers "Wholesale" and its big spenders "VIP
 5. Click a **Colour**. The preview shows how the tag will look.
 6. Click **Add tag**.
 
-   ![The Tags tab with the list of tags and the Add tag form](/docs/img/contacts/tags-settings.webp)
+   ![The Tags tab with the list of tags and the Add tag form](/docs-img/contacts/tags-settings.webp)
 
 ### Tag many contacts at once
 
@@ -41,7 +41,7 @@ Example: Patel Sweets tags its shop buyers "Wholesale" and its big spenders "VIP
 9. Click **Tag** in the bar that appears.
 10. Click the tag you want. It is added to every selected contact.
 
-    ![Two contacts selected and the Tag menu open with the list of tags](/docs/img/contacts/tags-bulk.webp)
+    ![Two contacts selected and the Tag menu open with the list of tags](/docs-img/contacts/tags-bulk.webp)
 
 ### Tag one contact
 

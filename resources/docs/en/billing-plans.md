@@ -29,14 +29,14 @@ Example: Patel Sweets sees it has used 4,200 of 5,000 messages, so it buys an ad
 2. At the top you see **Plan**, **Renews / expires** (the last day of your plan) and **Wallet** (your prepaid balance).
 3. Below are three bars: **Messages this month**, **WhatsApp numbers** and **Contacts**. A full bar means you reached the limit.
 
-   ![The Billing page with plan name, renewal date and usage bars](/docs/img/account/billing-overview.webp)
+   ![The Billing page with plan name, renewal date and usage bars](/docs-img/account/billing-overview.webp)
 
 ### Renew or change plan
 
 1. Scroll to **Plans**.
 2. If you see **Monthly** and **Yearly**, pick one. Yearly shows how much you save.
 
-   ![Plan cards with prices, limits and the Renew and Choose buttons](/docs/img/account/billing-plans.webp)
+   ![Plan cards with prices, limits and the Renew and Choose buttons](/docs-img/account/billing-plans.webp)
 
 3. Click **Renew** on your current plan, or **Choose** on a new plan.
 4. A window opens with the price, GST and **Total**. Choose how to pay:

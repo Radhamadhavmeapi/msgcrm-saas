@@ -13,7 +13,7 @@ use League\CommonMark\MarkdownConverter;
 
 /**
  * The help centre: beginner guides as Markdown in resources/docs/{en,hi}/<slug>.md (front matter + body),
- * sections in resources/docs/sections.json, screenshots in public/docs/img. One source for the public
+ * sections in resources/docs/sections.json, screenshots in public/docs-img (not public/docs: a folder there would shadow the /docs route in nginx). One source for the public
  * docs (/docs) and the in-app Help (/help). Admins can override a guide per language (help_article_overrides);
  * "Reset" falls back to the file. ":app" becomes the brand name (white-label).
  */
@@ -298,7 +298,7 @@ class HelpCentre
             // Screenshots: lazy, sized (no layout shift), zoomable.
             $html = preg_replace_callback('#<img src="([^"]+)" alt="([^"]*)"\s*/?>#', function ($m) {
                 $size = '';
-                if (str_starts_with($m[1], '/docs/img/') && ! str_contains($m[1], '..')) {
+                if (str_starts_with($m[1], '/docs-img/') && ! str_contains($m[1], '..')) {
                     $info = @getimagesize(public_path(ltrim($m[1], '/')));
                     if ($info) {
                         $size = " width=\"{$info[0]}\" height=\"{$info[1]}\"";
@@ -339,7 +339,7 @@ class HelpCentre
     /** Changes when screenshots are regenerated, so cached HTML picks up new image sizes. */
     private static function assetStamp(): string
     {
-        $f = public_path('docs/img/manifest.json');
+        $f = public_path('docs-img/manifest.json');
 
         return is_file($f) ? (string) filemtime($f) : '0';
     }
@@ -440,7 +440,7 @@ class HelpCentre
                         $out[] = "{$slug} ({$loc}): link to missing /docs/{$l}";
                     }
                 }
-                preg_match_all('#\]\((/docs/img/[^)\s]+)\)#', $body, $imgs);
+                preg_match_all('#\]\((/docs-img/[^)\s]+)\)#', $body, $imgs);
                 foreach (array_unique($imgs[1]) as $img) {
                     if (! is_file(public_path(ltrim($img, '/')))) {
                         $out[] = "{$slug} ({$loc}): missing image {$img}";

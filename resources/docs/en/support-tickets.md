@@ -29,7 +29,7 @@ Example: Patel Sweets' campaign stopped halfway. The owner opens a ticket with a
 1. Click your round profile picture at the top right.
 2. Click **Contact support**.
 
-   ![The Contact support page with the New ticket button highlighted](/docs/img/account/support-list.webp)
+   ![The Contact support page with the New ticket button highlighted](/docs-img/account/support-list.webp)
 
 3. Click **New ticket**.
 4. Type a short **Subject**, like "Campaign stopped at 40%".
@@ -38,7 +38,7 @@ Example: Patel Sweets' campaign stopped halfway. The owner opens a ticket with a
 7. In **What happened?**, write the steps, what you expected, and any error message.
 8. Click **Attach screenshots or files** to add up to 5 files (images, PDF, Excel, Word, CSV, ZIP; up to 10 MB each).
 
-   ![The Contact support window with Subject, About, Priority and What happened? filled in](/docs/img/account/support-new-ticket.webp)
+   ![The Contact support window with Subject, About, Priority and What happened? filled in](/docs-img/account/support-new-ticket.webp)
 
 9. Click **Send to support**.
 
@@ -49,7 +49,7 @@ Example: Patel Sweets' campaign stopped halfway. The owner opens a ticket with a
 3. To answer, type in the reply box at the bottom and click **Send**. Click **Attach** to add more files.
 4. When your problem is solved, click **Close ticket**.
 
-   ![An open ticket with the conversation, the reply box and the Close ticket button](/docs/img/account/support-ticket-thread.webp)
+   ![An open ticket with the conversation, the reply box and the Close ticket button](/docs-img/account/support-ticket-thread.webp)
 
 ## Check it worked
 

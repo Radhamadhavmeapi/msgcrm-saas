@@ -35,7 +35,7 @@ Example: Before calling a regular buyer, Patel Sweets opens her page. They see h
    - **Subscribed** or **Opted out**, and **On WhatsApp** or **Not on WhatsApp** if it was checked.
    - Counts: messages **Sent**, messages **Received**, and **Campaigns**.
 
-   ![A contact page with the top card, quick buttons and tabs](/docs/img/contacts/profile-header.webp)
+   ![A contact page with the top card, quick buttons and tabs](/docs-img/contacts/profile-header.webp)
 
 4. Use the quick buttons under the counts:
    - **Chat**: opens a small chat window. Click **Open in Live Chat** there for the full inbox.
@@ -65,7 +65,7 @@ Example: Before calling a regular buyer, Patel Sweets opens her page. They see h
 9. Click **Edit details** to change name, email, tags or custom fields.
 10. Click **Open chat** to go to this person's chat in Live Chat.
 
-    ![The Fields tab with Company, Stage, details, the Consent box and Edit details](/docs/img/contacts/profile-fields-tab.webp)
+    ![The Fields tab with Company, Stage, details, the Consent box and Edit details](/docs-img/contacts/profile-fields-tab.webp)
 
 ### More actions
 
@@ -75,7 +75,7 @@ Example: Before calling a regular buyer, Patel Sweets opens her page. They see h
     - **Add to "list name"**: add them to a fixed list. See [Segments](/docs/segments).
     - **Delete** the contact (owner and admins only).
 
-    ![The Actions menu open with Edit, Check WhatsApp, Add to list and Delete](/docs/img/contacts/profile-actions-menu.webp)
+    ![The Actions menu open with Edit, Check WhatsApp, Add to list and Delete](/docs-img/contacts/profile-actions-menu.webp)
 
 ## Check it worked
 

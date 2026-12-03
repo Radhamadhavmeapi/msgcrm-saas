@@ -25,14 +25,14 @@ Example: Patel Sweets saves a "Diwali hamper offer" with a photo once, then uses
 1. In the left menu, click **Templates**.
 2. Click **New template**.
 
-   ![The Templates page with the New template button highlighted](/docs/img/messaging/templates-list.webp)
+   ![The Templates page with the New template button highlighted](/docs-img/messaging/templates-list.webp)
 
 3. Type a **Template name**, for example "Diwali offer". Only your team sees this name.
 4. Under **Message type**, pick one: **Text**, **Image**, **Video**, **Audio**, **Document**, **Location**, **Contact card** or **Poll**.
 5. For a photo, video, audio or document: click **Choose from media library** and pick or upload the file.
 6. Write your text in the **Message** box (for media it is called **Caption (optional)**).
 
-   ![The New template page with a name, a message and the live WhatsApp preview](/docs/img/messaging/template-editor.webp)
+   ![The New template page with a name, a message and the live WhatsApp preview](/docs-img/messaging/template-editor.webp)
 
 7. Check the **Live preview** on the right. It shows the message as a sample customer (Asha Sharma) would see it.
 8. Click **Save template**.

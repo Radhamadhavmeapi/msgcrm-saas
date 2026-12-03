@@ -19,7 +19,7 @@ keywords: rule builder, when if then, trigger, शर्त, condition, action, 
 
 1. **Automation** खोलें और **New rule** क्लिक करें।
 
-   ![WHEN, IF और THEN कार्ड वाला rule builder](/docs/img/automation/rule-builder-dialog.webp)
+   ![WHEN, IF और THEN कार्ड वाला rule builder](/docs-img/automation/rule-builder-dialog.webp)
 
 2. **Rule name** लिखें। यह सिर्फ़ आपको दिखता है।
 3. ऊपर **What this rule does** बॉक्स देखते रहें। आप जैसे-जैसे भरते हैं, यह rule को वाक्य में लिखता जाता है। सेव से पहले इसे पढ़ लें।

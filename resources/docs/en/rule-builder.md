@@ -25,7 +25,7 @@ Example: Patel Sweets says "When someone writes 'order', if they are tagged VIP,
 
 1. Open **Automation** and click **New rule**.
 
-   ![The rule builder with the WHEN, IF and THEN cards](/docs/img/automation/rule-builder-dialog.webp)
+   ![The rule builder with the WHEN, IF and THEN cards](/docs-img/automation/rule-builder-dialog.webp)
 
 2. Type a **Rule name**. Only you see it.
 3. Watch the box **What this rule does** at the top. It rewrites your rule as a sentence while you work. Read it before you save.

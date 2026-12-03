@@ -25,7 +25,7 @@ keywords: कंपनी, कंपनियाँ, बिज़नेस, फ�
 4. **Name** लिखें। सिर्फ़ यही खाना ज़रूरी है।
 5. चाहें तो **Phone**, **Email**, **Website**, **GSTIN**, **Address** और **Notes** भरें।
 
-   ![New company फ़ॉर्म, जिसमें नाम भरा है](/docs/img/contacts/companies-new.webp)
+   ![New company फ़ॉर्म, जिसमें नाम भरा है](/docs-img/contacts/companies-new.webp)
 
 6. **Save** पर क्लिक करें।
 
@@ -36,7 +36,7 @@ keywords: कंपनी, कंपनियाँ, बिज़नेस, फ�
 7. **Companies** पेज पर **Create from contacts' company field (…)** पर क्लिक करें। संख्या बताती है कि कितने नाम अभी जुड़े नहीं हैं।
 8. :app हर नाम के लिए एक कंपनी बनाता है और कॉन्टैक्ट को उससे जोड़ देता है।
 
-   ![Companies पेज: कंपनियों की लिस्ट, New company और Create from contacts' company field बटन](/docs/img/contacts/companies-list.webp)
+   ![Companies पेज: कंपनियों की लिस्ट, New company और Create from contacts' company field बटन](/docs-img/contacts/companies-list.webp)
 
 ### कॉन्टैक्ट को कंपनी से जोड़ें
 

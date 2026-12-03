@@ -26,7 +26,7 @@ Example: Patel Sweets cannot pick up calls during rush hour, so callers get a me
 2. If you have more than one number, pick it in the **Number** list.
 3. Scroll down to **Missed-call reply** and turn on its switch.
 
-   ![The Missed-call reply card with the switch on, the decline option and the message box](/docs/img/automation/missed-call.webp)
+   ![The Missed-call reply card with the switch on, the decline option and the message box](/docs-img/automation/missed-call.webp)
 
 4. Tick **Decline the call automatically** if you want the call to be declined straight away. Untick it to let the phone ring.
 5. Write the message in the box. Example: "Sorry we missed your call! 📞 Please send us a WhatsApp message and we'll help you here."

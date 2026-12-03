@@ -32,12 +32,12 @@ keywords: स्टेज ऑटोमेशन, डील ऑटोमेशन
 3. अपने पाइपलाइन कार्ड में वह स्टेज ढूँढें जो आप चाहते हैं।
 4. उस स्टेज के नीचे **+ When a deal enters: add action** ड्रॉप-डाउन पर क्लिक करें।
 
-   ![एक स्टेज के नीचे खुला add action ड्रॉप-डाउन, जिसमें काम की लिस्ट है](/docs/img/pipeline/stage-automation-add.webp)
+   ![एक स्टेज के नीचे खुला add action ड्रॉप-डाउन, जिसमें काम की लिस्ट है](/docs-img/pipeline/stage-automation-add.webp)
 
 5. एक काम पर क्लिक करें, जैसे **Create task**।
 6. उसकी जानकारी भरें। टास्क के लिए **Task title** और दिनों की गिनती लिखें।
 
-   ![एक स्टेज के नीचे Create task, जिसमें टास्क का नाम भरा है](/docs/img/pipeline/stage-automation-task.webp)
+   ![एक स्टेज के नीचे Create task, जिसमें टास्क का नाम भरा है](/docs-img/pipeline/stage-automation-task.webp)
 
 7. चाहें तो इसी तरह और काम जोड़ें।
 8. **Save pipeline** पर क्लिक करें।

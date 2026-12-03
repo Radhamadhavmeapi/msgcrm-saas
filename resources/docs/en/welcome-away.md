@@ -30,7 +30,7 @@ Example: Patel Sweets greets new customers with "Namaste! Welcome to Patel Sweet
 
 3. Turn on the **Welcome message** switch.
 
-   ![The Welcome & away tab with the Welcome message switch turned on](/docs/img/automation/welcome-message.webp)
+   ![The Welcome & away tab with the Welcome message switch turned on](/docs-img/automation/welcome-message.webp)
 
 4. Keep **Write a message** and type your greeting, or pick a **Template: …** from the list.
    Example: `{{greeting}} {{first_name|there}}! Welcome to {{business_name}}.` ("{{greeting}}" becomes Good morning, Good afternoon or Good evening.)

@@ -24,13 +24,13 @@ keywords: टीम, मेंबर, स्टाफ, कर्मचारी,
 1. बाएँ मेन्यू में **Settings** पर क्लिक करें।
 2. **Members** पर क्लिक करें।
 
-   ![Members पेज, जिसमें Invite member बटन हाइलाइट है](/docs/img/account/members-list.webp)
+   ![Members पेज, जिसमें Invite member बटन हाइलाइट है](/docs-img/account/members-list.webp)
 
 3. **Invite member** पर क्लिक करें।
 4. **Email address** में उस व्यक्ति का ईमेल लिखें।
 5. एक **Role** चुनें (नीचे टेबल देखें)।
 
-   ![Invite member विंडो, जिसमें ईमेल और रोल के खाने हैं](/docs/img/account/invite-member-dialog.webp)
+   ![Invite member विंडो, जिसमें ईमेल और रोल के खाने हैं](/docs-img/account/invite-member-dialog.webp)
 
 6. **Send invitation** पर क्लिक करें।
 7. उस व्यक्ति को ईमेल में एक लिंक मिलेगा। लिंक खोलते ही वह आपके वर्कस्पेस से जुड़ जाएगा।
@@ -50,7 +50,7 @@ keywords: टीम, मेंबर, स्टाफ, कर्मचारी,
 2. हर लाइन ऐप का एक हिस्सा (**मॉड्यूल**) है। हर रोल के दो बॉक्स हैं: **View** (देख सकता है) और **Manage** (बदल सकता है)।
 3. जो बॉक्स चाहिए, उन पर टिक लगाएँ या हटाएँ।
 
-   ![Roles & permissions टेबल, हर रोल के लिए View और Manage बॉक्स](/docs/img/account/roles-permissions.webp)
+   ![Roles & permissions टेबल, हर रोल के लिए View और Manage बॉक्स](/docs-img/account/roles-permissions.webp)
 
 4. **Save permissions** पर क्लिक करें।
 

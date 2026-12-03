@@ -22,14 +22,14 @@ keywords: कैंपेन रिपोर्ट, डिलीवरी रि
    - **Sent**: कुल में से कितने मैसेज गए।
    - **Delivered**, **Read** और **Replied**: भेजे गए मैसेज का प्रतिशत।
 
-   ![कैंपेन रिपोर्ट, जिसमें स्टेटस, sent, delivered, read और replied की संख्या और प्रोग्रेस बार है](/docs/img/messaging/campaign-report.webp)
+   ![कैंपेन रिपोर्ट, जिसमें स्टेटस, sent, delivered, read और replied की संख्या और प्रोग्रेस बार है](/docs-img/messaging/campaign-report.webp)
 
 4. प्रोग्रेस बार देखें। रंग बताते हैं कि कितने पढ़े गए, भेजे गए, फ़ेल हुए और छोड़े गए, और कितने अभी बाकी हैं।
 5. **Setup** में देखें कि कौन सा टेम्पलेट, नंबर, गैप, batch pause और भेजने का समय इस्तेमाल हुआ।
 6. अपने नंबरों की तुलना के लिए **By number** देखें।
 7. हर व्यक्ति का स्टेटस देखने के लिए **Recipients** तक स्क्रॉल करें। फ़िल्टर करने के लिए किसी स्टेटस चिप पर क्लिक करें, जैसे **Failed**।
 
-   ![Recipients टेबल स्टेटस से फ़िल्टर की हुई, जिसमें recipient, status, from नंबर और भेजने का समय है](/docs/img/messaging/campaign-recipients.webp)
+   ![Recipients टेबल स्टेटस से फ़िल्टर की हुई, जिसमें recipient, status, from नंबर और भेजने का समय है](/docs-img/messaging/campaign-recipients.webp)
 
 8. और विकल्पों के लिए **More actions** (⋯) पर क्लिक करें:
    - **Retry … failed**: फ़ेल हुए मैसेज दोबारा भेजें।
@@ -37,7 +37,7 @@ keywords: कैंपेन रिपोर्ट, डिलीवरी रि
    - **Export report (CSV)** या **Export report (Excel, with summary)**।
    - **Cancel campaign** (चलते समय) या **Delete** (खत्म होने के बाद)।
 
-   ![More actions मेन्यू, जिसमें retry, duplicate, export और cancel के विकल्प हैं](/docs/img/messaging/campaign-actions.webp)
+   ![More actions मेन्यू, जिसमें retry, duplicate, export और cancel के विकल्प हैं](/docs-img/messaging/campaign-actions.webp)
 
 ## जाँचें कि काम हुआ
 

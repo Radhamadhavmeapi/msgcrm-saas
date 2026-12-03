@@ -28,7 +28,7 @@ Example: Patel Sweets runs a "Sweet Lovers" group. New members get "Welcome @Pri
 1. Go to **Groups** and click the group card.
 2. Click the **Automation** tab.
 
-   ![The group Automation tab with Welcome new members, Keyword auto-replies and Moderation](/docs/img/numbers/group-automation.webp)
+   ![The group Automation tab with Welcome new members, Keyword auto-replies and Moderation](/docs-img/numbers/group-automation.webp)
 
 ### Welcome new members
 

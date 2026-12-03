@@ -27,12 +27,12 @@ Example: a customer replies "STOP" to Patel Sweets' offer. From then on, campaig
 1. Click **Contacts** in the left menu.
 2. Click the **Opted out** filter at the top of the list.
 
-   ![The Contacts page with the Opted out filter highlighted](/docs/img/faq/contacts-opted-out.webp)
+   ![The Contacts page with the Opted out filter highlighted](/docs-img/faq/contacts-opted-out.webp)
 
 3. Click a contact to open it.
 4. Look at the **Consent** box. It says when and how they opted out, for example "Opted out … via keyword:STOP."
 
-   ![A contact profile with the Consent box showing the opt-out date and the Opt back in button](/docs/img/faq/contact-consent.webp)
+   ![A contact profile with the Consent box showing the opt-out date and the Opt back in button](/docs-img/faq/contact-consent.webp)
 
 ### Opt someone back in (only if they asked)
 

@@ -23,7 +23,7 @@ Transfer से आप चैट एक छोटे नोट के साथ 
 1. **Live Chat** में चैट खोलें।
 2. चैट के ऊपर **Assign** बटन (इंसान वाला आइकन) पर क्लिक करें।
 
-   ![Assign मेन्यू खुला: Assign to me, टीम के लोग और Unassign](/docs/img/live-chat/assign-menu.webp)
+   ![Assign मेन्यू खुला: Assign to me, टीम के लोग और Unassign](/docs-img/live-chat/assign-menu.webp)
 
 3. **Assign to me** पर या किसी साथी के नाम पर क्लिक करें।
 4. मालिक हटाने के लिए **Unassign** पर क्लिक करें।
@@ -36,7 +36,7 @@ Transfer से आप चैट एक छोटे नोट के साथ 
 4. **Note for them (optional)** में उनके लिए नोट लिखें।
 5. **Transfer** पर क्लिक करें।
 
-   ![Transfer chat विंडो: साथी चुना हुआ और नोट लिखा हुआ](/docs/img/live-chat/transfer-dialog.webp)
+   ![Transfer chat विंडो: साथी चुना हुआ और नोट लिखा हुआ](/docs-img/live-chat/transfer-dialog.webp)
 
 ### एक साथ कई चैट assign करें
 
@@ -44,7 +44,7 @@ Transfer से आप चैट एक छोटे नोट के साथ 
 2. जो चैट चाहिए उन पर टिक करें।
 3. ऊपर आए बार में **Assign** पर क्लिक करें, फिर नाम (या **Unassign**) चुनें।
 
-   ![दो चैट पर टिक और Assign, Resolve, Label और स्टार बटन वाला बार](/docs/img/live-chat/bulk-select.webp)
+   ![दो चैट पर टिक और Assign, Resolve, Label और स्टार बटन वाला बार](/docs-img/live-chat/bulk-select.webp)
 
 4. Select मोड से निकलने के लिए **Done** पर क्लिक करें।
 

@@ -24,7 +24,7 @@ Example: Patel Sweets tells 12 regular customers "Fresh kaju katli is ready, pic
 
 1. In the left menu, click **Quick Send**.
 
-   ![The Quick Send page with From, To, Message and Schedule sections and the Send now button highlighted](/docs/img/messaging/quick-send.webp)
+   ![The Quick Send page with From, To, Message and Schedule sections and the Send now button highlighted](/docs-img/messaging/quick-send.webp)
 
 2. Under **From**, pick the number to send from.
 3. Under **To**, add people in one or more ways:
@@ -36,7 +36,7 @@ Example: Patel Sweets tells 12 regular customers "Fresh kaju katli is ready, pic
 6. Check the WhatsApp preview on the right.
 7. To send later, turn on **Schedule for later** and pick the date and time.
 
-   ![The Schedule for later switch turned on with a date and time box](/docs/img/messaging/quick-send-schedule.webp)
+   ![The Schedule for later switch turned on with a date and time box](/docs-img/messaging/quick-send-schedule.webp)
 
 8. Click **Send now** (or **Schedule** if you set a time).
 

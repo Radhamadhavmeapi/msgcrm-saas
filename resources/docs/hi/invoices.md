@@ -31,7 +31,7 @@ keywords: इनवॉइस, बिल, GST, GSTIN, टैक्स इनव�
 1. बाएँ मेन्यू में **Billing** पर क्लिक करें।
 2. नीचे **Billing details (for GST invoices)** तक स्क्रॉल करें।
 
-   ![Billing details (for GST invoices) फॉर्म, जिसमें लीगल नाम, GSTIN, स्टेट कोड, ईमेल, WhatsApp और पता है](/docs/img/account/billing-details-gst.webp)
+   ![Billing details (for GST invoices) फॉर्म, जिसमें लीगल नाम, GSTIN, स्टेट कोड, ईमेल, WhatsApp और पता है](/docs-img/account/billing-details-gst.webp)
 
 3. **Business / legal name** में नाम बिल्कुल वैसा लिखें जैसा GST सर्टिफिकेट पर है।
 4. **GSTIN** लिखें (ज़रूरी नहीं)। बड़े अक्षर अपने-आप बन जाते हैं।
@@ -45,7 +45,7 @@ keywords: इनवॉइस, बिल, GST, GSTIN, टैक्स इनव�
 2. **Approved** स्टेटस वाला पेमेंट ढूँढें।
 3. उस लाइन पर **Invoice** पर क्लिक करें। PDF नए टैब में खुलेगा।
 
-   ![Payments & invoices टेबल, जिसमें Invoice बटन हाइलाइट है](/docs/img/account/payments-invoices.webp)
+   ![Payments & invoices टेबल, जिसमें Invoice बटन हाइलाइट है](/docs-img/account/payments-invoices.webp)
 
 4. ब्राउज़र से इसे सेव या प्रिंट करें।
 

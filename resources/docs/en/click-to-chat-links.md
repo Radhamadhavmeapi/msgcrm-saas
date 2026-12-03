@@ -27,7 +27,7 @@ Example: Patel Sweets puts a link in its Instagram bio and prints its QR code on
 1. Click **Links & QR** in the left menu.
 2. Click **New link**.
 
-   ![The Links & QR page with the New link button highlighted](/docs/img/growth/links-page.webp)
+   ![The Links & QR page with the New link button highlighted](/docs-img/growth/links-page.webp)
 
 3. In **Name**, type where you will use the link, like "Instagram bio". Only you see this name.
 4. Check **WhatsApp number**. Click one of your numbers below the box, or type a number with country code, like `+91 98XXX XX210`.
@@ -36,7 +36,7 @@ Example: Patel Sweets puts a link in its Instagram bio and prints its QR code on
 7. Keep **Active** switched on.
 8. Click **Save link**.
 
-   ![The New click-to-chat link form filled in](/docs/img/growth/link-dialog.webp)
+   ![The New click-to-chat link form filled in](/docs-img/growth/link-dialog.webp)
 
 9. Click the copy button next to your link. Paste it in your bio, ads, emails or posts.
 
@@ -49,7 +49,7 @@ Example: Patel Sweets puts a link in its Instagram bio and prints its QR code on
 5. Next to **Logo**, click **Choose** to put your logo in the middle. This is optional.
 6. Click **PNG** for an image file, or **SVG** for printing at any size.
 
-   ![The QR codes tab with link, colour and logo options and a QR code preview](/docs/img/growth/qr-designer.webp)
+   ![The QR codes tab with link, colour and logo options and a QR code preview](/docs-img/growth/qr-designer.webp)
 
 ### See your clicks
 
@@ -58,7 +58,7 @@ Example: Patel Sweets puts a link in its Instagram bio and prints its QR code on
 3. The top of the page shows **Clicks (30 days)** for all links together.
 4. Scroll down to see where clicks in the last 30 days came from: **Devices**, **Countries**, **Referrers** (the website the person came from) and **Sources** (link, QR code or website widget).
 
-   ![Click analytics boxes for devices, countries, referrers and sources](/docs/img/growth/links-analytics.webp)
+   ![Click analytics boxes for devices, countries, referrers and sources](/docs-img/growth/links-analytics.webp)
 
 ## Check it worked
 

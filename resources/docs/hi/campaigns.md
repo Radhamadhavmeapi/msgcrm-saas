@@ -21,7 +21,7 @@ keywords: कैंपेन, बल्क मैसेज, ब्रॉडक�
 1. बाएँ मेन्यू में **Campaigns** पर क्लिक करें।
 2. **New campaign** पर क्लिक करें।
 
-   ![Campaigns पेज, जिसमें New campaign बटन हाइलाइट है](/docs/img/messaging/campaigns-list.webp)
+   ![Campaigns पेज, जिसमें New campaign बटन हाइलाइट है](/docs-img/messaging/campaigns-list.webp)
 
 ### स्टेप 1: Audience (किसे भेजना है)
 
@@ -33,7 +33,7 @@ keywords: कैंपेन, बल्क मैसेज, ब्रॉडक�
    - **Paste numbers**: हर लाइन में एक नंबर, या कॉमा लगाकर।
 5. नीचे का बॉक्स पढ़ें: "60 people will receive this."। opt-out वाले कॉन्टैक्ट पहले ही हटा दिए गए हैं।
 
-   ![स्टेप 1 Audience, जिसमें कैंपेन का नाम, ऑडियंस के विकल्प और लोगों की गिनती है](/docs/img/messaging/campaign-step-audience.webp)
+   ![स्टेप 1 Audience, जिसमें कैंपेन का नाम, ऑडियंस के विकल्प और लोगों की गिनती है](/docs-img/messaging/campaign-step-audience.webp)
 
 6. **Next** पर क्लिक करें।
 
@@ -46,7 +46,7 @@ keywords: कैंपेन, बल्क मैसेज, ब्रॉडक�
 9. चाहें तो **Coupon code** और **Offer end date** भरें। ये इस कैंपेन के मैसेज में `{{coupon_code}}` और `{{offer_end_date}}` भरते हैं।
 10. दाईं ओर **Preview** देखें।
 
-    ![स्टेप 2 Message, जिसमें टेम्पलेट चुना है और WhatsApp प्रिव्यू है](/docs/img/messaging/campaign-step-message.webp)
+    ![स्टेप 2 Message, जिसमें टेम्पलेट चुना है और WhatsApp प्रिव्यू है](/docs-img/messaging/campaign-step-message.webp)
 
 11. **Next** पर क्लिक करें।
 
@@ -55,7 +55,7 @@ keywords: कैंपेन, बल्क मैसेज, ब्रॉडक�
 12. जिन नंबरों से भेजना है, उन पर टिक लगाएँ। मैसेज सभी टिक वाले नंबरों में बारी-बारी से जाते हैं।
 13. अगर एक नंबर डिस्कनेक्ट हो जाए, तो बाकी नंबर भेजते रहते हैं।
 
-    ![स्टेप 3 Numbers, जिसमें Sales line नंबर पर टिक है](/docs/img/messaging/campaign-step-numbers.webp)
+    ![स्टेप 3 Numbers, जिसमें Sales line नंबर पर टिक है](/docs-img/messaging/campaign-step-numbers.webp)
 
 14. **Next** पर क्लिक करें।
 
@@ -76,7 +76,7 @@ keywords: कैंपेन, बल्क मैसेज, ब्रॉडक�
 
 22. हर लाइन जाँचें: **Name**, **Audience**, **Message**, **Numbers**, **Speed**, **When** और **Send window**।
 
-    ![स्टेप 6 Review, जिसमें कैंपेन की पूरी जानकारी और Launch campaign बटन है](/docs/img/messaging/campaign-step-review.webp)
+    ![स्टेप 6 Review, जिसमें कैंपेन की पूरी जानकारी और Launch campaign बटन है](/docs-img/messaging/campaign-step-review.webp)
 
 23. कुछ बदलना हो तो **Back** पर क्लिक करें, या ऊपर पिछले स्टेप पर क्लिक करें।
 24. सब ठीक हो तो **Launch campaign** पर क्लिक करें (या समय चुना है तो **Schedule campaign**)।

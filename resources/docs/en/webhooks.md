@@ -32,7 +32,7 @@ Example: Iyer Clinic gets a `message.incoming` webhook for every patient message
 3. In **URL (https)**, paste your server's address, e.g. `https://patelsweets.in/hooks/whatsapp`.
 4. Under **Events**, tick the events you want. `message.incoming` and `message.status` are ticked for you.
 
-   ![The New webhook window with the URL box and the list of events](/docs/img/developers/webhook-new-dialog.webp)
+   ![The New webhook window with the URL box and the list of events](/docs-img/developers/webhook-new-dialog.webp)
 
 5. Click **Create webhook**.
 6. A box **Signing secret** appears. It starts with `whsec_`. Copy it and store it on your server. It is shown only once.
@@ -41,12 +41,12 @@ Example: Iyer Clinic gets a `message.incoming` webhook for every patient message
 
 1. On the webhook's row, click **Send test**. :app sends a `ping` event.
 
-   ![A saved webhook with its events, the Send test button and the delivery log below](/docs/img/developers/webhooks-list.webp)
+   ![A saved webhook with its events, the Send test button and the delivery log below](/docs-img/developers/webhooks-list.webp)
 
 2. Look at the delivery log under the webhooks. Each row shows **Event**, **Status**, **Response** and **When**.
 3. For a fuller test, open the **Webhook tester** tab. Choose your URL in **Send to** and an event in **Event**, then click **Send test event**. You see exactly what was sent and what your server answered.
 
-   ![The Webhook tester tab with Send to, Event and the Send test event button](/docs/img/developers/webhook-tester.webp)
+   ![The Webhook tester tab with Send to, Event and the Send test event button](/docs-img/developers/webhook-tester.webp)
 
 ### The events
 

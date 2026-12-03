@@ -19,14 +19,14 @@ keywords: टेम्पलेट, सेव मैसेज, template banaye, 
 1. बाएँ मेन्यू में **Templates** पर क्लिक करें।
 2. **New template** पर क्लिक करें।
 
-   ![Templates पेज, जिसमें New template बटन हाइलाइट है](/docs/img/messaging/templates-list.webp)
+   ![Templates पेज, जिसमें New template बटन हाइलाइट है](/docs-img/messaging/templates-list.webp)
 
 3. **Template name** लिखें, जैसे "Diwali offer"। यह नाम सिर्फ़ आपकी टीम देखती है।
 4. **Message type** में से एक चुनें: **Text**, **Image**, **Video**, **Audio**, **Document**, **Location**, **Contact card** या **Poll**।
 5. फ़ोटो, वीडियो, ऑडियो या डॉक्यूमेंट के लिए **Choose from media library** पर क्लिक करें और फ़ाइल चुनें या अपलोड करें।
 6. **Message** बॉक्स में अपना टेक्स्ट लिखें (मीडिया के साथ इसका नाम **Caption (optional)** होता है)।
 
-   ![New template पेज, जिसमें नाम, मैसेज और दाईं ओर WhatsApp का लाइव प्रिव्यू है](/docs/img/messaging/template-editor.webp)
+   ![New template पेज, जिसमें नाम, मैसेज और दाईं ओर WhatsApp का लाइव प्रिव्यू है](/docs-img/messaging/template-editor.webp)
 
 7. दाईं ओर **Live preview** देखें। यह दिखाता है कि एक सैंपल ग्राहक (Asha Sharma) को मैसेज कैसा दिखेगा।
 8. **Save template** पर क्लिक करें।

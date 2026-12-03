@@ -19,7 +19,7 @@ keywords: कीवर्ड, keyword, ऑटो रिप्लाई, auto rep
 
 1. बाएँ मेन्यू में **Automation** पर क्लिक करें। **Keyword replies** टैब खुलता है।
 
-   ![Keyword replies टैब, rules की लिस्ट और New rule बटन के साथ](/docs/img/automation/keyword-list.webp)
+   ![Keyword replies टैब, rules की लिस्ट और New rule बटन के साथ](/docs-img/automation/keyword-list.webp)
 
 2. **New rule** पर क्लिक करें।
 3. **Rule name** में ऐसा नाम लिखें जो सिर्फ़ आपको दिखेगा, जैसे "Menu"।
@@ -30,7 +30,7 @@ keywords: कीवर्ड, keyword, ऑटो रिप्लाई, auto rep
    - **starts with**: मैसेज इसी शब्द से शुरू हो।
 6. **Any of these words** में शब्द comma लगाकर लिखें, जैसे `menu, catalog, list`। छोटे-बड़े अक्षर से फ़र्क नहीं पड़ता।
 
-   ![Rule builder का WHEN हिस्सा, कीवर्ड लिखे हुए](/docs/img/automation/keyword-when.webp)
+   ![Rule builder का WHEN हिस्सा, कीवर्ड लिखे हुए](/docs-img/automation/keyword-when.webp)
 
 7. **THEN** के नीचे मैसेज बॉक्स में जवाब लिखें। आप **variables** (अपने-आप भरने वाली खाली जगह) डाल सकते हैं, जैसे `{{first_name|there}}`: ग्राहक का पहला नाम, नाम न पता हो तो "there"।
 8. Template भेजना हो तो **Add action** क्लिक करें, **Reply with a template** चुनें और template चुनें। खाली टेक्स्ट रिप्लाई को उसके bin आइकन से हटा दें।

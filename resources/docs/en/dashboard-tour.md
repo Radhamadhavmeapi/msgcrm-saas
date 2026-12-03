@@ -27,7 +27,7 @@ Example: every morning, Meena from Patel Sweets opens the dashboard to check yes
 
 1. The first time you open the dashboard, a short **Welcome aboard!** tour pops up.
 
-   ![The Welcome aboard! tour window with Skip tour and Next buttons](/docs/img/getting-started/product-tour.webp)
+   ![The Welcome aboard! tour window with Skip tour and Next buttons](/docs-img/getting-started/product-tour.webp)
 
 2. Click **Next** to see the five places you will use most: Numbers, Campaigns & Quick Send, Live Chat, Automation & chatbots, and Reports & Help.
 3. Click **Get started** on the last step. Or click **Skip tour** at any time.
@@ -38,7 +38,7 @@ The tour shows only once. Skipping or finishing it saves it as done.
 
 1. At the top you see a greeting with your name, plus two buttons: **New campaign** and **Connect number**.
 
-   ![The dashboard with stat cards, the message chart and the Get started checklist](/docs/img/getting-started/dashboard-overview.webp)
+   ![The dashboard with stat cards, the message chart and the Get started checklist](/docs-img/getting-started/dashboard-overview.webp)
 
 2. The row of cards shows your numbers: **Messages sent**, **Delivered**, **Read**, **Replies** and **Active numbers**. Small arrows show the change from before.
 3. **Messages, last 14 days** is a chart of messages sent and replies per day. It stays empty until you start sending.
@@ -51,7 +51,7 @@ The tour shows only once. Skipping or finishing it saves it as done.
 
 1. At the very top is your workspace name and plan. Click it to switch workspace or **Create workspace**.
 
-   ![The left menu with the workspace name at the top and the usage meters at the bottom](/docs/img/getting-started/dashboard-sidebar.webp)
+   ![The left menu with the workspace name at the top and the usage meters at the bottom](/docs-img/getting-started/dashboard-sidebar.webp)
 
 2. **Overview**: **Dashboard** and **My tasks** (your to-dos).
 3. **Messaging**: **Numbers**, **Contacts**, **Pipeline** (your deals), **Templates** (saved messages), **Media** (saved files), **Quick Send**, **Campaigns** (bulk sends), **Live Chat** (your shared inbox), **Groups**, **Channels** and **Links & QR**.
@@ -65,11 +65,11 @@ Team members only see the menu items their role allows.
 
 1. The button with three lines (far left) hides or shows the left menu. On a phone, it opens the menu.
 
-   ![The top bar with the Search box, What's new, the bell, theme, language and account buttons](/docs/img/getting-started/dashboard-topbar.webp)
+   ![The top bar with the Search box, What's new, the bell, theme, language and account buttons](/docs-img/getting-started/dashboard-topbar.webp)
 
 2. **Search...** (or press **Ctrl K**, **⌘ K** on a Mac) opens the command menu. Type a page name or an action, like "Connect number" or "Import contacts", and press Enter.
 
-   ![The command menu open with Actions, Go to and Preferences lists](/docs/img/getting-started/command-menu.webp)
+   ![The command menu open with Actions, Go to and Preferences lists](/docs-img/getting-started/command-menu.webp)
 
 3. The sparkle button opens **What's new**: recent changes to :app. A dot means there is something you haven't read.
 4. The bell opens **Notifications**: invitations, number alerts and campaign updates. A number on the bell shows unread ones. Click **Mark all read** to clear them.
@@ -77,7 +77,7 @@ Team members only see the menu items their role allows.
 6. The language button (letters icon) switches between **English** and **हिन्दी**. On a phone it is in the account menu.
 7. Your round profile picture or initials (far right) opens the account menu.
 
-   ![The account menu with Profile, Settings, My exports, Contact support, Help centre, Theme, Language and Log out](/docs/img/getting-started/account-menu.webp)
+   ![The account menu with Profile, Settings, My exports, Contact support, Help centre, Theme, Language and Log out](/docs-img/getting-started/account-menu.webp)
 
 8. In the account menu you find **Profile**, **Settings**, **My exports**, **Contact support**, **Help centre**, **Theme**, **Language** and **Log out**.
 

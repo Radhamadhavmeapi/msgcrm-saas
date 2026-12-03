@@ -27,7 +27,7 @@ Example: At Patel Sweets, Amit writes the note "@Diya please confirm the 5 kg ka
 1. Open the chat in **Live Chat**.
 2. Above the message box, click **Note** (instead of **Reply**). The box turns yellow.
 
-   ![The message box in Note mode, yellow, with an @mention typed](/docs/img/live-chat/note-mode.webp)
+   ![The message box in Note mode, yellow, with an @mention typed](/docs-img/live-chat/note-mode.webp)
 
 3. Type your note.
 4. To alert a teammate, type **@** and their name, like **@Diya** or **@Diya Patel**.

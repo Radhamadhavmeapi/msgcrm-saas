@@ -20,7 +20,7 @@ keywords: नया कॉन्टैक्ट, ग्राहक जोड़
 1. बाएँ मेन्यू में **Contacts** खोलें।
 2. ऊपर दाईं ओर **Add contact** पर क्लिक करें।
 
-   ![Contacts पेज, जिसमें Add contact बटन हाइलाइट है](/docs/img/contacts/add-contact-button.webp)
+   ![Contacts पेज, जिसमें Add contact बटन हाइलाइट है](/docs-img/contacts/add-contact-button.webp)
 
 3. **WhatsApp number** में नंबर लिखें, जैसे `+91 98XXX XX210`।
 4. व्यक्ति का **Name** लिखें।
@@ -30,7 +30,7 @@ keywords: नया कॉन्टैक्ट, ग्राहक जोड़
 8. चाहें तो **Tags** पर क्लिक करके टैग लगाएँ। टैग एक रंगीन लेबल है, जैसे "VIP"।
 9. चाहें तो अपने कस्टम फ़ील्ड भरें, जैसे **City** या **Birthday**।
 
-   ![Add contact फ़ॉर्म, जिसमें नंबर और नाम भरा है](/docs/img/contacts/add-contact-form.webp)
+   ![Add contact फ़ॉर्म, जिसमें नंबर और नाम भरा है](/docs-img/contacts/add-contact-form.webp)
 
 10. फ़ॉर्म के नीचे **Add contact** पर क्लिक करें।
 

@@ -45,7 +45,7 @@ keywords: लीड स्कोर, हॉट लीड, वार्म, क�
 3. सिर्फ़ हॉट कॉन्टैक्ट देखने के लिए लिस्ट के ऊपर **🔥 Hot leads** पर क्लिक करें। वार्म के लिए **Warm leads** पर क्लिक करें।
 4. सबसे ज़्यादा से सबसे कम के क्रम में लगाने के लिए **Score** कॉलम की हेडिंग पर क्लिक करें।
 
-   ![कॉन्टैक्ट लिस्ट, जिसमें Hot leads क्विक फ़िल्टर और Score कॉलम है](/docs/img/contacts/lead-score-list.webp)
+   ![कॉन्टैक्ट लिस्ट, जिसमें Hot leads क्विक फ़िल्टर और Score कॉलम है](/docs-img/contacts/lead-score-list.webp)
 
 ### नियम बदलें
 
@@ -56,7 +56,7 @@ keywords: लीड स्कोर, हॉट लीड, वार्म, क�
 9. बैज की सीमा बदलने के लिए **Hot from** और **Warm from** बदलें।
 10. **Save settings** पर क्लिक करें।
 
-    ![Pipeline settings में Lead score बॉक्स, पॉइंट वाले खानों के साथ](/docs/img/contacts/lead-score-settings.webp)
+    ![Pipeline settings में Lead score बॉक्स, पॉइंट वाले खानों के साथ](/docs-img/contacts/lead-score-settings.webp)
 
 ## जाँचें कि काम हुआ
 

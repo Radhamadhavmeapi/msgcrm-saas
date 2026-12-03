@@ -20,7 +20,7 @@ keywords: missed call, मिस्ड कॉल, कॉल का जवाब,
 2. एक से ज़्यादा नंबर हों तो **Number** लिस्ट में नंबर चुनें।
 3. नीचे **Missed-call reply** तक जाएँ और उसका switch चालू करें।
 
-   ![Missed-call reply कार्ड, switch चालू, कॉल काटने का विकल्प और मैसेज बॉक्स](/docs/img/automation/missed-call.webp)
+   ![Missed-call reply कार्ड, switch चालू, कॉल काटने का विकल्प और मैसेज बॉक्स](/docs-img/automation/missed-call.webp)
 
 4. कॉल तुरंत कटवानी हो तो **Decline the call automatically** पर टिक करें। फ़ोन बजने देना हो तो टिक हटा दें।
 5. बॉक्स में मैसेज लिखें। उदाहरण: "Sorry we missed your call! 📞 Please send us a WhatsApp message and we'll help you here."

@@ -21,7 +21,7 @@ keywords: बिज़नेस डिटेल्स, दुकान का �
 1. बाएँ मेन्यू में **Settings** पर क्लिक करें।
 2. **Business details** पर क्लिक करें।
 
-   ![Business details पेज, जिसमें नाम, WhatsApp नंबर, वेबसाइट, ईमेल, पेमेंट लिंक और पते के खाने हैं](/docs/img/account/business-details.webp)
+   ![Business details पेज, जिसमें नाम, WhatsApp नंबर, वेबसाइट, ईमेल, पेमेंट लिंक और पते के खाने हैं](/docs-img/account/business-details.webp)
 
 3. जो खाने चाहिए, भरें। हर खाने के नाम के पास उसका वेरिएबल लिखा है:
 

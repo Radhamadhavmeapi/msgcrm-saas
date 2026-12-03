@@ -25,7 +25,7 @@ keywords: WhatsApp checker, नंबर जाँच, नंबर चेक, n
 4. जो पट्टी दिखेगी उसमें **More** पर क्लिक करें।
 5. **Check WhatsApp** पर क्लिक करें।
 
-   ![कॉन्टैक्ट चुने हुए और More मेन्यू खुला, जिसमें Check WhatsApp हाइलाइट है](/docs/img/contacts/checker-bulk.webp)
+   ![कॉन्टैक्ट चुने हुए और More मेन्यू खुला, जिसमें Check WhatsApp हाइलाइट है](/docs-img/contacts/checker-bulk.webp)
 
 6. आपको दिखेगा "Checking … contacts on WhatsApp. Results appear in a few minutes."
 
@@ -40,7 +40,7 @@ keywords: WhatsApp checker, नंबर जाँच, नंबर चेक, n
 10. **Filters** पर क्लिक करें।
 11. **WhatsApp** में **Not on WhatsApp** चुनें। अब लिस्ट में सिर्फ़ बिना WhatsApp वाले नंबर दिखेंगे।
 
-    ![Filters पैनल, जिसमें WhatsApp पर Not on WhatsApp चुना है](/docs/img/contacts/checker-filter.webp)
+    ![Filters पैनल, जिसमें WhatsApp पर Not on WhatsApp चुना है](/docs-img/contacts/checker-filter.webp)
 
 ## जाँचें कि काम हुआ
 

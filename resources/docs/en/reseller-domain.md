@@ -35,11 +35,11 @@ Example: Sharma Digital adds `app.sharmaconnect.in`. An hour later their custome
 2. In **Add a domain**, type the full address, e.g. `app.sharmaconnect.in`.
 3. Click **Add domain**.
 
-   ![The Domains page with the Add a domain box and the Add domain button highlighted](/docs/img/reseller/domains-add.webp)
+   ![The Domains page with the Add a domain box and the Add domain button highlighted](/docs-img/reseller/domains-add.webp)
 
 4. A card for your domain appears with **Pending** badges and two records under **Add these DNS records at your domain provider:**
 
-   ![A pending domain card with the CNAME and TXT records and their copy buttons](/docs/img/reseller/domain-dns-records.webp)
+   ![A pending domain card with the CNAME and TXT records and their copy buttons](/docs-img/reseller/domain-dns-records.webp)
 
 ### 2. Understand the two records
 

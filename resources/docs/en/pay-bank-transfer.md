@@ -29,7 +29,7 @@ Example: Patel Sweets pays a yearly plan from its current account using IMPS and
 2. Click **Renew** on your plan, or **Choose** on a new plan.
 3. Check the **Total**. You must send exactly this amount.
 
-   ![The payment window with the Bank transfer button highlighted](/docs/img/account/checkout-bank.webp)
+   ![The payment window with the Bank transfer button highlighted](/docs-img/account/checkout-bank.webp)
 
 4. Click **Bank transfer**.
 5. You see **Account name**, **Account number**, **IFSC** and **Bank**. Click the copy icon next to each one to copy it.

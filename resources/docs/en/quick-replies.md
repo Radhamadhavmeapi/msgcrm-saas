@@ -34,7 +34,7 @@ Example: Patel Sweets saves "/timings" with "Hi {{first_name|there}}, we are ope
 6. Type the answer in the message box. Add a variable like **{{first_name|there}}** if you want.
 7. Click **Add quick reply**.
 
-   ![The Quick replies box on the Team and settings page with Shortcut, Title and message filled in](/docs/img/live-chat/quick-replies-settings.webp)
+   ![The Quick replies box on the Team and settings page with Shortcut, Title and message filled in](/docs-img/live-chat/quick-replies-settings.webp)
 
 ### Use a quick reply in a chat
 
@@ -42,7 +42,7 @@ Example: Patel Sweets saves "/timings" with "Hi {{first_name|there}}, we are ope
 2. In the message box, type **/** and the first letters of the shortcut or title, like **/pri**.
 3. A list of matching quick replies appears (up to 6).
 
-   ![The chat box with /pri typed and the matching quick replies listed above it](/docs/img/live-chat/quick-reply-slash.webp)
+   ![The chat box with /pri typed and the matching quick replies listed above it](/docs-img/live-chat/quick-reply-slash.webp)
 
 4. Click the one you want, or press **Tab** or **Enter** to take the first one.
 5. Change the text if needed, then press **Enter** to send.

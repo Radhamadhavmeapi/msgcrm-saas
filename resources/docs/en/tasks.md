@@ -33,7 +33,7 @@ Example: A customer asks Patel Sweets for a wedding quote. The owner adds "Send 
 6. Optional: under **Assign to**, pick a team member. Leave it as **Me / the deal owner** to keep it yourself.
 7. Optional: add **Notes (optional)**.
 
-   ![The Add task window with the task, due time, reminder and assignee](/docs/img/contacts/tasks-add.webp)
+   ![The Add task window with the task, due time, reminder and assignee](/docs-img/contacts/tasks-add.webp)
 
 8. Click **Add task**.
 
@@ -44,7 +44,7 @@ Example: A customer asks Patel Sweets for a wedding quote. The owner adds "Send 
 11. Click a contact's name under a task to open their page.
 12. Tick the box when you finish a task. Click the bin icon to delete it.
 
-    ![The My tasks page with Overdue, Today and Upcoming groups](/docs/img/contacts/tasks-page.webp)
+    ![The My tasks page with Overdue, Today and Upcoming groups](/docs-img/contacts/tasks-page.webp)
 
 You can also click **Add task** on the **My tasks** page for a task that isn't about a contact, like "Order boxes".
 

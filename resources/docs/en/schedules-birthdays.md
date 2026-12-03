@@ -29,7 +29,7 @@ Example: Patel Sweets sends "This week's offers" to its "Regulars" segment every
 1. Open **Automation** and click the **Schedules** tab.
 2. Click **New schedule**.
 
-   ![The New scheduled message form with name, audience, message and repeat settings](/docs/img/automation/schedule-dialog.webp)
+   ![The New scheduled message form with name, audience, message and repeat settings](/docs-img/automation/schedule-dialog.webp)
 
 3. Type a **Name**, for example "Monday offers".
 4. In **From number**, keep **First connected number** or pick a number.
@@ -52,7 +52,7 @@ Example: Patel Sweets sends "This week's offers" to its "Regulars" segment every
 
 12. On the same tab, scroll down to **Birthdays & anniversaries**.
 
-   ![The Birthdays & anniversaries section with the New date greeting form](/docs/img/automation/birthday-greeting.webp)
+   ![The Birthdays & anniversaries section with the New date greeting form](/docs-img/automation/birthday-greeting.webp)
 
 13. In **New date greeting**, type a **Name**, for example "Birthday wishes".
 14. In **Date field**, pick your date field, for example "Birthday".

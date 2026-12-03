@@ -27,14 +27,14 @@ Example: Patel Sweets makes a key named "Website orders" with only the `messages
 
 1. In the left menu, under **Workspace**, click **Developer**. The **API keys** tab opens.
 
-   ![The Developer page on the API keys tab, with the New key button highlighted](/docs/img/developers/api-keys-page.webp)
+   ![The Developer page on the API keys tab, with the New key button highlighted](/docs-img/developers/api-keys-page.webp)
 
 2. Note the **Base URL** shown above the list. This is your API base URL. Your developer needs it.
 3. Click **New key**.
 4. In **Name**, type what the key is for, e.g. `Website orders`.
 5. Under **Scopes**, tick only what this software needs (see the table below). Three are ticked for you: `messages.send`, `messages.read` and `numbers.read`.
 
-   ![The New API key window with a name, the scope checkboxes and Requests per minute](/docs/img/developers/api-key-new-dialog.webp)
+   ![The New API key window with a name, the scope checkboxes and Requests per minute](/docs-img/developers/api-key-new-dialog.webp)
 
 6. In **Requests per minute**, keep `60` or set a number from 1 to 600. This is the most calls the key may make in one minute.
 7. Click **Create key**.
@@ -64,7 +64,7 @@ Example: Patel Sweets makes a key named "Website orders" with only the `messages
 1. On the **API keys** tab, find the key in the list.
 2. Click **Revoke** on its row.
 
-   ![A key in the list with its scopes, usage line and the Revoke button highlighted](/docs/img/developers/api-key-revoke.webp)
+   ![A key in the list with its scopes, usage line and the Revoke button highlighted](/docs-img/developers/api-key-revoke.webp)
 
 3. Confirm. Any app using this key stops working immediately.
 

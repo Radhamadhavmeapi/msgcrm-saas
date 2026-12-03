@@ -23,7 +23,7 @@ keywords: schedule, शेड्यूल, बाद में भेजें, 
 1. **Automation** खोलें और **Schedules** टैब पर क्लिक करें।
 2. **New schedule** क्लिक करें।
 
-   ![New scheduled message फ़ॉर्म: नाम, किसे भेजना, मैसेज और दोहराने की सेटिंग](/docs/img/automation/schedule-dialog.webp)
+   ![New scheduled message फ़ॉर्म: नाम, किसे भेजना, मैसेज और दोहराने की सेटिंग](/docs-img/automation/schedule-dialog.webp)
 
 3. **Name** लिखें, जैसे "Monday offers"।
 4. **From number** में **First connected number** रहने दें या कोई नंबर चुनें।
@@ -46,7 +46,7 @@ keywords: schedule, शेड्यूल, बाद में भेजें, 
 
 12. उसी टैब पर नीचे **Birthdays & anniversaries** तक जाएँ।
 
-   ![Birthdays & anniversaries हिस्सा, New date greeting फ़ॉर्म के साथ](/docs/img/automation/birthday-greeting.webp)
+   ![Birthdays & anniversaries हिस्सा, New date greeting फ़ॉर्म के साथ](/docs-img/automation/birthday-greeting.webp)
 
 13. **New date greeting** में **Name** लिखें, जैसे "Birthday wishes"।
 14. **Date field** में अपना तारीख वाला field चुनें, जैसे "Birthday"।

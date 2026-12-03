@@ -29,7 +29,7 @@ Example: "Priya Mehta" was saved once from a chat and once from an import with h
 4. Check they really are the same person. Two different customers can share a common name.
 5. Click the contact you want to keep. Pick the one with the WhatsApp number the customer uses now.
 
-   ![The Duplicates page with a Same name group, one contact selected and the Merge button](/docs/img/contacts/duplicates.webp)
+   ![The Duplicates page with a Same name group, one contact selected and the Merge button](/docs-img/contacts/duplicates.webp)
 
 6. Click **Merge**.
 7. Click **OK** to confirm. This can't be undone.

@@ -21,7 +21,7 @@ keywords: नोटिफिकेशन, सूचना, अलर्ट, ई�
 1. बाएँ मेन्यू में **Settings** पर क्लिक करें।
 2. **Account** के नीचे **Notifications** पर क्लिक करें।
 
-   ![Notifications पेज, जिसमें हर सूचना के लिए Email और WhatsApp स्विच हैं](/docs/img/account/notification-settings.webp)
+   ![Notifications पेज, जिसमें हर सूचना के लिए Email और WhatsApp स्विच हैं](/docs-img/account/notification-settings.webp)
 
 3. हर सूचना के लिए **Email** और **WhatsApp** स्विच चालू या बंद करें:
 

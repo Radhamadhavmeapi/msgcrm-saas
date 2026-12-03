@@ -23,7 +23,7 @@ Push notifications से :app बंद होने पर भी अलर्
 1. **Live Chat** खोलें।
 2. चैट लिस्ट के ऊपर **Never miss a customer message** दिखेगा। **Turn on notifications** पर क्लिक करें।
 
-   ![Live Chat में Never miss a customer message कार्ड और Turn on notifications बटन](/docs/img/live-chat/alerts-prompt.webp)
+   ![Live Chat में Never miss a customer message कार्ड और Turn on notifications बटन](/docs-img/live-chat/alerts-prompt.webp)
 
 3. Browser अनुमति माँगेगा। **Allow** पर क्लिक करें।
 
@@ -32,7 +32,7 @@ Push notifications से :app बंद होने पर भी अलर्
 1. बाएँ मेन्यू में **Settings**, फिर **Notifications** पर क्लिक करें। (या Live Chat लिस्ट के ऊपर घंटी आइकन **Notification settings** पर क्लिक करें।)
 2. **Live Chat alerts** तक स्क्रॉल करें।
 
-   ![Live Chat alerts सेटिंग: अलर्ट के विकल्प, आवाज़ और push notification स्विच](/docs/img/live-chat/notification-settings.webp)
+   ![Live Chat alerts सेटिंग: अलर्ट के विकल्प, आवाज़ और push notification स्विच](/docs-img/live-chat/notification-settings.webp)
 
 3. **Alert me about** में एक चुनें:
    - **All chats**: हर नया मैसेज।

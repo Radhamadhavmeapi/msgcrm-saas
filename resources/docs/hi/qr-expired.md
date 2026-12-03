@@ -19,7 +19,7 @@ keywords: qr expired, qr खत्म, qr स्कैन नहीं हो �
 1. **Connect a WhatsApp number** विंडो में लिखा मैसेज पढ़ें।
 2. अगर "The code expired before the phone was linked. Try again." लिखा है, तो फिर से **Show QR code** दबाएँ।
 
-   ![Connect a WhatsApp number विंडो का Scan QR टैब, जिसमें Show QR code हाइलाइट है](/docs/img/getting-started/connect-dialog-qr.webp)
+   ![Connect a WhatsApp number विंडो का Scan QR टैब, जिसमें Show QR code हाइलाइट है](/docs-img/getting-started/connect-dialog-qr.webp)
 
 3. पहले से फ़ोन में **Link a device** वाली कैमरा स्क्रीन खोलकर रखें।
 4. नया कोड दिखते ही स्कैन करें।

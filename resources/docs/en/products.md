@@ -27,7 +27,7 @@ Example: Patel Sweets adds "Kaju katli (1 kg)" at ₹900 with 5% GST, and "Corpo
 2. Click the **Products** tab.
 3. Click **New product**.
 
-   ![The Products page with the New product button highlighted](/docs/img/pipeline/products-page.webp)
+   ![The Products page with the New product button highlighted](/docs-img/pipeline/products-page.webp)
 
 4. Type the **Name**.
 5. Type an **SKU** if you use item codes. This is optional.
@@ -38,7 +38,7 @@ Example: Patel Sweets adds "Kaju katli (1 kg)" at ₹900 with 5% GST, and "Corpo
 10. Keep **Available to add to deals** switched on.
 11. Click **Save**.
 
-    ![The New product form with name, SKU, price and GST filled in](/docs/img/pipeline/product-dialog.webp)
+    ![The New product form with name, SKU, price and GST filled in](/docs-img/pipeline/product-dialog.webp)
 
 ### Add a product to a deal
 

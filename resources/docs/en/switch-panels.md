@@ -27,7 +27,7 @@ Example: Priya resells :app and also uses her own workspace. She switches to the
 1. Look at the top bar, left of the page title. A small coloured pill shows the panel you are in.
 2. Click the pill.
 
-   ![The panel switcher open in the top bar, listing Workspace, Reseller panel and Admin panel](/docs/img/account/panel-switcher.webp)
+   ![The panel switcher open in the top bar, listing Workspace, Reseller panel and Admin panel](/docs-img/account/panel-switcher.webp)
 
 3. Under **Switch panel**, click the panel you want.
 

@@ -23,7 +23,7 @@ keywords: नंबर हेल्थ, health score, हेल्थ स्क�
 1. बाएँ मेन्यू में **Numbers** पर क्लिक करें।
 2. नंबर के कार्ड पर क्लिक करें।
 
-   ![नंबर पेज: ऊपर हेल्थ, uptime, आज भेजे और आए मैसेज, और बटन](/docs/img/numbers/number-detail.webp)
+   ![नंबर पेज: ऊपर हेल्थ, uptime, आज भेजे और आए मैसेज, और बटन](/docs-img/numbers/number-detail.webp)
 
 3. ऊपर **Health**, **Uptime 7d**, **Sent today** और **Received today** दिखते हैं।
 
@@ -42,7 +42,7 @@ keywords: नंबर हेल्थ, health score, हेल्थ स्क�
 
 1. **Health score** बॉक्स देखें। स्कोर 100 से शुरू होता है और पिछले 7 दिन का होता है।
 
-   ![Connection और Health score बॉक्स: uptime, drops और हर कारण के पॉइंट](/docs/img/numbers/health-score.webp)
+   ![Connection और Health score बॉक्स: uptime, drops और हर कारण के पॉइंट](/docs-img/numbers/health-score.webp)
 
 2. हर लाइन पॉइंट जोड़ती या घटाती है:
    - **Disconnects (7 days)**: हर बार के लिए माइनस 10, ज़्यादा से ज़्यादा माइनस 40।
@@ -63,7 +63,7 @@ keywords: नंबर हेल्थ, health score, हेल्थ स्क�
 1. ऊपर **Pause sending** पर क्लिक करें।
 2. मैसेज पढ़ें और पक्का करने के लिए **Pause sending** पर क्लिक करें।
 
-   ![Pause sending from this number? पुष्टि वाली विंडो](/docs/img/numbers/pause-confirm.webp)
+   ![Pause sending from this number? पुष्टि वाली विंडो](/docs-img/numbers/pause-confirm.webp)
 
 3. फिर शुरू करने के लिए **Resume sending** पर क्लिक करें।
 

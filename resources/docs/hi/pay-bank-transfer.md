@@ -23,7 +23,7 @@ keywords: बैंक ट्रांसफर, NEFT, IMPS, RTGS, नेट ब
 2. अपने प्लान पर **Renew** या नए प्लान पर **Choose** पर क्लिक करें।
 3. **Total** देखें। ठीक इतनी ही रकम भेजनी है।
 
-   ![पेमेंट विंडो, जिसमें Bank transfer बटन हाइलाइट है](/docs/img/account/checkout-bank.webp)
+   ![पेमेंट विंडो, जिसमें Bank transfer बटन हाइलाइट है](/docs-img/account/checkout-bank.webp)
 
 4. **Bank transfer** पर क्लिक करें।
 5. **Account name**, **Account number**, **IFSC** और **Bank** दिखेंगे। हर एक के पास कॉपी आइकन से उसे कॉपी करें।

@@ -21,7 +21,7 @@ keywords: knowledge base, नॉलेज बेस, ai, AI को सिखा�
 
 1. बाएँ मेन्यू में **AI & automation** के नीचे **AI assistant** क्लिक करें।
 
-   ![AI assistant पेज: बाईं ओर knowledge base और दाईं ओर Try it बॉक्स](/docs/img/automation/ai-page.webp)
+   ![AI assistant पेज: बाईं ओर knowledge base और दाईं ओर Try it बॉक्स](/docs-img/automation/ai-page.webp)
 
 2. **Knowledge base** के नीचे चुनें कि जानकारी कैसे जोड़नी है:
    - **File**: PDF, Word (.docx), .txt, .md या .csv फ़ाइल चुनें, 20 MB तक।
@@ -30,7 +30,7 @@ keywords: knowledge base, नॉलेज बेस, ai, AI को सिखा�
 3. **Add** क्लिक करें।
 4. थोड़ा रुकें। :app पढ़ते समय source पर **Processing** दिखता है, फिर **Ready** और passages (टेक्स्ट के छोटे हिस्से जिनमें AI खोजता है) की गिनती।
 
-   ![लिस्ट में Ready बैज वाला एक knowledge source](/docs/img/automation/knowledge-list.webp)
+   ![लिस्ट में Ready बैज वाला एक knowledge source](/docs-img/automation/knowledge-list.webp)
 
 5. दाईं ओर **Try it** में टेस्ट करें। ग्राहक जैसा सवाल लिखें, जैसे "What is the price of kaju katli?", और **Ask the AI** क्लिक करें।
 6. जवाब और **Confidence** (AI कितना पक्का है) पढ़ें। **Based on … passages** खोलकर देखें कि उसने कौन सा टेक्स्ट इस्तेमाल किया।

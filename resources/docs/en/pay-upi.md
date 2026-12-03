@@ -38,7 +38,7 @@ Example: Patel Sweets renews its plan. The owner scans the QR with PhonePe, pays
 3. A window opens. Check the **Total** at the bottom of the price box. This is the exact amount you will pay (GST included).
 4. If you have a coupon, type it in **Coupon code** now. See [Coupons](/docs/coupons).
 
-   ![The payment window with the price, GST, total and the Pay by UPI QR button highlighted](/docs/img/account/checkout-dialog.webp)
+   ![The payment window with the price, GST, total and the Pay by UPI QR button highlighted](/docs-img/account/checkout-dialog.webp)
 
 ### Part 2: Get the QR code
 
@@ -85,7 +85,7 @@ Example: Patel Sweets renews its plan. The owner scans the QR with PhonePe, pays
 26. Our team matches your UTR with the bank. This is done by a person, so it can take a few hours on working days.
 27. When it is approved, the status turns **Approved**, your plan date moves forward, and an **Invoice** button appears. You also get a notice in the bell and by email.
 
-    ![The Payments & invoices table with an approved payment, a payment in review and a rejected payment with its reason](/docs/img/account/payments-invoices.webp)
+    ![The Payments & invoices table with an approved payment, a payment in review and a rejected payment with its reason](/docs-img/account/payments-invoices.webp)
 
 ## Check it worked
 

@@ -11,6 +11,8 @@ beforeEach(fn () => HelpCentre::flush());
 
 test('every guide is complete: both languages, the six sections, known links, images on disk', function () {
     expect(HelpCentre::problems())->toBe([]);
+    // A real public/docs folder makes nginx answer /docs itself (301 to /docs/, then 403): images live in public/docs-img.
+    expect(is_dir(public_path('docs')))->toBeFalse();
     $heads = ['en' => ['What this does', 'Before you start', 'Steps', 'Check it worked', 'Tips & common mistakes', 'Next'], 'hi' => ['यह क्या करता है', 'शुरू करने से पहले', 'स्टेप्स', 'जाँचें कि काम हुआ', 'टिप्स और आम गलतियाँ', 'आगे क्या']];
     foreach (HelpCentre::files() as $slug => $f) {
         foreach (['en', 'hi'] as $loc) {
@@ -44,7 +46,7 @@ test('public docs need no login: index, guide in English and Hindi, journey, 404
 });
 
 test('markdown is rendered safely: raw HTML escaped, callouts, lazy images, in-app links', function () {
-    $out = HelpCentre::render("## Steps\n\n<script>alert(1)</script>\n\n> [!WARNING]\n> Go slow.\n\n[Next](/docs/campaigns) [API](/docs/api) [x](javascript:alert(1))\n\n![Alt](/docs/img/x.webp)", 'en', 'Acme', 'help');
+    $out = HelpCentre::render("## Steps\n\n<script>alert(1)</script>\n\n> [!WARNING]\n> Go slow.\n\n[Next](/docs/campaigns) [API](/docs/api) [x](javascript:alert(1))\n\n![Alt](/docs-img/x.webp)", 'en', 'Acme', 'help');
     expect($out['html'])->not->toContain('<script>')->toContain('callout-warning')->toContain('href="/help/campaigns"')
         ->toContain('href="/docs/api"')->not->toContain('javascript:')->toContain('loading="lazy"')->toContain('data-zoom');
     expect($out['toc'])->toBe([['id' => 'steps', 'text' => 'Steps', 'level' => 2]]);

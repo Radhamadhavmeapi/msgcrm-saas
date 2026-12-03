@@ -29,7 +29,7 @@ Example: At Sharma Traders, Ravi gets a bulk-order chat. He transfers it to Diya
 1. Open the chat in **Live Chat**.
 2. Click the **Assign** button (person icon) at the top of the chat.
 
-   ![The Assign menu open with Assign to me, team members and Unassign](/docs/img/live-chat/assign-menu.webp)
+   ![The Assign menu open with Assign to me, team members and Unassign](/docs-img/live-chat/assign-menu.webp)
 
 3. Click **Assign to me**, or click a teammate's name.
 4. To remove the owner, click **Unassign**.
@@ -42,7 +42,7 @@ Example: At Sharma Traders, Ravi gets a bulk-order chat. He transfers it to Diya
 4. Type a note for them in **Note for them (optional)**.
 5. Click **Transfer**.
 
-   ![The Transfer chat window with a teammate chosen and a note typed](/docs/img/live-chat/transfer-dialog.webp)
+   ![The Transfer chat window with a teammate chosen and a note typed](/docs-img/live-chat/transfer-dialog.webp)
 
 ### Assign many chats at once
 
@@ -50,7 +50,7 @@ Example: At Sharma Traders, Ravi gets a bulk-order chat. He transfers it to Diya
 2. Tick the chats you want.
 3. Click **Assign** in the bar that appears, then click a name (or **Unassign**).
 
-   ![Two chats ticked and the bar with Assign, Resolve, Label and star buttons](/docs/img/live-chat/bulk-select.webp)
+   ![Two chats ticked and the bar with Assign, Resolve, Label and star buttons](/docs-img/live-chat/bulk-select.webp)
 
 4. Click **Done** to leave select mode.
 

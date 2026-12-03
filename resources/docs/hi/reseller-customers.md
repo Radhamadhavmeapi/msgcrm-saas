@@ -23,7 +23,7 @@ keywords: reseller customers, ग्राहक, नया ग्राहक, 
 1. रीसेलर पैनल के मेनू में **Customers** पर क्लिक करें।
 2. **Add customer** पर क्लिक करें।
 
-   ![Customers पेज: ग्राहकों की लिस्ट और Add customer बटन हाइलाइट किया हुआ](/docs/img/reseller/customers.webp)
+   ![Customers पेज: ग्राहकों की लिस्ट और Add customer बटन हाइलाइट किया हुआ](/docs-img/reseller/customers.webp)
 
 3. **Full name** में ग्राहक का नाम लिखें।
 4. **Email address** में उनका email लिखें। वे इसी से login करेंगे।
@@ -31,7 +31,7 @@ keywords: reseller customers, ग्राहक, नया ग्राहक, 
 6. **Workspace name** में उनके बिज़नेस का नाम लिखें, जैसे `Iyer Clinic`।
 7. **Password (optional)** खाली छोड़ें। तब :app ग्राहक को अपना password सेट करने का लिंक email कर देगा।
 
-   ![Add customer फ़ॉर्म: Full name, Email address, Phone, Workspace name और Password](/docs/img/reseller/customer-create.webp)
+   ![Add customer फ़ॉर्म: Full name, Email address, Phone, Workspace name और Password](/docs-img/reseller/customer-create.webp)
 
 8. **Create customer** पर क्लिक करें।
 
@@ -41,7 +41,7 @@ keywords: reseller customers, ग्राहक, नया ग्राहक, 
 2. **Plan for …** विंडो में अपना कोई प्लान चुनें, या **Default (no plan)**।
 3. **Expires on** में तारीख चुनें। यह आज के बाद की होनी चाहिए। Expiry न रखनी हो तो खाली छोड़ें।
 
-   ![Plan for विंडो: प्लान बॉक्स और Expires on तारीख](/docs/img/reseller/customer-plan-dialog.webp)
+   ![Plan for विंडो: प्लान बॉक्स और Expires on तारीख](/docs-img/reseller/customer-plan-dialog.webp)
 
 4. **Save** पर क्लिक करें।
 

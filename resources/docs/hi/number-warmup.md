@@ -25,7 +25,7 @@ Warm-up धीरे-धीरे सामान्य गतिविधि �
 3. **Profile & tools** पर क्लिक करें।
 4. **Number warm-up** बॉक्स ढूँढें।
 
-   ![Number warm-up बॉक्स: दूसरे नंबरों पर टिक, Days, Day 1 messages और Max per day](/docs/img/numbers/warmup-card.webp)
+   ![Number warm-up बॉक्स: दूसरे नंबरों पर टिक, Days, Day 1 messages और Max per day](/docs-img/numbers/warmup-card.webp)
 
 5. जो दूसरे नंबर शामिल होने चाहिए उन पर टिक करें। यह नंबर पहले से शामिल है।
 6. **Days** सेट करें: warm-up कितने दिन चले (3 से 30, पहले से 14)।

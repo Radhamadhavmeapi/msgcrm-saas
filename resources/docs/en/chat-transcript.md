@@ -26,7 +26,7 @@ Example: A customer of Sharma Traders disputes a delivery date. The owner downlo
 1. Open the chat in **Live Chat**.
 2. Click **Download transcript** (the download arrow at the top of the chat).
 
-   ![The Download transcript menu with PDF and Text (TXT) options](/docs/img/live-chat/transcript-menu.webp)
+   ![The Download transcript menu with PDF and Text (TXT) options](/docs-img/live-chat/transcript-menu.webp)
 
 3. Click **PDF** or **Text (TXT)**.
 4. The file downloads to your computer or phone.

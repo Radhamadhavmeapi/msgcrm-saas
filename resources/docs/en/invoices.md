@@ -37,7 +37,7 @@ Example: Patel Sweets adds "Patel Sweets Pvt Ltd" and its GSTIN. Its CA uses the
 1. In the left menu, click **Billing**.
 2. Scroll down to **Billing details (for GST invoices)**.
 
-   ![The Billing details (for GST invoices) form with legal name, GSTIN, state code, email, WhatsApp and address](/docs/img/account/billing-details-gst.webp)
+   ![The Billing details (for GST invoices) form with legal name, GSTIN, state code, email, WhatsApp and address](/docs-img/account/billing-details-gst.webp)
 
 3. Type your **Business / legal name** exactly as on your GST certificate.
 4. Type your **GSTIN** (optional). Capital letters are added for you.
@@ -51,7 +51,7 @@ Example: Patel Sweets adds "Patel Sweets Pvt Ltd" and its GSTIN. Its CA uses the
 2. Find a payment with status **Approved**.
 3. Click **Invoice** on that row. The PDF opens in a new tab.
 
-   ![The Payments & invoices table with the Invoice button highlighted](/docs/img/account/payments-invoices.webp)
+   ![The Payments & invoices table with the Invoice button highlighted](/docs-img/account/payments-invoices.webp)
 
 4. Save or print it from your browser.
 

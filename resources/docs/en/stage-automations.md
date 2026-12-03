@@ -38,12 +38,12 @@ These are the actions you can choose:
 3. Find the stage you want, inside your pipeline card.
 4. Under that stage, click the drop-down **+ When a deal enters: add action**.
 
-   ![The add action drop-down open under a stage, listing the actions](/docs/img/pipeline/stage-automation-add.webp)
+   ![The add action drop-down open under a stage, listing the actions](/docs-img/pipeline/stage-automation-add.webp)
 
 5. Click an action, for example **Create task**.
 6. Fill in its details. For a task: type the **Task title** and the number of days.
 
-   ![A Create task action under a stage, with the task title filled in](/docs/img/pipeline/stage-automation-task.webp)
+   ![A Create task action under a stage, with the task title filled in](/docs-img/pipeline/stage-automation-task.webp)
 
 7. Add more actions the same way, if you want.
 8. Click **Save pipeline**.

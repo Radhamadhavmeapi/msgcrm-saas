@@ -19,7 +19,7 @@ keywords: रेसिपी, recipe, तैयार rule, ऑटो रिप�
 1. बाएँ मेन्यू में **AI & automation** के नीचे **Automation** पर क्लिक करें।
 2. **Recipes** टैब पर क्लिक करें (या ऊपर **Recipes** बटन पर)।
 
-   ![Automation पेज का Recipes टैब, रेसिपी कार्ड्स के साथ](/docs/img/automation/recipes-gallery.webp)
+   ![Automation पेज का Recipes टैब, रेसिपी कार्ड्स के साथ](/docs-img/automation/recipes-gallery.webp)
 
 3. कार्ड पढ़ें। कुल नौ रेसिपी हैं:
    - **Answer price questions**: "price", "rate", "cost", "kitna", "kitne ka" पर आपकी price list भेजता है।
@@ -33,7 +33,7 @@ keywords: रेसिपी, recipe, तैयार rule, ऑटो रिप�
    - **Birthday wishes**: rule builder की जगह **Schedules** टैब का birthday हिस्सा खोलता है।
 4. जो कार्ड चाहिए उस पर **Use recipe** क्लिक करें।
 
-   ![Answer price questions रेसिपी से खुला, पहले से भरा rule builder](/docs/img/automation/recipes-builder-filled.webp)
+   ![Answer price questions रेसिपी से खुला, पहले से भरा rule builder](/docs-img/automation/recipes-builder-filled.webp)
 
 5. ऊपर नीले बॉक्स **What this rule does** को पढ़ें। यह rule को एक आसान वाक्य में बताता है।
 6. **THEN** के नीचे रिप्लाई का टेक्स्ट बदलें। "• …" वाली लाइनों में अपने असली दाम या जानकारी लिखें।

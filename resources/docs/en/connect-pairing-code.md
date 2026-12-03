@@ -34,7 +34,7 @@ Example: Iyer Clinic's phone camera is broken, so the receptionist links the cli
 5. Optional: type a name in **Name (optional)**, like "Clinic desk".
 6. Click **Get pairing code**.
 
-   ![The Connect a WhatsApp number window on the Link with phone number tab, with the phone field filled and Get pairing code highlighted](/docs/img/getting-started/connect-dialog-pairing.webp)
+   ![The Connect a WhatsApp number window on the Link with phone number tab, with the phone field filled and Get pairing code highlighted](/docs-img/getting-started/connect-dialog-pairing.webp)
 
 7. Wait a few seconds. An 8-character code appears, like `ABCD-1234`. Click **Copy code** if you need it on the phone.
 

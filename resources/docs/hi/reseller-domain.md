@@ -29,11 +29,11 @@ keywords: custom domain, अपना डोमेन, डोमेन, dns, cna
 2. **Add a domain** में पूरा पता लिखें, जैसे `app.sharmaconnect.in`।
 3. **Add domain** पर क्लिक करें।
 
-   ![Domains पेज: Add a domain बॉक्स और Add domain बटन हाइलाइट किया हुआ](/docs/img/reseller/domains-add.webp)
+   ![Domains पेज: Add a domain बॉक्स और Add domain बटन हाइलाइट किया हुआ](/docs-img/reseller/domains-add.webp)
 
 4. आपके डोमेन का एक कार्ड दिखेगा, **Pending** badges के साथ, और **Add these DNS records at your domain provider:** के नीचे दो records:
 
-   ![Pending डोमेन कार्ड: CNAME और TXT records और उनके copy बटन](/docs/img/reseller/domain-dns-records.webp)
+   ![Pending डोमेन कार्ड: CNAME और TXT records और उनके copy बटन](/docs-img/reseller/domain-dns-records.webp)
 
 ### 2. दोनों records समझें
 

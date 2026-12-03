@@ -24,7 +24,7 @@ keywords: साइन अप, रजिस्टर, नया अकाउं�
 5. **Confirm password** में वही पासवर्ड दोबारा लिखें।
 6. **Create account** पर क्लिक करें।
 
-   ![साइन अप फ़ॉर्म, जिसमें Name, Email address, Password, Confirm password हैं और Create account बटन हाइलाइट है](/docs/img/getting-started/register-form.webp)
+   ![साइन अप फ़ॉर्म, जिसमें Name, Email address, Password, Confirm password हैं और Create account बटन हाइलाइट है](/docs-img/getting-started/register-form.webp)
 
 7. अपना ईमेल खोलें और हमारे भेजे लिंक पर क्लिक करें। देखें [अपना ईमेल वेरिफ़ाई करें](/docs/verify-email)।
 

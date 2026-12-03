@@ -22,7 +22,7 @@ keywords: एक्सपोर्ट, डाउनलोड, एक्सेल
 4. फ़ॉर्मेट चुनें: **Excel (.xlsx)** या **CSV**।
 5. जो कॉलम चाहिए उन पर टिक करें। सभी कॉलम के लिए **Select all**, या छोटी फ़ाइल के लिए **Only phone and name** पर क्लिक करें।
 
-   ![Export contacts विंडो, जिसमें फ़ॉर्मेट के बटन और कॉलम के चेकबॉक्स हैं](/docs/img/contacts/export-dialog.webp)
+   ![Export contacts विंडो, जिसमें फ़ॉर्मेट के बटन और कॉलम के चेकबॉक्स हैं](/docs-img/contacts/export-dialog.webp)
 
 6. **Download** पर क्लिक करें।
 

@@ -28,7 +28,7 @@ Example: Patel Sweets exports a Diwali campaign report with 12,000 rows. A minut
 3. When the bell shows the export is ready, click your round profile picture at the top right.
 4. Click **My exports**.
 
-   ![The My exports page with a ready file and its Download button highlighted](/docs/img/account/my-exports.webp)
+   ![The My exports page with a ready file and its Download button highlighted](/docs-img/account/my-exports.webp)
 
 5. Find your file. While it says **Preparing…**, wait a little and refresh the page.
 6. Click **Download**.

@@ -22,7 +22,7 @@ keywords: फ़ेल, मैसेज फ़ेल, मैसेज नही�
 2. प्रोग्रेस बार के नीचे गिनती देखें: **Failed** और **Skipped**।
 3. **Recipients** में **Failed** फ़िल्टर दबाएँ। हर लाइन में स्टेटस के पास छोटी-सी वजह लिखी होती है।
 
-   ![कैंपेन पेज, जिसमें Recipients लिस्ट Failed पर फ़िल्टर है और More actions बटन हाइलाइट है](/docs/img/faq/campaign-failed.webp)
+   ![कैंपेन पेज, जिसमें Recipients लिस्ट Failed पर फ़िल्टर है और More actions बटन हाइलाइट है](/docs-img/faq/campaign-failed.webp)
 
 ### फ़ेल मैसेज दोबारा भेजें
 

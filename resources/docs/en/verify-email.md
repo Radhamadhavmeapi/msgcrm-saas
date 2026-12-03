@@ -33,7 +33,7 @@ Example: Ravi from Sharma Traders signs up, opens Gmail, clicks the link, and la
 1. Stay on the **Email verification** page.
 2. Click **Resend verification email**.
 
-   ![The Email verification page with the Resend verification email button highlighted](/docs/img/getting-started/verify-email-notice.webp)
+   ![The Email verification page with the Resend verification email button highlighted](/docs-img/getting-started/verify-email-notice.webp)
 
 3. Wait for the green message: "A new verification link has been sent…".
 4. Check your inbox again. Also check **Spam**, **Promotions** and **Updates**.

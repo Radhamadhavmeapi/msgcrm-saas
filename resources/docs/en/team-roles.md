@@ -30,13 +30,13 @@ Example: Patel Sweets invites two shop assistants as **Agents** to answer chats,
 1. In the left menu, click **Settings**.
 2. Click **Members**.
 
-   ![The Members page with the Invite member button highlighted](/docs/img/account/members-list.webp)
+   ![The Members page with the Invite member button highlighted](/docs-img/account/members-list.webp)
 
 3. Click **Invite member**.
 4. Type the person's email in **Email address**.
 5. Pick a **Role** (see the table below).
 
-   ![The Invite member window with the email and role fields](/docs/img/account/invite-member-dialog.webp)
+   ![The Invite member window with the email and role fields](/docs-img/account/invite-member-dialog.webp)
 
 6. Click **Send invitation**.
 7. The person gets an email with a link. They click it and join your workspace.
@@ -56,7 +56,7 @@ Example: Patel Sweets invites two shop assistants as **Agents** to answer chats,
 2. Each row is a part of the app (a **module**). Each role has two boxes: **View** (can look) and **Manage** (can change).
 3. Tick or untick the boxes you want.
 
-   ![The Roles & permissions table with View and Manage boxes for each role](/docs/img/account/roles-permissions.webp)
+   ![The Roles & permissions table with View and Manage boxes for each role](/docs-img/account/roles-permissions.webp)
 
 4. Click **Save permissions**.
 

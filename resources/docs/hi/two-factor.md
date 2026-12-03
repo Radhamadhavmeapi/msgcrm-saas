@@ -25,11 +25,11 @@ keywords: 2FA, टू फैक्टर, टू-स्टेप, OTP, ऑथे
 2. **Account** के नीचे **Security** पर क्लिक करें।
 3. पहले **Confirm password** पेज आ सकता है। यह सुरक्षा जाँच है। पासवर्ड लिखें और **Confirm password** पर क्लिक करें। कुछ घंटों तक यह दोबारा नहीं पूछा जाएगा।
 
-   ![Confirm password पेज, जो Security सेटिंग से पहले आ सकता है](/docs/img/account/confirm-password.webp)
+   ![Confirm password पेज, जो Security सेटिंग से पहले आ सकता है](/docs-img/account/confirm-password.webp)
 
 4. नीचे **Two-factor authentication** तक स्क्रॉल करें।
 
-   ![Two-factor authentication हिस्सा, जिसमें Enable 2FA बटन हाइलाइट है](/docs/img/account/security-2fa.webp)
+   ![Two-factor authentication हिस्सा, जिसमें Enable 2FA बटन हाइलाइट है](/docs-img/account/security-2fa.webp)
 
 5. **Enable 2FA** पर क्लिक करें।
 6. एक विंडो में QR कोड दिखेगा। फोन में अपना ऑथेंटिकेटर ऐप खोलें।

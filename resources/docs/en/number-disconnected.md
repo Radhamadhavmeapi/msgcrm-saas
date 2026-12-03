@@ -38,7 +38,7 @@ On the **Numbers** page, each number shows a status:
 2. Click the number to open it.
 3. Look at **Last disconnect** in the **Connection** box. It shows the reason, like "Logged out from the phone" or "Opened on another device".
 
-   ![The number page with the Connection box and Last disconnect highlighted](/docs/img/faq/number-connection.webp)
+   ![The number page with the Connection box and Last disconnect highlighted](/docs-img/faq/number-connection.webp)
 
 ### If it says Disconnected or Connecting
 

@@ -34,7 +34,7 @@ Example: Patel Sweets sends Acme a quotation for 50 Diwali hampers, and Acme get
 6. In **Terms**, type your terms, like delivery or payment rules.
 7. Click **Save settings**.
 
-   ![The Quotations card with Valid for, Choose logo and Terms](/docs/img/pipeline/quotation-settings.webp)
+   ![The Quotations card with Valid for, Choose logo and Terms](/docs-img/pipeline/quotation-settings.webp)
 
 ### Make and send a quotation
 
@@ -44,7 +44,7 @@ Example: Patel Sweets sends Acme a quotation for 50 Diwali hampers, and Acme get
 4. Fill in **Qty**, **Price**, **Disc. %** and **GST %** for each line.
 5. Click **Save items**.
 
-   ![A deal's Line items tab with the Quotation PDF and Send on WhatsApp buttons highlighted](/docs/img/pipeline/deal-line-items.webp)
+   ![A deal's Line items tab with the Quotation PDF and Send on WhatsApp buttons highlighted](/docs-img/pipeline/deal-line-items.webp)
 
 6. Click **Quotation PDF** to check it. It opens in a new tab.
 7. Click **Send on WhatsApp**.
@@ -52,7 +52,7 @@ Example: Patel Sweets sends Acme a quotation for 50 Diwali hampers, and Acme get
 9. Edit the message that goes with the PDF, if you want.
 10. Click **Send**.
 
-    ![The Send quotation on WhatsApp box with the number and message](/docs/img/pipeline/quotation-send-dialog.webp)
+    ![The Send quotation on WhatsApp box with the number and message](/docs-img/pipeline/quotation-send-dialog.webp)
 
 ## Check it worked
 

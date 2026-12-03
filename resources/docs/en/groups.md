@@ -31,7 +31,7 @@ Example: Patel Sweets posts "Today's fresh jalebi is ready! 🧡" to its 5 custo
 2. If you have more than one number, choose it in the **Number** drop-down.
 3. Click **Refresh groups**. Your groups appear as cards.
 
-   ![The Groups page with group cards and the Refresh groups, New group and Post to groups buttons](/docs/img/numbers/groups-list.webp)
+   ![The Groups page with group cards and the Refresh groups, New group and Post to groups buttons](/docs-img/numbers/groups-list.webp)
 
 4. An **Admin** badge means your number is an admin of that group.
 
@@ -39,7 +39,7 @@ Example: Patel Sweets posts "Today's fresh jalebi is ready! 🧡" to its 5 custo
 
 1. Click a group card. A panel opens on the right with the **Members** tab.
 
-   ![The group panel with the Members tab, the member list and Save to contacts](/docs/img/numbers/group-members.webp)
+   ![The group panel with the Members tab, the member list and Save to contacts](/docs-img/numbers/group-members.webp)
 
 2. To save all members as contacts, check the tag name and click **Save to contacts**.
 3. To add people (admin groups only), search your contacts under **Add people from your contacts**, pick up to 20, and click **Add 3 people** (the number matches how many you picked).
@@ -71,7 +71,7 @@ Example: Patel Sweets posts "Today's fresh jalebi is ready! 🧡" to its 5 custo
 7. Check **Pause between groups (seconds)**. The default is a random 15–45 seconds.
 8. Click **Post now** or **Schedule**.
 
-   ![The Post to groups window with the groups ticked, message, time, repeat and pause fields](/docs/img/numbers/group-post-dialog.webp)
+   ![The Post to groups window with the groups ticked, message, time, repeat and pause fields](/docs-img/numbers/group-post-dialog.webp)
 
 ## Check it worked
 

@@ -29,13 +29,13 @@ Example: Patel Sweets tops up ₹5,000 in April. Each month the plan renews from
 1. In the left menu, click **Billing**.
 2. Find the **Wallet** box. It shows your balance and your latest wallet entries.
 
-   ![The Wallet box with the balance, the amount field and the Top up button](/docs/img/account/wallet-card.webp)
+   ![The Wallet box with the balance, the amount field and the Top up button](/docs-img/account/wallet-card.webp)
 
 3. Type the amount in the box. Below the minimum (₹100, unless your seller set another), the **Top up** button stays grey.
 4. Click **Top up**.
 5. A **Wallet top-up** window opens. Pay by UPI QR, bank transfer or online, exactly as for a plan.
 
-   ![The Wallet top-up window with the amount and payment options](/docs/img/account/wallet-topup-dialog.webp)
+   ![The Wallet top-up window with the amount and payment options](/docs-img/account/wallet-topup-dialog.webp)
 
 6. After the payment is approved, the money shows in your wallet.
 

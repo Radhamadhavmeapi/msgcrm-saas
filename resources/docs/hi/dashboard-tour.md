@@ -20,7 +20,7 @@ keywords: डैशबोर्ड, होम, मेन्यू, साइड�
 
 1. पहली बार डैशबोर्ड खोलने पर एक छोटा **Welcome aboard!** टूर खुलता है।
 
-   ![Welcome aboard! टूर की विंडो, जिसमें Skip tour और Next बटन हैं](/docs/img/getting-started/product-tour.webp)
+   ![Welcome aboard! टूर की विंडो, जिसमें Skip tour और Next बटन हैं](/docs-img/getting-started/product-tour.webp)
 
 2. **Next** दबाकर वे पाँच जगहें देखें जो आप सबसे ज़्यादा इस्तेमाल करेंगे: Numbers, Campaigns & Quick Send, Live Chat, Automation & chatbots और Reports & Help।
 3. आख़िरी स्टेप पर **Get started** दबाएँ। या कभी भी **Skip tour** दबाएँ।
@@ -31,7 +31,7 @@ keywords: डैशबोर्ड, होम, मेन्यू, साइड�
 
 1. सबसे ऊपर आपके नाम के साथ अभिवादन है, और दो बटन: **New campaign** और **Connect number**।
 
-   ![डैशबोर्ड, जिसमें आँकड़ों के कार्ड, मैसेज चार्ट और Get started चेकलिस्ट है](/docs/img/getting-started/dashboard-overview.webp)
+   ![डैशबोर्ड, जिसमें आँकड़ों के कार्ड, मैसेज चार्ट और Get started चेकलिस्ट है](/docs-img/getting-started/dashboard-overview.webp)
 
 2. कार्ड की लाइन में आपके आँकड़े हैं: **Messages sent**, **Delivered**, **Read**, **Replies** और **Active numbers**। छोटे तीर पिछली बार से बदलाव दिखाते हैं।
 3. **Messages, last 14 days** में हर दिन भेजे गए मैसेज और रिप्लाई का चार्ट है। मैसेज भेजना शुरू करने तक यह खाली रहता है।
@@ -44,7 +44,7 @@ keywords: डैशबोर्ड, होम, मेन्यू, साइड�
 
 1. सबसे ऊपर आपके वर्कस्पेस का नाम और प्लान है। उस पर क्लिक करके वर्कस्पेस बदलें या **Create workspace** चुनें।
 
-   ![बायाँ मेन्यू, ऊपर वर्कस्पेस का नाम और नीचे इस्तेमाल के मीटर](/docs/img/getting-started/dashboard-sidebar.webp)
+   ![बायाँ मेन्यू, ऊपर वर्कस्पेस का नाम और नीचे इस्तेमाल के मीटर](/docs-img/getting-started/dashboard-sidebar.webp)
 
 2. **Overview**: **Dashboard** और **My tasks** (आपके काम)।
 3. **Messaging**: **Numbers**, **Contacts**, **Pipeline** (आपकी डील), **Templates** (सेव किए मैसेज), **Media** (सेव की फ़ाइलें), **Quick Send**, **Campaigns** (बल्क मैसेज), **Live Chat** (टीम का साझा इनबॉक्स), **Groups**, **Channels** और **Links & QR**।
@@ -58,11 +58,11 @@ keywords: डैशबोर्ड, होम, मेन्यू, साइड�
 
 1. सबसे बाईं ओर तीन लाइन वाला बटन बायाँ मेन्यू छुपाता या दिखाता है। फ़ोन पर इससे मेन्यू खुलता है।
 
-   ![ऊपर की पट्टी, जिसमें Search बॉक्स, What's new, घंटी, थीम, भाषा और अकाउंट बटन हैं](/docs/img/getting-started/dashboard-topbar.webp)
+   ![ऊपर की पट्टी, जिसमें Search बॉक्स, What's new, घंटी, थीम, भाषा और अकाउंट बटन हैं](/docs-img/getting-started/dashboard-topbar.webp)
 
 2. **Search...** (या **Ctrl K** दबाएँ, Mac पर **⌘ K**) से कमांड मेन्यू खुलता है। पेज या काम का नाम लिखें, जैसे "Connect number" या "Import contacts", और Enter दबाएँ।
 
-   ![खुला हुआ कमांड मेन्यू, जिसमें Actions, Go to और Preferences की लिस्ट है](/docs/img/getting-started/command-menu.webp)
+   ![खुला हुआ कमांड मेन्यू, जिसमें Actions, Go to और Preferences की लिस्ट है](/docs-img/getting-started/command-menu.webp)
 
 3. चमक (sparkle) वाला बटन **What's new** खोलता है: :app में हाल के बदलाव। बिंदु का मतलब है कुछ नया जो आपने नहीं पढ़ा।
 4. घंटी **Notifications** खोलती है: इनवाइट, नंबर अलर्ट और कैंपेन अपडेट। घंटी पर नंबर बिना पढ़े नोटिस बताता है। सबको पढ़ा हुआ करने के लिए **Mark all read** दबाएँ।
@@ -70,7 +70,7 @@ keywords: डैशबोर्ड, होम, मेन्यू, साइड�
 6. भाषा वाला बटन (अक्षरों का आइकन) **English** और **हिन्दी** के बीच बदलता है। फ़ोन पर यह अकाउंट मेन्यू में है।
 7. सबसे दाईं ओर आपकी गोल फ़ोटो या नाम के अक्षर अकाउंट मेन्यू खोलते हैं।
 
-   ![अकाउंट मेन्यू, जिसमें Profile, Settings, My exports, Contact support, Help centre, Theme, Language और Log out हैं](/docs/img/getting-started/account-menu.webp)
+   ![अकाउंट मेन्यू, जिसमें Profile, Settings, My exports, Contact support, Help centre, Theme, Language और Log out हैं](/docs-img/getting-started/account-menu.webp)
 
 8. अकाउंट मेन्यू में **Profile**, **Settings**, **My exports**, **Contact support**, **Help centre**, **Theme**, **Language** और **Log out** हैं।
 

@@ -21,7 +21,7 @@ keywords: वर्कस्पेस, सेटिंग, नाम, टाइ�
 
 1. बाएँ मेन्यू में **Settings** पर क्लिक करें। **General** पेज खुलेगा।
 
-   ![General सेटिंग पेज, जिसमें Workspace name और Time zone हैं](/docs/img/account/workspace-general.webp)
+   ![General सेटिंग पेज, जिसमें Workspace name और Time zone हैं](/docs-img/account/workspace-general.webp)
 
 2. **Workspace name** में नया नाम लिखें (100 अक्षर तक)।
 3. **Time zone** खोलें और अपना शहर चुनें। भारत के लिए **Asia/Kolkata** चुनें।
@@ -31,7 +31,7 @@ keywords: वर्कस्पेस, सेटिंग, नाम, टाइ�
 
 1. बाएँ मेन्यू में सबसे ऊपर वर्कस्पेस के नाम पर क्लिक करें।
 
-   ![साइडबार के ऊपर खुला वर्कस्पेस मेन्यू, नीचे Create workspace](/docs/img/account/workspace-switcher.webp)
+   ![साइडबार के ऊपर खुला वर्कस्पेस मेन्यू, नीचे Create workspace](/docs-img/account/workspace-switcher.webp)
 
 2. जो वर्कस्पेस खोलना है, उस पर क्लिक करें।
 3. या **Create workspace** पर क्लिक करें, नाम लिखें, और **Create workspace** पर क्लिक करें।

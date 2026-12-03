@@ -27,7 +27,7 @@ Example: Sharma Digital, a small agency, resells the app as "Sharma Connect" to 
 1. Sign in. If you also have your own workspace, use the panel switcher to choose **Reseller panel**. See [Switch between panels](/docs/switch-panels).
 2. The **Overview** page opens.
 
-   ![The reseller Overview page with customer counts, revenue, usage and your limits](/docs/img/reseller/overview.webp)
+   ![The reseller Overview page with customer counts, revenue, usage and your limits](/docs-img/reseller/overview.webp)
 
 3. Read the four boxes at the top: **Customers** (with how many you're allowed), **Active**, **Suspended** and **Domains**.
 4. Look at **Revenue**: money from payments you collected this month, and a chart of the last 6 months. If payments are waiting, a link **… to review** appears.

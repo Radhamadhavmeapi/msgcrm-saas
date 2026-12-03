@@ -31,7 +31,7 @@ Example: Sharma Traders buys a new SIM for sales. For 14 days, it chats with the
 3. Click **Profile & tools**.
 4. Find the **Number warm-up** box.
 
-   ![The Number warm-up box with other numbers ticked, days, day 1 messages and max per day](/docs/img/numbers/warmup-card.webp)
+   ![The Number warm-up box with other numbers ticked, days, day 1 messages and max per day](/docs-img/numbers/warmup-card.webp)
 
 5. Tick your other numbers that should take part. This number is already included.
 6. Set **Days**: how long the warm-up runs (3 to 30, default 14).

@@ -25,7 +25,7 @@ keywords: integration, इंटीग्रेशन, woocommerce, shopify, zap
 1. बाएँ मेनू में **Workspace** के नीचे **Integrations** पर क्लिक करें।
 2. अपने टूल के कार्ड पर क्लिक करें: **WooCommerce**, **Shopify**, **Zapier / Make / Pabbly** या **Google Sheets**।
 
-   ![Integrations पेज पर चार टूल कार्ड, WooCommerce हाइलाइट किया हुआ](/docs/img/developers/integrations-page.webp)
+   ![Integrations पेज पर चार टूल कार्ड, WooCommerce हाइलाइट किया हुआ](/docs-img/developers/integrations-page.webp)
 
 3. विंडो के ऊपर लिखी छोटी जानकारी पढ़ें। उसमें लिखा है कि उस टूल में URL कहाँ डालना है।
 4. **Name** वैसा ही रखें या बदलें।
@@ -36,12 +36,12 @@ keywords: integration, इंटीग्रेशन, woocommerce, shopify, zap
 9. **WhatsApp messages** में जिस event पर मैसेज भेजना है उसका switch ऑन करें, जैसे **Order placed**।
 10. हर event के लिए **Write a message** चुनकर टेक्स्ट लिखें, या अपना कोई template चुनें। आप `{{customer_name}}`, `{{order_id}}` और `{{order_total}}` जैसे store variables इस्तेमाल कर सकते हैं।
 
-    ![Connect WooCommerce विंडो: secret, Send from, tag बॉक्स और WhatsApp messages के switch](/docs/img/developers/integration-woo-dialog.webp)
+    ![Connect WooCommerce विंडो: secret, Send from, tag बॉक्स और WhatsApp messages के switch](/docs-img/developers/integration-woo-dialog.webp)
 
 11. **Create and show the webhook URL** पर क्लिक करें।
 12. Integration अब **Connected** में दिखेगा। उस पर **Settings** पर क्लिक करें।
 
-    ![जुड़ा हुआ integration: events की गिनती, Settings बटन और हाल के events का log](/docs/img/developers/integration-connected.webp)
+    ![जुड़ा हुआ integration: events की गिनती, Settings बटन और हाल के events का log](/docs-img/developers/integration-connected.webp)
 
 13. विंडो के ऊपर **Webhook URL** के पास वाले copy बटन पर क्लिक करें।
 

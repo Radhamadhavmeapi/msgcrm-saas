@@ -20,7 +20,7 @@ keywords: रिपोर्ट, एनालिटिक्स, आँकड़
 2. समय चुनें: **Last 7 days**, **Last 30 days** या **Last 90 days**।
 3. या दोनों तारीख वाले बॉक्स में अपनी तारीखें चुनें और **Apply** पर क्लिक करें।
 
-   ![Reports पेज, जिसमें तारीख के बटन, ऊपर की संख्याएँ और Download PDF बटन है](/docs/img/messaging/reports.webp)
+   ![Reports पेज, जिसमें तारीख के बटन, ऊपर की संख्याएँ और Download PDF बटन है](/docs-img/messaging/reports.webp)
 
 4. ऊपर की संख्याएँ पढ़ें:
    - **Sent** और **Received**: भेजे और आए मैसेज।
@@ -37,7 +37,7 @@ keywords: रिपोर्ट, एनालिटिक्स, आँकड़
    - **Top words in incoming messages** और **Keyword rules (all time)**।
    - **Contact growth**: हर दिन के नए कॉन्टैक्ट और opt-out।
 
-   ![Campaign comparison टेबल, जिसमें हर कैंपेन के sent, delivered, read, replied और failed हैं](/docs/img/messaging/reports-campaigns.webp)
+   ![Campaign comparison टेबल, जिसमें हर कैंपेन के sent, delivered, read, replied और failed हैं](/docs-img/messaging/reports-campaigns.webp)
 
 6. एक सेक्शन डाउनलोड करने के लिए उसके ऊपर दाईं ओर **CSV** पर क्लिक करें। यह Excel या Google Sheets में खुलता है।
 7. सब कुछ एक फ़ाइल में डाउनलोड करने के लिए ऊपर **Download PDF** पर क्लिक करें।

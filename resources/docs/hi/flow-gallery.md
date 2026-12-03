@@ -33,12 +33,12 @@ keywords: flow gallery, flow templates, तैयार बॉट, lead capture,
 
 1. **Chatbot flows** खोलें और **Flow gallery** क्लिक करें (या **Templates** → gallery खोलकर **Flows** टैब क्लिक करें)।
 
-   ![Flow gallery, तैयार chatbot flows के कार्ड के साथ](/docs/img/automation/flow-gallery.webp)
+   ![Flow gallery, तैयार chatbot flows के कार्ड के साथ](/docs-img/automation/flow-gallery.webp)
 
 2. **Search flows…** में लिखकर ढूँढें, और भाषा लिस्ट में **English** या **हिन्दी** चुनें। हिन्दी चुनने पर flow हिन्दी टेक्स्ट के साथ बनता है।
 3. किसी कार्ड पर क्लिक करें। Preview में बातचीत WhatsApp बबल की तरह दिखती है।
 
-   ![Gallery flow का preview, मैसेज और Use flow बटन के साथ](/docs/img/automation/flow-gallery-preview.webp)
+   ![Gallery flow का preview, मैसेज और Use flow बटन के साथ](/docs-img/automation/flow-gallery-preview.webp)
 
 4. **Use flow** क्लिक करें। :app एक **Draft** कॉपी बनाकर builder खोलता है।
 5. हर बॉक्स पर क्लिक करें और ब्रैकेट वाले नमूना टेक्स्ट, जैसे "(your address here)" या "(product 1 – ₹price)", को अपनी असली जानकारी से बदलें।

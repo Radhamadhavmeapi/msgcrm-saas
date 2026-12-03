@@ -18,7 +18,7 @@ keywords: सेल्स रिपोर्ट, फ़ोरकास्ट, �
 1. बाएँ मेन्यू में **Pipeline** पर क्लिक करें।
 2. **Reports** टैब पर क्लिक करें।
 
-   ![Sales reports पेज, ऊपर के बॉक्स और चार्ट के साथ](/docs/img/pipeline/reports-page.webp)
+   ![Sales reports पेज, ऊपर के बॉक्स और चार्ट के साथ](/docs-img/pipeline/reports-page.webp)
 
 3. कई पाइपलाइन हैं, तो टैब के पास वाले ड्रॉप-डाउन में एक चुनें।
 4. **Closed between** के पास तारीखें चुनें। इस समय में जीती या हारी डील गिनी जाती हैं। पहले से लगभग पिछले 6 महीने चुने होते हैं।
@@ -31,7 +31,7 @@ keywords: सेल्स रिपोर्ट, फ़ोरकास्ट, �
 7. **Forecast by month** देखें। खुली डील अपनी अनुमानित तारीख वाले महीने में, प्रोबेबिलिटी के हिसाब से दिखती हैं। जीती डील उस महीने में दिखती हैं जब वे बंद हुईं।
 8. नीचे **By owner** और **By source** तक स्क्रॉल करें। इनमें हर व्यक्ति और हर लीड सोर्स की डील, खुली रकम, जीती रकम और win rate दिखती है।
 
-   ![By owner, By source और Why deals were lost वाले हिस्से](/docs/img/pipeline/reports-tables.webp)
+   ![By owner, By source और Why deals were lost वाले हिस्से](/docs-img/pipeline/reports-tables.webp)
 
 9. **Why deals were lost** देखें। सबसे लंबी पट्टी आपका सबसे आम कारण है।
 

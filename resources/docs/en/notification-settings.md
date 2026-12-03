@@ -27,7 +27,7 @@ Example: The owner of Patel Sweets turns on WhatsApp alerts for "Number disconne
 1. In the left menu, click **Settings**.
 2. Under **Account**, click **Notifications**.
 
-   ![The Notifications page with Email and WhatsApp switches for each notice](/docs/img/account/notification-settings.webp)
+   ![The Notifications page with Email and WhatsApp switches for each notice](/docs-img/account/notification-settings.webp)
 
 3. For each notice, turn the **Email** and **WhatsApp** switches on or off:
 

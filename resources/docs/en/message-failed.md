@@ -28,7 +28,7 @@ Example: Sharma Traders' campaign shows "Failed 6". Four numbers were landlines 
 2. Look at the counts under the progress bar: **Failed** and **Skipped**.
 3. In **Recipients**, click the **Failed** filter. Each row shows a short reason next to the status.
 
-   ![A campaign page with the Recipients list filtered to Failed and the More actions button highlighted](/docs/img/faq/campaign-failed.webp)
+   ![A campaign page with the Recipients list filtered to Failed and the More actions button highlighted](/docs-img/faq/campaign-failed.webp)
 
 ### Send the failed ones again
 

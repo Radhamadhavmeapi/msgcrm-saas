@@ -28,7 +28,7 @@ keywords: कोटेशन, कोटेशन PDF, अनुमान, एस
 6. **Terms** में अपनी शर्तें लिखें, जैसे डिलीवरी या पेमेंट के नियम।
 7. **Save settings** पर क्लिक करें।
 
-   ![Quotations कार्ड, जिसमें Valid for, Choose logo और Terms हैं](/docs/img/pipeline/quotation-settings.webp)
+   ![Quotations कार्ड, जिसमें Valid for, Choose logo और Terms हैं](/docs-img/pipeline/quotation-settings.webp)
 
 ### कोटेशन बनाएँ और भेजें
 
@@ -38,7 +38,7 @@ keywords: कोटेशन, कोटेशन PDF, अनुमान, एस
 4. हर लाइन में **Qty**, **Price**, **Disc. %** और **GST %** भरें।
 5. **Save items** पर क्लिक करें।
 
-   ![डील का Line items टैब, जिसमें Quotation PDF और Send on WhatsApp बटन हाइलाइट हैं](/docs/img/pipeline/deal-line-items.webp)
+   ![डील का Line items टैब, जिसमें Quotation PDF और Send on WhatsApp बटन हाइलाइट हैं](/docs-img/pipeline/deal-line-items.webp)
 
 6. जाँचने के लिए **Quotation PDF** पर क्लिक करें। यह नए टैब में खुलता है।
 7. **Send on WhatsApp** पर क्लिक करें।
@@ -46,7 +46,7 @@ keywords: कोटेशन, कोटेशन PDF, अनुमान, एस
 9. चाहें तो PDF के साथ जाने वाला मैसेज बदलें।
 10. **Send** पर क्लिक करें।
 
-    ![Send quotation on WhatsApp बॉक्स, नंबर और मैसेज के साथ](/docs/img/pipeline/quotation-send-dialog.webp)
+    ![Send quotation on WhatsApp बॉक्स, नंबर और मैसेज के साथ](/docs-img/pipeline/quotation-send-dialog.webp)
 
 ## जाँचें कि काम हुआ
 

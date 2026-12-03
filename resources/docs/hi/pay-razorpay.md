@@ -25,7 +25,7 @@ Razorpay एक पेमेंट विंडो है जो आपने �
 3. **Total** देखें, और कूपन हो तो लगाएँ।
 4. वह बटन दबाएँ जो **Pay** से शुरू होकर **online (card, UPI, netbanking)** पर खत्म होता है। इसमें रकम लिखी होती है, जैसे "Pay ₹1,179 online (card, UPI, netbanking)"।
 
-   ![पेमेंट विंडो, जिसमें Pay online बटन हाइलाइट है](/docs/img/account/checkout-razorpay.webp)
+   ![पेमेंट विंडो, जिसमें Pay online बटन हाइलाइट है](/docs-img/account/checkout-razorpay.webp)
 
 5. Razorpay विंडो खुलेगी। आपका नाम और ईमेल पहले से भरे होंगे।
 6. **UPI**, **Card**, **Netbanking** या कोई और विकल्प चुनें।

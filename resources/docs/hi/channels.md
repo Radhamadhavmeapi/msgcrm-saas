@@ -25,7 +25,7 @@ WhatsApp Channel एक-तरफ़ा broadcast है। लोग उसे 
 2. **Add channel** पर क्लिक करें।
 3. नया channel बनाने के लिए **Create new** चुनें, या जो channel आपका नंबर पहले से चलाता है उसके लिए **Add existing**।
 
-   ![Add a channel विंडो: Create new और Add existing, नंबर, channel का नाम और विवरण](/docs/img/numbers/channel-add-dialog.webp)
+   ![Add a channel विंडो: Create new और Add existing, नंबर, channel का नाम और विवरण](/docs-img/numbers/channel-add-dialog.webp)
 
 4. **Number** चुनें।
 5. नए channel के लिए **Channel name** और **Description** लिखें, फिर **Create channel** पर क्लिक करें।
@@ -42,7 +42,7 @@ WhatsApp Channel एक-तरफ़ा broadcast है। लोग उसे 
 7. **Repeat** चुनें: **Once**, **Every day** या **Every week**।
 8. **Post now** या **Schedule** पर क्लिक करें।
 
-   ![Post an update विंडो: channel, type, टेक्स्ट, समय और repeat](/docs/img/numbers/channel-post-dialog.webp)
+   ![Post an update विंडो: channel, type, टेक्स्ट, समय और repeat](/docs-img/numbers/channel-post-dialog.webp)
 
 ### Followers और reactions देखें
 
@@ -50,7 +50,7 @@ WhatsApp Channel एक-तरफ़ा broadcast है। लोग उसे 
 2. **Followers** देखें, और ताज़ा गिनती के लिए **Refresh** पर क्लिक करें।
 3. emoji reactions और views देखने के लिए **Reactions on recent posts** तक स्क्रॉल करें।
 
-   ![Channels पेज: followers और Owner बैज वाला channel कार्ड](/docs/img/numbers/channels-list.webp)
+   ![Channels पेज: followers और Owner बैज वाला channel कार्ड](/docs-img/numbers/channels-list.webp)
 
 ## जाँचें कि काम हुआ
 

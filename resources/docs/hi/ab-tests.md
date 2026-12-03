@@ -24,12 +24,12 @@ keywords: a/b test, ab test, split test, variant, दो मैसेज की 
 6. दूसरे बॉक्स (**Variant B**) में अपना दूसरा टेम्पलेट चुनें।
 7. **Split** स्लाइडर से तय करें कि किसे कितने लोगों को जाए। सही तुलना के लिए "Split: 50% A / 50% B" सबसे अच्छा है।
 
-   ![A/B टेस्ट स्विच चालू है, साथ में Variant A, Variant B और split स्लाइडर](/docs/img/messaging/ab-toggle.webp)
+   ![A/B टेस्ट स्विच चालू है, साथ में Variant A, Variant B और split स्लाइडर](/docs-img/messaging/ab-toggle.webp)
 
 8. बाकी स्टेप पूरे करें और हमेशा की तरह कैंपेन लॉन्च करें।
 9. बाद में कैंपेन खोलें और **A/B results** तक स्क्रॉल करें।
 
-   ![A/B results बॉक्स, जिनमें हर variant के sent, read और replied हैं, साथ में Leading बैज](/docs/img/messaging/ab-results.webp)
+   ![A/B results बॉक्स, जिनमें हर variant के sent, read और replied हैं, साथ में Leading बैज](/docs-img/messaging/ab-results.webp)
 
 ## जाँचें कि काम हुआ
 

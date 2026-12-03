@@ -28,14 +28,14 @@ Example: Patel Sweets opens "Diwali hampers 2026" and sees 40% of people read it
    - **Sent**: messages sent out of the total.
    - **Delivered**, **Read** and **Replied**: percent of sent messages.
 
-   ![A campaign report with status, sent, delivered, read and replied numbers and the progress bar](/docs/img/messaging/campaign-report.webp)
+   ![A campaign report with status, sent, delivered, read and replied numbers and the progress bar](/docs-img/messaging/campaign-report.webp)
 
 4. Look at the progress bar. The colours show read, sent, failed and skipped messages, and how many are still waiting.
 5. Check **Setup** for the template, numbers, gap, batch pause and send window used.
 6. Check **By number** to compare your numbers.
 7. Scroll to **Recipients** to see each person's status. Click a status chip, like **Failed**, to filter.
 
-   ![The Recipients table filtered by status, with recipient, status, from number and sent time](/docs/img/messaging/campaign-recipients.webp)
+   ![The Recipients table filtered by status, with recipient, status, from number and sent time](/docs-img/messaging/campaign-recipients.webp)
 
 8. Click **More actions** (⋯) for more options:
    - **Retry … failed**: send the failed messages again.
@@ -43,7 +43,7 @@ Example: Patel Sweets opens "Diwali hampers 2026" and sees 40% of people read it
    - **Export report (CSV)** or **Export report (Excel, with summary)**.
    - **Cancel campaign** (while it runs) or **Delete** (after it ends).
 
-   ![The More actions menu with retry, duplicate, export and cancel options](/docs/img/messaging/campaign-actions.webp)
+   ![The More actions menu with retry, duplicate, export and cancel options](/docs-img/messaging/campaign-actions.webp)
 
 ## Check it worked
 

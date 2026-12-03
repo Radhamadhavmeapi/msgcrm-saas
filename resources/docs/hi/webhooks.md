@@ -26,7 +26,7 @@ keywords: webhook, वेबहुक, events, callback, signature, hmac, sha256
 3. **URL (https)** में अपने server का पता डालें, जैसे `https://patelsweets.in/hooks/whatsapp`।
 4. **Events** में जो events चाहिए उन्हें टिक करें। `message.incoming` और `message.status` पहले से टिक होते हैं।
 
-   ![New webhook विंडो: URL बॉक्स और events की लिस्ट](/docs/img/developers/webhook-new-dialog.webp)
+   ![New webhook विंडो: URL बॉक्स और events की लिस्ट](/docs-img/developers/webhook-new-dialog.webp)
 
 5. **Create webhook** पर क्लिक करें।
 6. **Signing secret** बॉक्स दिखेगा। यह `whsec_` से शुरू होता है। इसे कॉपी करके अपने server पर रखें। यह सिर्फ़ एक बार दिखता है।
@@ -35,12 +35,12 @@ keywords: webhook, वेबहुक, events, callback, signature, hmac, sha256
 
 1. Webhook की लाइन में **Send test** पर क्लिक करें। :app एक `ping` event भेजता है।
 
-   ![सेव किया गया webhook: उसके events, Send test बटन और नीचे delivery log](/docs/img/developers/webhooks-list.webp)
+   ![सेव किया गया webhook: उसके events, Send test बटन और नीचे delivery log](/docs-img/developers/webhooks-list.webp)
 
 2. Webhooks के नीचे delivery log देखें। हर लाइन में **Event**, **Status**, **Response** और **When** दिखता है।
 3. पूरे टेस्ट के लिए **Webhook tester** टैब खोलें। **Send to** में अपना URL और **Event** में कोई event चुनें, फिर **Send test event** पर क्लिक करें। आपको दिखेगा कि क्या भेजा गया और आपके server ने क्या जवाब दिया।
 
-   ![Webhook tester टैब: Send to, Event और Send test event बटन](/docs/img/developers/webhook-tester.webp)
+   ![Webhook tester टैब: Send to, Event और Send test event बटन](/docs-img/developers/webhook-tester.webp)
 
 ### Events
 

@@ -36,12 +36,12 @@ Snooze चैट को आपके चुने समय तक छुपा 
 1. चैट खोलें।
 2. **Resolve** के पास छोटे तीर (**More statuses**) पर क्लिक करें।
 
-   ![Status मेन्यू: Pending, Snooze until के विकल्प और Pick date & time](/docs/img/live-chat/status-menu.webp)
+   ![Status मेन्यू: Pending, Snooze until के विकल्प और Pick date & time](/docs-img/live-chat/status-menu.webp)
 
 3. **Pending (waiting on customer)** पर क्लिक करें, या snooze का समय चुनें: **1 hour**, **3 hours**, **Tomorrow 9:00** या **Next Monday 9:00**।
 4. कोई और समय चाहिए तो **Pick date & time…** पर क्लिक करें, तारीख और समय चुनें, और **Snooze** पर क्लिक करें।
 
-   ![Snooze until विंडो: तारीख-समय का बॉक्स और Snooze बटन](/docs/img/live-chat/snooze-dialog.webp)
+   ![Snooze until विंडो: तारीख-समय का बॉक्स और Snooze बटन](/docs-img/live-chat/snooze-dialog.webp)
 
 ### चैट पर स्टार लगाएँ
 

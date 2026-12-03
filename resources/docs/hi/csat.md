@@ -25,7 +25,7 @@ CSAT का मतलब है "ग्राहक संतुष्टि"।
 3. **Service levels, CSAT and assignment** बॉक्स ढूँढें।
 4. **Ask for a 1–5 rating after a chat is resolved (CSAT)** चालू करें।
 
-   ![Service levels, CSAT and assignment बॉक्स: CSAT स्विच चालू और रेटिंग का सवाल](/docs/img/live-chat/csat-settings.webp)
+   ![Service levels, CSAT and assignment बॉक्स: CSAT स्विच चालू और रेटिंग का सवाल](/docs-img/live-chat/csat-settings.webp)
 
 5. चाहें तो रेटिंग का सवाल बदलें। उसमें "1 से 5 तक नंबर भेजें" वाली बात ज़रूर रखें।
 6. **Save** पर क्लिक करें।
@@ -43,7 +43,7 @@ CSAT का मतलब है "ग्राहक संतुष्टि"।
 3. **Customer ratings (30 days)** में दिखता है कि कितनी 5★, 4★, 3★, 2★ और 1★ रेटिंग मिलीं।
 4. Agents टेबल में हर व्यक्ति का **CSAT** (ब्रैकेट में रेटिंग की गिनती) दिखता है।
 
-   ![Team & settings पेज: ऊपर CSAT औसत और agents टेबल](/docs/img/live-chat/team-settings.webp)
+   ![Team & settings पेज: ऊपर CSAT औसत और agents टेबल](/docs-img/live-chat/team-settings.webp)
 
 ## जाँचें कि काम हुआ
 

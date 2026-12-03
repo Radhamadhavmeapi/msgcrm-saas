@@ -37,7 +37,7 @@ keywords: opt out, opt-in, stop, unsubscribe, start, subscribe, सहमति,
 8. **Contacts** खोलें और contact के नाम पर क्लिक करें।
 9. **Consent** कार्ड ढूँढें। इसमें लिखा है कि उन्होंने कब और कैसे opt-in या opt-out किया।
 
-   ![Contact प्रोफ़ाइल पर Consent कार्ड, Opt out और Record opt-in बटन के साथ](/docs/img/automation/opt-out-consent.webp)
+   ![Contact प्रोफ़ाइल पर Consent कार्ड, Opt out और Record opt-in बटन के साथ](/docs-img/automation/opt-out-consent.webp)
 
 10. उन्होंने रुकने को कहा हो (फ़ोन पर, दुकान पर, ईमेल से) तो **Opt out** क्लिक करें।
 11. उन्होंने मैसेज पाने की हामी भरी हो, जैसे दुकान के काउंटर पर, तो **Record opt-in** क्लिक करें।

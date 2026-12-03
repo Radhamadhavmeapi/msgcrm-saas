@@ -26,7 +26,7 @@ Example: Sharma Traders sees "2 of 6 steps done" and clicks **Import your contac
 1. Click **Dashboard** in the left menu.
 2. Find the **Get started** card on the right of the chart.
 
-   ![The Get started card with a progress ring, "steps done" and the six setup steps](/docs/img/getting-started/onboarding-checklist.webp)
+   ![The Get started card with a progress ring, "steps done" and the six setup steps](/docs-img/getting-started/onboarding-checklist.webp)
 
 3. Click a step that has an empty circle. It opens the right page.
 4. Finish that task, then come back to the dashboard.

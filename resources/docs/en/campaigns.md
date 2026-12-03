@@ -27,7 +27,7 @@ Example: Patel Sweets sends its "Diwali hamper offer" to all 60 contacts from th
 1. In the left menu, click **Campaigns**.
 2. Click **New campaign**.
 
-   ![The Campaigns page with the New campaign button highlighted](/docs/img/messaging/campaigns-list.webp)
+   ![The Campaigns page with the New campaign button highlighted](/docs-img/messaging/campaigns-list.webp)
 
 ### Step 1: Audience
 
@@ -39,7 +39,7 @@ Example: Patel Sweets sends its "Diwali hamper offer" to all 60 contacts from th
    - **Paste numbers**: one per line or comma separated.
 5. Read the box below: "60 people will receive this." Opted-out contacts are already left out.
 
-   ![Step 1 Audience with the campaign name, audience choices and the number of people](/docs/img/messaging/campaign-step-audience.webp)
+   ![Step 1 Audience with the campaign name, audience choices and the number of people](/docs-img/messaging/campaign-step-audience.webp)
 
 6. Click **Next**.
 
@@ -52,7 +52,7 @@ Example: Patel Sweets sends its "Diwali hamper offer" to all 60 contacts from th
 9. Optional: fill **Coupon code** and **Offer end date**. They fill `{{coupon_code}}` and `{{offer_end_date}}` in this campaign's messages.
 10. Check the **Preview** on the right.
 
-    ![Step 2 Message with a template chosen and the WhatsApp preview](/docs/img/messaging/campaign-step-message.webp)
+    ![Step 2 Message with a template chosen and the WhatsApp preview](/docs-img/messaging/campaign-step-message.webp)
 
 11. Click **Next**.
 
@@ -61,7 +61,7 @@ Example: Patel Sweets sends its "Diwali hamper offer" to all 60 contacts from th
 12. Tick the numbers to send from. Messages rotate across all ticked numbers.
 13. If one number disconnects, the others carry on.
 
-    ![Step 3 Numbers with the Sales line number ticked](/docs/img/messaging/campaign-step-numbers.webp)
+    ![Step 3 Numbers with the Sales line number ticked](/docs-img/messaging/campaign-step-numbers.webp)
 
 14. Click **Next**.
 
@@ -82,7 +82,7 @@ Example: Patel Sweets sends its "Diwali hamper offer" to all 60 contacts from th
 
 22. Check every line: **Name**, **Audience**, **Message**, **Numbers**, **Speed**, **When** and **Send window**.
 
-    ![Step 6 Review with the campaign summary and the Launch campaign button](/docs/img/messaging/campaign-step-review.webp)
+    ![Step 6 Review with the campaign summary and the Launch campaign button](/docs-img/messaging/campaign-step-review.webp)
 
 23. To change something, click **Back**, or click an earlier step at the top.
 24. When all is right, click **Launch campaign** (or **Schedule campaign** if you picked a time).

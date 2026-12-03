@@ -23,7 +23,7 @@ keywords: सपोर्ट, मदद, टिकट, शिकायत, स�
 1. ऊपर दाईं ओर अपनी गोल प्रोफ़ाइल फोटो पर क्लिक करें।
 2. **Contact support** पर क्लिक करें।
 
-   ![Contact support पेज, जिसमें New ticket बटन हाइलाइट है](/docs/img/account/support-list.webp)
+   ![Contact support पेज, जिसमें New ticket बटन हाइलाइट है](/docs-img/account/support-list.webp)
 
 3. **New ticket** पर क्लिक करें।
 4. छोटा सा **Subject** लिखें, जैसे "कैंपेन 40% पर रुक गया"।
@@ -32,7 +32,7 @@ keywords: सपोर्ट, मदद, टिकट, शिकायत, स�
 7. **What happened?** में स्टेप्स, आप क्या उम्मीद कर रहे थे, और कोई एरर मैसेज लिखें।
 8. **Attach screenshots or files** पर क्लिक करके 5 तक फ़ाइलें जोड़ें (फोटो, PDF, Excel, Word, CSV, ZIP; हर एक 10 MB तक)।
 
-   ![Contact support विंडो, जिसमें Subject, About, Priority और What happened? भरे हैं](/docs/img/account/support-new-ticket.webp)
+   ![Contact support विंडो, जिसमें Subject, About, Priority और What happened? भरे हैं](/docs-img/account/support-new-ticket.webp)
 
 9. **Send to support** पर क्लिक करें।
 
@@ -43,7 +43,7 @@ keywords: सपोर्ट, मदद, टिकट, शिकायत, स�
 3. जवाब देने के लिए नीचे वाले बॉक्स में लिखें और **Send** पर क्लिक करें। और फ़ाइलें जोड़ने के लिए **Attach** पर क्लिक करें।
 4. समस्या हल हो जाए तो **Close ticket** पर क्लिक करें।
 
-   ![खुला टिकट, जिसमें बातचीत, जवाब का बॉक्स और Close ticket बटन है](/docs/img/account/support-ticket-thread.webp)
+   ![खुला टिकट, जिसमें बातचीत, जवाब का बॉक्स और Close ticket बटन है](/docs-img/account/support-ticket-thread.webp)
 
 ## जाँचें कि काम हुआ
 

@@ -27,7 +27,7 @@ Example: Sharma Digital names the app "Sharma Connect", uploads its orange logo 
 
 1. In the reseller panel menu, click **Branding**.
 
-   ![The Branding page with the form on the left and the live Preview on the right](/docs/img/reseller/branding.webp)
+   ![The Branding page with the form on the left and the live Preview on the right](/docs-img/reseller/branding.webp)
 
 2. In **App name**, type your product name (up to 60 characters), e.g. `Sharma Connect`.
 3. In **Brand colour**, click the colour box and pick your colour. Or type a hex code like `#e8590c`.

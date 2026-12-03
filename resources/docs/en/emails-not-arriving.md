@@ -35,7 +35,7 @@ Example: Ravi from Sharma Traders can't find his reset email. It was in Gmail's 
 - **Verification email**: on the **Email verification** page, click **Resend verification email**.
 - **Password reset**: on the login page, click **Forgot your password?**, type your email, click **Email password reset link**.
 
-   ![The Forgot password page with the Email address field and the Email password reset link button](/docs/img/faq/forgot-password.webp)
+   ![The Forgot password page with the Email address field and the Email password reset link button](/docs-img/faq/forgot-password.webp)
 
 - **Invitation**: ask the person who invited you to send it again.
 

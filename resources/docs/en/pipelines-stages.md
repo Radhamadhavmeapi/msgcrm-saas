@@ -27,7 +27,7 @@ Example: Patel Sweets keeps one pipeline for Diwali gift orders and another for 
 1. Click **Pipeline** in the left menu.
 2. Click the **Pipeline settings** tab.
 
-   ![The Pipeline page with the Pipeline settings tab highlighted](/docs/img/pipeline/settings-tab.webp)
+   ![The Pipeline page with the Pipeline settings tab highlighted](/docs-img/pipeline/settings-tab.webp)
 
 3. Find the card with your pipeline's name. Each row in it is one stage.
 4. Click a stage name and type a new name.
@@ -36,7 +36,7 @@ Example: Patel Sweets keeps one pipeline for Diwali gift orders and another for 
 7. Click the small colour box to pick a colour for the stage.
 8. To add a step, click **Add stage**. The new stage goes just before your Won and Lost stages.
 
-   ![A pipeline card with its stages and the Add stage button highlighted](/docs/img/pipeline/settings-stages.webp)
+   ![A pipeline card with its stages and the Add stage button highlighted](/docs-img/pipeline/settings-stages.webp)
 
 9. Use the up and down arrows on a row to change the order.
 10. Click **Save pipeline**.
@@ -47,7 +47,7 @@ Example: Patel Sweets keeps one pipeline for Diwali gift orders and another for 
 2. Type a name in the box **New pipeline, e.g. Admissions**.
 3. Click **Add pipeline**.
 
-   ![The new pipeline name box filled with "Wedding orders" and the Add pipeline button highlighted](/docs/img/pipeline/settings-add-pipeline.webp)
+   ![The new pipeline name box filled with "Wedding orders" and the Add pipeline button highlighted](/docs-img/pipeline/settings-add-pipeline.webp)
 
 4. The new pipeline gets the six standard stages: New lead (10%), Qualified (30%), Proposal sent (60%), Negotiation (80%), Won and Lost. Change them as shown above.
 5. To show this pipeline first on the board, switch on **Default pipeline**.

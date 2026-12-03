@@ -25,7 +25,7 @@ WhatsApp Status एक टेक्स्ट, फ़ोटो या वीड�
 3. **Profile & tools** पर क्लिक करें।
 4. **Status updates** बॉक्स ढूँढें।
 
-   ![Profile & tools पेज पर Status updates बॉक्स: type, कौन देखे, टेक्स्ट और समय](/docs/img/numbers/status-updates.webp)
+   ![Profile & tools पेज पर Status updates बॉक्स: type, कौन देखे, टेक्स्ट और समय](/docs-img/numbers/status-updates.webp)
 
 5. Type चुनें: **Text**, **Image** या **Video**।
 6. कौन देखे, यह चुनें: **All subscribed contacts**, या एक tag के लिए **Contacts tagged …**।

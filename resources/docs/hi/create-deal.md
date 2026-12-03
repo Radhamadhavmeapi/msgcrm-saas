@@ -19,7 +19,7 @@ keywords: नई डील, डील जोड़ें, बिक्री, �
 1. बाएँ मेन्यू में **Pipeline** पर क्लिक करें।
 2. ऊपर दाईं ओर **New deal** पर क्लिक करें।
 
-   ![Pipeline बोर्ड, जिसमें New deal बटन हाइलाइट है](/docs/img/pipeline/new-deal-button.webp)
+   ![Pipeline बोर्ड, जिसमें New deal बटन हाइलाइट है](/docs-img/pipeline/new-deal-button.webp)
 
 3. **Title** में छोटा नाम लिखें, जैसे "50 Diwali hampers for Acme"।
 4. **Contact** में ग्राहक का नाम या नंबर लिखें।
@@ -32,7 +32,7 @@ keywords: नई डील, डील जोड़ें, बिक्री, �
 11. जो टैग लगाने हों, उन पर क्लिक करें।
 12. **Create deal** पर क्लिक करें।
 
-    ![भरा हुआ New deal फ़ॉर्म, नीचे Create deal बटन](/docs/img/pipeline/new-deal-dialog.webp)
+    ![भरा हुआ New deal फ़ॉर्म, नीचे Create deal बटन](/docs-img/pipeline/new-deal-dialog.webp)
 
 ## जाँचें कि काम हुआ
 

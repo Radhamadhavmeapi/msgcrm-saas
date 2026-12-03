@@ -26,7 +26,7 @@ keywords: बैन, ब्लॉक, नंबर बैन, स्पैम, �
 8. **लोगों को रुकने का मौका दें।** `{{opt_out_text}}` जोड़ें ("Reply STOP to unsubscribe")। :app opt out करने वालों को छोड़ देता है। देखें [Opt-out](/docs/opt-out)।
 9. **हेल्थ स्कोर देखते रहें।** नंबर खोलकर **Health score** और चेतावनियाँ देखें। देखें [नंबर हेल्थ](/docs/number-health)।
 
-   ![Numbers पेज, जिसमें Keep numbers healthy टिप्स हाइलाइट हैं](/docs/img/faq/keep-numbers-healthy.webp)
+   ![Numbers पेज, जिसमें Keep numbers healthy टिप्स हाइलाइट हैं](/docs-img/faq/keep-numbers-healthy.webp)
 
 ## जाँचें कि काम हुआ
 

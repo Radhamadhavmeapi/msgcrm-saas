@@ -30,7 +30,7 @@ Example: Patel Sweets sends a wedding-order offer, then "Any questions?" 2 days 
 6. In the next box, pick **Write a message** and type the follow-up, or pick **Template: …**.
 7. Click **Add follow-up** again for more steps (up to 5 follow-ups).
 
-   ![A drip sequence with two follow-ups, their waits and the stop on reply checkbox](/docs/img/messaging/drip-steps.webp)
+   ![A drip sequence with two follow-ups, their waits and the stop on reply checkbox](/docs-img/messaging/drip-steps.webp)
 
 8. Keep **Stop the sequence for anyone who replies** ticked.
 9. Finish the **Numbers**, **Speed** and **Schedule** steps and launch the campaign.

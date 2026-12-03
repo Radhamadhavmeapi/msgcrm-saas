@@ -27,7 +27,7 @@ keywords: टास्क, काम, फ़ॉलो-अप, रिमाइं
 6. चाहें तो **Assign to** में टीम का कोई सदस्य चुनें। खुद रखना हो तो **Me / the deal owner** ही रहने दें।
 7. चाहें तो **Notes (optional)** में कुछ लिखें।
 
-   ![Add task विंडो: टास्क, समय, रिमाइंडर और किसे सौंपना है](/docs/img/contacts/tasks-add.webp)
+   ![Add task विंडो: टास्क, समय, रिमाइंडर और किसे सौंपना है](/docs-img/contacts/tasks-add.webp)
 
 8. **Add task** पर क्लिक करें।
 
@@ -38,7 +38,7 @@ keywords: टास्क, काम, फ़ॉलो-अप, रिमाइं
 11. किसी टास्क के नीचे कॉन्टैक्ट के नाम पर क्लिक करके उसका पेज खोलें।
 12. काम पूरा होने पर बॉक्स पर टिक करें। मिटाने के लिए डस्टबिन आइकन पर क्लिक करें।
 
-    ![My tasks पेज, जिसमें Overdue, Today और Upcoming ग्रुप हैं](/docs/img/contacts/tasks-page.webp)
+    ![My tasks पेज, जिसमें Overdue, Today और Upcoming ग्रुप हैं](/docs-img/contacts/tasks-page.webp)
 
 ऐसा टास्क जो किसी कॉन्टैक्ट से जुड़ा नहीं, जैसे "डिब्बे ऑर्डर करना", उसके लिए **My tasks** पेज पर भी **Add task** पर क्लिक कर सकते हैं।
 

@@ -24,7 +24,7 @@ Example: Patel Sweets got a new SIM last week. It sends with a 20–45 second ga
 
 1. On **Step 4: Speed** of the campaign wizard, look at the six boxes.
 
-   ![The Speed step with gap, hourly, daily and pause settings and the speed estimate](/docs/img/messaging/campaign-step-speed.webp)
+   ![The Speed step with gap, hourly, daily and pause settings and the speed estimate](/docs-img/messaging/campaign-step-speed.webp)
 
 2. **Minimum gap (seconds)** and **Maximum gap (seconds)**: each number waits a random time between these two before its next message. Default: 8 and 20. The minimum allowed is 3.
 3. **Max per number per hour**: the most messages one number may send in any hour. Empty means **No limit**.
@@ -34,14 +34,14 @@ Example: Patel Sweets got a new SIM last week. It sends with a 20–45 second ga
 7. Read the estimate under the boxes: "About … messages an hour across … numbers" and the estimated time.
 8. Click **Next**. On **Step 5: Schedule**, turn on **Only send during these hours** and set the hours, for example 10:00 to 19:00.
 
-   ![The Schedule step with Only send during these hours switched on](/docs/img/messaging/campaign-step-window.webp)
+   ![The Schedule step with Only send during these hours switched on](/docs-img/messaging/campaign-step-window.webp)
 
 ### Set a limit on the number itself
 
 9. In the left menu, click **Numbers** and open your number.
 10. In the **Settings** box, fill **Per hour** and **Per day**, then click **Save**.
 
-    ![A number's Settings box with the Per hour and Per day limits](/docs/img/messaging/number-caps.webp)
+    ![A number's Settings box with the Per hour and Per day limits](/docs-img/messaging/number-caps.webp)
 
 11. These limits count every message the number sends (campaigns, Quick Send and more). If both the number and the campaign have a limit, the lower one wins.
 

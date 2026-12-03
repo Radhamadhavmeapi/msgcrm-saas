@@ -2,7 +2,7 @@
 
 One JSON file per section (`<section>.json`), an array of shots. `node scripts/docs-screenshots.mjs [filter]`
 logs in on the DEV app, runs the actions, draws the highlight, masks phone numbers/emails and writes
-`public/docs/img/<file>` as WebP.
+`public/docs-img/<file>` as WebP.
 
 ```json
 {

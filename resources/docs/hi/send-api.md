@@ -28,7 +28,7 @@ keywords: api से मैसेज, send message api, post messages, curl, php
    - JSON body जिसमें `number_id`, `to`, `type` और `text` हों।
 4. जवाब देखें। `201` का मतलब मैसेज चला गया।
 
-   ![Playground में POST /messages चुना हुआ और उसकी उदाहरण JSON body](/docs/img/developers/playground-send.webp)
+   ![Playground में POST /messages चुना हुआ और उसकी उदाहरण JSON body](/docs-img/developers/playground-send.webp)
 
 ### Body के फ़ील्ड
 

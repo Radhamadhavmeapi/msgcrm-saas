@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Help-centre screenshots → public/docs/img/<section>/<name>.webp (Playwright, bundled Chromium).
+// Help-centre screenshots → public/docs-img/<section>/<name>.webp (Playwright, bundled Chromium).
 //
 //   php artisan msgsaas:docs-demo                  # once: demo data for the shots (DEV only, refuses on live)
 //   node scripts/docs-screenshots.mjs              # every shot in scripts/docs-shots/*.json
@@ -19,7 +19,7 @@ import { chromium } from 'playwright-core';
 
 const ROOT = join(import.meta.dirname, '..');
 const BASE = process.env.DOCS_BASE ?? 'http://127.0.0.1:8098';
-const OUT = join(ROOT, 'public', 'docs', 'img');
+const OUT = join(ROOT, 'public', 'docs-img'); // not public/docs/: a real folder there makes nginx answer /docs itself
 const SPECS = join(ROOT, 'scripts', 'docs-shots');
 const filter = process.argv[2] ?? '';
 const VIEWPORTS = { desktop: { width: 1280, height: 800 }, mobile: { width: 390, height: 844 } };
@@ -303,7 +303,7 @@ for (const s of shots) {
 
 writeFileSync(manifestFile, JSON.stringify(Object.fromEntries(Object.entries(manifest).sort()), null, 1));
 await browser.close();
-console.log(`\n${done}/${shots.length} screenshots written to public/docs/img`);
+console.log(`\n${done}/${shots.length} screenshots written to public/docs-img`);
 if (failed.length) {
     console.log(`\nFailed (${failed.length}):\n- ${failed.join('\n- ')}`);
     process.exit(1);

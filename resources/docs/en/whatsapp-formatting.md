@@ -30,7 +30,7 @@ Example: Patel Sweets writes `*20% off*` so the offer stands out, and `~₹800~ 
    - **Strikethrough** (S) adds tildes: `~₹800~`
    - **Monospace** (`</>`) adds three backticks: ` ```DIWALI20``` `
 
-   ![The message box toolbar with Bold, Italic, Strikethrough, Monospace and the emoji button highlighted](/docs/img/messaging/format-toolbar.webp)
+   ![The message box toolbar with Bold, Italic, Strikethrough, Monospace and the emoji button highlighted](/docs-img/messaging/format-toolbar.webp)
 
 5. To add an emoji, click the smiley button (**Insert emoji**) and pick one.
 6. Look at the **Live preview** (templates) or click **Preview** in the toolbar. The marks disappear and the text shows formatted.

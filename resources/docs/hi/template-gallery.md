@@ -19,7 +19,7 @@ keywords: गैलरी, तैयार मैसेज, ready made template,
 1. बाएँ मेन्यू में **Templates** पर क्लिक करें।
 2. ऊपर दाईं ओर **Gallery** पर क्लिक करें।
 
-   ![Template gallery, जिसमें सर्च, फ़िल्टर और टेम्पलेट कार्ड हैं](/docs/img/messaging/gallery.webp)
+   ![Template gallery, जिसमें सर्च, फ़िल्टर और टेम्पलेट कार्ड हैं](/docs-img/messaging/gallery.webp)
 
 3. सर्च बॉक्स में कोई शब्द लिखें, जैसे "diwali", "appointment" या "sale"।
 4. चाहें तो लिस्ट छोटी करें:
@@ -30,7 +30,7 @@ keywords: गैलरी, तैयार मैसेज, ready made template,
 6. प्रिव्यू खोलने के लिए किसी कार्ड पर क्लिक करें।
 7. मैसेज पढ़ें। ऊपर के बटन से भाषा फिर बदल सकते हैं।
 
-   ![गैलरी का टेम्पलेट प्रिव्यू विंडो में खुला है, साथ में Use template बटन](/docs/img/messaging/gallery-preview.webp)
+   ![गैलरी का टेम्पलेट प्रिव्यू विंडो में खुला है, साथ में Use template बटन](/docs-img/messaging/gallery-preview.webp)
 
 8. **Use template** पर क्लिक करें।
 9. :app इसे आपके टेम्पलेट में कॉपी करके खोल देता है। अपनी दुकान के हिसाब से शब्द बदलें, फिर **Save template** पर क्लिक करें।

@@ -25,7 +25,7 @@ Example: Patel Sweets uses the "Answer price questions" recipe. Anyone who write
 1. In the left menu, under **AI & automation**, click **Automation**.
 2. Click the **Recipes** tab (or the **Recipes** button at the top).
 
-   ![The Recipes tab of the Automation page with the recipe cards](/docs/img/automation/recipes-gallery.webp)
+   ![The Recipes tab of the Automation page with the recipe cards](/docs-img/automation/recipes-gallery.webp)
 
 3. Read the cards. There are nine recipes:
    - **Answer price questions**: replies with your price list to "price", "rate", "cost", "kitna", "kitne ka".
@@ -39,7 +39,7 @@ Example: Patel Sweets uses the "Answer price questions" recipe. Anyone who write
    - **Birthday wishes**: opens the birthday section of the **Schedules** tab instead of the rule builder.
 4. Click **Use recipe** on the card you want.
 
-   ![The rule builder opened from the Answer price questions recipe, already filled in](/docs/img/automation/recipes-builder-filled.webp)
+   ![The rule builder opened from the Answer price questions recipe, already filled in](/docs-img/automation/recipes-builder-filled.webp)
 
 5. Read the blue box **What this rule does** at the top. It explains the rule in one plain sentence.
 6. Change the reply text under **THEN**. Replace the "• …" lines with your real prices or details.

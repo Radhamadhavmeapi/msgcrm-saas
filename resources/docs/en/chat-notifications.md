@@ -29,7 +29,7 @@ Example: The owner of Sharma Traders keeps :app closed while doing accounts. A p
 1. Open **Live Chat**.
 2. At the top of the chat list you see **Never miss a customer message**. Click **Turn on notifications**.
 
-   ![The Never miss a customer message card in Live Chat with the Turn on notifications button](/docs/img/live-chat/alerts-prompt.webp)
+   ![The Never miss a customer message card in Live Chat with the Turn on notifications button](/docs-img/live-chat/alerts-prompt.webp)
 
 3. Your browser asks for permission. Click **Allow**.
 
@@ -38,7 +38,7 @@ Example: The owner of Sharma Traders keeps :app closed while doing accounts. A p
 1. In the left menu, click **Settings**, then **Notifications**. (Or click **Notification settings**, the bell icon at the top of the Live Chat list.)
 2. Scroll to **Live Chat alerts**.
 
-   ![Live Chat alerts settings with the alert choices, sound and push notification switches](/docs/img/live-chat/notification-settings.webp)
+   ![Live Chat alerts settings with the alert choices, sound and push notification switches](/docs-img/live-chat/notification-settings.webp)
 
 3. Under **Alert me about**, click one:
    - **All chats**: every new message.

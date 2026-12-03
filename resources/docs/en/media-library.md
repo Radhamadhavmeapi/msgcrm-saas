@@ -25,13 +25,13 @@ Example: Patel Sweets uploads its Diwali hamper photo and price list PDF, and ke
 1. In the left menu, click **Media**.
 2. Click **Upload**.
 
-   ![The Media library page with folders, the storage meter and the Upload button highlighted](/docs/img/messaging/media-library.webp)
+   ![The Media library page with folders, the storage meter and the Upload button highlighted](/docs-img/messaging/media-library.webp)
 
 3. Choose one or more files (up to 20 at once). You can also drag files from your computer onto the page.
 4. Wait until the files appear in the grid.
 5. To make a folder, click **New folder**, type a **Name** and click **Create folder**.
 
-   ![The New folder window with a name typed in](/docs/img/messaging/media-new-folder.webp)
+   ![The New folder window with a name typed in](/docs-img/messaging/media-new-folder.webp)
 
 6. To move a file, open its **⋯** menu, then pick a folder under **Move to**.
 7. To use a file, open a template, pick the type (for example **Image**) and click **Choose from media library**.

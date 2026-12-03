@@ -29,7 +29,7 @@ keywords: ईमेल नहीं आया, वेरिफ़िकेशन
 - **वेरिफ़िकेशन ईमेल**: **Email verification** पेज पर **Resend verification email** दबाएँ।
 - **पासवर्ड रीसेट**: लॉगिन पेज पर **Forgot your password?** दबाएँ, ईमेल लिखें, **Email password reset link** दबाएँ।
 
-   ![Forgot password पेज, जिसमें Email address फ़ील्ड और Email password reset link बटन है](/docs/img/faq/forgot-password.webp)
+   ![Forgot password पेज, जिसमें Email address फ़ील्ड और Email password reset link बटन है](/docs-img/faq/forgot-password.webp)
 
 - **इनवाइट**: जिसने इनवाइट किया, उनसे दोबारा भेजने को कहें।
 

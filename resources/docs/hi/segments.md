@@ -30,7 +30,7 @@ keywords: सेगमेंट, लिस्ट, ऑडियंस, डाय�
 6. लिस्ट जाँचें। अब सिर्फ़ मेल खाने वाले कॉन्टैक्ट दिखेंगे।
 7. Filters पैनल में **Save as segment** पर क्लिक करें।
 
-   ![Filters पैनल, जिसमें फ़िल्टर लगे हैं और Save as segment बटन हाइलाइट है](/docs/img/contacts/segments-save.webp)
+   ![Filters पैनल, जिसमें फ़िल्टर लगे हैं और Save as segment बटन हाइलाइट है](/docs-img/contacts/segments-save.webp)
 
 8. **Name** लिखें, जैसे "Mumbai VIPs"।
 9. **Save segment** पर क्लिक करें।
@@ -47,7 +47,7 @@ keywords: सेगमेंट, लिस्ट, ऑडियंस, डाय�
 14. जो पट्टी दिखेगी उसमें **More** पर क्लिक करें।
 15. **Add to "आपकी लिस्ट का नाम"** पर क्लिक करें।
 
-    ![कॉन्टैक्ट चुने हुए और More मेन्यू खुला, जिसमें Add to Diwali hamper list है](/docs/img/contacts/segments-add-to-list.webp)
+    ![कॉन्टैक्ट चुने हुए और More मेन्यू खुला, जिसमें Add to Diwali hamper list है](/docs-img/contacts/segments-add-to-list.webp)
 
 किसी एक कॉन्टैक्ट को उसके पेज से भी जोड़ सकते हैं: **Actions** (तीन बिंदु) → **Add to "आपकी लिस्ट का नाम"** पर क्लिक करें।
 
@@ -55,7 +55,7 @@ keywords: सेगमेंट, लिस्ट, ऑडियंस, डाय�
 
 - **Segments** पेज पर हर सेगमेंट का एक कार्ड दिखता है। उसमें **Dynamic** या **List** लिखा होता है और अभी कितने कॉन्टैक्ट हैं, यह दिखता है।
 
-  ![Segments पेज, जिसमें एक डायनामिक सेगमेंट और एक लिस्ट का कार्ड है](/docs/img/contacts/segments-list.webp)
+  ![Segments पेज, जिसमें एक डायनामिक सेगमेंट और एक लिस्ट का कार्ड है](/docs-img/contacts/segments-list.webp)
 
 - कार्ड पर क्लिक करके उसके कॉन्टैक्ट देखें।
 - कैंपेन बनाते समय ऑडियंस में यह सेगमेंट चुन सकते हैं। देखें [कैंपेन](/docs/campaigns)।

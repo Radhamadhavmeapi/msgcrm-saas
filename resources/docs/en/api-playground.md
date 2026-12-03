@@ -27,7 +27,7 @@ Example: Before building their website link, Sharma Traders opens the playground
 1. Go to **Developer** and click the **Playground** tab.
 2. On the left, click a request. Each one has a method (like `GET` = read, `POST` = create or send) and a path (like `/messages`). Start with `GET /me`.
 
-   ![The Playground tab with the list of requests on the left, the API key and Number boxes, and the Send request button highlighted](/docs/img/developers/playground.webp)
+   ![The Playground tab with the list of requests on the left, the API key and Number boxes, and the Send request button highlighted](/docs-img/developers/playground.webp)
 
 3. In **API key**, choose the key to test with. The playground uses that key's scopes and limits.
 4. In **Number**, choose the WhatsApp number. Its ID (shown as `#1`, `#2`…) fills in automatically.
@@ -38,7 +38,7 @@ Example: Before building their website link, Sharma Traders opens the playground
 9. Read the answer below: a green `HTTP 200` or `HTTP 201` means success. Red means an error; the body explains why.
 10. Below the answer, pick **cURL**, **PHP**, **Node.js** or **Python** to see the same request as code. Copy it for your developer.
 
-    ![The code sample tabs cURL, PHP, Node.js and Python below the playground](/docs/img/developers/playground-code.webp)
+    ![The code sample tabs cURL, PHP, Node.js and Python below the playground](/docs-img/developers/playground-code.webp)
 
 > [!WARNING]
 > Playground requests are real. A `POST /messages` really sends a WhatsApp message, and contact changes really happen. Test only with your own number. Never use the playground to message many people.
@@ -49,7 +49,7 @@ Example: Before building their website link, Sharma Traders opens the playground
 2. Each row shows **When**, **Key**, **Request**, **Status**, **Time** and **Source** (`Playground` or `API`).
 3. Click a key name at the top to see only that key's calls. Click **All keys** to see all.
 
-   ![The Request log tab with calls, their status codes, error codes and timing](/docs/img/developers/request-log.webp)
+   ![The Request log tab with calls, their status codes, error codes and timing](/docs-img/developers/request-log.webp)
 
 ## Check it worked
 

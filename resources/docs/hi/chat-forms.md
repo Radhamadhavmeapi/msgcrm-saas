@@ -21,7 +21,7 @@ keywords: चैट फ़ॉर्म, लीड फ़ॉर्म, पूछ�
 2. **Chat forms** टैब पर क्लिक करें।
 3. **New form** पर क्लिक करें।
 
-   ![Chat forms टैब, जिसमें New form बटन हाइलाइट है](/docs/img/growth/forms-list.webp)
+   ![Chat forms टैब, जिसमें New form बटन हाइलाइट है](/docs-img/growth/forms-list.webp)
 
 4. **Internal name** लिखें। यह सिर्फ़ आपको दिखता है।
 5. **Title shown to visitors** लिखें, जैसे "Chat with us on WhatsApp"।
@@ -36,7 +36,7 @@ keywords: चैट फ़ॉर्म, लीड फ़ॉर्म, पूछ�
 14. चाहें तो सहमति (consent) का अपना टेक्स्ट लिखें। खाली छोड़ने पर एक आम लाइन लगती है।
 15. **Save form** पर क्लिक करें।
 
-    ![भरा हुआ New chat form, फ़ील्ड, नंबर, टैग और मैसेज के साथ](/docs/img/growth/form-dialog.webp)
+    ![भरा हुआ New chat form, फ़ील्ड, नंबर, टैग और मैसेज के साथ](/docs-img/growth/form-dialog.webp)
 
 16. फ़ॉर्म के पते के पास कॉपी बटन पर क्लिक करें। इसे पोस्ट, ऐड, ईमेल में या QR कोड बनाकर शेयर करें।
 
@@ -45,7 +45,7 @@ keywords: चैट फ़ॉर्म, लीड फ़ॉर्म, पूछ�
 1. फ़ॉर्म का पता अपने फ़ोन पर खोलें।
 2. फ़ॉर्म भरें, सहमति वाला बॉक्स टिक करें और बटन दबाएँ।
 
-   ![विज़िटर को दिखने वाला चैट फ़ॉर्म](/docs/img/growth/form-public.webp)
+   ![विज़िटर को दिखने वाला चैट फ़ॉर्म](/docs-img/growth/form-public.webp)
 
 3. आपके मैसेज के साथ WhatsApp खुलता है। भेजने का बटन विज़िटर को खुद दबाना होता है।
 4. :app में फ़ॉर्म की **submissions** गिनती 1 बढ़ जाती है।

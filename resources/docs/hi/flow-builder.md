@@ -23,7 +23,7 @@ keywords: chatbot, चैटबॉट, flow, bot, बॉट, flow builder, menu 
 1. बाएँ मेन्यू में **AI & automation** के नीचे **Chatbot flows** क्लिक करें।
 2. **New flow** क्लिक करें।
 
-   ![New flow विंडो: नाम का बॉक्स, Blank flow और तैयार flow templates](/docs/img/automation/flow-new-dialog.webp)
+   ![New flow विंडो: नाम का बॉक्स, Blank flow और तैयार flow templates](/docs-img/automation/flow-new-dialog.webp)
 
 3. **Name** लिखें, जैसे "Sweets menu bot"।
 4. **Blank flow** या कोई तैयार template चुनें, जैसे **FAQ bot**। देखें [Flow gallery से शुरू करें](/docs/flow-gallery)।
@@ -33,7 +33,7 @@ keywords: chatbot, चैटबॉट, flow, bot, बॉट, flow builder, menu 
 
 6. कैनवास पर हरा **Start** बॉक्स दिखता है। बाईं ओर **Add a step** के नीचे किसी स्टेप पर क्लिक करें, जैसे **Menu**। वो बीच में आ जाता है।
 
-   ![Flow builder: कैनवास पर स्टेप, बाईं ओर Add a step लिस्ट और दाईं ओर स्टेप की सेटिंग](/docs/img/automation/flow-builder-canvas.webp)
+   ![Flow builder: कैनवास पर स्टेप, बाईं ओर Add a step लिस्ट और दाईं ओर स्टेप की सेटिंग](/docs-img/automation/flow-builder-canvas.webp)
 
 7. नए बॉक्स पर क्लिक करें। दाईं ओर उसकी सेटिंग खुलती है। भरें, जैसे सवाल और विकल्प। देखें [Flow के हर स्टेप की जानकारी](/docs/flow-nodes)।
 8. दो बॉक्स जोड़ें: एक बॉक्स के नीचे वाले छोटे बिंदु से खींचकर अगले बॉक्स के ऊपर छोड़ें। एक तीर बन जाता है।
@@ -45,7 +45,7 @@ keywords: chatbot, चैटबॉट, flow, bot, बॉट, flow builder, menu 
 
 12. **Settings** क्लिक करें।
 
-   ![Flow settings विंडो: trigger, कीवर्ड और talk-to-a-person कीवर्ड](/docs/img/automation/flow-settings.webp)
+   ![Flow settings विंडो: trigger, कीवर्ड और talk-to-a-person कीवर्ड](/docs-img/automation/flow-settings.webp)
 
 13. **Start this flow when** में एक चुनें:
     - **A message has a keyword**: फिर **contains**, **is exactly** या **starts with** चुनें और कीवर्ड लिखें, जैसे `hi, hello, menu`।
@@ -64,7 +64,7 @@ keywords: chatbot, चैटबॉट, flow, bot, बॉट, flow builder, menu 
 18. **Test** क्लिक करें। दाईं ओर एक चैट पैनल खुलता है।
 19. **Start test** क्लिक करें और नीचे बॉक्स में ग्राहक बनकर जवाब दें। फिर से शुरू करने के लिए **Reset** क्लिक करें। कुछ भी भेजा नहीं जाता और कोई contact नहीं बदलता।
 
-   ![Test mode: builder के दाईं ओर बॉट के साथ नकली WhatsApp चैट](/docs/img/automation/flow-test-mode.webp)
+   ![Test mode: builder के दाईं ओर बॉट के साथ नकली WhatsApp चैट](/docs-img/automation/flow-test-mode.webp)
 
 ### Publish करें
 

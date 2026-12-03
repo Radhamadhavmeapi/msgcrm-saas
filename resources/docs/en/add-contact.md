@@ -26,7 +26,7 @@ Example: Patel Sweets adds a new wholesale buyer so the team can message and fol
 1. Open **Contacts** in the left menu.
 2. Click **Add contact** at the top right.
 
-   ![The Contacts page with the Add contact button highlighted](/docs/img/contacts/add-contact-button.webp)
+   ![The Contacts page with the Add contact button highlighted](/docs-img/contacts/add-contact-button.webp)
 
 3. Type the number in **WhatsApp number**, for example `+91 98XXX XX210`.
 4. Type the person's **Name**.
@@ -36,7 +36,7 @@ Example: Patel Sweets adds a new wholesale buyer so the team can message and fol
 8. Optional: click one or more **Tags** to add them. A tag is a coloured label, like "VIP".
 9. Optional: fill in your custom fields, such as **City** or **Birthday**.
 
-   ![The Add contact form with the number and name filled in](/docs/img/contacts/add-contact-form.webp)
+   ![The Add contact form with the number and name filled in](/docs-img/contacts/add-contact-form.webp)
 
 10. Click **Add contact** at the bottom of the form.
 

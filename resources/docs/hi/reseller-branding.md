@@ -21,7 +21,7 @@ keywords: branding, ब्रांडिंग, white label, व्हाइट
 
 1. रीसेलर पैनल के मेनू में **Branding** पर क्लिक करें।
 
-   ![Branding पेज: बाईं ओर फ़ॉर्म और दाईं ओर लाइव Preview](/docs/img/reseller/branding.webp)
+   ![Branding पेज: बाईं ओर फ़ॉर्म और दाईं ओर लाइव Preview](/docs-img/reseller/branding.webp)
 
 2. **App name** में अपने प्रोडक्ट का नाम लिखें (60 अक्षर तक), जैसे `Sharma Connect`।
 3. **Brand colour** में रंग वाले बॉक्स पर क्लिक करके अपना रंग चुनें। या `#e8590c` जैसा hex code लिखें।

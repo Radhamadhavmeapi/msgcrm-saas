@@ -24,7 +24,7 @@ keywords: drip, sequence, फ़ॉलो अप, follow up, रिमाइं�
 6. अगले बॉक्स में **Write a message** चुनकर फ़ॉलो-अप लिखें, या **Template: …** चुनें।
 7. और स्टेप के लिए फिर **Add follow-up** पर क्लिक करें (5 फ़ॉलो-अप तक)।
 
-   ![Drip sequence, जिसमें दो फ़ॉलो-अप, उनका इंतज़ार और stop on reply चेकबॉक्स है](/docs/img/messaging/drip-steps.webp)
+   ![Drip sequence, जिसमें दो फ़ॉलो-अप, उनका इंतज़ार और stop on reply चेकबॉक्स है](/docs-img/messaging/drip-steps.webp)
 
 8. **Stop the sequence for anyone who replies** पर टिक लगा रहने दें।
 9. **Numbers**, **Speed** और **Schedule** स्टेप पूरे करें और कैंपेन लॉन्च करें।

@@ -18,7 +18,7 @@ keywords: स्पीड, गैप, डिले, delay, घंटे की �
 
 1. कैंपेन विज़ार्ड के **स्टेप 4: Speed** पर छह बॉक्स देखें।
 
-   ![Speed स्टेप, जिसमें गैप, घंटे, दिन और ब्रेक की सेटिंग और स्पीड का अंदाज़ा है](/docs/img/messaging/campaign-step-speed.webp)
+   ![Speed स्टेप, जिसमें गैप, घंटे, दिन और ब्रेक की सेटिंग और स्पीड का अंदाज़ा है](/docs-img/messaging/campaign-step-speed.webp)
 
 2. **Minimum gap (seconds)** और **Maximum gap (seconds)**: हर नंबर अगला मैसेज भेजने से पहले इन दोनों के बीच का रैंडम समय रुकता है। डिफ़ॉल्ट: 8 और 20। कम से कम 3 रख सकते हैं।
 3. **Max per number per hour**: एक नंबर एक घंटे में ज़्यादा से ज़्यादा कितने मैसेज भेजे। खाली = **No limit**।
@@ -28,14 +28,14 @@ keywords: स्पीड, गैप, डिले, delay, घंटे की �
 7. बॉक्स के नीचे अंदाज़ा पढ़ें: "About … messages an hour across … numbers" और लगने वाला समय।
 8. **Next** पर क्लिक करें। **स्टेप 5: Schedule** पर **Only send during these hours** चालू करें और घंटे सेट करें, जैसे 10:00 से 19:00।
 
-   ![Schedule स्टेप, जिसमें Only send during these hours चालू है](/docs/img/messaging/campaign-step-window.webp)
+   ![Schedule स्टेप, जिसमें Only send during these hours चालू है](/docs-img/messaging/campaign-step-window.webp)
 
 ### नंबर पर ही लिमिट लगाएँ
 
 9. बाएँ मेन्यू में **Numbers** पर क्लिक करें और अपना नंबर खोलें।
 10. **Settings** बॉक्स में **Per hour** और **Per day** भरें, फिर **Save** पर क्लिक करें।
 
-    ![नंबर का Settings बॉक्स, जिसमें Per hour और Per day लिमिट है](/docs/img/messaging/number-caps.webp)
+    ![नंबर का Settings बॉक्स, जिसमें Per hour और Per day लिमिट है](/docs-img/messaging/number-caps.webp)
 
 11. ये लिमिट नंबर से जाने वाले हर मैसेज को गिनती हैं (कैंपेन, Quick Send वगैरह)। अगर नंबर और कैंपेन दोनों में लिमिट है, तो जो कम है वही लागू होती है।
 

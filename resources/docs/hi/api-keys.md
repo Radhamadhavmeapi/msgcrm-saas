@@ -21,14 +21,14 @@ keywords: api key, एपीआई की, टोकन, secret key, bearer, sco
 
 1. बाएँ मेनू में **Workspace** के नीचे **Developer** पर क्लिक करें। **API keys** टैब खुलेगा।
 
-   ![Developer पेज का API keys टैब, New key बटन हाइलाइट किया हुआ](/docs/img/developers/api-keys-page.webp)
+   ![Developer पेज का API keys टैब, New key बटन हाइलाइट किया हुआ](/docs-img/developers/api-keys-page.webp)
 
 2. लिस्ट के ऊपर दिखा **Base URL** नोट करें। यही आपका API base URL है। आपके डेवलपर को इसकी ज़रूरत होगी।
 3. **New key** पर क्लिक करें।
 4. **Name** में लिखें कि key किस काम की है, जैसे `Website orders`।
 5. **Scopes** में सिर्फ़ वही टिक करें जो इस सॉफ़्टवेयर को चाहिए (नीचे टेबल देखें)। तीन पहले से टिक होते हैं: `messages.send`, `messages.read` और `numbers.read`।
 
-   ![New API key विंडो: नाम, scope के checkbox और Requests per minute](/docs/img/developers/api-key-new-dialog.webp)
+   ![New API key विंडो: नाम, scope के checkbox और Requests per minute](/docs-img/developers/api-key-new-dialog.webp)
 
 6. **Requests per minute** में `60` रहने दें या 1 से 600 के बीच कोई संख्या डालें। यह एक मिनट में key की ज़्यादा से ज़्यादा calls हैं।
 7. **Create key** पर क्लिक करें।
@@ -58,7 +58,7 @@ keywords: api key, एपीआई की, टोकन, secret key, bearer, sco
 1. **API keys** टैब पर लिस्ट में key ढूँढें।
 2. उसकी लाइन में **Revoke** पर क्लिक करें।
 
-   ![लिस्ट में एक key: उसके scopes, इस्तेमाल की जानकारी और Revoke बटन हाइलाइट किया हुआ](/docs/img/developers/api-key-revoke.webp)
+   ![लिस्ट में एक key: उसके scopes, इस्तेमाल की जानकारी और Revoke बटन हाइलाइट किया हुआ](/docs-img/developers/api-key-revoke.webp)
 
 3. कन्फ़र्म करें। इस key को इस्तेमाल करने वाला हर ऐप तुरंत काम करना बंद कर देगा।
 

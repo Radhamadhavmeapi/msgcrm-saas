@@ -26,7 +26,7 @@ keywords: टैग, लेबल, ग्रुप, tag lagana, tag hatana, bulk
 5. कोई **Colour** चुनें। प्रीव्यू में दिखेगा कि टैग कैसा लगेगा।
 6. **Add tag** पर क्लिक करें।
 
-   ![Tags टैब, जिसमें टैग की लिस्ट और Add tag फ़ॉर्म है](/docs/img/contacts/tags-settings.webp)
+   ![Tags टैब, जिसमें टैग की लिस्ट और Add tag फ़ॉर्म है](/docs-img/contacts/tags-settings.webp)
 
 ### एक साथ कई कॉन्टैक्ट पर टैग लगाएँ
 
@@ -35,7 +35,7 @@ keywords: टैग, लेबल, ग्रुप, tag lagana, tag hatana, bulk
 9. जो पट्टी दिखेगी उसमें **Tag** पर क्लिक करें।
 10. अपना टैग चुनें। वह हर चुने हुए कॉन्टैक्ट पर लग जाएगा।
 
-    ![दो कॉन्टैक्ट चुने हुए और Tag मेन्यू खुला, जिसमें टैग की लिस्ट है](/docs/img/contacts/tags-bulk.webp)
+    ![दो कॉन्टैक्ट चुने हुए और Tag मेन्यू खुला, जिसमें टैग की लिस्ट है](/docs-img/contacts/tags-bulk.webp)
 
 ### एक कॉन्टैक्ट पर टैग लगाएँ
 

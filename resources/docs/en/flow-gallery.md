@@ -39,12 +39,12 @@ Example: Iyer Clinic copies "Appointment booking" and changes the time slots to 
 
 1. Open **Chatbot flows** and click **Flow gallery** (or open **Templates** → gallery and click the **Flows** tab).
 
-   ![The Flow gallery with cards for the ready-made chatbot flows](/docs/img/automation/flow-gallery.webp)
+   ![The Flow gallery with cards for the ready-made chatbot flows](/docs-img/automation/flow-gallery.webp)
 
 2. Type in **Search flows…** to find one, and choose **English** or **हिन्दी** (Hindi) in the language list. The Hindi version creates a flow with Hindi texts.
 3. Click a card. A preview shows the conversation as WhatsApp bubbles.
 
-   ![The preview of a gallery flow with its messages and the Use flow button](/docs/img/automation/flow-gallery-preview.webp)
+   ![The preview of a gallery flow with its messages and the Use flow button](/docs-img/automation/flow-gallery-preview.webp)
 
 4. Click **Use flow**. :app creates a **Draft** copy and opens the builder.
 5. Click each box and replace the sample text in brackets, like "(your address here)" or "(product 1 – ₹price)", with your real details.

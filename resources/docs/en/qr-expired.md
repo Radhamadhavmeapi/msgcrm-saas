@@ -25,7 +25,7 @@ Example: Iyer Clinic's receptionist took a phone call mid-scan. The window said 
 1. Read the message in the **Connect a WhatsApp number** window.
 2. If it says "The code expired before the phone was linked. Try again.", click **Show QR code** again.
 
-   ![The Connect a WhatsApp number window on the Scan QR tab with Show QR code highlighted](/docs/img/getting-started/connect-dialog-qr.webp)
+   ![The Connect a WhatsApp number window on the Scan QR tab with Show QR code highlighted](/docs-img/getting-started/connect-dialog-qr.webp)
 
 3. Have your phone ready on the **Link a device** camera screen first.
 4. Scan the new code as soon as it appears.

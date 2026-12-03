@@ -31,7 +31,7 @@ Example: Meena Patel signs up and gets "Meena Patel's workspace" for Patel Sweet
 5. Type the same password again in **Confirm password**.
 6. Click **Create account**.
 
-   ![The sign-up form with Name, Email address, Password and Confirm password, and the Create account button highlighted](/docs/img/getting-started/register-form.webp)
+   ![The sign-up form with Name, Email address, Password and Confirm password, and the Create account button highlighted](/docs-img/getting-started/register-form.webp)
 
 7. Open your email and click the link we sent. See [Verify your email](/docs/verify-email).
 

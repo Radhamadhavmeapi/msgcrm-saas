@@ -25,7 +25,7 @@ Example: Patel Sweets replies to "menu" with its sweets menu, and to "price" or 
 
 1. In the left menu, click **Automation**. The **Keyword replies** tab opens.
 
-   ![The Keyword replies tab with the list of rules and the New rule button](/docs/img/automation/keyword-list.webp)
+   ![The Keyword replies tab with the list of rules and the New rule button](/docs-img/automation/keyword-list.webp)
 
 2. Click **New rule**.
 3. In **Rule name**, type a name only you will see, for example "Menu".
@@ -36,7 +36,7 @@ Example: Patel Sweets replies to "menu" with its sweets menu, and to "price" or 
    - **starts with**: the message must begin with this word.
 6. In **Any of these words**, type your words separated by commas, for example `menu, catalog, list`. Upper or lower case does not matter.
 
-   ![The WHEN part of the rule builder with keywords typed in](/docs/img/automation/keyword-when.webp)
+   ![The WHEN part of the rule builder with keywords typed in](/docs-img/automation/keyword-when.webp)
 
 7. Under **THEN**, write your reply in the message box. You can use **variables** (blanks that fill themselves), like `{{first_name|there}}` for the customer's first name, or "there" if the name is unknown.
 8. To send a template instead, click **Add action**, choose **Reply with a template** and pick the template. Remove the empty text reply with its bin icon.

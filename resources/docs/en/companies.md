@@ -31,7 +31,7 @@ Example: Patel Sweets supplies Acme Logistics for every festival. They link the 
 4. Type the **Name**. This is the only required box.
 5. Optional: fill in **Phone**, **Email**, **Website**, **GSTIN**, **Address** and **Notes**.
 
-   ![The New company form with the name filled in](/docs/img/contacts/companies-new.webp)
+   ![The New company form with the name filled in](/docs-img/contacts/companies-new.webp)
 
 6. Click **Save**.
 
@@ -42,7 +42,7 @@ If your contacts already have a company name typed in, :app can turn those names
 7. On the **Companies** page, click **Create from contacts' company field (…)**. The number shows how many names are not linked yet.
 8. :app creates one company per name and links the contacts to it.
 
-   ![The Companies page with the company list, New company and Create from contacts' company field buttons](/docs/img/contacts/companies-list.webp)
+   ![The Companies page with the company list, New company and Create from contacts' company field buttons](/docs-img/contacts/companies-list.webp)
 
 ### Link a contact to a company
 

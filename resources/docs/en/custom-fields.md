@@ -37,7 +37,7 @@ Example: Patel Sweets adds a **City** dropdown and a **Birthday** date, then sen
 6. For a **Dropdown**, type the choices in **Options (one per line)**.
 7. Click **Add field**.
 
-   ![The Custom fields tab with the field list and the Add field form](/docs/img/contacts/fields-add.webp)
+   ![The Custom fields tab with the field list and the Add field form](/docs-img/contacts/fields-add.webp)
 
 ### Fill in a field for one contact
 
@@ -52,13 +52,13 @@ Example: Patel Sweets adds a **City** dropdown and a **Birthday** date, then sen
 13. Pick the field and type or choose the value.
 14. Click **Apply to … contacts**. Leave the value empty to clear the field.
 
-    ![The Edit a field window with a custom field and a value chosen](/docs/img/contacts/fields-bulk-edit.webp)
+    ![The Edit a field window with a custom field and a value chosen](/docs-img/contacts/fields-bulk-edit.webp)
 
 ## Check it worked
 
 - Open a contact and click the **Fields** tab. Your field and its value are listed.
 
-  ![The Fields tab on a contact page showing City, Birthday and Orders](/docs/img/contacts/profile-fields-tab.webp)
+  ![The Fields tab on a contact page showing City, Birthday and Orders](/docs-img/contacts/profile-fields-tab.webp)
 
 ## Tips & common mistakes
 

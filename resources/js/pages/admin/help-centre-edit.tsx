@@ -51,7 +51,7 @@ function Editor({ slug, locale, v }: { slug: string; locale: 'en' | 'hi'; v: Ver
             <div className="grid gap-2">
                 <Label htmlFor={`b-${locale}`}>{t('Text (Markdown)')}</Label>
                 <Textarea id={`b-${locale}`} value={form.data.body} onChange={(e) => form.setData('body', e.target.value)} rows={24} className="font-mono text-xs leading-relaxed" />
-                <p className="text-xs text-muted-foreground">{t('Headings start with ##, steps with "1.", images ![alt](/docs/img/...). Tips: > [!TIP], > [!WARNING]. Write :app for the product name.')}</p>
+                <p className="text-xs text-muted-foreground">{t('Headings start with ##, steps with "1.", images ![alt](/docs-img/...). Tips: > [!TIP], > [!WARNING]. Write :app for the product name.')}</p>
                 <InputError message={form.errors.body} />
             </div>
             <div className="flex flex-wrap gap-2">

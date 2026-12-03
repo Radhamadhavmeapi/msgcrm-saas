@@ -31,7 +31,7 @@ Example: Iyer Clinic resolves a chat. The patient gets "How would you rate our h
 3. Find the box **Service levels, CSAT and assignment**.
 4. Switch on **Ask for a 1–5 rating after a chat is resolved (CSAT)**.
 
-   ![The Service levels, CSAT and assignment box with the CSAT switch on and the rating question](/docs/img/live-chat/csat-settings.webp)
+   ![The Service levels, CSAT and assignment box with the CSAT switch on and the rating question](/docs-img/live-chat/csat-settings.webp)
 
 5. Change the rating question if you like. Keep "reply with a number from 1 to 5" in it.
 6. Click **Save**.
@@ -49,7 +49,7 @@ Example: Iyer Clinic resolves a chat. The patient gets "How would you rate our h
 3. **Customer ratings (30 days)** shows how many 5★, 4★, 3★, 2★ and 1★ ratings you got.
 4. The agents table shows each person's **CSAT** (with the number of ratings in brackets).
 
-   ![The Team and settings page with the CSAT average at the top and the agents table](/docs/img/live-chat/team-settings.webp)
+   ![The Team and settings page with the CSAT average at the top and the agents table](/docs-img/live-chat/team-settings.webp)
 
 ## Check it worked
 

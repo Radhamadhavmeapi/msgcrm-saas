@@ -21,12 +21,12 @@ keywords: opted out, opt out, stop, unsubscribe, start, subscribe, skipped, म�
 1. बाएँ मेन्यू में **Contacts** पर क्लिक करें।
 2. लिस्ट के ऊपर **Opted out** फ़िल्टर दबाएँ।
 
-   ![Contacts पेज, जिसमें Opted out फ़िल्टर हाइलाइट है](/docs/img/faq/contacts-opted-out.webp)
+   ![Contacts पेज, जिसमें Opted out फ़िल्टर हाइलाइट है](/docs-img/faq/contacts-opted-out.webp)
 
 3. किसी कॉन्टैक्ट पर क्लिक करके उसे खोलें।
 4. **Consent** बॉक्स देखें। उसमें लिखा है कब और कैसे opt out किया, जैसे "Opted out … via keyword:STOP."।
 
-   ![कॉन्टैक्ट प्रोफ़ाइल, जिसके Consent बॉक्स में opt-out की तारीख और Opt back in बटन है](/docs/img/faq/contact-consent.webp)
+   ![कॉन्टैक्ट प्रोफ़ाइल, जिसके Consent बॉक्स में opt-out की तारीख और Opt back in बटन है](/docs-img/faq/contact-consent.webp)
 
 ### किसी को दोबारा opt in करें (सिर्फ़ उनके कहने पर)
 

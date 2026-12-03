@@ -30,7 +30,7 @@ Example: Iyer Clinic pays ₹999 to Sharma Digital's UPI ID and enters the UTR n
 1. In the reseller panel menu, click **Payments**.
 2. Click **Payment methods**.
 
-   ![The Payments page with the To review tab and the Payment methods button highlighted](/docs/img/reseller/payments.webp)
+   ![The Payments page with the To review tab and the Payment methods button highlighted](/docs-img/reseller/payments.webp)
 
 3. **UPI**: switch it on. Type your **UPI ID** (e.g. `sharmadigital@okhdfcbank`) and **Payee name**.
 4. **Bank transfer**: switch it on. Fill **Account name**, **Account number**, **IFSC** and **Bank name**.
@@ -38,7 +38,7 @@ Example: Iyer Clinic pays ₹999 to Sharma Digital's UPI ID and enters the UTR n
 6. If you use Razorpay, copy the **Razorpay webhook URL** shown below those boxes. In your Razorpay dashboard, add a webhook with this URL and the events `payment.captured` and `payment.failed`, using the same webhook secret.
 7. Under **Invoice details**, fill **Company name on invoices**, **GSTIN**, the **State code** (2 digits, e.g. `27` for Maharashtra), an **Invoice prefix** (e.g. `SD-`) and your **Registered address**.
 
-   ![The Your payment methods window with UPI, Bank transfer, Razorpay and Invoice details](/docs/img/reseller/payment-methods-dialog.webp)
+   ![The Your payment methods window with UPI, Bank transfer, Razorpay and Invoice details](/docs-img/reseller/payment-methods-dialog.webp)
 
 8. Click **Save**.
 
@@ -50,7 +50,7 @@ Example: Iyer Clinic pays ₹999 to Sharma Digital's UPI ID and enters the UTR n
 4. Check your bank or UPI app that the money really arrived.
 5. Click **Approve** and confirm. The plan is applied right away.
 
-   ![A payment waiting for review with the Proof, Approve and Reject buttons](/docs/img/reseller/payment-review.webp)
+   ![A payment waiting for review with the Proof, Approve and Reject buttons](/docs-img/reseller/payment-review.webp)
 
 6. If the money didn't arrive, click **Reject**, type a reason (e.g. `UTR not found in our bank statement`) and click **Reject**. The customer sees the reason and can try again.
 

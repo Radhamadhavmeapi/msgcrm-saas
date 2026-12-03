@@ -31,11 +31,11 @@ Example: The owner of Patel Sweets turns on 2FA because her login can see all cu
 2. Under **Account**, click **Security**.
 3. You may see a **Confirm password** page first. This is a safety check. Type your password and click **Confirm password**. It is not asked again for a few hours.
 
-   ![The Confirm password page that may appear before Security settings](/docs/img/account/confirm-password.webp)
+   ![The Confirm password page that may appear before Security settings](/docs-img/account/confirm-password.webp)
 
 4. Scroll down to **Two-factor authentication**.
 
-   ![The Two-factor authentication section with the Enable 2FA button highlighted](/docs/img/account/security-2fa.webp)
+   ![The Two-factor authentication section with the Enable 2FA button highlighted](/docs-img/account/security-2fa.webp)
 
 5. Click **Enable 2FA**.
 6. A window shows a QR code. Open your authenticator app on your phone.

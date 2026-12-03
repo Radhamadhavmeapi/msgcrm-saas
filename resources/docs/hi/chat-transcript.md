@@ -20,7 +20,7 @@ Transcript एक फ़ाइल है जिसमें पूरी चै�
 1. **Live Chat** में चैट खोलें।
 2. चैट के ऊपर **Download transcript** (डाउनलोड तीर) पर क्लिक करें।
 
-   ![Download transcript मेन्यू: PDF और Text (TXT) विकल्प](/docs/img/live-chat/transcript-menu.webp)
+   ![Download transcript मेन्यू: PDF और Text (TXT) विकल्प](/docs-img/live-chat/transcript-menu.webp)
 
 3. **PDF** या **Text (TXT)** पर क्लिक करें।
 4. फ़ाइल आपके कंप्यूटर या फ़ोन में डाउनलोड हो जाएगी।

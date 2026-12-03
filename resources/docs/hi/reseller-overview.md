@@ -21,7 +21,7 @@ keywords: reseller, रीसेलर, white label, व्हाइट ले�
 1. Sign in करें। अगर आपका अपना workspace भी है, तो panel switcher से **Reseller panel** चुनें। देखें [पैनल बदलें](/docs/switch-panels)।
 2. **Overview** पेज खुलेगा।
 
-   ![रीसेलर Overview पेज: ग्राहकों की गिनती, कमाई, इस्तेमाल और आपकी limits](/docs/img/reseller/overview.webp)
+   ![रीसेलर Overview पेज: ग्राहकों की गिनती, कमाई, इस्तेमाल और आपकी limits](/docs-img/reseller/overview.webp)
 
 3. ऊपर के चार बॉक्स पढ़ें: **Customers** (कितने की अनुमति है, साथ में), **Active**, **Suspended** और **Domains**।
 4. **Revenue** देखें: इस महीने आपके खुद लिए गए पेमेंट की रकम, और पिछले 6 महीनों का चार्ट। पेमेंट जाँच के लिए रुके हों, तो **… to review** लिंक दिखता है।

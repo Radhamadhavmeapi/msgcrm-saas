@@ -25,7 +25,7 @@ Example: Patel Sweets drags "Wedding sweets order" from "Proposal sent" to "Nego
 
 1. Click **Pipeline** in the left menu. The **Board** tab opens.
 
-   ![The Pipeline board with stage columns and deal cards](/docs/img/pipeline/board-overview.webp)
+   ![The Pipeline board with stage columns and deal cards](/docs-img/pipeline/board-overview.webp)
 
 2. Look at the boxes at the top: **Open deals**, **Pipeline value**, **Weighted value** and **Won (30 days)**. Weighted value is the deal value × the stage probability.
 3. Look at a column header. It shows the number of deals, the total value and, after "≈", the weighted value.
@@ -39,13 +39,13 @@ Example: Patel Sweets drags "Wedding sweets order" from "Proposal sent" to "Nego
 3. If you drop it on a **Won** or **Lost** column, a box asks why. Click a reason.
 4. Click **Mark won** or **Mark lost**. For a lost deal, a reason is required.
 
-   ![The Mark as won box with a list of reasons](/docs/img/pipeline/close-deal-dialog.webp)
+   ![The Mark as won box with a list of reasons](/docs-img/pipeline/close-deal-dialog.webp)
 
 ### Use the card menu
 
 1. Click the **⋯** button on a card.
 
-   ![A deal card's menu open, with Move to stage highlighted](/docs/img/pipeline/deal-card-menu.webp)
+   ![A deal card's menu open, with Move to stage highlighted](/docs-img/pipeline/deal-card-menu.webp)
 
 2. Choose an action:
    - **WhatsApp chat** opens the chat with this customer in a side panel.
@@ -66,7 +66,7 @@ Example: Patel Sweets drags "Wedding sweets order" from "Proposal sent" to "Nego
 1. Dragging can be hard on a small screen. Tap **⋯** on the card instead.
 2. Tap **Move to stage** and pick the stage.
 
-   ![The deal menu on a phone, with Move to stage highlighted](/docs/img/pipeline/board-mobile-menu.webp)
+   ![The deal menu on a phone, with Move to stage highlighted](/docs-img/pipeline/board-mobile-menu.webp)
 
 ## Check it worked
 

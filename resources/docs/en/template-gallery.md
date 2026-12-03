@@ -25,7 +25,7 @@ Example: Patel Sweets picks a festival greeting, switches it to Hinglish and sav
 1. In the left menu, click **Templates**.
 2. Click **Gallery** at the top right.
 
-   ![The Template gallery with search, filters and template cards](/docs/img/messaging/gallery.webp)
+   ![The Template gallery with search, filters and template cards](/docs-img/messaging/gallery.webp)
 
 3. Type a word in the search box, for example "diwali", "appointment" or "sale".
 4. Narrow the list if you like:
@@ -36,7 +36,7 @@ Example: Patel Sweets picks a festival greeting, switches it to Hinglish and sav
 6. Click a card to open the preview.
 7. Check the message. The buttons at the top switch the language again.
 
-   ![A gallery template opened in a preview window with the Use template button](/docs/img/messaging/gallery-preview.webp)
+   ![A gallery template opened in a preview window with the Use template button](/docs-img/messaging/gallery-preview.webp)
 
 8. Click **Use template**.
 9. :app copies it to your templates and opens it. Change the words to fit your shop, then click **Save template**.

@@ -22,7 +22,7 @@ Group automation WhatsApp ग्रुप में तीन काम कर�
 1. **Groups** में जाएँ और ग्रुप कार्ड पर क्लिक करें।
 2. **Automation** टैब पर क्लिक करें।
 
-   ![ग्रुप का Automation टैब: Welcome new members, Keyword auto-replies और Moderation](/docs/img/numbers/group-automation.webp)
+   ![ग्रुप का Automation टैब: Welcome new members, Keyword auto-replies और Moderation](/docs-img/numbers/group-automation.webp)
 
 ### नए मेंबर का स्वागत
 

@@ -31,7 +31,7 @@ Example: Patel Sweets schedules a Status photo of fresh rasgullas for 7 am every
 3. Click **Profile & tools**.
 4. Find the **Status updates** box.
 
-   ![The Status updates box on the Profile and tools page with type, audience, text and time](/docs/img/numbers/status-updates.webp)
+   ![The Status updates box on the Profile and tools page with type, audience, text and time](/docs-img/numbers/status-updates.webp)
 
 5. Choose the type: **Text**, **Image** or **Video**.
 6. Choose who sees it: **All subscribed contacts**, or **Contacts tagged …** for one tag.

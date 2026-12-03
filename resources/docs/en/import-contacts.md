@@ -58,7 +58,7 @@ Example file:
 2. Click **Import** at the top right.
 3. Drag your file into the box, or click **Drop a CSV or Excel file here, or click to choose** and pick the file.
 
-   ![The Import contacts page with the upload box and the sample file link](/docs/img/contacts/import-upload.webp)
+   ![The Import contacts page with the upload box and the sample file link](/docs-img/contacts/import-upload.webp)
 
 4. Click **Upload and map columns**.
 
@@ -71,7 +71,7 @@ Example file:
 7. Choose **Don't import** for columns you don't need.
 8. Check the preview rows below the headings. They show the first 5 rows of your file.
 
-   ![The column mapping step with a dropdown above each column and preview rows below](/docs/img/contacts/import-map.webp)
+   ![The column mapping step with a dropdown above each column and preview rows below](/docs-img/contacts/import-map.webp)
 
 9. Under **If a contact with the same number already exists**, pick one option:
    - **Fill in empty details only (recommended)**: keeps what you already have, and only fills blanks.
@@ -80,7 +80,7 @@ Example file:
 10. Optional: under **Tag everyone in this file**, click a tag to add it to every person.
 11. Optional: tick **These people agreed to receive WhatsApp messages from us** if they really did. This records their opt-in (permission) with the source "import".
 
-    ![The duplicate options, the Tag everyone in this file tags and the opt-in checkbox](/docs/img/contacts/import-options.webp)
+    ![The duplicate options, the Tag everyone in this file tags and the opt-in checkbox](/docs-img/contacts/import-options.webp)
 
 12. Click **Import … rows** (it shows your row count).
 
@@ -89,7 +89,7 @@ Example file:
 13. Watch the progress bar. You can leave the page. The import keeps running in the background.
 14. When it ends, read the four boxes: **Created**, **Updated**, **Skipped** and **Failed**.
 
-    ![A finished import with the counts and the Download error report button](/docs/img/contacts/import-done.webp)
+    ![A finished import with the counts and the Download error report button](/docs-img/contacts/import-done.webp)
 
 15. If some rows failed, click **Download error report**. It is a CSV with the row number, the phone and the reason.
 16. Fix those rows in your file and import only them again.

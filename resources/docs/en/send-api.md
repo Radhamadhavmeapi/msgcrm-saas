@@ -34,7 +34,7 @@ Example: When a customer orders on the Patel Sweets website, the website calls t
    - A JSON body with `number_id`, `to`, `type` and `text`.
 4. Check the answer. `201` means the message was sent.
 
-   ![The Playground with POST /messages selected and its example JSON body](/docs/img/developers/playground-send.webp)
+   ![The Playground with POST /messages selected and its example JSON body](/docs-img/developers/playground-send.webp)
 
 ### The body fields
 

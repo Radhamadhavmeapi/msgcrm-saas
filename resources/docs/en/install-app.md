@@ -46,14 +46,14 @@ Example: The Patel Sweets counter staff tap the :app icon on their phone and ans
 1. Go to **Settings** → **Notifications**.
 2. In the **This device** box, click **Install the app**. This button shows only when your browser allows installing.
 
-   ![The This device box on the Notifications settings page on a phone](/docs/img/live-chat/install-device-mobile.webp)
+   ![The This device box on the Notifications settings page on a phone](/docs-img/live-chat/install-device-mobile.webp)
 
 ### Turn on alerts on the phone
 
 1. Open :app from the home-screen icon.
 2. Go to **Live Chat** and tap **Turn on notifications**, then **Allow**.
 
-   ![Live Chat on a phone with the Turn on notifications card at the top](/docs/img/live-chat/inbox-mobile-list.webp)
+   ![Live Chat on a phone with the Turn on notifications card at the top](/docs-img/live-chat/inbox-mobile-list.webp)
 
 3. See [Get alerts for new chats](/docs/chat-notifications) to choose which chats alert you.
 

@@ -19,13 +19,13 @@ keywords: मीडिया, अपलोड, फ़ोटो, इमेज, �
 1. बाएँ मेन्यू में **Media** पर क्लिक करें।
 2. **Upload** पर क्लिक करें।
 
-   ![Media library पेज, जिसमें फ़ोल्डर, स्टोरेज मीटर और Upload बटन हाइलाइट है](/docs/img/messaging/media-library.webp)
+   ![Media library पेज, जिसमें फ़ोल्डर, स्टोरेज मीटर और Upload बटन हाइलाइट है](/docs-img/messaging/media-library.webp)
 
 3. एक या ज़्यादा फ़ाइलें चुनें (एक बार में 20 तक)। कंप्यूटर से फ़ाइलें खींचकर पेज पर छोड़ भी सकते हैं।
 4. फ़ाइलें ग्रिड में दिखने तक रुकें।
 5. फ़ोल्डर बनाने के लिए **New folder** पर क्लिक करें, **Name** लिखें और **Create folder** पर क्लिक करें।
 
-   ![New folder विंडो, जिसमें नाम लिखा है](/docs/img/messaging/media-new-folder.webp)
+   ![New folder विंडो, जिसमें नाम लिखा है](/docs-img/messaging/media-new-folder.webp)
 
 6. फ़ाइल को दूसरी जगह रखने के लिए उसका **⋯** मेन्यू खोलें, फिर **Move to** में फ़ोल्डर चुनें।
 7. फ़ाइल इस्तेमाल करने के लिए टेम्पलेट खोलें, टाइप चुनें (जैसे **Image**) और **Choose from media library** पर क्लिक करें।

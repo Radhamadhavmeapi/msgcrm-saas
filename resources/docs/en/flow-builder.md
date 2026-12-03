@@ -29,7 +29,7 @@ Example: Patel Sweets' bot shows a menu (1. Prices 2. Delivery 3. Talk to a pers
 1. In the left menu, under **AI & automation**, click **Chatbot flows**.
 2. Click **New flow**.
 
-   ![The New flow window with a name box, Blank flow and the ready-made flow templates](/docs/img/automation/flow-new-dialog.webp)
+   ![The New flow window with a name box, Blank flow and the ready-made flow templates](/docs-img/automation/flow-new-dialog.webp)
 
 3. Type a **Name**, for example "Sweets menu bot".
 4. Pick **Blank flow** or a ready-made template, like **FAQ bot**. See [Start from the flow gallery](/docs/flow-gallery).
@@ -39,7 +39,7 @@ Example: Patel Sweets' bot shows a menu (1. Prices 2. Delivery 3. Talk to a pers
 
 6. The canvas shows a green **Start** box. On the left, under **Add a step**, click a step type, for example **Menu**. It appears in the middle.
 
-   ![The flow builder: steps on the canvas, the Add a step list on the left and step settings on the right](/docs/img/automation/flow-builder-canvas.webp)
+   ![The flow builder: steps on the canvas, the Add a step list on the left and step settings on the right](/docs-img/automation/flow-builder-canvas.webp)
 
 7. Click the new box. Its settings open on the right. Fill them in, for example the question and the options. See [Every flow step explained](/docs/flow-nodes).
 8. Connect two boxes: drag from the small dot at the bottom of one box to the top of the next box. An arrow appears.
@@ -51,7 +51,7 @@ Example: Patel Sweets' bot shows a menu (1. Prices 2. Delivery 3. Talk to a pers
 
 12. Click **Settings**.
 
-   ![The Flow settings window with the trigger, keywords and the talk-to-a-person keyword](/docs/img/automation/flow-settings.webp)
+   ![The Flow settings window with the trigger, keywords and the talk-to-a-person keyword](/docs-img/automation/flow-settings.webp)
 
 13. In **Start this flow when**, choose one:
     - **A message has a keyword**: then pick **contains**, **is exactly** or **starts with** and type the keywords, like `hi, hello, menu`.
@@ -70,7 +70,7 @@ Example: Patel Sweets' bot shows a menu (1. Prices 2. Delivery 3. Talk to a pers
 18. Click **Test**. A chat panel opens on the right.
 19. Click **Start test** and reply as the customer in the box at the bottom. Click **Reset** to start again. Nothing is sent and no contact is changed.
 
-   ![Test mode: a pretend WhatsApp chat with the bot on the right side of the builder](/docs/img/automation/flow-test-mode.webp)
+   ![Test mode: a pretend WhatsApp chat with the bot on the right side of the builder](/docs-img/automation/flow-test-mode.webp)
 
 ### Publish
 

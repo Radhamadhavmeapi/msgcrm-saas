@@ -24,7 +24,7 @@ WhatsApp शब्दों को **bold**, *italic*, ~~कटा हुआ~~ �
    - **Strikethrough** (S) टिल्ड लगाता है: `~₹800~`
    - **Monospace** (`</>`) तीन बैकटिक लगाता है: ` ```DIWALI20``` `
 
-   ![मैसेज बॉक्स का टूलबार, जिसमें Bold, Italic, Strikethrough, Monospace और इमोजी बटन हाइलाइट हैं](/docs/img/messaging/format-toolbar.webp)
+   ![मैसेज बॉक्स का टूलबार, जिसमें Bold, Italic, Strikethrough, Monospace और इमोजी बटन हाइलाइट हैं](/docs-img/messaging/format-toolbar.webp)
 
 5. इमोजी डालने के लिए स्माइली बटन (**Insert emoji**) पर क्लिक करें और कोई इमोजी चुनें।
 6. **Live preview** (टेम्पलेट में) देखें या टूलबार में **Preview** पर क्लिक करें। निशान गायब हो जाते हैं और टेक्स्ट फ़ॉर्मेट होकर दिखता है।

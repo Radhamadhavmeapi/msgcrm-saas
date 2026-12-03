@@ -30,7 +30,7 @@ Example: Patel Sweets opens Live Chat in the morning, clicks **Unread**, and ans
    - **Middle:** the open chat, with the message box at the bottom.
    - **Right:** the customer's details (stage, tags, deals, tasks, notes).
 
-   ![Live Chat with the chat list on the left, an open chat in the middle and the customer details on the right](/docs/img/live-chat/inbox-overview.webp)
+   ![Live Chat with the chat list on the left, an open chat in the middle and the customer details on the right](/docs-img/live-chat/inbox-overview.webp)
 
 3. Click a chat in the list to open it.
 4. To find a customer, type a name or number in **Search name or number**.
@@ -55,12 +55,12 @@ The phone screen shows one part at a time.
 
 1. Open :app in your phone's browser and tap **Live Chat**. You see only the chat list.
 
-   ![Live Chat on a phone showing only the list of chats](/docs/img/live-chat/inbox-mobile-list.webp)
+   ![Live Chat on a phone showing only the list of chats](/docs-img/live-chat/inbox-mobile-list.webp)
 
 2. Tap a chat. It opens full screen.
 3. Tap the back arrow (top left) to return to the list.
 
-   ![An open chat on a phone with the back arrow at the top left](/docs/img/live-chat/inbox-mobile-chat.webp)
+   ![An open chat on a phone with the back arrow at the top left](/docs-img/live-chat/inbox-mobile-chat.webp)
 
 ## Check it worked
 

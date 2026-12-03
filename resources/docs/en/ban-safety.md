@@ -32,7 +32,7 @@ Example: Patel Sweets connects a new number, runs warm-up for a week, and sends 
 8. **Let people stop.** Add `{{opt_out_text}}` ("Reply STOP to unsubscribe"). :app skips anyone who opted out. See [Opt-out](/docs/opt-out).
 9. **Watch the health score.** Open the number and check **Health score** and any warnings. See [Number health](/docs/number-health).
 
-   ![The Numbers page with the Keep numbers healthy tips highlighted](/docs/img/faq/keep-numbers-healthy.webp)
+   ![The Numbers page with the Keep numbers healthy tips highlighted](/docs-img/faq/keep-numbers-healthy.webp)
 
 ## Check it worked
 

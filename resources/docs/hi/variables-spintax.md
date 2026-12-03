@@ -22,7 +22,7 @@ keywords: वेरिएबल, नाम डालें, first name, placehol
 2. बॉक्स के नीचे किसी चिप पर क्लिक करें, जैसे **First name**। यह `{{first_name|there}}` डाल देता है।
 3. और विकल्पों के लिए टूलबार में **All variables** पर क्लिक करें।
 
-   ![All variables पैनल, जिसमें सर्च बॉक्स और ग्रुप में बँटे वेरिएबल हैं](/docs/img/messaging/variables-panel.webp)
+   ![All variables पैनल, जिसमें सर्च बॉक्स और ग्रुप में बँटे वेरिएबल हैं](/docs-img/messaging/variables-panel.webp)
 
 4. सर्च करें या स्क्रॉल करें, फिर डालने के लिए वेरिएबल पर क्लिक करें।
 5. या बॉक्स में `{{` टाइप करें। एक लिस्ट खुलेगी। तीर वाली keys से चुनें और Enter दबाएँ।
@@ -39,7 +39,7 @@ keywords: वेरिएबल, नाम डालें, first name, placehol
 10. **Insert** पर क्लिक करें। :app `{Hi|Hello|Namaste}` डाल देता है।
 11. **Preview variants** के नीचे **Show** पर क्लिक करके मैसेज के कुछ अलग रूप देखें।
 
-    ![Spin हेल्पर, जो एक ही मैसेज के अलग-अलग रूप दिखा रहा है](/docs/img/messaging/spin-helper.webp)
+    ![Spin हेल्पर, जो एक ही मैसेज के अलग-अलग रूप दिखा रहा है](/docs-img/messaging/spin-helper.webp)
 
 ### असली कॉन्टैक्ट के लिए प्रिव्यू
 

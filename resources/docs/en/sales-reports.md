@@ -24,7 +24,7 @@ Example: Patel Sweets sees that "Too expensive" is the top lost reason, so it ad
 1. Click **Pipeline** in the left menu.
 2. Click the **Reports** tab.
 
-   ![The Sales reports page with summary boxes and charts](/docs/img/pipeline/reports-page.webp)
+   ![The Sales reports page with summary boxes and charts](/docs-img/pipeline/reports-page.webp)
 
 3. If you have several pipelines, pick one in the drop-down next to the tabs.
 4. Set the dates next to **Closed between**. They count deals won or lost in that period. By default, they cover about the last 6 months.
@@ -37,7 +37,7 @@ Example: Patel Sweets sees that "Too expensive" is the top lost reason, so it ad
 7. Look at **Forecast by month**. Open deals sit in their expected close month, weighted by probability. Won deals sit in the month they closed.
 8. Scroll down to **By owner** and **By source**. They show deals, open value, won value and win rate for each person and each lead source.
 
-   ![The By owner, By source and Why deals were lost sections](/docs/img/pipeline/reports-tables.webp)
+   ![The By owner, By source and Why deals were lost sections](/docs-img/pipeline/reports-tables.webp)
 
 9. Look at **Why deals were lost**. The longest bar is your most common reason.
 

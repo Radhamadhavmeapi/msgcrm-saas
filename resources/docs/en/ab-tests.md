@@ -30,12 +30,12 @@ Example: Patel Sweets tests "20% off hampers" (A) against "Free delivery on hamp
 6. In the second box (**Variant B**), pick your other template.
 7. Move the **Split** slider to choose how many get each version. "Split: 50% A / 50% B" is best for a fair test.
 
-   ![The A/B test switch turned on with Variant A, Variant B and the split slider](/docs/img/messaging/ab-toggle.webp)
+   ![The A/B test switch turned on with Variant A, Variant B and the split slider](/docs-img/messaging/ab-toggle.webp)
 
 8. Finish the other steps and launch the campaign as usual.
 9. Later, open the campaign and scroll to **A/B results**.
 
-   ![The A/B results boxes showing sent, read and replied for each variant, with a Leading badge](/docs/img/messaging/ab-results.webp)
+   ![The A/B results boxes showing sent, read and replied for each variant, with a Leading badge](/docs-img/messaging/ab-results.webp)
 
 ## Check it worked
 

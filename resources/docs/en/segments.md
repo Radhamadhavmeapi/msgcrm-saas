@@ -36,7 +36,7 @@ Example: Patel Sweets saves "Mumbai VIPs" as a dynamic segment (tag VIP). Every 
 6. Check the list. It now shows only the matching contacts.
 7. Click **Save as segment** in the Filters panel.
 
-   ![The Filters panel with filters set and the Save as segment button highlighted](/docs/img/contacts/segments-save.webp)
+   ![The Filters panel with filters set and the Save as segment button highlighted](/docs-img/contacts/segments-save.webp)
 
 8. Type a **Name**, like "Mumbai VIPs".
 9. Click **Save segment**.
@@ -53,7 +53,7 @@ Example: Patel Sweets saves "Mumbai VIPs" as a dynamic segment (tag VIP). Every 
 14. Click **More** in the bar that appears.
 15. Click **Add to "your list name"**.
 
-    ![Contacts selected and the More menu open with Add to Diwali hamper list](/docs/img/contacts/segments-add-to-list.webp)
+    ![Contacts selected and the More menu open with Add to Diwali hamper list](/docs-img/contacts/segments-add-to-list.webp)
 
 You can also add one contact from its page: click **Actions** (the three dots) â†’ **Add to "your list name"**.
 
@@ -61,7 +61,7 @@ You can also add one contact from its page: click **Actions** (the three dots) â
 
 - The **Segments** page shows a card for each segment. It shows **Dynamic** or **List** and how many contacts are in it right now.
 
-  ![The Segments page with a dynamic segment card and a list card](/docs/img/contacts/segments-list.webp)
+  ![The Segments page with a dynamic segment card and a list card](/docs-img/contacts/segments-list.webp)
 
 - Click a card to see its contacts.
 - When you create a campaign, you can pick the segment as the audience. See [Campaigns](/docs/campaigns).

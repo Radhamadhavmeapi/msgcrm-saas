@@ -21,7 +21,7 @@ keywords: playground, प्लेग्राउंड, api test, api आज़
 1. **Developer** पर जाएँ और **Playground** टैब पर क्लिक करें।
 2. बाईं तरफ़ एक request पर क्लिक करें। हर request में एक method होता है (जैसे `GET` = पढ़ना, `POST` = बनाना या भेजना) और एक path (जैसे `/messages`)। शुरुआत `GET /me` से करें।
 
-   ![Playground टैब: बाईं ओर request की लिस्ट, API key और Number बॉक्स, Send request बटन हाइलाइट किया हुआ](/docs/img/developers/playground.webp)
+   ![Playground टैब: बाईं ओर request की लिस्ट, API key और Number बॉक्स, Send request बटन हाइलाइट किया हुआ](/docs-img/developers/playground.webp)
 
 3. **API key** में टेस्ट के लिए key चुनें। Playground उसी key के scopes और limits इस्तेमाल करता है।
 4. **Number** में WhatsApp नंबर चुनें। उसकी ID (`#1`, `#2`… जैसी) अपने-आप भर जाती है।
@@ -32,7 +32,7 @@ keywords: playground, प्लेग्राउंड, api test, api आज़
 9. नीचे जवाब पढ़ें: हरा `HTTP 200` या `HTTP 201` मतलब सफल। लाल मतलब error; body में कारण लिखा होता है।
 10. जवाब के नीचे **cURL**, **PHP**, **Node.js** या **Python** चुनें और वही request कोड में देखें। इसे डेवलपर के लिए कॉपी करें।
 
-    ![Playground के नीचे cURL, PHP, Node.js और Python कोड के टैब](/docs/img/developers/playground-code.webp)
+    ![Playground के नीचे cURL, PHP, Node.js और Python कोड के टैब](/docs-img/developers/playground-code.webp)
 
 > [!WARNING]
 > Playground की request असली होती हैं। `POST /messages` सच में WhatsApp मैसेज भेजता है, और कॉन्टैक्ट के बदलाव सच में होते हैं। सिर्फ़ अपने नंबर पर टेस्ट करें। बहुत लोगों को मैसेज भेजने के लिए playground कभी न चलाएँ।
@@ -43,7 +43,7 @@ keywords: playground, प्लेग्राउंड, api test, api आज़
 2. हर लाइन में **When**, **Key**, **Request**, **Status**, **Time** और **Source** (`Playground` या `API`) दिखता है।
 3. सिर्फ़ एक key की calls देखने के लिए ऊपर उसके नाम पर क्लिक करें। सब देखने के लिए **All keys** पर क्लिक करें।
 
-   ![Request log टैब: calls, उनके status code, error code और समय](/docs/img/developers/request-log.webp)
+   ![Request log टैब: calls, उनके status code, error code और समय](/docs-img/developers/request-log.webp)
 
 ## जाँचें कि काम हुआ
 

@@ -27,7 +27,7 @@ Example: Patel Sweets writes "Pay here: {{payment_link}}" in a template. Every c
 1. In the left menu, click **Settings**.
 2. Click **Business details**.
 
-   ![The Business details page with fields for name, WhatsApp number, website, email, payment link and address](/docs/img/account/business-details.webp)
+   ![The Business details page with fields for name, WhatsApp number, website, email, payment link and address](/docs-img/account/business-details.webp)
 
 3. Fill in the fields you need. Each field shows its variable next to the label:
 

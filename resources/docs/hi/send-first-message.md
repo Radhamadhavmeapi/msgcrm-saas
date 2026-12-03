@@ -24,7 +24,7 @@ keywords: quick send, पहला मैसेज, मैसेज भेजे
 5. या **Or paste numbers (one per line or comma separated)** में नंबर पेस्ट करें।
 6. **Message** में **Write** चुना रहने दें और अपना मैसेज लिखें।
 
-   ![Quick Send पेज, जिसमें नंबर चुना है, एक कॉन्टैक्ट जुड़ा है, मैसेज लिखा है और Send now बटन हाइलाइट है](/docs/img/getting-started/quick-send.webp)
+   ![Quick Send पेज, जिसमें नंबर चुना है, एक कॉन्टैक्ट जुड़ा है, मैसेज लिखा है और Send now बटन हाइलाइट है](/docs-img/getting-started/quick-send.webp)
 
 7. दाईं ओर फ़ोन वाला प्रीव्यू देखें। ग्राहक को मैसेज ऐसा ही दिखेगा।
 8. **Send now** पर क्लिक करें।

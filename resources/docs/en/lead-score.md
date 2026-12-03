@@ -51,7 +51,7 @@ Example: Asha replied yesterday (+20 +15) and has an open order worth ₹50,000 
 3. Click **🔥 Hot leads** above the list to see only hot contacts. Click **Warm leads** for warm ones.
 4. Click the **Score** column heading to sort from highest to lowest.
 
-   ![The contact list with the Hot leads quick filter and the Score column](/docs/img/contacts/lead-score-list.webp)
+   ![The contact list with the Hot leads quick filter and the Score column](/docs-img/contacts/lead-score-list.webp)
 
 ### Change the rules
 
@@ -62,7 +62,7 @@ Example: Asha replied yesterday (+20 +15) and has an open order worth ₹50,000 
 9. Change **Hot from** and **Warm from** to move the badge limits.
 10. Click **Save settings**.
 
-    ![The Lead score box in Pipeline settings with the point fields](/docs/img/contacts/lead-score-settings.webp)
+    ![The Lead score box in Pipeline settings with the point fields](/docs-img/contacts/lead-score-settings.webp)
 
 ## Check it worked
 

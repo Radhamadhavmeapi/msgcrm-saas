@@ -26,7 +26,7 @@ Example: Every Monday, the owner of Patel Sweets checks the last 7 days and down
 2. Pick a period: **Last 7 days**, **Last 30 days** or **Last 90 days**.
 3. Or pick your own dates in the two date boxes and click **Apply**.
 
-   ![The Reports page with the date range buttons, summary numbers and the Download PDF button](/docs/img/messaging/reports.webp)
+   ![The Reports page with the date range buttons, summary numbers and the Download PDF button](/docs-img/messaging/reports.webp)
 
 4. Read the summary numbers at the top:
    - **Sent** and **Received**: messages out and in.
@@ -43,7 +43,7 @@ Example: Every Monday, the owner of Patel Sweets checks the last 7 days and down
    - **Top words in incoming messages** and **Keyword rules (all time)**.
    - **Contact growth**: new contacts and opt-outs per day.
 
-   ![The Campaign comparison table with sent, delivered, read, replied and failed for each campaign](/docs/img/messaging/reports-campaigns.webp)
+   ![The Campaign comparison table with sent, delivered, read, replied and failed for each campaign](/docs-img/messaging/reports-campaigns.webp)
 
 6. To download one section, click **CSV** at its top right. It opens in Excel or Google Sheets.
 7. To download everything as one file, click **Download PDF** at the top.

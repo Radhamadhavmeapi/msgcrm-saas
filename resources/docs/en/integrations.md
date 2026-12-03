@@ -31,7 +31,7 @@ Example: Patel Sweets connects their WooCommerce shop. Every new order sends "Hi
 1. In the left menu, under **Workspace**, click **Integrations**.
 2. Click the card for your tool: **WooCommerce**, **Shopify**, **Zapier / Make / Pabbly** or **Google Sheets**.
 
-   ![The Integrations page with the four tool cards, WooCommerce highlighted](/docs/img/developers/integrations-page.webp)
+   ![The Integrations page with the four tool cards, WooCommerce highlighted](/docs-img/developers/integrations-page.webp)
 
 3. Read the short instructions at the top of the window. They say where to paste the URL in that tool.
 4. Keep or change the **Name**.
@@ -42,12 +42,12 @@ Example: Patel Sweets connects their WooCommerce shop. Every new order sends "Hi
 9. Under **WhatsApp messages**, switch on each event you want to message about, e.g. **Order placed**.
 10. For each event, choose **Write a message** and type your text, or choose one of your templates. You can use store variables like `{{customer_name}}`, `{{order_id}}` and `{{order_total}}`.
 
-    ![The Connect WooCommerce window with the secret, Send from, tag box and WhatsApp messages switches](/docs/img/developers/integration-woo-dialog.webp)
+    ![The Connect WooCommerce window with the secret, Send from, tag box and WhatsApp messages switches](/docs-img/developers/integration-woo-dialog.webp)
 
 11. Click **Create and show the webhook URL**.
 12. The integration now appears under **Connected**. Click **Settings** on it.
 
-    ![A connected integration with its event count, Settings button and recent event log](/docs/img/developers/integration-connected.webp)
+    ![A connected integration with its event count, Settings button and recent event log](/docs-img/developers/integration-connected.webp)
 
 13. At the top of the window, click the copy button next to **Webhook URL**.
 

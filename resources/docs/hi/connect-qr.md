@@ -24,13 +24,13 @@ keywords: qr, qr code, स्कैन, linked devices, लिंक डिव�
 1. बाएँ मेन्यू में **Numbers** पर क्लिक करें।
 2. ऊपर दाईं ओर **Connect number** पर क्लिक करें।
 
-   ![Numbers पेज, जिसमें Connect number बटन हाइलाइट है](/docs/img/getting-started/numbers-connect.webp)
+   ![Numbers पेज, जिसमें Connect number बटन हाइलाइट है](/docs-img/getting-started/numbers-connect.webp)
 
 3. **Scan QR** टैब चुना रहने दें।
 4. चाहें तो **Name (optional)** में नाम लिखें, जैसे "Sales line"।
 5. **Show QR code** पर क्लिक करें।
 
-   ![Connect a WhatsApp number विंडो का Scan QR टैब, जिसमें Show QR code बटन हाइलाइट है](/docs/img/getting-started/connect-dialog-qr.webp)
+   ![Connect a WhatsApp number विंडो का Scan QR टैब, जिसमें Show QR code बटन हाइलाइट है](/docs-img/getting-started/connect-dialog-qr.webp)
 
 6. कुछ सेकंड रुकें। QR code दिखेगा, और नीचे "New code in … s" लिखा होगा।
 
@@ -55,7 +55,7 @@ keywords: qr, qr code, स्कैन, linked devices, लिंक डिव�
 - विंडो में हरे टिक के साथ **Connected!** और आपका नंबर दिखता है। **Done** पर क्लिक करें।
 - **Numbers** पेज पर आपके नंबर के आगे **Connected** लिखा है।
 
-   ![Numbers पेज, जिसमें Sales line नंबर Connected दिख रहा है](/docs/img/getting-started/numbers-connected.webp)
+   ![Numbers पेज, जिसमें Sales line नंबर Connected दिख रहा है](/docs-img/getting-started/numbers-connected.webp)
 
 - फ़ोन में **Linked devices** में एक नया डिवाइस दिखता है।
 

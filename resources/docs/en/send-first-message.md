@@ -31,7 +31,7 @@ Example: Patel Sweets sends "Hi Anjali, your kaju katli order is ready 🎉" to 
 5. Or paste numbers into **Or paste numbers (one per line or comma separated)**.
 6. Under **Message**, keep **Write** selected and type your message.
 
-   ![The Quick Send page with a number chosen, one contact picked, a message typed and the Send now button highlighted](/docs/img/getting-started/quick-send.webp)
+   ![The Quick Send page with a number chosen, one contact picked, a message typed and the Send now button highlighted](/docs-img/getting-started/quick-send.webp)
 
 7. Look at the phone preview on the right. It shows the message as the customer will see it.
 8. Click **Send now**.

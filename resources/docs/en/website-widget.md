@@ -39,11 +39,11 @@ Example: Patel Sweets adds the button to its website. A visitor clicks "Chat wit
 12. In **Greeting after**, type how many seconds to wait before the bubble shows (0 to 60).
 13. Check the preview on the right, then click **Save widget**.
 
-    ![The New website widget form with a live preview of the button](/docs/img/growth/widget-dialog.webp)
+    ![The New website widget form with a live preview of the button](/docs-img/growth/widget-dialog.webp)
 
 14. Under your widget, click the copy button next to the code. This one line of code is called a **snippet**.
 
-    ![A saved widget with its code snippet and copy button highlighted](/docs/img/growth/widget-snippet.webp)
+    ![A saved widget with its code snippet and copy button highlighted](/docs-img/growth/widget-snippet.webp)
 
 ### Paste the code on your website
 

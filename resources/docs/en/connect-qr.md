@@ -31,13 +31,13 @@ Example: Patel Sweets links its shop number, names it "Sales line", and starts r
 1. Click **Numbers** in the left menu.
 2. Click **Connect number** at the top right.
 
-   ![The Numbers page with the Connect number button highlighted](/docs/img/getting-started/numbers-connect.webp)
+   ![The Numbers page with the Connect number button highlighted](/docs-img/getting-started/numbers-connect.webp)
 
 3. Keep the **Scan QR** tab selected.
 4. Optional: type a name in **Name (optional)**, like "Sales line".
 5. Click **Show QR code**.
 
-   ![The Connect a WhatsApp number window on the Scan QR tab, with the Show QR code button highlighted](/docs/img/getting-started/connect-dialog-qr.webp)
+   ![The Connect a WhatsApp number window on the Scan QR tab, with the Show QR code button highlighted](/docs-img/getting-started/connect-dialog-qr.webp)
 
 6. Wait a few seconds. A QR code appears, with "New code in … s" under it.
 
@@ -62,7 +62,7 @@ Example: Patel Sweets links its shop number, names it "Sales line", and starts r
 - The window shows a green tick with **Connected!** and your number. Click **Done**.
 - On the **Numbers** page your number shows **Connected**.
 
-   ![The Numbers page showing the Sales line number as Connected](/docs/img/getting-started/numbers-connected.webp)
+   ![The Numbers page showing the Sales line number as Connected](/docs-img/getting-started/numbers-connected.webp)
 
 - On your phone, **Linked devices** now lists a new device.
 

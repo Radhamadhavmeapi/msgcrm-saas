@@ -21,7 +21,7 @@ keywords: पैनल बदलें, रीसेलर पैनल, एड�
 1. ऊपर की पट्टी में पेज के नाम के बाईं ओर देखें। एक छोटी रंगीन पिल बताती है कि आप किस पैनल में हैं।
 2. उस पिल पर क्लिक करें।
 
-   ![ऊपर की पट्टी में खुला पैनल स्विचर, जिसमें Workspace, Reseller panel और Admin panel हैं](/docs/img/account/panel-switcher.webp)
+   ![ऊपर की पट्टी में खुला पैनल स्विचर, जिसमें Workspace, Reseller panel और Admin panel हैं](/docs-img/account/panel-switcher.webp)
 
 3. **Switch panel** के नीचे जिस पैनल में जाना है, उस पर क्लिक करें।
 

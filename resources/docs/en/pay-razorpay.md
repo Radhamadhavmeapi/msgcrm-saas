@@ -31,7 +31,7 @@ Example: Patel Sweets renews late at night with a debit card. The plan is active
 3. Check the **Total** and add a coupon if you have one.
 4. Click the button that starts with **Pay** and ends with **online (card, UPI, netbanking)**. It shows the amount, for example "Pay ₹1,179 online (card, UPI, netbanking)".
 
-   ![The payment window with the Pay online button highlighted](/docs/img/account/checkout-razorpay.webp)
+   ![The payment window with the Pay online button highlighted](/docs-img/account/checkout-razorpay.webp)
 
 5. The Razorpay window opens. Your name and email are already filled in.
 6. Choose **UPI**, **Card**, **Netbanking** or another option.

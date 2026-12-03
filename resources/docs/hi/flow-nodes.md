@@ -18,7 +18,7 @@ Chatbot flow **स्टेप** (बॉक्स) से बनता है।
 
 1. Builder में बाईं ओर **Add a step** के नीचे किसी स्टेप पर क्लिक करें। बॉक्स कैनवास पर आ जाता है।
 
-   ![Flow builder में Add a step लिस्ट, सारे स्टेप के साथ](/docs/img/automation/flow-add-step.webp)
+   ![Flow builder में Add a step लिस्ट, सारे स्टेप के साथ](/docs-img/automation/flow-add-step.webp)
 
 2. बॉक्स पर क्लिक करके दाईं ओर उसकी सेटिंग खोलें।
 3. **Start** को छोड़कर हर स्टेप में **Label (optional)** है: बॉक्स पर दिखने वाला छोटा नाम, जैसे "Ask city"।

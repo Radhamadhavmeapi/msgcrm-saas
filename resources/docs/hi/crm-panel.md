@@ -22,7 +22,7 @@ keywords: crm panel, सीआरएम पैनल, ग्राहक की 
 1. **Live Chat** में चैट खोलें। पैनल दाईं ओर है।
 2. पैनल न दिखे तो **Contact details** (चैट के ऊपर दाएँ पैनल आइकन) पर क्लिक करें।
 
-   ![चैट के पास ग्राहक पैनल: stage, owner, tags, deals, tasks और notes](/docs/img/live-chat/crm-panel.webp)
+   ![चैट के पास ग्राहक पैनल: stage, owner, tags, deals, tasks और notes](/docs-img/live-chat/crm-panel.webp)
 
 3. सबसे ऊपर नाम, नंबर, lead score बैज (hot, warm या cold) और ग्राहक कहाँ से आया, यह दिखता है। पूरी कॉन्टैक्ट प्रोफ़ाइल के लिए नाम पर क्लिक करें।
 4. ड्रॉप-डाउन से **Stage** या **Owner** बदलें।

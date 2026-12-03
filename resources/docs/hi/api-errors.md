@@ -23,7 +23,7 @@ keywords: api error, एरर, error code, 401, 403, 404, 409, 422, 429, 500, r
 3. "क्या करें" कॉलम में लिखा काम करें।
 4. हाल के errors देखने के लिए **Developer** → **Request log** पर जाएँ। **Status** कॉलम में संख्या और उसके पास error code दिखता है।
 
-   ![Request log: status संख्या और insufficient_scope जैसे error code](/docs/img/developers/request-log.webp)
+   ![Request log: status संख्या और insufficient_scope जैसे error code](/docs-img/developers/request-log.webp)
 
 ### Error कैसा दिखता है
 

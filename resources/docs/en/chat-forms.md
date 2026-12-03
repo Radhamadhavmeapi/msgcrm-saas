@@ -27,7 +27,7 @@ Example: Patel Sweets shares a "Diwali enquiry" form. A customer fills in name a
 2. Click the **Chat forms** tab.
 3. Click **New form**.
 
-   ![The Chat forms tab with the New form button highlighted](/docs/img/growth/forms-list.webp)
+   ![The Chat forms tab with the New form button highlighted](/docs-img/growth/forms-list.webp)
 
 4. Type an **Internal name**. Only you see it.
 5. Type the **Title shown to visitors**, like "Chat with us on WhatsApp".
@@ -42,7 +42,7 @@ Example: Patel Sweets shares a "Diwali enquiry" form. A customer fills in name a
 14. Type your own consent text, if you want. If you leave it empty, a standard line is used.
 15. Click **Save form**.
 
-    ![The New chat form with fields, number, tag and message filled in](/docs/img/growth/form-dialog.webp)
+    ![The New chat form with fields, number, tag and message filled in](/docs-img/growth/form-dialog.webp)
 
 16. Click the copy button next to the form's address. Share it in posts, ads, emails or as a QR code.
 
@@ -51,7 +51,7 @@ Example: Patel Sweets shares a "Diwali enquiry" form. A customer fills in name a
 1. Open the form address on your phone.
 2. Fill in the form, tick the consent box and tap the button.
 
-   ![The public chat form as a visitor sees it](/docs/img/growth/form-public.webp)
+   ![The public chat form as a visitor sees it](/docs-img/growth/form-public.webp)
 
 3. WhatsApp opens with your message ready. The visitor still has to tap send.
 4. In :app, the form's **submissions** count goes up by 1.

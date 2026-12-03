@@ -30,7 +30,7 @@ Example: Patel Sweets gets the code DIWALI10 by email and saves 10% on its yearl
 4. Type your code. Capital letters are added for you.
 5. Wait a second. A **Coupon discount** line appears in green, and the **Total** goes down.
 
-   ![The payment window with a coupon code typed and the Coupon discount line shown](/docs/img/account/checkout-coupon.webp)
+   ![The payment window with a coupon code typed and the Coupon discount line shown](/docs-img/account/checkout-coupon.webp)
 
 6. Choose how to pay as usual. See [Pay with UPI](/docs/pay-upi).
 

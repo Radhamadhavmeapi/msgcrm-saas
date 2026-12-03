@@ -25,7 +25,7 @@ keywords: लिमिट, प्लान लिमिट, महीने क�
 1. बाएँ मेन्यू में **Billing** पर क्लिक करें।
 2. तीन पट्टियाँ देखें: **Messages this month**, **WhatsApp numbers** और **Contacts**।
 
-   ![Billing पेज, जिसमें मैसेज, नंबर और कॉन्टैक्ट के इस्तेमाल की पट्टियाँ हैं](/docs/img/faq/billing-usage.webp)
+   ![Billing पेज, जिसमें मैसेज, नंबर और कॉन्टैक्ट के इस्तेमाल की पट्टियाँ हैं](/docs-img/faq/billing-usage.webp)
 
 3. नीचे **Plans** तक जाकर देखें कि हर प्लान में क्या शामिल है।
 
@@ -36,7 +36,7 @@ keywords: लिमिट, प्लान लिमिट, महीने क�
 1. **Numbers** पर क्लिक करें, फिर कोई नंबर खोलें।
 2. **Capacity** बॉक्स देखें: **This hour**, **Today** और **Next send slot**।
 
-   ![नंबर का पेज, जिसमें Capacity बॉक्स में This hour और Today की पट्टियाँ हैं](/docs/img/faq/number-capacity.webp)
+   ![नंबर का पेज, जिसमें Capacity बॉक्स में This hour और Today की पट्टियाँ हैं](/docs-img/faq/number-capacity.webp)
 
 3. कैप बदलने के लिए नीचे **Settings** तक जाएँ, **Per hour** और **Per day** भरें, और **Save** दबाएँ।
 

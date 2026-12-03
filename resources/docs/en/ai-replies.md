@@ -30,7 +30,7 @@ Example: at 11 PM a customer asks Patel Sweets "Is sugar-free barfi available?" 
 2. If you have more than one number, pick it in the **Number** list.
 3. Find **AI auto-reply** and turn on its switch.
 
-   ![The AI auto-reply card with assistant name, tone, language, confidence slider and instructions](/docs/img/automation/ai-auto-reply.webp)
+   ![The AI auto-reply card with assistant name, tone, language, confidence slider and instructions](/docs-img/automation/ai-auto-reply.webp)
 
 4. Fill in the settings:
    - **Assistant name**: the name it uses, for example "Priya from Patel Sweets".

@@ -25,7 +25,7 @@ Example: Patel Sweets creates the deal "50 Diwali hampers for Acme" worth ₹75,
 1. Click **Pipeline** in the left menu.
 2. Click **New deal** at the top right.
 
-   ![The Pipeline board with the New deal button highlighted](/docs/img/pipeline/new-deal-button.webp)
+   ![The Pipeline board with the New deal button highlighted](/docs-img/pipeline/new-deal-button.webp)
 
 3. In **Title**, type a short name, like "50 Diwali hampers for Acme".
 4. Under **Contact**, type the customer's name or number.
@@ -38,7 +38,7 @@ Example: Patel Sweets creates the deal "50 Diwali hampers for Acme" worth ₹75,
 11. Click any tags you want to add.
 12. Click **Create deal**.
 
-    ![The New deal form filled in, with the Create deal button at the bottom](/docs/img/pipeline/new-deal-dialog.webp)
+    ![The New deal form filled in, with the Create deal button at the bottom](/docs-img/pipeline/new-deal-dialog.webp)
 
 ## Check it worked
 

@@ -28,7 +28,7 @@ Example: Patel Sweets writes `{Hi|Hello|Namaste} {{first_name|there}}!` and Asha
 2. Click a quick chip under the box, like **First name**. It adds `{{first_name|there}}`.
 3. For more choices, click **All variables** in the toolbar.
 
-   ![The All variables panel with a search box and grouped variables](/docs/img/messaging/variables-panel.webp)
+   ![The All variables panel with a search box and grouped variables](/docs-img/messaging/variables-panel.webp)
 
 4. Search or scroll, then click a variable to insert it.
 5. Or type `{{` in the box. A list appears. Pick one with the arrow keys and press Enter.
@@ -45,7 +45,7 @@ Example: Patel Sweets writes `{Hi|Hello|Namaste} {{first_name|there}}!` and Asha
 10. Click **Insert**. :app adds `{Hi|Hello|Namaste}`.
 11. Click **Show** under **Preview variants** to see a few versions of your message.
 
-    ![The Spin helper showing different versions of the same message](/docs/img/messaging/spin-helper.webp)
+    ![The Spin helper showing different versions of the same message](/docs-img/messaging/spin-helper.webp)
 
 ### Preview for a real contact
 

@@ -31,7 +31,7 @@ Example: Patel Sweets posts "Diwali menu is out! 🪔" with a photo to its chann
 2. Click **Add channel**.
 3. Choose **Create new** to make a new channel, or **Add existing** for a channel your number already owns or manages.
 
-   ![The Add a channel window with Create new and Add existing, number, channel name and description](/docs/img/numbers/channel-add-dialog.webp)
+   ![The Add a channel window with Create new and Add existing, number, channel name and description](/docs-img/numbers/channel-add-dialog.webp)
 
 4. Pick the **Number**.
 5. For a new channel, type the **Channel name** and **Description**, then click **Create channel**.
@@ -48,7 +48,7 @@ Example: Patel Sweets posts "Diwali menu is out! 🪔" with a photo to its chann
 7. Choose **Repeat**: **Once**, **Every day** or **Every week**.
 8. Click **Post now** or **Schedule**.
 
-   ![The Post an update window with channel, type, text, time and repeat](/docs/img/numbers/channel-post-dialog.webp)
+   ![The Post an update window with channel, type, text, time and repeat](/docs-img/numbers/channel-post-dialog.webp)
 
 ### See followers and reactions
 
@@ -56,7 +56,7 @@ Example: Patel Sweets posts "Diwali menu is out! 🪔" with a photo to its chann
 2. See **Followers**, and click **Refresh** for the latest count.
 3. Scroll to **Reactions on recent posts** to see emoji reactions and views.
 
-   ![The Channels page with a channel card showing followers and the Owner badge](/docs/img/numbers/channels-list.webp)
+   ![The Channels page with a channel card showing followers and the Owner badge](/docs-img/numbers/channels-list.webp)
 
 ## Check it worked
 

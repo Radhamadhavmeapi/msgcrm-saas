@@ -27,7 +27,7 @@ Example: Patel Sweets adds its price list PDF and a note on delivery areas. The 
 
 1. In the left menu, under **AI & automation**, click **AI assistant**.
 
-   ![The AI assistant page with the knowledge base on the left and the Try it box on the right](/docs/img/automation/ai-page.webp)
+   ![The AI assistant page with the knowledge base on the left and the Try it box on the right](/docs-img/automation/ai-page.webp)
 
 2. Under **Knowledge base**, pick how to add knowledge:
    - **File**: choose a PDF, Word (.docx), .txt, .md or .csv file, up to 20 MB.
@@ -36,7 +36,7 @@ Example: Patel Sweets adds its price list PDF and a note on delivery areas. The 
 3. Click **Add**.
 4. Wait a moment. The source shows **Processing** while :app reads it, then **Ready** with the number of passages (small pieces of text the AI searches).
 
-   ![A knowledge source in the list with the Ready badge](/docs/img/automation/knowledge-list.webp)
+   ![A knowledge source in the list with the Ready badge](/docs-img/automation/knowledge-list.webp)
 
 5. Test it in **Try it** on the right. Type a question a customer would ask, like "What is the price of kaju katli?", and click **Ask the AI**.
 6. Read the answer and the **Confidence** (how sure the AI is). Open **Based on … passages** to see which text it used.

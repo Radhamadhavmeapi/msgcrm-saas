@@ -24,7 +24,7 @@ keywords: reseller payments, पेमेंट, भुगतान, upi, bank t
 1. रीसेलर पैनल के मेनू में **Payments** पर क्लिक करें।
 2. **Payment methods** पर क्लिक करें।
 
-   ![Payments पेज: To review टैब और Payment methods बटन हाइलाइट किया हुआ](/docs/img/reseller/payments.webp)
+   ![Payments पेज: To review टैब और Payment methods बटन हाइलाइट किया हुआ](/docs-img/reseller/payments.webp)
 
 3. **UPI**: switch ऑन करें। अपना **UPI ID** (जैसे `sharmadigital@okhdfcbank`) और **Payee name** लिखें।
 4. **Bank transfer**: switch ऑन करें। **Account name**, **Account number**, **IFSC** और **Bank name** भरें।
@@ -32,7 +32,7 @@ keywords: reseller payments, पेमेंट, भुगतान, upi, bank t
 6. Razorpay इस्तेमाल करते हैं, तो उन बॉक्स के नीचे दिखा **Razorpay webhook URL** कॉपी करें। Razorpay dashboard में इस URL और `payment.captured`, `payment.failed` events के साथ, उसी webhook secret से एक webhook जोड़ें।
 7. **Invoice details** में **Company name on invoices**, **GSTIN**, **State code** (2 अंक, जैसे महाराष्ट्र के लिए `27`), **Invoice prefix** (जैसे `SD-`) और अपना **Registered address** भरें।
 
-   ![Your payment methods विंडो: UPI, Bank transfer, Razorpay और Invoice details](/docs/img/reseller/payment-methods-dialog.webp)
+   ![Your payment methods विंडो: UPI, Bank transfer, Razorpay और Invoice details](/docs-img/reseller/payment-methods-dialog.webp)
 
 8. **Save** पर क्लिक करें।
 
@@ -44,7 +44,7 @@ keywords: reseller payments, पेमेंट, भुगतान, upi, bank t
 4. अपने बैंक या UPI ऐप में जाँचें कि पैसा सच में आया है।
 5. **Approve** पर क्लिक करके कन्फ़र्म करें। प्लान तुरंत लागू हो जाता है।
 
-   ![जाँच के लिए रुका पेमेंट: Proof, Approve और Reject बटन](/docs/img/reseller/payment-review.webp)
+   ![जाँच के लिए रुका पेमेंट: Proof, Approve और Reject बटन](/docs-img/reseller/payment-review.webp)
 
 6. पैसा नहीं आया तो **Reject** पर क्लिक करें, कारण लिखें (जैसे `UTR not found in our bank statement`) और **Reject** पर क्लिक करें। ग्राहक को कारण दिखेगा और वह फिर से भेज सकता है।
 

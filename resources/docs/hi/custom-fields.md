@@ -31,7 +31,7 @@ keywords: कस्टम फ़ील्ड, एक्स्ट्रा फ़
 6. **Dropdown** के लिए विकल्प **Options (one per line)** में लिखें, हर लाइन में एक।
 7. **Add field** पर क्लिक करें।
 
-   ![Custom fields टैब, जिसमें फ़ील्ड की लिस्ट और Add field फ़ॉर्म है](/docs/img/contacts/fields-add.webp)
+   ![Custom fields टैब, जिसमें फ़ील्ड की लिस्ट और Add field फ़ॉर्म है](/docs-img/contacts/fields-add.webp)
 
 ### एक कॉन्टैक्ट का फ़ील्ड भरें
 
@@ -46,13 +46,13 @@ keywords: कस्टम फ़ील्ड, एक्स्ट्रा फ़
 13. फ़ील्ड चुनें और वैल्यू लिखें या चुनें।
 14. **Apply to … contacts** पर क्लिक करें। फ़ील्ड खाली करना हो तो वैल्यू खाली छोड़ दें।
 
-    ![Edit a field विंडो, जिसमें कस्टम फ़ील्ड और वैल्यू चुनी गई है](/docs/img/contacts/fields-bulk-edit.webp)
+    ![Edit a field विंडो, जिसमें कस्टम फ़ील्ड और वैल्यू चुनी गई है](/docs-img/contacts/fields-bulk-edit.webp)
 
 ## जाँचें कि काम हुआ
 
 - कोई कॉन्टैक्ट खोलें और **Fields** टैब पर क्लिक करें। आपका फ़ील्ड और उसकी वैल्यू दिखेगी।
 
-  ![कॉन्टैक्ट पेज का Fields टैब, जिसमें City, Birthday और Orders दिख रहे हैं](/docs/img/contacts/profile-fields-tab.webp)
+  ![कॉन्टैक्ट पेज का Fields टैब, जिसमें City, Birthday और Orders दिख रहे हैं](/docs-img/contacts/profile-fields-tab.webp)
 
 ## टिप्स और आम गलतियाँ
 

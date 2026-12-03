@@ -19,7 +19,7 @@ keywords: चेकलिस्ट, get started, सेटअप, शुरु�
 1. बाएँ मेन्यू में **Dashboard** पर क्लिक करें।
 2. चार्ट के दाईं ओर **Get started** कार्ड ढूँढें।
 
-   ![Get started कार्ड, जिसमें प्रोग्रेस रिंग, "steps done" और छह सेटअप स्टेप हैं](/docs/img/getting-started/onboarding-checklist.webp)
+   ![Get started कार्ड, जिसमें प्रोग्रेस रिंग, "steps done" और छह सेटअप स्टेप हैं](/docs-img/getting-started/onboarding-checklist.webp)
 
 3. खाली गोले वाले किसी स्टेप पर क्लिक करें। सही पेज खुल जाएगा।
 4. वह काम पूरा करें, फिर डैशबोर्ड पर लौटें।
