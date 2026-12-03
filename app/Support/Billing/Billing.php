@@ -6,12 +6,15 @@ use App\Models\Coupon;
 use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\Plan;
+use App\Models\Reseller;
+use App\Models\ResellerLedgerEntry;
 use App\Models\User;
 use App\Models\Wallet;
 use App\Models\Workspace;
 use App\Notifications\BillingNotification;
 use App\Support\Audit;
 use App\Support\Branding\BrandContext;
+use App\Support\Marketing\LeadFunnel;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Throwable;
@@ -52,8 +55,8 @@ class Billing
 
             // Reseller commission on payments the platform collected from the reseller's customers.
             if ($ws->reseller_id && ! $p->collected_by_reseller && $p->purpose !== 'wallet' && $p->method !== 'wallet' && (float) $p->total > 0
-                && ($reseller = \App\Models\Reseller::find($ws->reseller_id)) && (float) $reseller->commission_rate > 0) {
-                \App\Models\ResellerLedgerEntry::record($reseller, 'commission', (float) $p->total * (float) $reseller->commission_rate / 100,
+                && ($reseller = Reseller::find($ws->reseller_id)) && (float) $reseller->commission_rate > 0) {
+                ResellerLedgerEntry::record($reseller, 'commission', (float) $p->total * (float) $reseller->commission_rate / 100,
                     __('Commission :rate% on payment #:id (:workspace)', ['rate' => (float) $reseller->commission_rate, 'id' => $p->id, 'workspace' => $ws->name]), $p->id, $reviewer?->id);
             }
 
@@ -65,6 +68,7 @@ class Billing
         $payment->refresh();
         if ($applied) {
             $ws = Workspace::with('plan', 'owner')->find($payment->workspace_id);
+            rescue(fn () => LeadFunnel::onPayment($payment)); // Meta "Purchase" for marketing-site leads
             self::notify($ws, 'payment_approved', ['amount' => self::money($payment->total), 'plan' => $ws->plan?->name ?? $payment->describe(), 'expires_at' => $ws->plan_expires_at?->toFormattedDateString() ?? '—', 'workspace' => $ws->name]);
         }
 

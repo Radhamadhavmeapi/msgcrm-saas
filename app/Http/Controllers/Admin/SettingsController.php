@@ -5,14 +5,18 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Jobs\GenerateEmailLogos;
 use App\Mail\TestMail;
+use App\Models\MarketingLead;
+use App\Models\MetaCapiEvent;
 use App\Models\Plan;
 use App\Models\PlatformAlert;
 use App\Models\PushSubscription;
 use App\Models\User;
 use App\Models\WaNumber;
+use App\Models\Workspace;
 use App\Support\Alerts\AlertDispatcher;
 use App\Support\Audit;
 use App\Support\Branding\Brand;
+use App\Support\Marketing\MetaCapi;
 use App\Support\Settings\MailTemplates;
 use App\Support\Settings\RuntimeConfig;
 use App\Support\Settings\Settings;
@@ -40,7 +44,7 @@ use Throwable;
  */
 class SettingsController extends Controller
 {
-    public const TABS = ['general', 'email', 'templates', 'registration', 'whatsapp', 'payments', 'push', 'ai', 'storage', 'alerts', 'security', 'maintenance'];
+    public const TABS = ['general', 'email', 'templates', 'registration', 'whatsapp', 'payments', 'push', 'ai', 'storage', 'alerts', 'marketing', 'security', 'maintenance'];
 
     /**
      * Tabs with several cards: each card's "Save changes" posts `section` and only its own fields,
@@ -59,6 +63,12 @@ class SettingsController extends Controller
             'bank' => ['payments.bank'],
             'billing' => ['billing'],
             'manual' => ['payments.manual'],
+        ],
+        'marketing' => [
+            'intake' => ['marketing.enabled', 'marketing.allowed_origins', 'marketing.workspace_id', 'marketing.demo_pipeline', 'marketing.partner_pipeline', 'marketing.stage', 'marketing.alerts'],
+            'spam' => ['marketing.turnstile_secret', 'marketing.limit_ip_hour', 'marketing.limit_contact_day', 'marketing.dedupe_hours', 'marketing.disposable_domains'],
+            'qualify' => ['marketing.disqualify_business_types', 'marketing.disqualify_keywords'],
+            'capi' => ['marketing.capi_enabled', 'marketing.pixel_id', 'marketing.capi_token', 'marketing.capi_test_code', 'marketing.capi_version'],
         ],
     ];
 
@@ -100,6 +110,7 @@ class SettingsController extends Controller
                 ->whereIn('workspace_id', DB::table('workspace_user')->whereIn('user_id', User::where('is_super_admin', true)->select('id'))->select('workspace_id'))
                 ->get(['id', 'workspace_id', 'name', 'phone', 'status'])->map(fn (WaNumber $n) => [...$n->only(['id', 'name', 'phone', 'status']), 'workspace' => $n->workspace?->name]) : [],
             'activeAlerts' => $tab === 'alerts' ? PlatformAlert::whereIn('status', ['active', 'resolved'])->latest('id')->limit(15)->get(['id', 'key', 'level', 'title', 'status', 'first_seen_at', 'resolved_at']) : [],
+            'marketingWorkspaces' => $tab === 'marketing' ? Workspace::whereNull('reseller_id')->orderBy('name')->limit(500)->get(['id', 'name']) : [],
             'plans' => $tab === 'registration' ? Plan::whereNull('reseller_id')->orderBy('sort')->get(['id', 'name']) : [],
             'locales' => config('msgsaas.locales'),
             'yourIp' => $request->ip(),
@@ -223,6 +234,31 @@ class SettingsController extends Controller
         app(AlertDispatcher::class)->notify('alert', $alert);
         Audit::log('settings.test_alert_sent', null, ['channels' => array_values($channels)]);
         $this->toast(__('Test alert sent by :channels.', ['channels' => implode(', ', $channels) ?: '—']));
+
+        return back();
+    }
+
+    /** Meta Conversions API test: one synthetic "Lead" with the test event code (shows in Events Manager → Test events only). */
+    public function testCapi(): RedirectResponse
+    {
+        $code = trim((string) Settings::get('marketing.capi_test_code'));
+        if (! MetaCapi::configured() || $code === '') {
+            $this->toast(__('Turn on the Conversions API, add the pixel ID, access token and a test event code, and save first.'), 'error');
+
+            return back();
+        }
+        $lead = new MarketingLead(['name' => 'Test Lead', 'email' => 'test@example.com', 'phone' => '919800000000', 'city' => 'Pune', 'ip' => request()->ip(), 'user_agent' => request()->userAgent(), 'page_url' => 'https://msgcrm.in/']);
+        $lead->id = 0;
+        $lead->created_at = now();
+        $id = 'test-'.now()->format('YmdHis').'-'.Str::lower(Str::random(4));
+        $event = MetaCapiEvent::create(['event_name' => 'Lead', 'event_id' => $id, 'status' => 'pending', 'test_event_code' => $code,
+            'payload' => MetaCapi::payload($lead, 'Lead', $id, ['content_category' => 'test'])]);
+        MetaCapi::send($event);
+        $event->refresh();
+        Audit::log('settings.capi_test_sent', null, ['status' => $event->status]);
+        $event->status === 'sent'
+            ? $this->toast(__('Test event sent. Meta received :n event(s); check Events Manager → Test events.', ['n' => (int) $event->events_received]))
+            : $this->toast(__('Meta did not accept the test event: :error', ['error' => (string) $event->error]), 'error');
 
         return back();
     }
@@ -374,6 +410,33 @@ class SettingsController extends Controller
                 $k('alerts.number_down_minutes') => ['required', 'integer', 'min:1', 'max:1440'],
                 $k('alerts.ssl_days') => ['required', 'integer', 'min:1', 'max:60'],
                 $k('alerts.extra_ssl_hosts') => ['nullable', 'string', 'max:300', 'regex:/^[a-z0-9.,\s-]*$/i'],
+            ],
+            'marketing' => [
+                $k('marketing.enabled') => $bool,
+                $k('marketing.allowed_origins') => ['required', 'string', 'max:500', function ($attr, $value, $fail) {
+                    foreach (array_filter(array_map('trim', explode(',', (string) $value))) as $o) {
+                        if (! preg_match('#^https://[a-z0-9.-]+(:\d+)?/?$#i', $o)) {
+                            $fail(__(':origin is not a valid origin (https://domain, no path).', ['origin' => $o]));
+                        }
+                    }
+                }],
+                $k('marketing.workspace_id') => ['nullable', 'integer', Rule::exists('workspaces', 'id')],
+                $k('marketing.demo_pipeline') => ['required', 'string', 'max:60'],
+                $k('marketing.partner_pipeline') => ['required', 'string', 'max:60'],
+                $k('marketing.stage') => ['required', 'string', 'max:60'],
+                $k('marketing.alerts') => $bool,
+                $k('marketing.turnstile_secret') => $str(200),
+                $k('marketing.limit_ip_hour') => ['required', 'integer', 'min:1', 'max:1000'],
+                $k('marketing.limit_contact_day') => ['required', 'integer', 'min:1', 'max:100'],
+                $k('marketing.dedupe_hours') => ['required', 'integer', 'min:0', 'max:720'],
+                $k('marketing.disposable_domains') => ['nullable', 'string', 'max:20000', 'regex:/^[a-z0-9.\-\s,#]*$/i'],
+                $k('marketing.disqualify_business_types') => $str(1000),
+                $k('marketing.disqualify_keywords') => $str(5000),
+                $k('marketing.capi_enabled') => $bool,
+                $k('marketing.pixel_id') => ['nullable', 'string', 'max:30', 'regex:/^\d+$/'],
+                $k('marketing.capi_token') => $str(1000),
+                $k('marketing.capi_test_code') => ['nullable', 'string', 'max:40', 'regex:/^[A-Za-z0-9_]+$/'],
+                $k('marketing.capi_version') => ['required', 'string', 'regex:/^v\d{2}\.\d$/'],
             ],
             'security' => [
                 $k('security.force_admin_2fa') => $bool,

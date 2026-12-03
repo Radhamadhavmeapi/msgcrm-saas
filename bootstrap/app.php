@@ -44,7 +44,11 @@ return Application::configure(basePath: dirname(__DIR__))
         channels: __DIR__.'/../routes/channels.php',
         health: '/up',
         // Engine callbacks: outside the web group (no session/CSRF), HMAC-authenticated.
-        then: fn () => Route::group([], base_path('routes/internal.php')),
+        then: function () {
+            Route::group([], base_path('routes/internal.php'));
+            // Marketing site endpoints (POST /api/public/leads): own CORS allowlist, no session.
+            Route::prefix('api/public')->middleware('api')->group(base_path('routes/public-api.php'));
+        },
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);

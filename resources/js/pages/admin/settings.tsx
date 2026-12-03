@@ -1,5 +1,5 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
-import { AlertTriangle, BellRing, CheckCircle2, CreditCard, Eye, Globe, HardDrive, ImageUp, KeyRound, Landmark, Lock, Mail, MessageSquare, RotateCcw, Send, Settings, ShieldCheck, Siren, Smartphone, Sparkles, UserPlus, Wrench, X, XCircle } from 'lucide-react';
+import { AlertTriangle, BellRing, Bot, Filter, Megaphone, CheckCircle2, CreditCard, Eye, Globe, HardDrive, ImageUp, KeyRound, Landmark, Lock, Mail, MessageSquare, RotateCcw, Send, Settings, ShieldCheck, Siren, Smartphone, Sparkles, UserPlus, Wrench, X, XCircle } from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
 import { useRef, useState } from 'react';
 import InputError from '@/components/input-error';
@@ -32,6 +32,7 @@ type Props = {
     mailUsesSettings: boolean;
     alertNumbers?: { id: number; name: string | null; phone: string | null; status: string; workspace: string | null }[];
     activeAlerts?: { id: number; key: string; level: string; title: string; status: string; first_seen_at: string; resolved_at: string | null }[];
+    marketingWorkspaces?: { id: number; name: string }[];
 };
 
 const TABS = [
@@ -45,6 +46,7 @@ const TABS = [
     { key: 'ai', label: 'AI provider', icon: Sparkles },
     { key: 'storage', label: 'Storage', icon: HardDrive },
     { key: 'alerts', label: 'Alerts', icon: Siren },
+    { key: 'marketing', label: 'Marketing leads', icon: Megaphone },
     { key: 'security', label: 'Security', icon: ShieldCheck },
     { key: 'maintenance', label: 'Maintenance', icon: Wrench },
 ];
@@ -137,7 +139,7 @@ export default function AdminSettings(props: Props) {
     );
 }
 
-function SettingsForm({ tab, sections, values, secretsSet, timezones, plans, locales, yourIp, mailUsesSettings, alertNumbers, activeAlerts }: Props) {
+function SettingsForm({ tab, sections, values, secretsSet, timezones, plans, locales, yourIp, mailUsesSettings, alertNumbers, activeAlerts, marketingWorkspaces }: Props) {
     const { t } = useTrans();
     const ask = useAsk();
     const initial: Record<string, unknown> = Object.fromEntries(Object.entries(values).map(([k, v]) => [f(k), FILE_KEYS.includes(k) ? null : (v ?? (typeof v === 'boolean' ? false : ''))]));
@@ -495,6 +497,63 @@ function SettingsForm({ tab, sections, values, secretsSet, timezones, plans, loc
                         </ul>
                     )}
                 </Card>
+            )}
+
+            {tab === 'marketing' && (
+                <>
+                    <Card title={t('Lead form')} description={t('Demo and partner requests from the marketing site arrive at POST /api/public/leads. Qualified leads become a contact and a deal in the workspace below.')} icon={Megaphone} footer={save} onSubmit={submitFor('intake')}>
+                        {toggle('marketing.enabled', t('Accept leads'))}
+                        {text('marketing.allowed_origins', t('Allowed websites (CORS)'), { placeholder: 'https://msgcrm.in, https://www.msgcrm.in', hint: t('Comma separated, https only. Browsers on other sites are refused.') })}
+                        {select('marketing.workspace_id', t('Workspace for contacts and deals'), [['', t('None (store leads only)')], ...(marketingWorkspaces ?? []).map((w) => [String(w.id), w.name] as [string, string])], t("Your own workspace. Pipelines are created there on the first lead if they don't exist."))}
+                        <div className="grid gap-5 sm:grid-cols-3">
+                            {text('marketing.demo_pipeline', t('Pipeline for demo requests'))}
+                            {text('marketing.partner_pipeline', t('Pipeline for partner leads'))}
+                            {text('marketing.stage', t('Stage for new leads'))}
+                        </div>
+                        {toggle('marketing.alerts', t('Alert me about qualified leads'), t('Bell, email and browser push to super admins. "Not a fit" leads never alert.'))}
+                    </Card>
+                    <Card title={t('Spam protection')} icon={ShieldCheck} footer={save} onSubmit={submitFor('spam')}>
+                        {secret('marketing.turnstile_secret', t('Cloudflare Turnstile secret key'))}
+                        <p className="-mt-2 text-xs text-muted-foreground">{t('Empty = the check is skipped. The site key goes on the website; the secret stays here.')}</p>
+                        <div className="grid gap-5 sm:grid-cols-3">
+                            {text('marketing.limit_ip_hour', t('Submissions per IP per hour'), { type: 'number' })}
+                            {text('marketing.limit_contact_day', t('Per phone / e-mail per day'), { type: 'number' })}
+                            {text('marketing.dedupe_hours', t('Same phone again within (hours) = duplicate'), { type: 'number' })}
+                        </div>
+                        <Field label={t('More blocked e-mail domains')} error={err('marketing.disposable_domains')} hint={t('One per line. About 70 throwaway providers (mailinator.com, yopmail.com…) are always blocked.')}>
+                            <Textarea rows={3} className="font-mono" value={(v('marketing.disposable_domains') as string) ?? ''} onChange={(e) => set('marketing.disposable_domains', e.target.value)} placeholder="tempinbox.example" />
+                        </Field>
+                    </Card>
+                    <Card title={t('Qualification rules')} description={t('A lead matching any rule is saved as "Not a fit": kept for reports, no contact, deal or alert.')} icon={Filter} footer={save} onSubmit={submitFor('qualify')}>
+                        {text('marketing.disqualify_business_types', t('Business types that are not a fit'), { placeholder: 'student, job_seeker, personal_use', hint: t('Comma separated, as the website sends them.') })}
+                        <Field label={t('Blocked words in the answers')} error={err('marketing.disqualify_keywords')} hint={t('One per line, whole words. Checked in the business name, message, city, interests and services.')}>
+                            <Textarea rows={6} value={(v('marketing.disqualify_keywords') as string) ?? ''} onChange={(e) => set('marketing.disqualify_keywords', e.target.value)} />
+                        </Field>
+                    </Card>
+                    <Card
+                        title={t('Meta Conversions API')}
+                        description={t('Server-side events to Meta: Lead for every valid form, QualifiedLead for qualified ones, CompleteRegistration when the lead signs up and Purchase on their first payment.')}
+                        icon={Bot}
+                        footer={
+                            <div className="flex flex-wrap gap-2">
+                                {save}
+                                <Button type="button" variant="outline" onClick={() => router.post('/admin/settings/marketing/test-capi', {}, { preserveScroll: true })}>
+                                    <Send />
+                                    {t('Send test event')}
+                                </Button>
+                            </div>
+                        }
+                        onSubmit={submitFor('capi')}
+                    >
+                        {toggle('marketing.capi_enabled', t('Send events to Meta'))}
+                        <div className="grid gap-5 sm:grid-cols-2">
+                            {text('marketing.pixel_id', t('Pixel (dataset) ID'), { placeholder: '123456789012345' })}
+                            {secret('marketing.capi_token', t('Access token'))}
+                            {text('marketing.capi_test_code', t('Test event code (optional)'), { placeholder: 'TEST12345', hint: t('While set, every event shows only under Test events in Events Manager. Clear it to go live.') })}
+                            {text('marketing.capi_version', t('Graph API version'), { placeholder: 'v24.0' })}
+                        </div>
+                    </Card>
+                </>
             )}
 
             {tab === 'security' && (

@@ -5,11 +5,13 @@ namespace App\Providers;
 use App\Listeners\AuditAuthEvents;
 use App\Services\WhatsAppEngine;
 use App\Support\Branding\Brand;
+use App\Support\Marketing\LeadFunnel;
 use App\Support\Settings\MailTemplates;
 use App\Support\Settings\RuntimeConfig;
 use App\Support\Settings\Settings;
 use App\Support\Tenancy\CurrentWorkspace;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Events\Registered;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Queue\Events\JobProcessing;
@@ -56,6 +58,8 @@ class AppServiceProvider extends ServiceProvider
             RuntimeConfig::apply();
         }
         Event::listen(JobProcessing::class, fn () => RuntimeConfig::refreshIfChanged());
+        // Marketing-site leads that sign up: Meta "CompleteRegistration" (App\Support\Marketing\LeadFunnel).
+        Event::listen(Registered::class, fn ($e) => rescue(fn () => LeadFunnel::onSignup($e->user)));
 
         // Transactional emails use the editable templates.
         VerifyEmail::toMailUsing(fn ($user, string $url) => MailTemplates::message('verification', [

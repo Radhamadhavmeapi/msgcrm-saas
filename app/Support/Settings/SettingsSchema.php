@@ -128,6 +128,27 @@ class SettingsSchema
             'backup.key_revealed_at' => $f('backup', 'string'),
 
             // Watchdog alerts to the platform admin (platform:watchdog, every minute).
+            // Marketing leads (msgcrm.in demo / partner forms -> POST /api/public/leads).
+            'marketing.enabled' => $f('marketing', 'bool', true),
+            'marketing.allowed_origins' => $f('marketing', 'string', 'https://msgcrm.in, https://www.msgcrm.in'),
+            'marketing.workspace_id' => $f('marketing', 'int'),             // the platform's own workspace for contacts + deals
+            'marketing.demo_pipeline' => $f('marketing', 'string', 'Demo requests'),
+            'marketing.partner_pipeline' => $f('marketing', 'string', 'Partner leads'),
+            'marketing.stage' => $f('marketing', 'string', 'New'),
+            'marketing.alerts' => $f('marketing', 'bool', true),              // push + email + in-app to super admins
+            'marketing.turnstile_secret' => $f('marketing', 'secret'),
+            'marketing.limit_ip_hour' => $f('marketing', 'int', 10),
+            'marketing.limit_contact_day' => $f('marketing', 'int', 3),        // per phone and per email
+            'marketing.dedupe_hours' => $f('marketing', 'int', 24),
+            'marketing.disposable_domains' => $f('marketing', 'text', ''),     // extra blocked e-mail domains, one per line
+            'marketing.disqualify_business_types' => $f('marketing', 'string', 'student, job_seeker, personal_use'),
+            'marketing.disqualify_keywords' => $f('marketing', 'text', "job\njobs\nsalary\nloan\nastrology\nhoroscope\npart time\nwork from home\nearn money\nbetting\ncrypto"),
+            'marketing.capi_enabled' => $f('marketing', 'bool', false),
+            'marketing.pixel_id' => $f('marketing', 'string'),
+            'marketing.capi_token' => $f('marketing', 'secret'),
+            'marketing.capi_test_code' => $f('marketing', 'string'),
+            'marketing.capi_version' => $f('marketing', 'string', 'v24.0'),
+
             'alerts.enabled' => $f('alerts', 'bool', true),
             'alerts.emails' => $f('alerts', 'string'),           // comma separated; empty = every super admin
             'alerts.whatsapp_number_id' => $f('alerts', 'int'),  // a connected number that sends the alerts

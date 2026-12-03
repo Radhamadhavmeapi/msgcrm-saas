@@ -14,7 +14,7 @@ class AdminPermissions
     public const MODULES = [
         'overview' => 'Overview', 'users' => 'Users', 'workspaces' => 'Workspaces', 'resellers' => 'Resellers', 'numbers' => 'Numbers',
         'plans' => 'Plans', 'payments' => 'Payments & invoices', 'coupons' => 'Coupons', 'announcements' => 'Announcements',
-        'gallery' => 'Template gallery', 'help' => 'Help centre', 'settings' => 'Settings', 'audit' => 'Audit logs', 'system' => 'System',
+        'gallery' => 'Template gallery', 'help' => 'Help centre', 'marketing' => 'Marketing leads', 'settings' => 'Settings', 'audit' => 'Audit logs', 'system' => 'System',
         'revenue' => 'Revenue reports', 'support' => 'Support tickets', 'safety' => 'Abuse & safety',
     ];
 
@@ -22,7 +22,7 @@ class AdminPermissions
     public const ROUTES = [
         'overview' => 'overview', 'users' => 'users', 'workspaces' => 'workspaces', 'resellers' => 'resellers', 'numbers' => 'numbers',
         'plans' => 'plans', 'payments' => 'payments', 'invoices' => 'payments', 'coupons' => 'coupons', 'announcements' => 'announcements',
-        'gallery' => 'gallery', 'help-centre' => 'help', 'settings' => 'settings', 'audit-logs' => 'audit', 'system' => 'system', 'roles' => null, 'admins' => null,
+        'gallery' => 'gallery', 'help-centre' => 'help', 'marketing-leads' => 'marketing', 'settings' => 'settings', 'audit-logs' => 'audit', 'system' => 'system', 'roles' => null, 'admins' => null,
         'subscriptions' => 'payments', 'revenue' => 'revenue', 'tickets' => 'support', 'canned-replies' => 'support', 'changelog' => 'announcements',
         'abuse' => 'safety', 'backups' => null, 'search' => 'overview',
     ];

@@ -9,6 +9,7 @@ use App\Http\Controllers\Admin\GalleryController;
 use App\Http\Controllers\Admin\HelpCentreController;
 use App\Http\Controllers\Admin\ImpersonationController;
 use App\Http\Controllers\Admin\InvoiceController;
+use App\Http\Controllers\Admin\MarketingLeadController;
 use App\Http\Controllers\Admin\NumberController;
 use App\Http\Controllers\Admin\OverviewController;
 use App\Http\Controllers\Admin\PaymentController;
@@ -122,6 +123,10 @@ Route::middleware(['auth', 'verified', 'super-admin', 'not-impersonating', 'admi
     Route::get('tickets/{ticket}/messages/{message}/files/{index}', [TicketController::class, 'file'])->whereNumber(['ticket', 'message', 'index'])->name('tickets.file');
     Route::post('canned-replies', [TicketController::class, 'storeCanned'])->name('canned-replies.store');
     Route::delete('canned-replies/{reply}', [TicketController::class, 'destroyCanned'])->whereNumber('reply')->name('canned-replies.destroy');
+    Route::get('marketing-leads', [MarketingLeadController::class, 'index'])->name('marketing-leads.index');
+    Route::get('marketing-leads/export', [MarketingLeadController::class, 'export'])->middleware('throttle:10,1,leads-export')->name('marketing-leads.export');
+    Route::post('marketing-leads/events/{event}/retry', [MarketingLeadController::class, 'retry'])->whereNumber('event')->middleware('throttle:30,1,capi-retry')->name('marketing-leads.retry');
+
     Route::get('help-centre', [HelpCentreController::class, 'index'])->name('help-centre.index');
     Route::post('help-centre/preview', [HelpCentreController::class, 'preview'])->middleware('throttle:60,1')->name('help-centre.preview');
     Route::get('help-centre/{slug}', [HelpCentreController::class, 'edit'])->where('slug', '[a-z0-9-]{2,60}')->name('help-centre.edit');
@@ -138,6 +143,7 @@ Route::middleware(['auth', 'verified', 'super-admin', 'not-impersonating', 'admi
     Route::post('settings/push/generate', [SettingsController::class, 'generateVapid'])->name('settings.push-generate');
     Route::post('settings/email/test', [SettingsController::class, 'testMail'])->middleware('throttle:6,1')->name('settings.test-mail');
     Route::post('settings/alerts/test', [SettingsController::class, 'testAlert'])->middleware('throttle:5,1')->name('settings.test-alert');
+    Route::post('settings/marketing/test-capi', [SettingsController::class, 'testCapi'])->middleware('throttle:5,1,capi-test')->name('settings.test-capi');
     Route::post('settings/templates/preview', [SettingsController::class, 'previewTemplate'])->name('settings.preview');
     Route::post('settings/{tab}', [SettingsController::class, 'update'])->name('settings.update');
 

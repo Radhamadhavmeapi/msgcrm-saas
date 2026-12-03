@@ -20,7 +20,7 @@ const PUBLIC_ROUTES = [
     'GET login', 'POST login', 'GET register', 'POST register', 'GET forgot-password', 'POST forgot-password',
     'GET reset-password/{token}', 'POST reset-password', 'GET two-factor-challenge', 'POST two-factor-challenge',
     'POST locale', 'GET invitations/{token}', 'GET up', 'GET health', 'GET robots.txt', 'GET sitemap.xml', 'GET manifest.webmanifest',
-    'GET docs', 'GET docs/api', 'GET docs/{article}', 'GET docs/search', 'POST docs/feedback', 'GET api/v1/openapi.json',
+    'GET docs', 'GET docs/api', 'GET docs/{article}', 'GET docs/search', 'POST docs/feedback', 'OPTIONS api/public/leads', 'POST api/public/leads', 'GET api/v1/openapi.json',
     'GET c/{slug}', 'GET f/{slug}', 'POST f/{slug}', 'GET w/{key}.js',                   // public links, forms, widget
     'POST hooks/flows/{token}', 'POST hooks/in/{token}', 'POST hooks/razorpay/{reseller?}', // token / HMAC authenticated
     'POST internal/engine/events', 'GET internal/media/{media}',                         // engine: HMAC / signed URL

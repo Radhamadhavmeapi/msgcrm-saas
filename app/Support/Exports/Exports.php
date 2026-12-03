@@ -29,6 +29,7 @@ class Exports
         'audit_logs' => AuditLogsExport::class,
         'invoice_register' => InvoiceRegisterExport::class,
         'gst_summary' => GstSummaryExport::class,
+        'marketing_leads' => MarketingLeadsExport::class,
     ];
 
     /** @param array<string, mixed> $params */
