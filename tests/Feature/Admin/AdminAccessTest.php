@@ -1,11 +1,16 @@
 <?php
 
+use App\Models\AdminNote;
 use App\Models\Announcement;
+use App\Models\CannedReply;
 use App\Models\Plan;
 use App\Models\Reseller;
+use App\Models\SupportTicket;
 use App\Models\User;
+use App\Models\UserSession;
 use App\Models\WaNumber;
 use App\Models\Workspace;
+use App\Support\Docs\HelpCentre;
 use Illuminate\Support\Facades\Route;
 
 test('non-admins get 403 on every admin route', function () {
@@ -17,18 +22,20 @@ test('non-admins get 403 on every admin route', function () {
         'plan' => Plan::create(['name' => 'P', 'price' => 0, 'interval' => 'month'])->id,
         'announcement' => Announcement::create(['title' => 'A'])->id,
         'number' => WaNumber::withoutGlobalScopes()->create(['workspace_id' => $customer->current_workspace_id, 'connect_method' => 'qr', 'status' => 'pending'])->id,
-        'session' => \App\Models\UserSession::create(['user_id' => $customer->id, 'session_id' => 'sess-'.uniqid()])->id,
-        'note' => \App\Models\AdminNote::create(['notable_type' => 'user', 'notable_id' => $customer->id, 'body' => 'x'])->id,
+        'session' => UserSession::create(['user_id' => $customer->id, 'session_id' => 'sess-'.uniqid()])->id,
+        'note' => AdminNote::create(['notable_type' => 'user', 'notable_id' => $customer->id, 'body' => 'x'])->id,
         'kind' => 'gst_summary',
         'token' => str_repeat('a', 40),
-        'ticket' => \App\Models\SupportTicket::create(['user_id' => $customer->id, 'subject' => 's', 'category' => 'other'])->id,
+        'ticket' => SupportTicket::create(['user_id' => $customer->id, 'subject' => 's', 'category' => 'other'])->id,
         'message' => 1,
         'index' => 0,
-        'reply' => \App\Models\CannedReply::create(['title' => 't', 'body' => 'b'])->id,
+        'reply' => CannedReply::create(['title' => 't', 'body' => 'b'])->id,
         'tab' => 'general',
         'uuid' => 'abc',
-        'slug' => array_key_first(\App\Support\Docs\HelpCentre::files()),
+        'slug' => array_key_first(HelpCentre::files()),
         'locale' => 'en',
+        'alertEvent' => 'lead_qualified',
+        'channel' => 'email',
     ];
 
     $checked = 0;
@@ -41,7 +48,7 @@ test('non-admins get 403 on every admin route', function () {
         $uri = preg_replace_callback('/\{(\w+)\??\}/', fn ($m) => $ids[$m[1]] ?? '1', $route->uri());
 
         foreach (array_diff($route->methods(), ['HEAD']) as $method) {
-            $this->actingAs($customer)->call($method, '/'.$uri)->assertForbidden();
+            expect($this->actingAs($customer)->call($method, '/'.$uri)->status())->toBe(403, "{$method} /{$uri}");
             $checked++;
         }
     }

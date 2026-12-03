@@ -226,6 +226,7 @@ test('templates render with variables, tidy empty parts, can be edited and reset
 });
 
 test('the page is super admin only; senders are validated and audited; test sends report their result', function () {
+    $this->withoutVite();
     $sub = User::factory()->create(['admin_role_id' => AdminRole::create(['name' => 'Ops', 'permissions' => ['system.manage', 'settings.manage']])->id]);
     $this->actingAs($sub)->get('/admin/admin-alerts')->assertForbidden();
     $this->actingAs($this->owner)->get('/admin/admin-alerts')->assertForbidden();

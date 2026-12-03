@@ -179,8 +179,8 @@ Route::middleware(['auth', 'verified', 'super-admin', 'not-impersonating', 'admi
     Route::put('admin-alerts/recipients/{recipient}', [AdminAlertController::class, 'storeRecipient'])->whereNumber('recipient')->name('admin-alerts.recipients.update');
     Route::delete('admin-alerts/recipients/{recipient}', [AdminAlertController::class, 'destroyRecipient'])->whereNumber('recipient')->name('admin-alerts.recipients.destroy');
     Route::put('admin-alerts/matrix', [AdminAlertController::class, 'saveMatrix'])->name('admin-alerts.matrix');
-    Route::put('admin-alerts/templates/{event}', [AdminAlertController::class, 'saveTemplate'])->where('event', '[a-z_]+')->name('admin-alerts.templates.save');
-    Route::delete('admin-alerts/templates/{event}', [AdminAlertController::class, 'resetTemplate'])->where('event', '[a-z_]+')->name('admin-alerts.templates.reset');
+    Route::put('admin-alerts/templates/{alertEvent}', [AdminAlertController::class, 'saveTemplate'])->where('alertEvent', '[a-z_]+')->name('admin-alerts.templates.save');
+    Route::delete('admin-alerts/templates/{alertEvent}', [AdminAlertController::class, 'resetTemplate'])->where('alertEvent', '[a-z_]+')->name('admin-alerts.templates.reset');
     Route::post('admin-alerts/test/{channel}', [AdminAlertController::class, 'test'])->whereIn('channel', ['email', 'whatsapp'])->middleware('throttle:6,1,admin-alerts-test')->name('admin-alerts.test');
     Route::post('admin-alerts/deliveries/{delivery}/retry', [AdminAlertController::class, 'retry'])->whereNumber('delivery')->middleware('throttle:30,1')->name('admin-alerts.retry');
 

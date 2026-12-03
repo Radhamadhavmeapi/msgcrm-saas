@@ -197,8 +197,9 @@ class AdminAlertController extends Controller
         return back();
     }
 
-    public function saveTemplate(Request $request, string $event): RedirectResponse
+    public function saveTemplate(Request $request, string $alertEvent): RedirectResponse
     {
+        $event = $alertEvent;
         abort_unless(isset(AlertEvents::all()[$event]), 404);
         $data = $request->validate(collect(self::TEMPLATE_MAX)->map(fn ($max) => ['nullable', 'string', 'max:'.$max])->all());
         $all = json_decode((string) Settings::get('admin_alerts.templates'), true) ?: [];
@@ -214,8 +215,9 @@ class AdminAlertController extends Controller
         return back();
     }
 
-    public function resetTemplate(Request $request, string $event): RedirectResponse
+    public function resetTemplate(Request $request, string $alertEvent): RedirectResponse
     {
+        $event = $alertEvent;
         abort_unless(isset(AlertEvents::all()[$event]), 404);
         $all = json_decode((string) Settings::get('admin_alerts.templates'), true) ?: [];
         unset($all[$event]);
