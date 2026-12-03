@@ -74,13 +74,16 @@ class AdminAlertController extends Controller
         ]);
     }
 
-    /** Numbers in the admins' own workspaces (and the marketing workspace) that can send alerts. */
+    /** Numbers in the admins' own workspaces, the marketing workspace and the current sender's workspace that can send alerts. */
     public static function senderNumbers()
     {
         $admins = User::where('is_super_admin', true)->pluck('id');
         $workspaces = DB::table('workspace_user')->whereIn('user_id', $admins)->pluck('workspace_id')
             ->merge(DB::table('workspaces')->whereIn('owner_id', $admins)->whereNull('reseller_id')->pluck('id'))
-            ->push((int) Settings::get('marketing.workspace_id'))->filter()->unique();
+            ->push((int) Settings::get('marketing.workspace_id'))
+            // The chosen sender's own workspace stays listed even when it isn't a super admin's (set up by the platform owner).
+            ->push((int) WaNumber::withoutGlobalScopes()->whereKey((int) Settings::get('admin_alerts.sender_number_id'))->value('workspace_id'))
+            ->filter()->unique();
 
         return WaNumber::withoutGlobalScopes()->with('workspace:id,name')->whereNull('deleted_at')->whereIn('workspace_id', $workspaces)->orderBy('id')->get();
     }

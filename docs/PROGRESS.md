@@ -357,3 +357,23 @@ Built on the existing reseller system (docs/PARTNERS.md); nothing parallel.
 - **UI**: `/reseller/programme` (partner dashboard), `/reseller/agreement` (version 2026-12-v1), partner options when creating customers; Admin → Partner plans, Admin → Partners (partners, applications, payouts, add-on tasks, capacity).
 - **Website contract**: `source: "partners"` lead fields (agency_name, website, city, clients_range, services[], partner_plan) → always qualified → Applications; `GET /api/public/partner-plans`.
 - Tests: `tests/Feature/Partners/PartnerProgrammeTest.php` (17), engine test for the device name; PHP 603, engine 63, smoke 520 pages.
+
+## Admin alerts + lead-event fixes (2026-12-03)
+
+One module for every admin notification (docs/ADMIN_ALERTS.md): Admin → System → Admin alerts (super admins only, audited).
+
+- **Moved in**: lead alerts (was bell + e-mail + push, `LeadCrm::alert`), capacity 80/100% (`AdminNotice`), the watchdog
+  dispatcher (backup, SSL, failed jobs, disk, site/engine/queue, numbers; its own e-mail list / WhatsApp number / push settings
+  are replaced by the module), new platform tickets (super admins; other support staff keep the bell). New: not-fit daily
+  summary (9:00 IST), sign-ups (+ e-mail verified / first number), payments (first / subscription, failed, awaiting approval),
+  plan expired, refunds, partner charges / payouts / warnings / domain sleep, abuse scan (15 min), RAM check, sender disconnected.
+- **Senders / recipients / matrix / templates / quiet hours / test sends / delivery log** (`admin_alert_recipients`,
+  `admin_alert_deliveries`, `admin_alerts.*` settings; log kept 90 days, retry button).
+- **WhatsApp protection**: allow-list enforced in `AlertWhatsApp::sendTo`, 1 msg / 5 s, 30 / hour, > 3 in 2 min combined,
+  quiet hours (critical ignore them), e-mail fallback + "sender disconnected" (once an hour), e-mail addresses masked.
+- **Meta**: `Lead` only for qualified leads (same event_id as the browser pixel), `LeadNotFit` (custom, no value) for the rest;
+  settings show "Live" / "TEST MODE" with a one-click "Clear test code"; Turnstile note.
+- **Live**: sender = number #3 (+91 91523 46237), recipients webstore028@gmail.com and +91 91676 96213, From "MsgCRM Alerts"
+  <noreply@msgcrm.in>; thresholds: failed jobs > 10 / 15 min, disk and RAM 90%, SSL 7 days. One test e-mail and one test
+  WhatsApp sent and logged.
+- Tests: `tests/Feature/Admin/AdminAlertsTest.php` (13); PHP 617, engine 63, smoke 522 pages (incl. Admin alerts save).

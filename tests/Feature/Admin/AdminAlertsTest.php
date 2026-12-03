@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\AdminAlertController;
 use App\Models\AdminAlertDelivery;
 use App\Models\AdminAlertRecipient;
 use App\Models\AdminRole;
@@ -290,4 +291,15 @@ test('admin alert bell goes to super admins only', function () {
     AdminAlerts::fire('capacity', ['title' => 'WhatsApp capacity at 80%', 'detail' => 'x'], [], '/admin/partners?tab=capacity');
     Notification::assertSentTo($this->admin, AdminAlertNotification::class, fn ($n) => $n->title === 'WhatsApp capacity at 80%');
     Notification::assertNotSentTo($this->owner, AdminAlertNotification::class);
+});
+
+test('the current sender stays selectable even outside a super admin workspace', function () {
+    $other = User::factory()->withWorkspace('Owner shop')->create();
+    $ws = $other->fresh()->currentWorkspace;
+    $n = app(CurrentWorkspace::class)->runAs($ws, fn () => WaNumber::factory()->create(['workspace_id' => $ws->id, 'status' => 'connected', 'phone' => '919000000009']));
+    expect(AdminAlertController::senderNumbers()->pluck('id'))->not->toContain($n->id);
+    Settings::set(['admin_alerts.sender_number_id' => $n->id]);
+    expect(AdminAlertController::senderNumbers()->pluck('id'))->toContain($n->id);
+    $this->actingAs($this->admin)->put('/admin/admin-alerts/senders', ['alerts' => ['enabled' => true], 'admin_alerts' => ['sender_number_id' => $n->id, 'mail_from_name' => 'MsgCRM Alerts', 'quiet_enabled' => false, 'quiet_start' => '23:00', 'quiet_end' => '07:00']])
+        ->assertSessionHasNoErrors();
 });
