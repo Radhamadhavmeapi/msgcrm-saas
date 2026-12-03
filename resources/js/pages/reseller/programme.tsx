@@ -607,7 +607,9 @@ export default function PartnerProgramme(p: Props) {
                 {partner.domain_sleeping && (
                     <p className="flex flex-wrap items-center gap-2 rounded-xl bg-destructive/15 px-4 py-3 text-sm">
                         <Moon className="size-4" />
-                        {t('Your domain is sleeping because you have no live paid customer. It wakes up as soon as a customer is paid. Meanwhile your customers can sign in at:')}
+                        {partner.activated_at
+                            ? t('Your domain is sleeping because you have no live paid customer. It wakes up as soon as a customer is paid. Meanwhile your customers can sign in at:')
+                            : t('Your brand and domain go live with your first paid customer. Until then your customers can sign in at:')}
                         {partner.fallback_url && (
                             <a href={partner.fallback_url} target="_blank" rel="noreferrer" className="font-medium underline">
                                 {partner.fallback_url}
