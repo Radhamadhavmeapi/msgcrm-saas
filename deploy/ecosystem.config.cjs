@@ -13,7 +13,7 @@ module.exports = {
       script: 'dist/index.js',
       node_args: '--enable-source-maps',
       autorestart: true,
-      max_memory_restart: process.env.ENGINE_MAX_MEMORY || '700M',
+      max_memory_restart: process.env.ENGINE_MAX_MEMORY || '1500M',
       kill_timeout: 15000,
       exp_backoff_restart_delay: 2000,
       out_file: path.join(APP, 'storage/logs/engine.out.log'),

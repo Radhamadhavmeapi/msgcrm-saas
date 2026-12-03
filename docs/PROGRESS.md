@@ -394,3 +394,16 @@ One module for every admin notification (docs/ADMIN_ALERTS.md): Admin → System
   "Deals pipeline"; guides pipelines-stages, kanban-board, contact-profile + screenshots updated. Call (tel:) buttons and
   call wording removed from CRM copy and demo data.
 - Live (1c7c33f): 4 people, automation off, 0 follow-ups sent. Tests: PHP 628, engine 63, drawer e2e 12 checks, smoke.
+
+## Overnight run (2026-12-03)
+
+- Deployed `9023255` (PHP 632, drawer e2e 13, smoke): customer Call buttons / call-back examples / tasks guide / sample
+  data restored (no-calls rule only for admin follow-up templates, alerts, marketing copy); drawer ↑/↓ work on a focused
+  closed drop-down; Marketing leads "Open contact" switches to the lead's workspace (members only, audited);
+  `marketing:backfill-crm`; partner Android app yearly renewal charge (₹3,999, 7 days before anniversary; skipped when the
+  plan includes the app); one e-mail to the partner listing customers that turned read-only.
+- Live data: leads #5 and #6 (Vertechno) backfilled into workspace 1 (deals 1, 2; no messages/alerts); Follow-ups people
+  193, 194 and lead #5 marked Done; registration trial days already 2.
+- Capacity: pm2-msgsaas cgroup MemoryHigh 2G / MemoryMax 2.2G, engine max_memory_restart 1500M (repo default too),
+  whatsapp.max_live_sessions 30; number 3 reconnected in ~4 s.
+- Landing WhatsApp-consent tick box: no push access to msgcrm-landing; patch in ~/reports/landing-whatsapp-consent.patch.
