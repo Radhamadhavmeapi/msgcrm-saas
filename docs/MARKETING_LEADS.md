@@ -152,3 +152,8 @@ else showErrors(data.errors ?? { _: [data.message] });
    - `Purchase`: on that workspace's first approved payment, with value in INR.
    - Email, phone, first name, city and country are sent SHA-256 hashed. `fbc`, `fbp`, IP and user agent are sent as is.
    - The access token is stored encrypted and never logged.
+
+
+## WhatsApp consent (Follow-ups)
+The intake accepts an optional boolean `whatsapp_consent` (an "OK to message me on WhatsApp" tick box) and stores it
+in `checks.whatsapp_consent`; Admin → Follow-ups counts such leads as opted in. The current site forms do not send it.

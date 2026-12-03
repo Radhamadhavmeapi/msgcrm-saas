@@ -315,12 +315,12 @@
   "at": "2026-12-03"
  },
  "contacts/profile-actions-menu.webp": {
-  "kb": 64,
+  "kb": 63,
   "viewport": "desktop",
   "at": "2026-12-03"
  },
  "contacts/profile-fields-tab.webp": {
-  "kb": 48,
+  "kb": 49,
   "viewport": "desktop",
   "at": "2026-12-03"
  },
@@ -341,6 +341,11 @@
  },
  "contacts/segments-save.webp": {
   "kb": 76,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "contacts/stages-drawer.webp": {
+  "kb": 78,
   "viewport": "desktop",
   "at": "2026-12-03"
  },
@@ -870,12 +875,12 @@
   "at": "2026-12-03"
  },
  "pipeline/board-mobile-menu.webp": {
-  "kb": 51,
+  "kb": 52,
   "viewport": "mobile",
   "at": "2026-12-03"
  },
  "pipeline/board-overview.webp": {
-  "kb": 84,
+  "kb": 85,
   "viewport": "desktop",
   "at": "2026-12-03"
  },
@@ -885,7 +890,12 @@
   "at": "2026-12-03"
  },
  "pipeline/deal-card-menu.webp": {
-  "kb": 87,
+  "kb": 86,
+  "viewport": "desktop",
+  "at": "2026-12-03"
+ },
+ "pipeline/deal-drawer.webp": {
+  "kb": 63,
   "viewport": "desktop",
   "at": "2026-12-03"
  },

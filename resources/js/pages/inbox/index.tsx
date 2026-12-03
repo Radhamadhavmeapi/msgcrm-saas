@@ -4,6 +4,7 @@ import { ChatAlertsPrompt } from '@/components/inbox/chat-alerts-prompt';
 import type { SavedViewRow } from '@/components/crm/saved-views';
 import { SavedViews } from '@/components/crm/saved-views';
 import type { CrmContact, CrmLookups } from '@/components/inbox/crm-panel';
+import { withContactDrawer } from '@/components/contacts/contact-drawer';
 import { CrmPanel } from '@/components/inbox/crm-panel';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -159,7 +160,7 @@ function SnoozeDialog({ onClose, onSubmit }: { onClose: () => void; onSubmit: (a
     );
 }
 
-export default function InboxPage(props: Props) {
+function InboxPage(props: Props) {
     const { conversations, filters, counts, numbers, labels, members, quickReplies, templates, stages, canManage } = props;
     const { t, locale } = useTrans();
     const page = usePage();
@@ -840,3 +841,5 @@ export default function InboxPage(props: Props) {
 }
 
 InboxPage.layout = { breadcrumbs: [{ title: 'Live Chat', href: '/live-chat' }] };
+
+export default withContactDrawer(InboxPage);

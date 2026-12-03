@@ -55,6 +55,18 @@ class AlertEvents
                 ],
                 'sample' => $leadSample,
             ],
+            'followup_reply' => [
+                'label' => 'Follow-up reply (a lead or customer answered a follow-up)', 'group' => 'leads', 'channels' => self::ALL, 'defaults' => self::ALL,
+                'vars' => ['name', 'business', 'text', 'link'],
+                'templates' => ['subject' => 'Follow-up reply from {{name}} ({{business}})', 'email' => '{{name}} ({{business}}) replied to a follow-up: "{{text}}". Automatic follow-ups to them have stopped.', 'whatsapp' => "Follow-up reply 💬 {{name}} · {{business}}\n{{text}}\n{{link}}", 'inapp' => '{{text}}'],
+                'sample' => ['name' => 'Ravi Sharma', 'business' => 'Sharma Clinic', 'text' => 'Yes, please share the pricing', 'link' => 'https://login.msgcrm.in/admin/followups'],
+            ],
+            'followups_digest' => [
+                'label' => 'Follow-ups due today (daily summary at 9:30 IST)', 'group' => 'leads', 'channels' => ['email'], 'defaults' => ['email'],
+                'vars' => ['count', 'date', 'link'],
+                'templates' => ['subject' => 'Follow-ups due today: {{count}} people ({{date}})', 'email' => '{{count}} people need a follow-up today. Open Follow-ups to send them a message.', 'whatsapp' => '', 'inapp' => ''],
+                'sample' => ['count' => '12', 'date' => '3 Dec 2026', 'link' => 'https://login.msgcrm.in/admin/followups'],
+            ],
             'lead_not_fit_digest' => [
                 'label' => 'Not-fit leads (daily summary at 9:00 IST)', 'group' => 'leads', 'channels' => ['email'], 'defaults' => ['email'],
                 'vars' => ['count', 'date', 'link'],

@@ -3,6 +3,7 @@ import { BellOff, Bell, Download, Filter, PencilLine, ListPlus, Plus, Search, Sh
 import type { FormEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { ContactFormDialog } from '@/components/contacts/contact-form-dialog';
+import { useContactDrawer, withContactDrawer } from '@/components/contacts/contact-drawer';
 import { ContactsNav } from '@/components/contacts/contacts-nav';
 import { initials, StageDot, TagPill } from '@/components/contacts/tag-pill';
 import { EmptyState } from '@/components/empty-state';
@@ -107,9 +108,10 @@ function SaveSegmentDialog({ open, onOpenChange, filters }: { open: boolean; onO
     );
 }
 
-export default function ContactsIndex(props: Props) {
+function ContactsIndex(props: Props) {
     const { contacts, filters, counts, tags, stages, members, segments, canManage, limit } = props;
     const { t, locale } = useTrans();
+    const drawer = useContactDrawer();
     const tableLabels = useTableLabels();
     const [adding, setAdding] = useState(false);
     const [saving, setSaving] = useState(false);
@@ -148,7 +150,7 @@ export default function ContactsIndex(props: Props) {
             sortable: true,
             value: (c) => c.name ?? c.phone,
             cell: (c) => (
-                <Link href={`/contacts/${c.id}`} className="flex min-w-0 items-center gap-3 rounded-lg focus-visible:ring-2">
+                <a {...drawer.link(c.id)} className="flex min-w-0 items-center gap-3 rounded-lg focus-visible:ring-2" data-test="contact-row-link" data-contact={c.id}>
                     <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[color-mix(in_oklab,var(--tile-sky)_18%,transparent)] text-xs font-semibold text-[color-mix(in_oklab,var(--tile-sky)_80%,var(--foreground))]">
                         {initials(c.name, c.phone)}
                     </span>
@@ -156,7 +158,7 @@ export default function ContactsIndex(props: Props) {
                         <span className="truncate font-medium">{c.name || t('Unnamed')}</span>
                         <span className="truncate text-xs text-muted-foreground tabular">{formatPhone(c.phone)}</span>
                     </span>
-                </Link>
+                </a>
             ),
         },
         {
@@ -367,6 +369,7 @@ export default function ContactsIndex(props: Props) {
                     label={t('Contacts')}
                     rows={contacts.data}
                     columns={columns}
+                    onRowOpen={(c) => drawer.open(c.id)}
                     selectable
                     selectLabel={tableLabels.selectLabel}
                     selectAllLabel={tableLabels.selectAllLabel}
@@ -644,3 +647,5 @@ function BulkFieldDialog({ count, fields, companies, sources, onClose, onApply }
 }
 
 ContactsIndex.layout = { breadcrumbs: [{ title: 'Contacts', href: '/contacts' }] };
+
+export default withContactDrawer(ContactsIndex, (props, target) => (target.kind === 'contact' && props.contacts.data.some((c) => c.id === target.id) ? props.contacts.data.map((c) => ({ kind: 'contact' as const, id: c.id })) : []));

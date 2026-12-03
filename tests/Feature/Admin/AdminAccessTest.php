@@ -3,6 +3,7 @@
 use App\Models\AdminNote;
 use App\Models\Announcement;
 use App\Models\CannedReply;
+use App\Models\FollowupPerson;
 use App\Models\Plan;
 use App\Models\Reseller;
 use App\Models\SupportTicket;
@@ -35,6 +36,9 @@ test('non-admins get 403 on every admin route', function () {
         'slug' => array_key_first(HelpCentre::files()),
         'locale' => 'en',
         'alertEvent' => 'lead_qualified',
+        'stage' => 'lead_new',
+        'person' => FollowupPerson::create(['kind' => 'lead', 'name' => 'x'])->id,
+        'action' => 'snooze',
         'channel' => 'email',
     ];
 

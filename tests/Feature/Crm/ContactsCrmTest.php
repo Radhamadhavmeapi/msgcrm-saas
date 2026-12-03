@@ -182,3 +182,24 @@ test('contact 360: deals, campaigns, timeline and inline CRM edits', function ()
     $this->actingAs($viewer)->get("/contacts/{$c->id}")->assertOk();
     $this->actingAs($viewer)->patchJson("/contacts/{$c->id}/crm", ['owner_id' => null])->assertForbidden();
 });
+
+test('contact drawer panel: same props as the contact page as JSON, by contact or by deal, workspace-scoped', function () {
+    [$c, $deal] = ($this->in)(function () {
+        $c = Contact::create(['phone' => '919800000077', 'name' => 'Drawer Person']);
+        $p = Pipeline::ensureDefault();
+
+        return [$c, Deal::create(['pipeline_id' => $p->id, 'stage_id' => $p->stages()->first()->id, 'contact_id' => $c->id, 'title' => 'Hampers', 'value' => 5000, 'status' => 'open'])];
+    });
+
+    $this->actingAs($this->owner)->getJson("/contacts/panel?contact={$c->id}")->assertOk()
+        ->assertJsonPath('contact_id', $c->id)->assertJsonPath('deal_id', null)
+        ->assertJsonPath('props.contact.name', 'Drawer Person')->assertJsonPath('props.deals.0.id', $deal->id)
+        ->assertJsonStructure(['props' => ['contact', 'messages', 'stats', 'notes', 'tasks', 'activity', 'timeline', 'campaigns', 'files', 'stages', 'members', 'tags', 'fields', 'segments', 'crm']]);
+    $this->actingAs($this->owner)->getJson("/contacts/panel?deal={$deal->id}")->assertOk()->assertJsonPath('contact_id', $c->id)->assertJsonPath('deal_id', $deal->id);
+    $this->actingAs($this->owner)->getJson('/contacts/panel')->assertUnprocessable();
+
+    // Another workspace can't read it.
+    $stranger = User::factory()->withWorkspace('Other')->create();
+    $this->actingAs($stranger)->getJson("/contacts/panel?contact={$c->id}")->assertNotFound();
+    $this->actingAs($stranger)->getJson("/contacts/panel?deal={$deal->id}")->assertNotFound();
+});

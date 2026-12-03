@@ -57,7 +57,7 @@ class DemoCrm
             $stage->sort > 0 && $deal->log($stage->type === 'won' ? 'won' : ($stage->type === 'lost' ? 'lost' : 'stage'), ['from' => $pipeline->stages->first()->name, 'to' => $stage->name, 'reason' => $deal->close_reason]);
             $tag && $i % 4 === 0 && $deal->tags()->attach($tag->id);
             if ($stage->type === 'open') {
-                ContactTask::create(['contact_id' => $c->id, 'deal_id' => $deal->id, 'user_id' => $deal->owner_id, 'title' => $i % 2 ? 'Call back about the quotation' : 'Send product photos',
+                ContactTask::create(['contact_id' => $c->id, 'deal_id' => $deal->id, 'user_id' => $deal->owner_id, 'title' => $i % 2 ? 'Share the quotation on WhatsApp' : 'Send product photos',
                     'due_at' => now()->addHours(($i % 5) * 20 - 30), 'remind_at' => now()->addHours(($i % 5) * 20 - 30), 'reminded_at' => now()]);
             }
             $c->forceFill(['source' => $sources[$i % count($sources)] === 'referral' ? 'manual' : $sources[$i % count($sources)], 'last_incoming_at' => $c->last_message_at])->saveQuietly();

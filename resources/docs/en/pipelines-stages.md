@@ -7,13 +7,18 @@ minutes: 5
 level: beginner
 app: /pipeline/settings
 next: [create-deal, kanban-board, stage-automations]
-keywords: pipeline, stages, sales process, funnel, probability, won, lost, default pipeline, rename stage, currency, lost reasons
+keywords: pipeline, deals pipeline, stages, contact stages, sales process, funnel, probability, won, lost, default pipeline, rename stage, currency, lost reasons
 ---
 
 ## What this does
 
 A **pipeline** is the list of steps a sale goes through. Each step is a **stage**, like "New lead" or "Negotiation".
 Example: Patel Sweets keeps one pipeline for Diwali gift orders and another for wedding orders.
+
+:app has two boards. Don't mix them up:
+
+- **Deals pipeline** (left menu **Pipeline**): each sale you're working on, with value in ₹ and its own stages. This guide sets these up.
+- **Contact stages** (**Contacts** → **Contact stages**): where each person is in their journey (Lead → Prospect → Customer). You change those stages in **Contacts** → **Fields & tags** → **Lifecycle stages**.
 
 ## Before you start
 
@@ -62,7 +67,7 @@ Example: Patel Sweets keeps one pipeline for Diwali gift orders and another for 
 
 ## Check it worked
 
-- Click the **Board** tab. The columns show your stage names, in your order.
+- Click the **Board** tab. The page is called **Deals pipeline**, and the columns show your stage names, in your order.
 - With more than one pipeline, a drop-down appears next to the tabs. Use it to switch pipelines.
 
 ## Tips & common mistakes
@@ -72,6 +77,7 @@ Example: Patel Sweets keeps one pipeline for Diwali gift orders and another for 
 - **Delete pipeline** only shows for a pipeline with no deals. You always keep at least one pipeline.
 - Won stages always count as 100%, and Lost stages as 0%.
 - **Weighted value** is the deal value × the stage probability. Honest probabilities give you a better forecast.
+- One person can have many deals. Their journey stage (Lead, Prospect, Customer) stays on the **Contact stages** board.
 
 > [!TIP]
 > Keep it short. 4 to 6 open stages are enough for most small businesses.

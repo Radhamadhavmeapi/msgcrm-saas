@@ -1,5 +1,5 @@
-import { Head, Link, router } from '@inertiajs/react';
-import { AlarmClock, CalendarDays, CheckCircle2, KanbanSquare, ListPlus, MessageCircle, MoreHorizontal, Phone, Plus, XCircle } from 'lucide-react';
+import { Head, router } from '@inertiajs/react';
+import { AlarmClock, CalendarDays, CheckCircle2, KanbanSquare, ListPlus, MessageCircle, MoreHorizontal, Plus, XCircle } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { relativeTime } from '@/components/numbers/number-card';
 import { PageBody, PageHeader } from '@/components/page-header';
@@ -10,6 +10,7 @@ import { PipelineNav } from '@/components/crm/pipeline-nav';
 import { TaskDialog } from '@/components/crm/task-dialog';
 import type { DealCard, PipelineShared, StageRef } from '@/components/crm/types';
 import { money, SOURCE_LABELS } from '@/components/crm/types';
+import { neighboursIn, useContactDrawer, withContactDrawer } from '@/components/contacts/contact-drawer';
 import { initials } from '@/components/contacts/tag-pill';
 import { SearchInput } from '@/components/search-input';
 import { Button } from '@/components/ui/button';
@@ -22,8 +23,9 @@ import { cn } from '@/lib/utils';
 type Column = { stage: StageRef; deals: DealCard[]; count: number; total: number; weighted: number };
 type Props = PipelineShared & { columns: Column[]; filters: { owner?: string; q?: string; source?: string; tag?: string } };
 
-export default function PipelineBoard(p: Props) {
+function PipelineBoard(p: Props) {
     const { t, locale } = useTrans();
+    const drawer = useContactDrawer();
     const [cols, setCols] = useState(p.columns);
     const [creating, setCreating] = useState<number | null>(null);
     const [editing, setEditing] = useState<DealCard | null>(null);
@@ -54,13 +56,13 @@ export default function PipelineBoard(p: Props) {
 
     return (
         <>
-            <Head title={t('Pipeline')} />
+            <Head title={t('Deals pipeline')} />
             <PageBody className="max-w-none">
                 <PageHeader
                     icon={KanbanSquare}
                     tone="violet"
-                    title={p.pipeline.name}
-                    description={t('Drag deals between stages. Won and lost deals stay visible for 30 days.')}
+                    title={t('Deals pipeline')}
+                    description={t("Each sale you're working on, with value in ₹ and its own stages.")}
                     stats={[
                         { label: t('Open deals'), value: open.reduce((n, c) => n + c.count, 0).toLocaleString() },
                         { label: t('Pipeline value'), value: money(openTotal, p.currency, true) },
@@ -122,6 +124,7 @@ export default function PipelineBoard(p: Props) {
                     )}
                 </div>
 
+                <p className="-mt-2 text-xs text-muted-foreground">{t('Click a deal to open its contact on the side. Drag deals between stages. Won and lost deals stay visible for 30 days.')}</p>
                 <div className="flex gap-3 overflow-x-auto pb-3" role="list" aria-label={t('Pipeline stages')}>
                     {cols.map((c) => (
                         <section
@@ -161,8 +164,17 @@ export default function PipelineBoard(p: Props) {
                                         onKeyDown={(e) => {
                                             const n = Number(e.key);
                                             if (n >= 1 && n <= cols.length) move(d, cols[n - 1].stage);
-                                            if (e.key === 'Enter') router.visit(`/deals/${d.id}`);
+                                            if (e.key === 'Enter' && e.target === e.currentTarget) {
+                                                if (d.contact) drawer.open({ kind: 'deal', id: d.id });
+                                                else router.visit(`/deals/${d.id}`);
+                                            }
                                         }}
+                                        onClick={(e) => {
+                                            // A click on the card itself (not a link, button or menu) opens the deal's contact.
+                                            if (d.contact && !(e.target as HTMLElement).closest('a,button,[role="menuitem"]')) drawer.open({ kind: 'deal', id: d.id });
+                                        }}
+                                        data-test="deal-card"
+                                        data-deal={d.id}
                                         className="group grid cursor-grab gap-2 rounded-xl border bg-card p-3 shadow-soft active:cursor-grabbing"
                                         aria-label={`${d.title}, ${money(d.value, d.currency)}`}
                                     >
@@ -171,9 +183,9 @@ export default function PipelineBoard(p: Props) {
                                                 {d.contact ? initials(d.contact.name, d.contact.phone) : '—'}
                                             </span>
                                             <div className="min-w-0 flex-1">
-                                                <Link href={`/deals/${d.id}`} className="line-clamp-2 text-sm leading-snug font-medium hover:underline">
+                                                <a {...(d.contact ? drawer.link({ kind: 'deal', id: d.id }) : dealLink(d.id))} className="line-clamp-2 text-sm leading-snug font-medium hover:underline">
                                                     {d.title}
-                                                </Link>
+                                                </a>
                                                 <p className="truncate text-xs text-muted-foreground">{d.contact ? d.contact.name || formatPhone(d.contact.phone) : t('No contact')}</p>
                                             </div>
                                             <DropdownMenu>
@@ -189,12 +201,6 @@ export default function PipelineBoard(p: Props) {
                                                             <DropdownMenuItem onSelect={() => setChat(d)}>
                                                                 <MessageCircle className="mr-2 size-4" />
                                                                 {t('WhatsApp chat')}
-                                                            </DropdownMenuItem>
-                                                            <DropdownMenuItem asChild>
-                                                                <a href={`tel:+${d.contact.phone}`}>
-                                                                    <Phone className="mr-2 size-4" />
-                                                                    {t('Call')}
-                                                                </a>
                                                             </DropdownMenuItem>
                                                         </>
                                                     )}
@@ -277,4 +283,18 @@ export default function PipelineBoard(p: Props) {
     );
 }
 
-PipelineBoard.layout = { breadcrumbs: [{ title: 'Pipeline', href: '/pipeline' }] };
+/** Deal page link for a deal with no contact (Inertia visit on a plain click, new tab with Ctrl/Cmd). */
+function dealLink(id: number) {
+    return {
+        href: `/deals/${id}`,
+        onClick: (e: React.MouseEvent) => {
+            if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+            e.preventDefault();
+            router.visit(`/deals/${id}`);
+        },
+    };
+}
+
+PipelineBoard.layout = { breadcrumbs: [{ title: 'Deals pipeline', href: '/pipeline' }] };
+
+export default withContactDrawer(PipelineBoard, (p, target) => neighboursIn(p.columns.map((c) => c.deals.filter((d) => d.contact).map((d) => ({ kind: 'deal' as const, id: d.id }))), target));

@@ -1,7 +1,8 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { CheckCircle2, CircleSlash, RotateCcw, Target } from 'lucide-react';
+import { CheckCircle2, CircleSlash, RotateCcw, Target, UserRound } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { DetailDrawer } from '@/components/admin/detail-drawer';
+import { useContactDrawer, withContactDrawer } from '@/components/contacts/contact-drawer';
 import { KpiTile } from '@/components/admin/kpi-tile';
 import { EmptyState } from '@/components/empty-state';
 import { ExportMenu } from '@/components/export-menu';
@@ -35,8 +36,9 @@ type Props = {
 
 const inr = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
 
-export default function MarketingLeads({ filters, tab, kpis, leads, ads, options, events, capi, detail }: Props) {
+function MarketingLeads({ filters, tab, kpis, leads, ads, options, events, capi, detail }: Props) {
     const { t } = useTrans();
+    const drawer = useContactDrawer();
     const go = (next: Record<string, string | undefined>) => {
         const q = Object.fromEntries(Object.entries({ ...filters, tab, ...next }).filter(([, v]) => v !== undefined && v !== '' && v !== 'all')) as Record<string, string>;
         router.get('/admin/marketing-leads', q, { preserveState: true, preserveScroll: true, replace: true });
@@ -99,7 +101,11 @@ export default function MarketingLeads({ filters, tab, kpis, leads, ads, options
                             {leads.data.map((l) => (
                                 <tr key={l.id} className="cursor-pointer border-t hover:bg-accent/40" onClick={() => go({ lead: String(l.id) })}>
                                     <td className="px-3 py-2 whitespace-nowrap text-muted-foreground">{new Date(l.created_at).toLocaleString()}</td>
-                                    <td className="px-3 py-2"><p className="font-medium">{l.business_name}</p><p className="text-xs text-muted-foreground">{l.name} · {l.phone} · {l.email}{l.city ? ` · ${l.city}` : ''}</p></td>
+                                    <td className="px-3 py-2">
+                                        <p className="font-medium">{l.business_name}</p>
+                                        <p className="text-xs text-muted-foreground">{l.name} · {l.phone} · {l.email}{l.city ? ` · ${l.city}` : ''}</p>
+                                        {l.contact_id && <ContactLink {...drawer.link(l.contact_id)} />}
+                                    </td>
                                     <td className="px-3 py-2">{l.business_type.replaceAll('_', ' ')}<p className="text-xs text-muted-foreground">{l.form === 'partner' ? t('Partner') : t('Demo')}</p></td>
                                     <td className="max-w-48 truncate px-3 py-2 text-muted-foreground" title={l.ad_name ?? ''}>{l.ad_name ?? '—'}</td>
                                     <td className="px-3 py-2"><Status lead={l} /></td>
@@ -134,7 +140,7 @@ export default function MarketingLeads({ filters, tab, kpis, leads, ads, options
                 )}
 
                 <DetailDrawer open={!!detail} onClose={() => go({ lead: undefined })} title={detail ? String(detail.business_name) : ''} description={detail ? `${detail.name} · ${detail.phone} · ${detail.email}` : ''}>
-                    {detail && <LeadDetail d={detail} />}
+                    {detail && <LeadDetail d={detail} contactLink={detail.contact_id ? drawer.link(Number(detail.contact_id)) : null} />}
                 </DetailDrawer>
             </PageBody>
         </>
@@ -181,7 +187,19 @@ function Events({ events, onOpenLead }: { events: Event[]; onOpenLead?: (id: num
     );
 }
 
-function LeadDetail({ d }: { d: Detail }) {
+/** "Open contact" for a lead pushed to the CRM: opens the contact drawer (the contact lives in the marketing workspace). */
+function ContactLink({ href, onClick }: { href: string; onClick: (e: React.MouseEvent) => void }) {
+    const { t } = useTrans();
+
+    return (
+        <a href={href} onClick={(e) => { e.stopPropagation(); onClick(e); }} className="mt-0.5 inline-flex items-center gap-1 text-xs text-brand hover:underline" data-test="lead-contact">
+            <UserRound className="size-3" />
+            {t('Open contact')}
+        </a>
+    );
+}
+
+function LeadDetail({ d, contactLink }: { d: Detail; contactLink: { href: string; onClick: (e: React.MouseEvent) => void } | null }) {
     const { t } = useTrans();
     const rows: [string, unknown][] = [
         [t('Status'), d.status === 'qualified' ? t('Qualified') : `${t('Not a fit')}: ${((d.reasons as string[] | null) ?? []).join(', ')}`],
@@ -200,6 +218,7 @@ function LeadDetail({ d }: { d: Detail }) {
 
     return (
         <div className="grid gap-4">
+            {contactLink && <ContactLink {...contactLink} />}
             <dl className="grid gap-2 text-sm">
                 {rows.filter(([, v]) => v !== null && v !== undefined && v !== '').map(([k, v]) => (
                     <div key={k} className="grid grid-cols-[9rem_1fr] gap-2"><dt className="text-muted-foreground">{k}</dt><dd className="break-words">{String(v)}</dd></div>
@@ -214,3 +233,9 @@ function LeadDetail({ d }: { d: Detail }) {
 }
 
 MarketingLeads.layout = { breadcrumbs: [{ title: 'Marketing leads', href: '/admin/marketing-leads' }] };
+
+export default withContactDrawer(MarketingLeads, (p, target) => {
+    const list = p.leads.data.filter((l) => l.contact_id).map((l) => ({ kind: 'contact' as const, id: l.contact_id! }));
+
+    return list.some((x) => x.id === target.id) ? list : [];
+});

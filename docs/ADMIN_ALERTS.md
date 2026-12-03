@@ -47,3 +47,8 @@ Super admins only; every change is in the audit log.
 `alerts.enabled` (master switch). Thresholds stay in Admin → Settings → Alerts (`alerts.failed_jobs_spike` 11 =
 "more than 10 in 15 min", `alerts.disk_pct` / `alerts.memory_pct` 90, `alerts.ssl_days` 7).
 Delivery log: `admin_alert_deliveries`, pruned after 90 days (`model:prune`).
+
+
+## Follow-up events (Dec 2026)
+- `followup_reply`: a lead/customer replied on WhatsApp to an admin follow-up (all channels on).
+- `followups_digest`: daily 9:30 IST e-mail of people who need a follow-up today. See docs/FOLLOWUPS.md.

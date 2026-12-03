@@ -4,12 +4,13 @@ namespace App\Support\Inbox;
 
 use App\Events\InboxUpdated;
 use App\Jobs\SendCsatThanks;
-use App\Support\Crm\Assignment;
-use App\Support\Crm\CrmSettings;
 use App\Models\Contact;
 use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\WaNumber;
+use App\Support\Crm\Assignment;
+use App\Support\Crm\CrmSettings;
+use App\Support\Followups\Followups;
 use Throwable;
 
 /** Keeps conversations in step with messages and pushes live updates to the inbox. */
@@ -61,6 +62,7 @@ class Inbox
         }
 
         self::push($c, $m);
+        Followups::inbound($number, $m); // a reply to an admin follow-up (no-op on every other number)
 
         return $c;
     }

@@ -1,11 +1,14 @@
 <?php
 
 use App\Jobs\ProcessAdminAlertWhatsApp;
+use App\Jobs\ProcessFollowups;
 use App\Models\AdminAlertDelivery;
 use App\Support\Admin\Backups;
 use App\Support\Admin\ServerMetrics;
 use App\Support\AdminAlerts\PlatformEvents;
 use App\Support\Exports\Exports;
+use App\Support\Followups\Followups;
+use App\Support\Followups\FollowupSender;
 use App\Support\Groups\GroupWatch;
 use App\Support\Partners\Capacity;
 use App\Support\Partners\Partners;
@@ -57,4 +60,11 @@ Schedule::command('platform:watchdog')->everyMinute()->withoutOverlapping(5)->ru
 Schedule::job(new ProcessAdminAlertWhatsApp)->name('admin-alerts:whatsapp')->everyMinute();
 Schedule::call(fn () => PlatformEvents::abuseScan())->name('admin-alerts:abuse')->everyFifteenMinutes()->withoutOverlapping();
 Schedule::call(fn () => PlatformEvents::notFitDigest())->name('admin-alerts:not-fit-digest')->dailyAt('03:30')->withoutOverlapping();
+
+// Follow-ups (Admin → Sales & growth → Follow-ups): refresh stages every 10 minutes, send the throttled queue every
+// minute (automation only when switched on), delivery ticks every 5 minutes, "due today" summary at 9:30 IST.
+Schedule::call(fn () => Followups::sync())->name('followups:sync')->everyTenMinutes()->withoutOverlapping();
+Schedule::job(new ProcessFollowups)->name('followups:send')->everyMinute();
+Schedule::call(fn () => FollowupSender::refreshStatuses())->name('followups:statuses')->everyFiveMinutes()->withoutOverlapping();
+Schedule::call(fn () => Followups::digest())->name('followups:digest')->dailyAt('04:00')->withoutOverlapping();
 Schedule::command('model:prune', ['--model' => [AdminAlertDelivery::class]])->dailyAt('02:50')->withoutOverlapping();

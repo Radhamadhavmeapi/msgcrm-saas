@@ -43,3 +43,6 @@ PHP_BIN="$PHP" SMOKE_BASE="$SMOKE_BASE" node tests/e2e/smoke.mjs || fail "smoke 
 
 log "Layout checks ($SMOKE_BASE)"
 LAYOUT_BASE="$SMOKE_BASE" node tests/e2e/layout.mjs || fail "layout checks failed"
+
+log "Contact drawer checks ($SMOKE_BASE)"
+DRAWER_BASE="$SMOKE_BASE" node tests/e2e/drawer.mjs || fail "contact drawer checks failed"

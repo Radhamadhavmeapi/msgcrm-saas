@@ -1,18 +1,18 @@
 ---
 title: Add follow-up tasks and reminders
-summary: Never forget a call-back. Add tasks with a due time and get a reminder in :app.
+summary: Never forget a follow-up. Add tasks with a due time and get a reminder in :app.
 section: contacts
 order: 12
 minutes: 4
 level: beginner
 app: /tasks
 next: [contact-profile, notification-settings, install-app]
-keywords: task, tasks, to do, follow up, reminder, call back, due date, my tasks, overdue
+keywords: task, tasks, to do, follow up, reminder, due date, my tasks, overdue
 ---
 
 ## What this does
 
-A **task** is a to-do with a due time, like "Call back about the quotation". :app reminds you when it is due.
+A **task** is a to-do with a due time, like "Share the quotation on WhatsApp". :app reminds you when it is due.
 
 Example: A customer asks Patel Sweets for a wedding quote. The owner adds "Send wedding price list" for tomorrow 10 am and gets a reminder on her phone.
 

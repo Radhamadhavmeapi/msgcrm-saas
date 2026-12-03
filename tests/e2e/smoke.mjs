@@ -23,7 +23,7 @@ const MAX_PAGES = Number(process.env.SMOKE_MAX_PAGES ?? 250);
 
 // Not pages: files, JSON endpoints, auth flows, third-party UIs, public visitor endpoints.
 const SKIP = [
-    /\/(export|file|proof|sample|errors|picker|messages|pdf|quotation)(\/|$|\?)/, /^\/live-chat\/contact\//, /^\/messaging\//,
+    /\/(export|file|proof|sample|errors|picker|messages|pdf|quotation|panel)(\/|$|\?)/, /^\/live-chat\/contact\//, /^\/messaging\//,
     /\/invoices\/[^/]+$/, /^\/quick-send\/contacts/, /^\/admin\/horizon/, /^\/(api|hooks|internal|broadcasting|storage|user|email|up|c|w|f|invitations|reset-password|two-factor-challenge|login|register|forgot-password)(\/|$)/,
     /logout|impersonat/, /\.(csv|pdf|png|svg|js|json|xlsx)$/, /export-all|\/transcript(\/|$|\?)|^\/exports\/\d+\/download/,
 ];
@@ -162,6 +162,38 @@ for (const role of ROLES) {
             }
             visited++;
             if (problems.length) failures.push({ role, theme, path: '/admin/admin-alerts (save)', problems: [...new Set(problems)] });
+        }
+        // Follow-ups: every tab renders; the Follow up dialog and the "Send to all" confirm open and close. Never sends.
+        if (role === 'admin' && theme === 'light') {
+            for (const tab of ['people', 'templates', 'automation', 'tracker', 'settings']) {
+                problems = [];
+                try {
+                    await page.goto(`${BASE}/admin/followups?tab=${tab}`, { waitUntil: 'networkidle', timeout: 20000 });
+                    await page.locator('[data-test=followups-page]').waitFor({ timeout: 10000 });
+                    await page.locator(`[data-test=followups-tab-${tab}][data-active=true]`).waitFor({ timeout: 5000 });
+                    if (tab === 'people') {
+                        const btn = page.locator('[data-test=followups-row] [data-test=followups-followup-btn]:not([disabled])').first();
+                        if (await btn.count()) {
+                            await btn.click();
+                            await page.locator('[data-test=followups-dialog]').waitFor({ timeout: 5000 });
+                            await page.waitForLoadState('networkidle').catch(() => undefined); // template preview (read-only POST …/preview)
+                            await page.click('[data-test=followups-dialog-cancel]');
+                            await page.locator('[data-test=followups-dialog]').waitFor({ state: 'detached', timeout: 5000 });
+                        }
+                        const bulk = page.locator('[data-test=followups-bulk-btn]');
+                        if (await bulk.isEnabled()) {
+                            await bulk.click();
+                            await page.locator('[data-test=followups-bulk-dialog]').waitFor({ timeout: 5000 });
+                            await page.click('[data-test=followups-bulk-cancel]');
+                            await page.locator('[data-test=followups-bulk-dialog]').waitFor({ state: 'detached', timeout: 5000 });
+                        }
+                    }
+                } catch (e) {
+                    problems.push(`follow-ups: ${String(e).split('\n')[0]}`);
+                }
+                visited++;
+                if (problems.length) failures.push({ role, theme, path: `/admin/followups?tab=${tab}`, problems: [...new Set(problems)] });
+            }
         }
         const missed = [...wanted].filter((p) => ![...seen].some((s) => new RegExp('^' + p.replace(/#/g, '[^/]+') + '$').test(s.replace(/\/$/, ''))));
         console.log(`${role}/${theme}: ${seen.size} pages` + (missed.length ? ` (no link found for: ${missed.join(', ')})` : ''));

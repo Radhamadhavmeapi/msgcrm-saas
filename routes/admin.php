@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\AnnouncementController;
 use App\Http\Controllers\Admin\AuditLogController;
 use App\Http\Controllers\Admin\BackupController;
 use App\Http\Controllers\Admin\CouponController;
+use App\Http\Controllers\Admin\FollowupController;
 use App\Http\Controllers\Admin\GalleryController;
 use App\Http\Controllers\Admin\HelpCentreController;
 use App\Http\Controllers\Admin\ImpersonationController;
@@ -172,6 +173,19 @@ Route::middleware(['auth', 'verified', 'super-admin', 'not-impersonating', 'admi
     Route::get('audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
     Route::get('audit-logs/export', [AuditLogController::class, 'export'])->middleware('throttle:10,1')->name('audit-logs.export');
     Route::get('system', SystemController::class)->name('system');
+    // Follow-ups (Admin → Sales & growth → Follow-ups): direct leads and sign-ups only.
+    Route::get('followups', [FollowupController::class, 'index'])->name('followups.index');
+    Route::post('followups/sync', [FollowupController::class, 'sync'])->middleware('throttle:20,1')->name('followups.sync');
+    Route::post('followups/bulk', [FollowupController::class, 'bulk'])->middleware('throttle:6,1,followups-bulk')->name('followups.bulk');
+    Route::put('followups/templates/{stage}', [FollowupController::class, 'saveTemplate'])->where('stage', '[a-z_]+')->name('followups.templates.save');
+    Route::delete('followups/templates/{stage}', [FollowupController::class, 'resetTemplate'])->where('stage', '[a-z_]+')->name('followups.templates.reset');
+    Route::put('followups/rules', [FollowupController::class, 'saveRules'])->name('followups.rules');
+    Route::put('followups/settings', [FollowupController::class, 'saveSettings'])->name('followups.settings');
+    Route::get('followups/people/{person}/history', [FollowupController::class, 'history'])->whereNumber('person')->name('followups.history');
+    Route::post('followups/people/{person}/preview', [FollowupController::class, 'preview'])->whereNumber('person')->name('followups.preview');
+    Route::post('followups/people/{person}/send', [FollowupController::class, 'send'])->whereNumber('person')->middleware('throttle:30,1,followups-send')->name('followups.send');
+    Route::post('followups/people/{person}/{action}', [FollowupController::class, 'update'])->whereNumber('person')->whereIn('action', ['snooze', 'done', 'reopen', 'optin', 'demo', 'resume'])->name('followups.update');
+
     // Admin alerts (super admins only: AdminPermissions maps admin-alerts to null).
     Route::get('admin-alerts', [AdminAlertController::class, 'index'])->name('admin-alerts.index');
     Route::put('admin-alerts/senders', [AdminAlertController::class, 'saveSenders'])->name('admin-alerts.senders');

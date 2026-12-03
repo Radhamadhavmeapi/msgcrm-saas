@@ -3,6 +3,8 @@ import { Activity, AlertTriangle, ArrowRight, CloudUpload, Cpu, GitCommit, HardD
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { ChartCard, Legend, OTHER, SERIES, axis, tooltip } from '@/components/admin/chart-card';
 import { DateRange } from '@/components/admin/date-range';
+import type { FollowupAttention } from '@/components/admin/followup-attention';
+import { attentionHref, attentionLines } from '@/components/admin/followup-attention';
 import { KpiTile } from '@/components/admin/kpi-tile';
 import { AuditList } from '@/components/audit-list';
 import type { AuditEntry } from '@/components/audit-list';
@@ -48,6 +50,8 @@ type Props = {
     live?: Live;
     lists?: Lists;
     alerts: { level: 'warning' | 'danger'; text: string; href: string; detail?: string | null; action?: string }[];
+    /** "Needs attention · Follow-ups" counts (null when the follow-ups module could not be read). */
+    followups?: FollowupAttention | null;
 };
 
 const SOURCES = ['campaigns', 'team', 'automation', 'api', 'groups'] as const;
@@ -69,7 +73,7 @@ function Panel({ title, href, children, className }: { title: string; href?: str
 
 const PanelSkeleton = () => <div className="grid gap-2"><Skeleton className="h-4 w-2/3" /><Skeleton className="h-4 w-1/2" /><Skeleton className="h-4 w-3/4" /><Skeleton className="h-4 w-1/3" /></div>;
 
-export default function AdminOverview({ range, kpis, charts, live, lists, alerts }: Props) {
+export default function AdminOverview({ range, kpis, charts, live, lists, alerts, followups }: Props) {
     const { t, locale } = useTrans();
     const nf = new Intl.NumberFormat(locale === 'hi' ? 'hi-IN' : 'en-IN');
     const inr = (n: number, compact = true) => money(n, 'INR', compact);
@@ -107,6 +111,8 @@ export default function AdminOverview({ range, kpis, charts, live, lists, alerts
                         ))}
                     </div>
                 )}
+
+                {followups && <FollowupsCard attention={followups} />}
 
                 <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6" data-test="kpi-row">
                     <KpiTile label={t('MRR')} value={inr(k.mrr.value)} change={k.mrr.change} spark={k.mrr.spark} hint={t('12 months')} href="/admin/revenue" />
@@ -228,6 +234,31 @@ export default function AdminOverview({ range, kpis, charts, live, lists, alerts
                 </Deferred>
             </PageBody>
         </>
+    );
+}
+
+/** Compact "Needs attention · Follow-ups" card: each non-zero line opens Follow-ups with the matching filter. */
+function FollowupsCard({ attention }: { attention: FollowupAttention }) {
+    const { t } = useTrans();
+    const lines = attentionLines(attention, t);
+
+    return (
+        <Panel title={t('Needs attention · Follow-ups')} href="/admin/followups">
+            {lines.length === 0 ? (
+                <p className="text-sm text-muted-foreground">{t('Nothing waiting')}</p>
+            ) : (
+                <ul className="flex flex-wrap gap-x-5 gap-y-1.5 text-sm" data-test="followups-attention-card">
+                    {lines.map((l) => (
+                        <li key={l.key}>
+                            <Link href={attentionHref(l.query)} className="inline-flex items-center gap-1 hover:underline">
+                                {l.text}
+                                <ArrowRight className="size-3 text-muted-foreground" />
+                            </Link>
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </Panel>
     );
 }
 

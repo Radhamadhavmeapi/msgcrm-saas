@@ -195,6 +195,21 @@ class SettingsSchema
             'admin_alerts.matrix' => $f('admin_alerts', 'text'),               // JSON overrides: event => channel => bool
             'admin_alerts.templates' => $f('admin_alerts', 'text'),            // JSON overrides: event => subject/email/whatsapp/inapp
 
+            // Follow-ups (Admin → Sales & growth → Follow-ups). Automation is off until switched on.
+            'followups.automation' => $f('followups', 'bool', false),
+            'followups.sender_number_id' => $f('followups', 'int'),          // 0 = the Admin alerts sender
+            'followups.mail_from_name' => $f('followups', 'string', 'MsgCRM'),
+            'followups.mail_from_address' => $f('followups', 'string'),      // one of the Admin alerts From addresses; empty = system
+            'followups.daily_cap' => $f('followups', 'int', 30),             // WhatsApp follow-ups a day (manual + automatic)
+            'followups.gap_min' => $f('followups', 'int', 60),               // seconds between WhatsApp follow-ups (random min..max)
+            'followups.gap_max' => $f('followups', 'int', 90),
+            'followups.window_start' => $f('followups', 'string', '10:00'),  // IST sending window for automatic and bulk sends
+            'followups.window_end' => $f('followups', 'string', '19:00'),
+            'followups.lead_optin' => $f('followups', 'string', 'consent'),  // consent = only with the form's WhatsApp tick box; form = any demo-form lead
+            'followups.winback_coupon' => $f('followups', 'string'),
+            'followups.templates' => $f('followups', 'text'),                // JSON overrides: stage => enabled/whatsapp/subject/email
+            'followups.rules' => $f('followups', 'text'),                    // JSON list of automation rules
+
             // Security
             'security.force_admin_2fa' => $f('security', 'bool', false),
             'security.session_lifetime' => $f('security', 'int', (int) config('msgsaas.env_defaults.session_lifetime', 120)),

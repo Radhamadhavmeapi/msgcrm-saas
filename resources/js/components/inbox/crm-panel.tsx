@@ -6,6 +6,7 @@ import { HeatBadge } from '@/components/crm/heat-badge';
 import { TaskDialog } from '@/components/crm/task-dialog';
 import type { DealCard, Member, StageRef, TaskCard } from '@/components/crm/types';
 import { money, SOURCE_LABELS } from '@/components/crm/types';
+import { useContactDrawer } from '@/components/contacts/contact-drawer';
 import { TagPill } from '@/components/contacts/tag-pill';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -49,13 +50,14 @@ export function CrmPanel({ contact, lookups }: { contact: CrmContact; lookups: C
     const [dealOpen, setDealOpen] = useState(false);
     const [taskOpen, setTaskOpen] = useState(false);
     const [note, setNote] = useState('');
+    const drawer = useContactDrawer();
     const patch = (data: Record<string, unknown>) => router.patch(`/contacts/${contact.id}/crm`, data as never, opts);
     const fmt = (iso: string) => new Intl.DateTimeFormat(locale === 'hi' ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(iso));
 
     return (
         <div className="grid min-w-0 gap-4 text-sm">
             <div className="grid gap-1">
-                <Link href={`/contacts/${contact.id}`} className="truncate text-base font-semibold hover:underline">{contact.name || formatPhone(contact.phone)}</Link>
+                <a {...drawer.link(contact.id)} className="truncate text-base font-semibold hover:underline" data-test="crm-contact-link">{contact.name || formatPhone(contact.phone)}</a>
                 <span className="text-xs text-muted-foreground">{formatPhone(contact.phone)}</span>
                 <div className="flex flex-wrap items-center gap-1.5 pt-1">
                     <HeatBadge score={contact.score} heat={contact.heat} />

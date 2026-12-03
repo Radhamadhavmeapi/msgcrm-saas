@@ -126,7 +126,7 @@ class LeadIntake
             'page_url' => $d['page_url'] ?? null,
             'ip' => $ip,
             'user_agent' => Str::limit((string) ($request->userAgent() ?: ($d['user_agent'] ?? '')), 497) ?: null,
-            'checks' => ['turnstile' => $turnstile],
+            'checks' => ['turnstile' => $turnstile, ...(! empty($d['whatsapp_consent']) ? ['whatsapp_consent' => true] : [])],
         ]));
 
         if ($lead->isQualified()) {
@@ -182,6 +182,8 @@ class LeadIntake
             'event_id' => [...$str(100), 'regex:/^[A-Za-z0-9._:-]+$/'],
             'page_url' => ['nullable', 'string', 'max:500', 'url:https,http'],
             'user_agent' => $str(500),
+            // Optional "OK to message me on WhatsApp" tick box: Follow-ups count the lead as opted in (Admin → Follow-ups → Settings).
+            'whatsapp_consent' => ['nullable', 'boolean'],
         ];
     }
 

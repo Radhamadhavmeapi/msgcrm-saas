@@ -113,12 +113,32 @@ class ContactController extends Controller
 
     public function show(Request $request, CurrentWorkspace $current, int $contact): Response
     {
-        $row = Contact::with(['tags', 'stage', 'owner'])->findOrFail($contact);
+        return Inertia::render('contacts/show', $this->showProps($request, $current, Contact::with(['tags', 'stage', 'owner'])->findOrFail($contact)));
+    }
+
+    /**
+     * The same props as the contact page, as JSON, for the contact drawer on boards and lists
+     * (resources/js/components/contacts/contact-drawer.tsx). ?contact=<id> or ?deal=<id> (opens that deal's contact).
+     */
+    public function panel(Request $request, CurrentWorkspace $current): JsonResponse
+    {
+        $data = $request->validate(['contact' => ['required_without:deal', 'nullable', 'integer'], 'deal' => ['required_without:contact', 'nullable', 'integer']]);
+        $dealId = isset($data['deal']) ? (int) $data['deal'] : null;
+        $contactId = $dealId ? Deal::whereKey($dealId)->value('contact_id') : (int) $data['contact'];
+        abort_unless($contactId, 404);
+        $row = Contact::with(['tags', 'stage', 'owner'])->findOrFail($contactId);
+
+        return response()->json(['contact_id' => $row->id, 'deal_id' => $dealId, 'props' => $this->showProps($request, $current, $row)]);
+    }
+
+    /** @return array<string, mixed> */
+    private function showProps(Request $request, CurrentWorkspace $current, Contact $row): array
+    {
         $messages = Message::query()->with('number:id,name,phone')
             ->where(fn (Builder $q) => $q->where('contact_id', $row->id)->orWhere('remote_phone', $row->phone))
             ->latest('id')->limit(100)->get();
 
-        return Inertia::render('contacts/show', [
+        return [
             'contact' => [
                 ...$row->toRow(),
                 'custom_fields' => (object) ($row->custom_fields ?? []),
@@ -155,7 +175,7 @@ class ContactController extends Controller
                 ]),
             ...$this->lookups($current),
             ...$this->crm($request, $current, $row, $messages),
-        ]);
+        ];
     }
 
     /** Inline edit of one CRM attribute (Live Chat panel, contact header): owner, stage, company, tags or a custom field. */

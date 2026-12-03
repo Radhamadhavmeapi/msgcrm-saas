@@ -1,20 +1,21 @@
 ---
 title: The contact page (360° view)
-summary: See everything about one customer on one page: chats, deals, notes, tasks, campaigns, files and consent.
+summary: See everything about one customer in one place: chats, deals, notes, tasks, campaigns, files and consent.
 section: contacts
 order: 6
 minutes: 6
 level: beginner
 app: /contacts
 next: [tasks, lead-score, crm-panel]
-keywords: contact page, contact profile, 360 view, customer history, timeline, notes, deals, files, consent, audit
+keywords: contact page, contact profile, 360 view, customer history, timeline, notes, deals, files, consent, audit, side panel, drawer, contact stages
 ---
 
 ## What this does
 
 Each contact has its own page. It shows the whole story with that person, newest first, and lets you act on it.
+From a board or list, the same view opens in a side panel, so you never lose your place.
 
-Example: Before calling a regular buyer, Patel Sweets opens her page. They see her last order chat, an open deal and a note: "Prefers delivery after 6 pm."
+Example: Before messaging a regular buyer, Patel Sweets opens her page. They see her last order chat, an open deal and a note: "Prefers delivery after 6 pm."
 
 ## Before you start
 
@@ -22,10 +23,19 @@ Example: Before calling a regular buyer, Patel Sweets opens her page. They see h
 
 ## Steps
 
-### Open the page
+### Open the contact
 
 1. Open **Contacts** in the left menu.
-2. Click a contact's name in the list. You can type in the search box first to find them.
+2. Click a contact's name in the list. You can type in the search box first to find them. The contact opens in a side panel on the right.
+
+   You can also click a card on **Contacts** → **Contact stages** (where each person is in their journey), a deal on the **Deals pipeline**, or the name next to a chat in Live Chat.
+
+   ![The Contact stages board with a contact open in the side panel](/docs-img/contacts/stages-drawer.webp)
+
+   - Press the up and down arrow keys, or the **Previous** and **Next** arrows at the top of the panel, to see the next contact in the same column or list.
+   - Press **Esc**, click **×**, click outside, or use your browser's Back button to close it.
+   - Click **Open full page** for the contact page. Its **← Back** link takes you back to the board, list or chat you came from.
+   - To open the full page in a new browser tab, hold **Ctrl** (**Cmd** on a Mac) and click the name.
 
 ### Read the top card
 
@@ -34,6 +44,7 @@ Example: Before calling a regular buyer, Patel Sweets opens her page. They see h
    - Badges: the [lead score](/docs/lead-score) (Hot, Warm or Cold), stage, owner, company and lead source.
    - **Subscribed** or **Opted out**, and **On WhatsApp** or **Not on WhatsApp** if it was checked.
    - Counts: messages **Sent**, messages **Received**, and **Campaigns**.
+   - Two drop-downs to change the **stage** and the **owner** right away. A board behind the side panel updates at once.
 
    ![A contact page with the top card, quick buttons and tabs](/docs-img/contacts/profile-header.webp)
 
@@ -42,7 +53,6 @@ Example: Before calling a regular buyer, Patel Sweets opens her page. They see h
    - **New deal**: starts a sale for this person. See [Create a deal](/docs/create-deal).
    - **Add task**: a follow-up with a reminder. See [Tasks](/docs/tasks).
    - **Add note**: jumps to the **Notes** tab.
-   - **Call**: calls the number from your phone or computer.
 
 ### Use the tabs
 
@@ -53,7 +63,7 @@ Example: Before calling a regular buyer, Patel Sweets opens her page. They see h
    - **Tasks**: quick to-dos for this contact. Tick one to mark it done.
    - **Campaigns**: each campaign they were in, with its status and whether they read or replied.
    - **Files**: photos, documents and voice notes from chats and deals.
-   - **Fields**: company, stage, owner, email, tags and custom fields. Also the AI summary and consent.
+   - **Fields**: company, stage, owner, email, tags and custom fields. Click a tag to add or remove it. Also the AI summary and consent.
    - **Messages**: the chat history from all your numbers.
    - **Audit**: a log of changes, like "Stage changed" or "Opted out", and who did it.
 
@@ -81,6 +91,7 @@ Example: Before calling a regular buyer, Patel Sweets opens her page. They see h
 
 - A note you add appears at the top of **Notes** and in the **Timeline**.
 - A stage you change shows as a badge in the top card and in **Audit**.
+- With the side panel open on **Contact stages**, the card moves to its new column straight away.
 
 ## Tips & common mistakes
 

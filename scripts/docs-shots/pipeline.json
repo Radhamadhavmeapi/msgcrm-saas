@@ -60,6 +60,15 @@
     "note": "The whole board: summary stats at top, tabs, filters and stage columns with deal cards."
   },
   {
+    "file": "pipeline/deal-drawer.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/pipeline",
+    "actions": [{"click": {"testid": "deal-card", "nth": 0}}, {"wait": 1500}],
+    "highlight": {"testid": "drawer-full-page"},
+    "note": "Deals pipeline board with the first deal's customer open in the side drawer (Deals tab, that deal highlighted); Open full page highlighted."
+  },
+  {
     "file": "pipeline/deal-card-menu.webp",
     "as": "demo",
     "viewport": "desktop",

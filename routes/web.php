@@ -185,6 +185,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::get('/', [ContactController::class, 'index'])->name('index');
             Route::post('/', [ContactController::class, 'store'])->middleware('throttle:120,1')->name('store');
             Route::get('pipeline', [ContactController::class, 'pipeline'])->name('pipeline');
+            Route::get('panel', [ContactController::class, 'panel'])->name('panel');
             Route::post('bulk', [ContactController::class, 'bulk'])->middleware('throttle:60,1')->name('bulk');
             Route::get('duplicates', [ContactController::class, 'duplicates'])->name('duplicates');
             Route::post('merge', [ContactController::class, 'merge'])->name('merge');

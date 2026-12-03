@@ -329,6 +329,15 @@
     "note": "Segments page with the two demo segments: Mumbai VIPs (Dynamic) and Diwali hamper list (List), plus New dynamic segment / New list buttons."
   },
   {
+    "file": "contacts/stages-drawer.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/contacts/pipeline",
+    "actions": [{"click": {"css": "[data-test=stage-card]:has-text('Asha Shah')"}}, {"wait": 1500}],
+    "highlight": {"testid": "contact-stage"},
+    "note": "Contacts > Contact stages board with Asha Shah's card open in the side drawer (header with stats, quick buttons, stage and owner drop-downs, tabs); the stage drop-down is highlighted."
+  },
+  {
     "file": "contacts/profile-header.webp",
     "as": "demo",
     "viewport": "desktop",

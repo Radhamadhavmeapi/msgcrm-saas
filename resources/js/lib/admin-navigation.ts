@@ -1,4 +1,4 @@
-import { Activity, BellRing, BookOpen, Handshake, Target, Building2, CreditCard, DatabaseBackup, FileText, Gauge, Layers, LayoutTemplate, LifeBuoy, LineChart, Mail, Megaphone, Repeat, ScrollText, Settings, ShieldAlert, ShieldCheck, Smartphone, Store, TicketPercent, Users } from 'lucide-react';
+import { Activity, BellRing, MessageCircleReply, BookOpen, Handshake, Target, Building2, CreditCard, DatabaseBackup, FileText, Gauge, Layers, LayoutTemplate, LifeBuoy, LineChart, Mail, Megaphone, Repeat, ScrollText, Settings, ShieldAlert, ShieldCheck, Smartphone, Store, TicketPercent, Users } from 'lucide-react';
 import type { NavGroup } from '@/types/navigation';
 
 /** Admin sidebar, grouped. `module` = admin permission module; 'super' = super admins only. */
@@ -16,12 +16,18 @@ export const adminNavGroups: NavGroup[] = [
         ],
     },
     {
+        label: 'Sales & growth',
+        items: [
+            { title: 'Follow-ups', href: '/admin/followups', icon: MessageCircleReply, module: 'marketing' },
+            { title: 'Marketing leads', href: '/admin/marketing-leads', icon: Target, module: 'marketing' },
+        ],
+    },
+    {
         label: 'Billing',
         items: [
             { title: 'Payments', href: '/admin/payments', icon: CreditCard, module: 'payments' },
             { title: 'Subscriptions', href: '/admin/subscriptions', icon: Repeat, module: 'payments' },
             { title: 'Revenue', href: '/admin/revenue', icon: LineChart, module: 'revenue' },
-            { title: 'Marketing leads', href: '/admin/marketing-leads', icon: Target, module: 'marketing' },
             { title: 'Invoices', href: '/admin/invoices', icon: FileText, module: 'payments' },
             { title: 'Coupons', href: '/admin/coupons', icon: TicketPercent, module: 'coupons' },
             { title: 'Plans', href: '/admin/plans', icon: Layers, module: 'plans' },

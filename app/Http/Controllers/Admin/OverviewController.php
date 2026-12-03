@@ -18,6 +18,7 @@ use App\Support\Admin\DeployInfo;
 use App\Support\Admin\PlatformStats;
 use App\Support\Admin\ServerMetrics;
 use App\Support\Backups\RemoteBackup;
+use App\Support\Followups\Followups;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -81,6 +82,7 @@ class OverviewController extends Controller
             'live' => Inertia::defer(fn () => $this->live($engine), 'live'),
             'lists' => Inertia::defer(fn () => $this->lists($r), 'lists'),
             'alerts' => $this->alerts($request),
+            'followups' => rescue(fn () => Followups::attention(), null, false),
         ]);
     }
 

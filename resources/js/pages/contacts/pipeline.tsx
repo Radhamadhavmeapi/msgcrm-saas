@@ -2,6 +2,7 @@ import { Head, Link, router } from '@inertiajs/react';
 import { KanbanSquare, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { ContactFormDialog } from '@/components/contacts/contact-form-dialog';
+import { neighboursIn, useContactDrawer, withContactDrawer } from '@/components/contacts/contact-drawer';
 import { ContactsNav } from '@/components/contacts/contacts-nav';
 import { initials, TagPill } from '@/components/contacts/tag-pill';
 import { relativeTime } from '@/components/numbers/number-card';
@@ -14,8 +15,11 @@ import type { ContactLookups, ContactRow } from '@/types/contacts';
 
 type Column = { id: string; title: string; tone: string; total: number; items: ContactRow[] };
 
-export default function ContactsPipeline(props: ContactLookups & { columns: Column[] }) {
+type Props = ContactLookups & { columns: Column[] };
+
+function ContactsPipeline(props: Props) {
     const { t, locale } = useTrans();
+    const drawer = useContactDrawer();
     const [columns, setColumns] = useState(props.columns);
     const [adding, setAdding] = useState(false);
     const [seen, setSeen] = useState(props.columns);
@@ -47,13 +51,13 @@ export default function ContactsPipeline(props: ContactLookups & { columns: Colu
 
     return (
         <>
-            <Head title={t('Pipeline')} />
+            <Head title={t('Contact stages')} />
             <PageBody className="max-w-none">
                 <PageHeader
                     icon={KanbanSquare}
                     tone="sky"
-                    title={t('Pipeline')}
-                    description={t('Drag contacts between stages. With the keyboard, focus a card and press the column number.')}
+                    title={t('Contact stages')}
+                    description={t('Where each person is in their journey (Lead → Prospect → Customer).')}
                     actions={
                         <>
                             <Button variant="outline" asChild>
@@ -67,12 +71,13 @@ export default function ContactsPipeline(props: ContactLookups & { columns: Colu
                     }
                 />
                 <ContactsNav canManage={props.canManage} />
+                <p className="-mt-2 text-xs text-muted-foreground">{t('Click a card to open the contact on the side. Drag cards between stages; with the keyboard, focus a card and press the column number.')}</p>
                 <Kanban
-                    label={t('Pipeline')}
+                    label={t('Contact stages')}
                     columns={columns.map((c) => ({ id: c.id, title: `${c.title} · ${c.total}`, tone: c.tone, items: c.items }))}
                     onMove={move}
                     renderCard={(c) => (
-                        <Link href={`/contacts/${c.id}`} className="grid gap-2" draggable={false}>
+                        <a {...drawer.link(c.id)} className="grid gap-2" draggable={false} data-test="stage-card" data-contact={c.id}>
                             <span className="flex items-center gap-2">
                                 <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-[color-mix(in_oklab,var(--tile-sky)_18%,transparent)] text-[11px] font-semibold">{initials(c.name, c.phone)}</span>
                                 <span className="grid min-w-0">
@@ -91,7 +96,7 @@ export default function ContactsPipeline(props: ContactLookups & { columns: Colu
                                 <span>{c.owner?.name ?? t('Unassigned')}</span>
                                 <span>{relativeTime(c.last_message_at, locale) ?? ''}</span>
                             </span>
-                        </Link>
+                        </a>
                     )}
                 />
                 {columns.some((c) => c.total > c.items.length) && <p className="text-xs text-muted-foreground">{t('Each column shows its 50 most recently updated contacts. Use the list view to see everyone.')}</p>}
@@ -101,4 +106,6 @@ export default function ContactsPipeline(props: ContactLookups & { columns: Colu
     );
 }
 
-ContactsPipeline.layout = { breadcrumbs: [{ title: 'Contacts', href: '/contacts' }, { title: 'Pipeline', href: '/contacts/pipeline' }] };
+ContactsPipeline.layout = { breadcrumbs: [{ title: 'Contacts', href: '/contacts' }, { title: 'Contact stages', href: '/contacts/pipeline' }] };
+
+export default withContactDrawer(ContactsPipeline, (props, target) => neighboursIn(props.columns.map((c) => c.items.map((x) => ({ kind: 'contact' as const, id: x.id }))), target));

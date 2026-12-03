@@ -22,7 +22,7 @@ class AdminPermissions
     public const ROUTES = [
         'overview' => 'overview', 'users' => 'users', 'workspaces' => 'workspaces', 'resellers' => 'resellers', 'numbers' => 'numbers',
         'plans' => 'plans', 'payments' => 'payments', 'invoices' => 'payments', 'coupons' => 'coupons', 'announcements' => 'announcements',
-        'gallery' => 'gallery', 'help-centre' => 'help', 'marketing-leads' => 'marketing', 'partners' => 'partners', 'partner-plans' => 'partners', 'settings' => 'settings', 'audit-logs' => 'audit', 'system' => 'system', 'roles' => null, 'admins' => null,
+        'gallery' => 'gallery', 'help-centre' => 'help', 'marketing-leads' => 'marketing', 'followups' => 'marketing', 'partners' => 'partners', 'partner-plans' => 'partners', 'settings' => 'settings', 'audit-logs' => 'audit', 'system' => 'system', 'roles' => null, 'admins' => null,
         'subscriptions' => 'payments', 'revenue' => 'revenue', 'tickets' => 'support', 'canned-replies' => 'support', 'changelog' => 'announcements',
         'abuse' => 'safety', 'backups' => null, 'admin-alerts' => null, 'search' => 'overview',
     ];
