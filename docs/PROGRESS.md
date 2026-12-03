@@ -377,3 +377,5 @@ One module for every admin notification (docs/ADMIN_ALERTS.md): Admin → System
   <noreply@msgcrm.in>; thresholds: failed jobs > 10 / 15 min, disk and RAM 90%, SSL 7 days. One test e-mail and one test
   WhatsApp sent and logged.
 - Tests: `tests/Feature/Admin/AdminAlertsTest.php` (13); PHP 617, engine 63, smoke 522 pages (incl. Admin alerts save).
+- Workspace 1 (sender number #3) moved under the platform with `platform:adopt-workspace 1 --owner=1` (backup in
+  storage/app/private/workspace-adoptions/); Demo Reseller left as legacy with 0 customers.
