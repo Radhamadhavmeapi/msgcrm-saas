@@ -200,7 +200,7 @@ class DocsDemo extends Command
             $at = collect([$own, $latest ? Carbon::parse($latest)->addMinute() : null, $conv->last_message_at])->filter()->map(fn ($t) => Carbon::parse($t))->max();
             DB::table('conversations')->where('id', $conv->id)->update(['status' => 'open', 'snoozed_until' => null, 'resolved_at' => null, 'last_message_at' => $at, 'assigned_to' => $agent ?: $owner, 'unread_count' => 1]);
             $add('conversation_notes', ['workspace_id' => $ws, 'conversation_id' => $conv->id], ['user_id' => $owner ?: null, 'body' => 'Wants 40 hamper boxes delivered to the Hinjewadi office by Friday. Confirm GST invoice details before dispatch.']);
-            $add('contact_tasks', ['workspace_id' => $ws, 'contact_id' => $contact, 'title' => 'Send the hamper delivery update on WhatsApp'], ['user_id' => $owner ?: null, 'created_by' => $owner ?: null, 'due_at' => now()->addDay()->setTime(11, 0)]);
+            $add('contact_tasks', ['workspace_id' => $ws, 'contact_id' => $contact, 'title' => 'Call back about hamper delivery'], ['user_id' => $owner ?: null, 'created_by' => $owner ?: null, 'due_at' => now()->addDay()->setTime(11, 0)]);
             $add('contact_notes', ['workspace_id' => $ws, 'contact_id' => $contact, 'body' => 'Prefers sugar-free options for 10 of the boxes.'], ['user_id' => $owner ?: null]);
             $this->label($ws, 'Bulk order', [$conv->id]);
         }

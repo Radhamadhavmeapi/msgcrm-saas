@@ -1,4 +1,4 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { CheckCircle2, CircleSlash, RotateCcw, Target, UserRound } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { DetailDrawer } from '@/components/admin/detail-drawer';
@@ -18,7 +18,7 @@ import { cn } from '@/lib/utils';
 import type { Paginated } from '@/types';
 
 type Filters = Partial<Record<'status' | 'form' | 'ad' | 'business_type' | 'from' | 'to' | 'search', string>>;
-type Lead = { id: number; form: string; status: 'qualified' | 'not_fit'; reasons: string[] | null; name: string; business_name: string; email: string; phone: string; business_type: string; city: string | null; ad_name: string | null; contact_id: number | null; deal_id: number | null; created_at: string; signed_up: boolean; paid: boolean };
+type Lead = { id: number; form: string; status: 'qualified' | 'not_fit'; reasons: string[] | null; name: string; business_name: string; email: string; phone: string; business_type: string; city: string | null; ad_name: string | null; contact_id: number | null; deal_id: number | null; workspace_id: number | null; created_at: string; signed_up: boolean; paid: boolean };
 type Ad = { ad: string | null; leads: number; qualified: number; qualified_pct: number; signups: number; paid: number; revenue: number };
 type Event = { id: number; marketing_lead_id: number | null; event_name: string; event_id: string; status: 'pending' | 'sent' | 'failed' | 'skipped'; attempts: number; http_status: number | null; events_received: number | null; fbtrace_id: string | null; error: string | null; test_event_code: string | null; created_at: string; sent_at: string | null };
 type Detail = Record<string, unknown> & { id: number; events: Event[]; user: { id: number; name: string; email: string } | null };
@@ -39,6 +39,26 @@ const inr = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigi
 function MarketingLeads({ filters, tab, kpis, leads, ads, options, events, capi, detail }: Props) {
     const { t } = useTrans();
     const drawer = useContactDrawer();
+    const current = usePage<{ workspace?: { id: number } | null }>().props.workspace?.id;
+    // The contact lives in the lead's workspace: if that isn't the current one, switch to it first (server checks membership).
+    const contactLink = (leadId: number, contactId: number, workspaceId: number | null | undefined) => {
+        const link = drawer.link(contactId);
+
+        return {
+            href: link.href,
+            onClick: (e: React.MouseEvent) => {
+                if (!workspaceId || workspaceId === current || e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return link.onClick(e);
+                e.preventDefault();
+                router.post(`/admin/marketing-leads/${leadId}/use-workspace`, {}, {
+                    preserveScroll: true,
+                    preserveState: true,
+                    onSuccess: (page) => {
+                        if ((page.props as { workspace?: { id: number } | null }).workspace?.id === workspaceId) drawer.open(contactId);
+                    },
+                });
+            },
+        };
+    };
     const go = (next: Record<string, string | undefined>) => {
         const q = Object.fromEntries(Object.entries({ ...filters, tab, ...next }).filter(([, v]) => v !== undefined && v !== '' && v !== 'all')) as Record<string, string>;
         router.get('/admin/marketing-leads', q, { preserveState: true, preserveScroll: true, replace: true });
@@ -104,7 +124,7 @@ function MarketingLeads({ filters, tab, kpis, leads, ads, options, events, capi,
                                     <td className="px-3 py-2">
                                         <p className="font-medium">{l.business_name}</p>
                                         <p className="text-xs text-muted-foreground">{l.name} · {l.phone} · {l.email}{l.city ? ` · ${l.city}` : ''}</p>
-                                        {l.contact_id && <ContactLink {...drawer.link(l.contact_id)} />}
+                                        {l.contact_id && <ContactLink {...contactLink(l.id, l.contact_id, l.workspace_id)} />}
                                     </td>
                                     <td className="px-3 py-2">{l.business_type.replaceAll('_', ' ')}<p className="text-xs text-muted-foreground">{l.form === 'partner' ? t('Partner') : t('Demo')}</p></td>
                                     <td className="max-w-48 truncate px-3 py-2 text-muted-foreground" title={l.ad_name ?? ''}>{l.ad_name ?? '—'}</td>
@@ -140,7 +160,7 @@ function MarketingLeads({ filters, tab, kpis, leads, ads, options, events, capi,
                 )}
 
                 <DetailDrawer open={!!detail} onClose={() => go({ lead: undefined })} title={detail ? String(detail.business_name) : ''} description={detail ? `${detail.name} · ${detail.phone} · ${detail.email}` : ''}>
-                    {detail && <LeadDetail d={detail} contactLink={detail.contact_id ? drawer.link(Number(detail.contact_id)) : null} />}
+                    {detail && <LeadDetail d={detail} contactLink={detail.contact_id ? contactLink(Number(detail.id), Number(detail.contact_id), detail.workspace_id ? Number(detail.workspace_id) : null) : null} />}
                 </DetailDrawer>
             </PageBody>
         </>

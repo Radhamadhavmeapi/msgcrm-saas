@@ -1,5 +1,5 @@
 import { Head, router } from '@inertiajs/react';
-import { AlarmClock, CalendarDays, CheckCircle2, KanbanSquare, ListPlus, MessageCircle, MoreHorizontal, Plus, XCircle } from 'lucide-react';
+import { AlarmClock, CalendarDays, CheckCircle2, KanbanSquare, ListPlus, MessageCircle, MoreHorizontal, Phone, Plus, XCircle } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { relativeTime } from '@/components/numbers/number-card';
 import { PageBody, PageHeader } from '@/components/page-header';
@@ -201,6 +201,12 @@ function PipelineBoard(p: Props) {
                                                             <DropdownMenuItem onSelect={() => setChat(d)}>
                                                                 <MessageCircle className="mr-2 size-4" />
                                                                 {t('WhatsApp chat')}
+                                                            </DropdownMenuItem>
+                                                            <DropdownMenuItem asChild>
+                                                                <a href={`tel:+${d.contact.phone}`}>
+                                                                    <Phone className="mr-2 size-4" />
+                                                                    {t('Call')}
+                                                                </a>
                                                             </DropdownMenuItem>
                                                         </>
                                                     )}

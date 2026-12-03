@@ -13,7 +13,7 @@ keywords: kanban, board, deals pipeline, drag and drop, move deal, columns, mark
 ## What this does
 
 The board shows one column for each stage. Each card in a column is a deal. Move a card to show the sale has moved on.
-Example: Patel Sweets drags "Wedding sweets order" from "Proposal sent" to "Negotiation" after the customer replies on WhatsApp.
+Example: Patel Sweets drags "Wedding sweets order" from "Proposal sent" to "Negotiation" after the customer calls back.
 
 ## Before you start
 
@@ -60,6 +60,7 @@ Example: Patel Sweets drags "Wedding sweets order" from "Proposal sent" to "Nego
 
 2. Choose an action:
    - **WhatsApp chat** opens the chat with this customer in a side panel.
+   - **Call** phones the customer.
    - **Add task** creates a reminder for this deal.
    - **Move to stage** moves the deal without dragging.
    - **Mark won** or **Mark lost** closes the deal.

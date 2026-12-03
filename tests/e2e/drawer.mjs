@@ -109,8 +109,9 @@ try {
     if (column.length > 1) {
         const at = column.indexOf(id);
         const want = column[at + 1] ?? column[at - 1];
-        await drawer.locator('h2').first().click(); // focus the drawer, not the stage select
+        await drawer.locator('[data-test="contact-stage"]').focus(); // a closed drop-down has focus: arrows still move cards
         await page.keyboard.press(column[at + 1] ? 'ArrowDown' : 'ArrowUp');
+        check((await page.getByRole('listbox').count()) === 0, 'board: arrow key on a closed drop-down does not open it');
         await page.waitForFunction((w) => new URLSearchParams(location.search).get('contact') === w, want, { timeout: T }).catch(() => undefined);
         check(param('contact') === want && (await drawer.isVisible()), `board: arrow key moves to the neighbouring card (${id} → ${param('contact')}, wanted ${want})`);
     }

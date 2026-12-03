@@ -410,7 +410,7 @@ class Partners
      */
     public static function runDaily(): array
     {
-        $n = ['warned' => 0, 'slept' => 0, 'woke' => 0, 'renewals' => 0, 'read_only' => 0, 'terms' => 0];
+        $n = ['warned' => 0, 'slept' => 0, 'woke' => 0, 'renewals' => 0, 'read_only' => 0, 'terms' => 0, 'android_renewals' => 0];
 
         foreach (Reseller::with('partnerPlan', 'pendingPartnerPlan')->whereNotNull('partner_plan_id')->where('partner_status', '!=', 'legacy')->where('status', 'active')->get() as $r) {
             // Term end: scheduled downgrade, or the next term (fee charge for paid plans, included accounts reset).
@@ -490,13 +490,25 @@ class Partners
                 }
             }
 
-            // Overdue wholesale charges → read-only; paid → restored.
+            // Branded Android app: yearly renewal charge 7 days before each anniversary of the paid purchase.
+            if (self::androidRenewal($r)) {
+                $n['android_renewals']++;
+            }
+
+            // Overdue wholesale charges → read-only (partner e-mailed, one message listing them); paid → restored.
+            $turned = [];
             foreach (self::customers($r)->get() as $ws) {
                 $before = $ws->read_only_at;
                 self::refreshReadOnly($ws);
                 if (! $before && $ws->read_only_at) {
                     $n['read_only']++;
+                    $turned[] = $ws->name;
                 }
+            }
+            if ($turned) {
+                self::mail($r, trans_choice('{1} A customer account is now read-only|[2,*] :n customer accounts are now read-only', count($turned), ['n' => count($turned)]),
+                    __("These customer accounts have an unpaid charge more than :d days past its due date, so they are now read-only:\n\n:list\n\nThey can still log in and see their data, but cannot send messages or make changes. Pay the charge in your partner dashboard (Billing) and they are restored straight away.",
+                        ['d' => max(0, (int) (Settings::get('partners.unpaid_grace_days') ?? 7)), 'list' => implode("\n", array_map(fn ($x) => '- '.$x, $turned))]));
             }
         }
 
@@ -528,6 +540,36 @@ class Partners
         }
 
         return $charge->fresh();
+    }
+
+    /**
+     * Yearly renewal of the branded Android app (Settings partners.addon_android_year, ₹3,999): created 7 days before the
+     * anniversary of the paid purchase (then of each paid renewal's period end). Skipped for plans that include the app.
+     */
+    public static function androidRenewal(Reseller $r): ?PartnerCharge
+    {
+        if ($r->partnerPlan?->android_app_included) {
+            return null;
+        }
+        $last = PartnerCharge::where('reseller_id', $r->id)->where('kind', 'addon')->where('addon', 'android_app')->where('status', 'paid')
+            ->orderByDesc('id')->first();
+        if (! $last) {
+            return null;
+        }
+        $from = ($last->period_end ?? ($last->paid_at ?? $last->created_at)->copy()->addYear());
+        if ($from->gt(now()->addDays(7))) {
+            return null;
+        }
+        $exists = PartnerCharge::where('reseller_id', $r->id)->where('kind', 'addon')->where('addon', 'android_app')
+            ->where('period_start', '>=', $from->copy()->subMinute())->exists();
+        if ($exists) {
+            return null;
+        }
+        $price = (float) (Settings::get('partners.addon_android_year') ?? 3999);
+
+        return PartnerCharge::create(['reseller_id' => $r->id, 'kind' => 'addon', 'addon' => 'android_app', 'status' => 'pending', 'due_at' => $from,
+            'description' => __('Branded Android app: yearly renewal'), 'period_start' => $from, 'period_end' => $from->copy()->addYear(),
+            'list_amount' => $price, 'amount' => $price, 'meta' => ['renewal_of' => $last->id]]);
     }
 
     // ---------------------------------------------------------------- trials

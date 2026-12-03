@@ -206,7 +206,14 @@ export function ContactDrawerProvider({ children, neighbours }: { children: Reac
     );
 }
 
-const editable = (el: EventTarget | null) => el instanceof HTMLElement && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || !!el.closest('[role="listbox"],[role="menu"],[role="combobox"],[role="option"],[role="menuitem"]'));
+// Arrow keys belong to the control only while the person is typing or a list/menu is actually open;
+// a closed drop-down trigger (role="combobox", aria-expanded="false") with focus still lets ↑/↓ move between cards.
+const editable = (el: EventTarget | null) =>
+    !!document.querySelector('[data-radix-popper-content-wrapper],[role="listbox"],[role="menu"]') ||
+    (el instanceof HTMLElement &&
+        (el.isContentEditable ||
+            ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) ||
+            !!el.closest('[role="listbox"],[role="menu"],[role="option"],[role="menuitem"],[role="combobox"][aria-expanded="true"]')));
 
 export function ContactDrawer({ target: input, onClose, prev, next }: { target: Input | null; onClose: () => void; prev?: () => void; next?: () => void }) {
     const { t } = useTrans();
@@ -262,15 +269,18 @@ export function ContactDrawer({ target: input, onClose, prev, next }: { target: 
             if (e.target instanceof Node && content.current && !content.current.contains(e.target) && e.target !== document.body) return;
             if (e.key === 'ArrowDown' && next) {
                 e.preventDefault();
+                e.stopPropagation();
                 next();
             } else if (e.key === 'ArrowUp' && prev) {
                 e.preventDefault();
+                e.stopPropagation();
                 prev();
             }
         };
-        document.addEventListener('keydown', onKey);
+        // Capture phase, so a focused (closed) drop-down trigger doesn't open on ↑/↓ instead.
+        document.addEventListener('keydown', onKey, true);
 
-        return () => document.removeEventListener('keydown', onKey);
+        return () => document.removeEventListener('keydown', onKey, true);
     }, [key, prev, next, target]);
 
     const current = panel && (panel.key === key || !target) ? panel.data : null;

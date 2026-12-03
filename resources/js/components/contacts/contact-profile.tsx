@@ -1,5 +1,5 @@
 import { Link, router, useForm, usePage } from '@inertiajs/react';
-import { Loader2, Sparkles, ArrowRightLeft, BadgeIndianRupee, Bell, BellOff, Building2, CalendarClock, Check, CheckCircle2, Copy, FileText, Handshake, History, ListPlus, Mail, Megaphone, MessageCircle, MessageSquare, MoreHorizontal, Paperclip, Pencil, Plus, ShieldCheck, SlidersHorizontal, StickyNote, Trash2, Trophy, UserRound, XCircle } from 'lucide-react';
+import { Loader2, Sparkles, ArrowRightLeft, BadgeIndianRupee, Bell, BellOff, Building2, CalendarClock, Check, CheckCircle2, Copy, FileText, Handshake, History, ListPlus, Mail, Megaphone, MessageCircle, MessageSquare, MoreHorizontal, Paperclip, Pencil, Phone, Plus, ShieldCheck, SlidersHorizontal, StickyNote, Trash2, Trophy, UserRound, XCircle } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { useState } from 'react';
 import { ContactFormDialog } from '@/components/contacts/contact-form-dialog';
@@ -329,6 +329,12 @@ export function ContactProfile({ data: props, variant = 'page', highlightDealId 
                                 <Button size="sm" variant="outline" onClick={() => setTab('notes')}>
                                     <StickyNote className="size-4" />
                                     {t('Add note')}
+                                </Button>
+                                <Button size="sm" variant="ghost" asChild>
+                                    <a href={`tel:+${contact.phone}`}>
+                                        <Phone className="size-4" />
+                                        {t('Call')}
+                                    </a>
                                 </Button>
                             </div>
                             <div className="mt-3 grid gap-2 sm:grid-cols-2">

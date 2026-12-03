@@ -39,7 +39,7 @@ export function TaskDialog({ open, onClose, url, members, extra = {}, title }: {
                 <form onSubmit={submit} className="grid gap-4">
                     <div className="grid gap-2">
                         <Label htmlFor="task-title">{t('Task')}</Label>
-                        <Input id="task-title" value={form.data.title} onChange={(e) => form.setData('title', e.target.value)} placeholder={t('e.g. Share the quotation on WhatsApp')} required autoFocus />
+                        <Input id="task-title" value={form.data.title} onChange={(e) => form.setData('title', e.target.value)} placeholder={t('e.g. Call back about the quotation')} required autoFocus />
                         <InputError message={form.errors.title} />
                     </div>
                     <div className="grid gap-4 sm:grid-cols-2">

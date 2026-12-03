@@ -2773,7 +2773,7 @@
     "Share with the team": "टीम के साथ साझा करें",
     "Save current filters": "मौजूदा फ़िल्टर सेव करें",
     "You get a reminder in the app and as a push notification.": "आपको ऐप में और पुश नोटिफ़िकेशन से रिमाइंडर मिलेगा।",
-    "e.g. Share the quotation on WhatsApp": "जैसे कोटेशन WhatsApp पर भेजें",
+    "e.g. Call back about the quotation": "जैसे कोटेशन के बारे में वापस कॉल करें",
     "Due": "नियत समय",
     "Remind me": "याद दिलाएँ",
     "At the due time": "नियत समय पर",
@@ -5223,5 +5223,7 @@
     "Automation is on.": "ऑटोमेशन चालू है।",
     "Rules saved. Automation is off.": "नियम सेव हुए। ऑटोमेशन बंद है।",
     "Follow-up settings saved.": "फ़ॉलो-अप सेटिंग्स सेव हुईं।",
-    "Sales & growth": "बिक्री और ग्रोथ"
+    "Sales & growth": "बिक्री और ग्रोथ",
+    "You are not a member of the workspace that holds this contact (#:w).": "इस कॉन्टैक्ट वाले वर्कस्पेस (#:w) के आप सदस्य नहीं हैं।",
+    "Switched to :workspace to open this contact.": "यह कॉन्टैक्ट खोलने के लिए :workspace पर स्विच किया गया।"
 }

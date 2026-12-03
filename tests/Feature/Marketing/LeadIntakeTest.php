@@ -5,6 +5,7 @@ use App\Models\Contact;
 use App\Models\ContactNote;
 use App\Models\Deal;
 use App\Models\MarketingLead;
+use App\Models\Message;
 use App\Models\MetaCapiEvent;
 use App\Models\Pipeline;
 use App\Models\Plan;
@@ -263,4 +264,42 @@ test('admin: Marketing leads page, per-ad counts, export; settings tab with encr
     $this->actingAs($this->admin)->get('/admin/settings/marketing')->assertOk()->assertInertia(fn ($p) => $p->where('secretsSet', fn ($s) => $s['marketing.capi_token'] === true)->where('values', fn ($v) => ! isset($v['marketing.capi_token']) || $v['marketing.capi_token'] !== 'EAAsecret'));
 
     $this->actingAs($this->owner)->get('/admin/marketing-leads')->assertForbidden();
+});
+
+test('marketing:backfill-crm puts earlier qualified leads into the CRM once, with no alerts or messages', function () {
+    Notification::fake();
+    Settings::set(['marketing.workspace_id' => null]);
+    $this->postJson(LEADS, leadForm(), SITE)->assertJson(['status' => 'qualified']);
+    $this->postJson(LEADS, leadForm(['name' => 'Test – please delete', 'business_name' => 'Test – please delete', 'phone' => '+91 91234 56781', 'email' => 't@shop.example', 'event_id' => 'ev-t']), SITE)->assertJson(['status' => 'qualified']);
+    $lead = MarketingLead::where('name', 'Asha Patel')->sole();
+    expect($lead->deal_id)->toBeNull()->and($lead->checks['crm'] ?? null)->toBe('no_workspace');
+    $alerts = AdminAlertDelivery::count();
+
+    Settings::set(['marketing.workspace_id' => $this->hq->id]);
+    $this->artisan('marketing:backfill-crm', ['--dry-run' => true])->assertSuccessful();
+    expect(Deal::withoutGlobalScopes()->count())->toBe(0);
+
+    $this->artisan('marketing:backfill-crm')->assertSuccessful();
+    $this->artisan('marketing:backfill-crm')->assertSuccessful(); // second run: nothing new
+    $lead->refresh();
+    expect($lead->workspace_id)->toBe($this->hq->id)->and(Deal::withoutGlobalScopes()->count())->toBe(1)
+        ->and(Contact::withoutGlobalScope(WorkspaceScope::class)->where('phone', '919876543210')->count())->toBe(1)
+        ->and(Deal::withoutGlobalScopes()->find($lead->deal_id)->title)->toBe('Demo: Patel Sweets')
+        ->and(MarketingLead::where('name', 'like', 'Test%')->value('deal_id'))->toBeNull()
+        ->and(AdminAlertDelivery::count())->toBe($alerts)
+        ->and(Message::withoutGlobalScopes()->count())->toBe(0);
+});
+
+test('admin "Open contact" on a lead switches to the workspace holding it, only for members', function () {
+    Notification::fake();
+    $this->postJson(LEADS, leadForm(), SITE)->assertJson(['status' => 'qualified']);
+    $lead = MarketingLead::sole();
+    $other = User::factory()->withWorkspace('Elsewhere')->create(['is_super_admin' => true]);
+    $this->actingAs($other)->from('/admin/marketing-leads')->post("/admin/marketing-leads/{$lead->id}/use-workspace")->assertRedirect('/admin/marketing-leads');
+    expect($other->fresh()->current_workspace_id)->not->toBe($this->hq->id);
+
+    $this->owner->forceFill(['is_super_admin' => true])->save();
+    $this->owner->forceFill(['current_workspace_id' => null])->save();
+    $this->actingAs($this->owner)->from('/admin/marketing-leads')->post("/admin/marketing-leads/{$lead->id}/use-workspace")->assertRedirect('/admin/marketing-leads');
+    expect($this->owner->fresh()->current_workspace_id)->toBe($this->hq->id);
 });

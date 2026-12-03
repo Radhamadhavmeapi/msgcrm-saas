@@ -157,3 +157,8 @@ else showErrors(data.errors ?? { _: [data.message] });
 ## WhatsApp consent (Follow-ups)
 The intake accepts an optional boolean `whatsapp_consent` (an "OK to message me on WhatsApp" tick box) and stores it
 in `checks.whatsapp_consent`; Admin → Follow-ups counts such leads as opted in. The current site forms do not send it.
+
+**Backfill.** `php artisan marketing:backfill-crm [--dry-run]` creates the contact + deal (same as `LeadCrm::push`) for
+qualified leads that arrived before `marketing.workspace_id` was set; skips leads with a deal, test leads and "TEST…" names;
+no messages, no alerts. **Open contact** on a lead whose contact lives in another workspace switches the admin to that
+workspace first (members only, audited `workspace.switched`).

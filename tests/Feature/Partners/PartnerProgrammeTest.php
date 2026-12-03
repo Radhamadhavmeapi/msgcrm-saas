@@ -355,3 +355,49 @@ test('existing resellers stay legacy until a plan is assigned; legacy commission
     expect($legacy->partner_status)->toBe('legacy')->and($legacy->isPartner())->toBeFalse();
     $this->actingAs($legacy->owner)->get('/reseller/programme')->assertOk()->assertInertia(fn ($p) => $p->where('partner.is_partner', false));
 });
+
+test('branded Android app: yearly ₹3,999 renewal charge created 7 days before the anniversary, once', function () {
+    $r = partner('free-whitelabel');
+    $buy = Partners::buyAddon($r->fresh('partnerPlan'), 'android_app');
+    Partners::markPaid($buy);
+
+    $this->travel(300)->days();
+    Partners::runDaily();
+    expect(PartnerCharge::where('addon', 'android_app')->count())->toBe(1);
+
+    $this->travel(60)->days(); // 360 days after purchase: inside the 7-day window
+    Partners::runDaily();
+    Partners::runDaily();
+    $renewal = PartnerCharge::where('addon', 'android_app')->where('status', 'pending')->sole();
+    expect((float) $renewal->amount)->toBe(3999.0)->and($renewal->period_start->isSameDay($buy->fresh()->paid_at->copy()->addYear()))->toBeTrue()
+        ->and($renewal->period_end->isSameDay($renewal->period_start->copy()->addYear()))->toBeTrue();
+
+    // Overdue add-on renewals never make customers read-only.
+    $ws = customerOf($r);
+    $this->travel(30)->days();
+    Partners::runDaily();
+    expect($ws->fresh()->read_only_at)->toBeNull();
+
+    // Plans that include the app never get a renewal.
+    $inc = partner('whitelabel-2yr');
+    Partners::markPaid(Partners::buyAddon($inc->fresh('partnerPlan'), 'android_app'));
+    $this->travel(400)->days();
+    Partners::runDaily();
+    expect(PartnerCharge::where('reseller_id', $inc->id)->where('addon', 'android_app')->count())->toBe(1);
+});
+
+test('the partner gets one e-mail listing customers that turned read-only', function () {
+    config(['mail.default' => 'array']);
+    $r = partner('free-whitelabel');
+    Partners::chargeCustomer($r, customerOf($r, 'Kumar Opticals'), 'starter');
+    Partners::chargeCustomer($r, customerOf($r, 'Sharma Sweets'), 'starter');
+
+    $this->travel(8)->days();
+    Partners::runDaily();
+    Partners::runDaily(); // already read-only: no second e-mail
+    $sent = collect(app('mailer')->getSymfonyTransport()->messages())->filter(fn ($m) => str_contains($m->getOriginalMessage()->getSubject(), 'read-only'));
+    expect($sent)->toHaveCount(1);
+    $msg = $sent->first()->getOriginalMessage();
+    expect($msg->getTo()[0]->getAddress())->toBe($r->owner->email)->and($msg->getSubject())->toBe('2 customer accounts are now read-only')
+        ->and($msg->getTextBody())->toContain('- Kumar Opticals')->toContain('- Sharma Sweets');
+});

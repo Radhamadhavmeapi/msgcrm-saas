@@ -15,7 +15,7 @@ keywords: contact page, contact profile, 360 view, customer history, timeline, n
 Each contact has its own page. It shows the whole story with that person, newest first, and lets you act on it.
 From a board or list, the same view opens in a side panel, so you never lose your place.
 
-Example: Before messaging a regular buyer, Patel Sweets opens her page. They see her last order chat, an open deal and a note: "Prefers delivery after 6 pm."
+Example: Before calling a regular buyer, Patel Sweets opens her page. They see her last order chat, an open deal and a note: "Prefers delivery after 6 pm."
 
 ## Before you start
 
@@ -53,6 +53,7 @@ Example: Before messaging a regular buyer, Patel Sweets opens her page. They see
    - **New deal**: starts a sale for this person. See [Create a deal](/docs/create-deal).
    - **Add task**: a follow-up with a reminder. See [Tasks](/docs/tasks).
    - **Add note**: jumps to the **Notes** tab.
+   - **Call**: calls the number from your phone or computer.
 
 ### Use the tabs
 

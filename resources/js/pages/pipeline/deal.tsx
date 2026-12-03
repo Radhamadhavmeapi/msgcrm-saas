@@ -1,6 +1,6 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import {
-    ArrowRightLeft, BadgeIndianRupee, CheckCircle2, Download, FileText, Flag, Handshake, IndianRupee, ListChecks, MessageCircle, Paperclip, Pencil, Plus, Send, StickyNote, Trash2, Trophy, XCircle, Zap,
+    ArrowRightLeft, BadgeIndianRupee, CheckCircle2, Download, FileText, Flag, Handshake, IndianRupee, ListChecks, MessageCircle, Paperclip, Pencil, Phone, Plus, Send, StickyNote, Trash2, Trophy, XCircle, Zap,
 } from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
 import { useState } from 'react';
@@ -146,6 +146,11 @@ export default function DealPage(p: Props) {
                                     <Button variant="outline" onClick={() => setChat(true)}>
                                         <MessageCircle />
                                         {t('Chat')}
+                                    </Button>
+                                    <Button variant="outline" size="icon" asChild aria-label={t('Call')}>
+                                        <a href={`tel:+${p.contact.phone}`}>
+                                            <Phone />
+                                        </a>
                                     </Button>
                                 </>
                             )}

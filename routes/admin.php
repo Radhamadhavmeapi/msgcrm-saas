@@ -147,6 +147,7 @@ Route::middleware(['auth', 'verified', 'super-admin', 'not-impersonating', 'admi
     Route::post('partners/charges/{charge}/waive', [PartnerController::class, 'waiveCharge'])->whereNumber('charge')->name('partners.charge.waive');
 
     Route::get('marketing-leads', [MarketingLeadController::class, 'index'])->name('marketing-leads.index');
+    Route::post('marketing-leads/{lead}/use-workspace', [MarketingLeadController::class, 'useWorkspace'])->whereNumber('lead')->name('marketing-leads.use-workspace');
     Route::get('marketing-leads/export', [MarketingLeadController::class, 'export'])->middleware('throttle:10,1,leads-export')->name('marketing-leads.export');
     Route::post('marketing-leads/events/{event}/retry', [MarketingLeadController::class, 'retry'])->whereNumber('event')->middleware('throttle:30,1,capi-retry')->name('marketing-leads.retry');
 

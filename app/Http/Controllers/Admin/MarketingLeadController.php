@@ -7,6 +7,7 @@ use App\Http\Controllers\ExportController;
 use App\Jobs\SendMetaEvent;
 use App\Models\MarketingLead;
 use App\Models\MetaCapiEvent;
+use App\Models\Workspace;
 use App\Support\Audit;
 use App\Support\Marketing\LeadFilters;
 use App\Support\Marketing\MetaCapi;
@@ -27,7 +28,7 @@ class MarketingLeadController extends Controller
         $qualified = $base()->where('status', 'qualified')->count();
 
         $leads = $base()->latest('id')->paginate(25)->withQueryString()->through(fn (MarketingLead $l) => [
-            ...$l->only(['id', 'form', 'status', 'reasons', 'name', 'business_name', 'email', 'business_type', 'city', 'ad_name', 'contact_id', 'deal_id']),
+            ...$l->only(['id', 'form', 'status', 'reasons', 'name', 'business_name', 'email', 'business_type', 'city', 'ad_name', 'contact_id', 'deal_id', 'workspace_id']),
             'phone' => '+'.$l->phone,
             'created_at' => $l->created_at?->toIso8601String(),
             'signed_up' => $l->signed_up_at !== null,
@@ -73,6 +74,29 @@ class MarketingLeadController extends Controller
             'capi' => ['configured' => MetaCapi::configured()],
             'detail' => $detail,
         ]);
+    }
+
+    /**
+     * "Open contact" on a lead whose contact lives in another workspace: make that workspace current (only if the admin
+     * is a member of it), so the contact drawer loads and its edits work. Audited.
+     */
+    public function useWorkspace(Request $request, int $lead): RedirectResponse
+    {
+        $lead = MarketingLead::findOrFail($lead);
+        $ws = $lead->workspace_id ? Workspace::withoutGlobalScopes()->find($lead->workspace_id) : null;
+        $user = $request->user();
+        if (! $ws || ! $user->belongsToWorkspace($ws)) {
+            $this->toast(__('You are not a member of the workspace that holds this contact (#:w).', ['w' => (string) ($lead->workspace_id ?? '—')]), 'error');
+
+            return back();
+        }
+        if ($user->current_workspace_id !== $ws->id) {
+            $user->switchWorkspace($ws);
+            Audit::log('workspace.switched', $ws, ['from' => 'marketing_leads', 'lead' => $lead->id], workspaceId: $ws->id);
+            $this->toast(__('Switched to :workspace to open this contact.', ['workspace' => $ws->name]));
+        }
+
+        return back();
     }
 
     public function export(Request $request): \Symfony\Component\HttpFoundation\Response
