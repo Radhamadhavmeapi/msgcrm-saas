@@ -274,7 +274,7 @@ class ContactController extends Controller
                 'company_id' => $row->company_id, 'company_name' => $row->companyRecord?->name, 'last_incoming_at' => $row->last_incoming_at?->toIso8601String(),
                 'conversation_id' => Conversation::where('contact_id', $row->id)->latest('last_message_at')->value('id'),
             ],
-            'deals' => $deals->map->toCard()->values(),
+            'deals' => $deals->map(fn ($d) => [...$d->toCard(), 'pipeline' => \App\Models\Pipeline::find($d->pipeline_id)?->name])->values(),
             'campaigns' => $campaigns->map(fn (CampaignRecipient $r) => ['id' => $r->id, 'campaign_id' => $r->campaign_id, 'name' => $r->campaign?->name, 'kind' => $r->campaign?->kind, 'status' => $r->status, 'sent_at' => $r->sent_at?->toIso8601String(), 'read_at' => $r->read_at?->toIso8601String(), 'replied_at' => $r->replied_at?->toIso8601String()]),
             'files' => $media->map->toCard()->values(),
             'timeline' => $timeline,

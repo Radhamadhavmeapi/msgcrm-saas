@@ -264,6 +264,11 @@
   "viewport": "desktop",
   "at": "2026-12-03"
  },
+ "contacts/deal-badges.webp": {
+  "kb": 78,
+  "viewport": "desktop",
+  "at": "2026-12-04"
+ },
  "contacts/duplicates.webp": {
   "kb": 65,
   "viewport": "desktop",
@@ -303,6 +308,11 @@
   "kb": 62,
   "viewport": "desktop",
   "at": "2026-12-03"
+ },
+ "contacts/lead-details.webp": {
+  "kb": 30,
+  "viewport": "desktop",
+  "at": "2026-12-04"
  },
  "contacts/lead-score-list.webp": {
   "kb": 79,
@@ -347,7 +357,7 @@
  "contacts/stages-drawer.webp": {
   "kb": 78,
   "viewport": "desktop",
-  "at": "2026-12-03"
+  "at": "2026-12-04"
  },
  "contacts/tags-bulk.webp": {
   "kb": 71,
@@ -874,6 +884,16 @@
   "viewport": "desktop",
   "at": "2026-12-03"
  },
+ "pipeline/add-to-pipeline.webp": {
+  "kb": 10,
+  "viewport": "desktop",
+  "at": "2026-12-04"
+ },
+ "pipeline/board-filters.webp": {
+  "kb": 9,
+  "viewport": "desktop",
+  "at": "2026-12-04"
+ },
  "pipeline/board-mobile-menu.webp": {
   "kb": 52,
   "viewport": "mobile",
@@ -883,6 +903,11 @@
   "kb": 85,
   "viewport": "desktop",
   "at": "2026-12-03"
+ },
+ "pipeline/bulk-add-to-pipeline.webp": {
+  "kb": 23,
+  "viewport": "desktop",
+  "at": "2026-12-04"
  },
  "pipeline/close-deal-dialog.webp": {
   "kb": 11,
@@ -895,14 +920,19 @@
   "at": "2026-12-03"
  },
  "pipeline/deal-drawer.webp": {
-  "kb": 63,
+  "kb": 73,
   "viewport": "desktop",
-  "at": "2026-12-03"
+  "at": "2026-12-04"
  },
  "pipeline/deal-line-items.webp": {
   "kb": 72,
   "viewport": "desktop",
   "at": "2026-12-03"
+ },
+ "pipeline/duplicate-guard.webp": {
+  "kb": 7,
+  "viewport": "desktop",
+  "at": "2026-12-04"
  },
  "pipeline/new-deal-button.webp": {
   "kb": 85,
@@ -968,6 +998,11 @@
   "kb": 58,
   "viewport": "desktop",
   "at": "2026-12-03"
+ },
+ "pipeline/stage-sync-settings.webp": {
+  "kb": 74,
+  "viewport": "desktop",
+  "at": "2026-12-04"
  },
  "reseller/branding.webp": {
   "kb": 44,

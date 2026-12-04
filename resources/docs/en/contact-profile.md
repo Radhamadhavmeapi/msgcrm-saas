@@ -6,8 +6,8 @@ order: 6
 minutes: 6
 level: beginner
 app: /contacts
-next: [tasks, lead-score, crm-panel]
-keywords: contact page, contact profile, 360 view, customer history, timeline, notes, deals, files, consent, audit, side panel, drawer, contact stages
+next: [contacts-vs-deals, tasks, crm-panel]
+keywords: contact page, contact profile, 360 view, customer history, timeline, notes, deals, deal badges, add to pipeline, lead details, utm, ad source, tracking details, auto stage, files, consent, audit, side panel, drawer, contact stages
 ---
 
 ## What this does
@@ -45,26 +45,30 @@ Example: Before calling a regular buyer, Patel Sweets opens her page. They see h
    - **Subscribed** or **Opted out**, and **On WhatsApp** or **Not on WhatsApp** if it was checked.
    - Counts: messages **Sent**, messages **Received**, and **Campaigns**.
    - Two drop-downs to change the **stage** and the **owner** right away. A board behind the side panel updates at once.
+   - A small wand icon next to the stage means it was set by their deals, not by hand. You can still change it.
+   - A badge for each open deal, with its stage and value in ₹. You see the first 3, then "+2" for the rest. Click a badge to open that deal on the side.
 
    ![A contact page with the top card, quick buttons and tabs](/docs-img/contacts/profile-header.webp)
 
+   ![The deal badges at the top of a contact](/docs-img/contacts/deal-badges.webp)
+
 4. Use the quick buttons under the counts:
    - **Chat**: opens a small chat window. Click **Open in Live Chat** there for the full inbox.
-   - **New deal**: starts a sale for this person. See [Create a deal](/docs/create-deal).
+   - **＋ Add to pipeline**: starts a deal for this person in a few clicks. See [Create a deal](/docs/create-deal).
    - **Add task**: a follow-up with a reminder. See [Tasks](/docs/tasks).
    - **Add note**: jumps to the **Notes** tab.
    - **Call**: calls the number from your phone or computer.
 
 ### Use the tabs
 
-5. Click a tab to see one kind of information:
+5. Click a tab to see one kind of information. On a small screen, swipe the tab row sideways to see more tabs:
    - **Timeline**: everything in date order. Messages, notes, tasks and deal events (won, lost, quotation, payment).
-   - **Deals**: this person's deals, with stage and value. Click **New deal** to add one.
-   - **Notes**: private notes for your team. Type in the box and click **Add note**. Customers never see notes.
+   - **Deals**: this person's deals, with pipeline, stage and value. Click a deal to open it on the side. Click **＋ Add to pipeline** to add one.
+   - **Notes**: private notes for your team. Type in the box and click **Add note**. Customers never see notes. Notes added on one of their deals show here too, tagged with the deal name.
    - **Tasks**: quick to-dos for this contact. Tick one to mark it done.
    - **Campaigns**: each campaign they were in, with its status and whether they read or replied.
    - **Files**: photos, documents and voice notes from chats and deals.
-   - **Fields**: company, stage, owner, email, tags and custom fields. Click a tag to add or remove it. Also the AI summary and consent.
+   - **Fields**: company, stage, owner, email, tags and custom fields. Click a tag to add or remove it. Also the AI summary, consent and **Lead details**.
    - **Messages**: the chat history from all your numbers.
    - **Audit**: a log of changes, like "Stage changed" or "Opted out", and who did it.
 
@@ -78,9 +82,21 @@ Example: Before calling a regular buyer, Patel Sweets opens her page. They see h
 
     ![The Fields tab with Company, Stage, details, the Consent box and Edit details](/docs-img/contacts/profile-fields-tab.webp)
 
+### Read the lead details
+
+11. If the person came from a website lead form, the **Fields** tab shows a **Lead details** card. It shows:
+    - **Form**, **Business**, **Business type** and **City**.
+    - **Clients** and **Services**. Services show as small chips.
+    - Short labels for **Ad**, **Campaign** and **Page**, like "Meta ad · Partner – Start your software business".
+12. Click **Show tracking details** to see the full UTM values, the fbclid and the page link. Click the copy button next to one to copy it.
+
+    ![The Lead details card with the tracking details open](/docs-img/contacts/lead-details.webp)
+
+    The same card shows on the **Details** tab of their deals.
+
 ### More actions
 
-11. Click **Actions** (the three dots, top right of the card). You can:
+13. Click **Actions** (the three dots, top right of the card). You can:
     - **Edit** the contact.
     - **Check WhatsApp**: find out if the number uses WhatsApp. See [Check numbers on WhatsApp](/docs/number-checker).
     - **Add to "list name"**: add them to a fixed list. See [Segments](/docs/segments).
@@ -92,6 +108,7 @@ Example: Before calling a regular buyer, Patel Sweets opens her page. They see h
 
 - A note you add appears at the top of **Notes** and in the **Timeline**.
 - A stage you change shows as a badge in the top card and in **Audit**.
+- A deal you add shows as a badge in the top card and on the **Deals** tab.
 - With the side panel open on **Contact stages**, the card moves to its new column straight away.
 
 ## Tips & common mistakes
@@ -100,6 +117,8 @@ Example: Before calling a regular buyer, Patel Sweets opens her page. They see h
 - **Consent** (on the **Fields** tab) shows if and how the person opted in or out. Buttons there let you **Opt out**, **Record opt-in** or **Opt back in**. See [Opt-out and consent](/docs/opt-out).
 - The **Timeline** shows the last 200 events. The **Messages** tab shows the last 100 messages.
 - Agents see the same details in Live Chat, next to the chat. See [The CRM panel in Live Chat](/docs/crm-panel).
+- Long text always wraps inside the panel. You never need to scroll sideways.
+- How a contact and their deals fit together: see [Contacts vs deals](/docs/contacts-vs-deals).
 - Deleting a contact can't be undone from this page. If you just want to stop messages, use **Opt out** instead.
 
 > [!WARNING]
@@ -107,6 +126,6 @@ Example: Before calling a regular buyer, Patel Sweets opens her page. They see h
 
 ## Next
 
+- [Contacts vs deals: how they work together](/docs/contacts-vs-deals)
 - [Add follow-up tasks](/docs/tasks)
-- [Understand the lead score](/docs/lead-score)
 - [The CRM panel in Live Chat](/docs/crm-panel)

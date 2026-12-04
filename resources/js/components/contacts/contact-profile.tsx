@@ -51,7 +51,7 @@ type TimelineEntry = { id: string; kind: string; at: string; user: string | null
 type CampaignRow = { id: number; campaign_id: number; name: string | null; kind: string | null; status: string; sent_at: string | null; read_at: string | null; replied_at: string | null };
 type Crm = {
     crm: { score: number; heat: 'hot' | 'warm' | 'cold'; source: string | null; company_id: number | null; company_name: string | null; last_incoming_at: string | null; conversation_id: number | null };
-    deals: DealCard[];
+    deals: (DealCard & { pipeline?: string | null })[];
     campaigns: CampaignRow[];
     files: MediaItem[];
     timeline: TimelineEntry[];
@@ -420,8 +420,8 @@ export function ContactProfile({ data: props, variant = 'page', highlightDealId 
                                             {openDeals.slice(0, 3).map((d) => (
                                                 <a key={d.id} {...drawerCtx.link({ kind: 'deal', id: d.id })} className="inline-flex max-w-full min-w-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] hover:bg-accent" data-test="deal-badge" data-deal={d.id}>
                                                     <span className="size-1.5 shrink-0 rounded-full" style={{ background: d.stage?.color }} />
-                                                    <span className="truncate">{d.stage?.name}</span>
-                                                    <span className="shrink-0 font-medium tabular">{money(d.value, d.currency, true)}</span>
+                                                    <span className="truncate">{d.pipeline ? `${d.pipeline} · ` : ''}{d.stage?.name}</span>
+                                                    <span className="shrink-0 font-medium tabular">· {money(d.value, d.currency, true)}</span>
                                                 </a>
                                             ))}
                                             {openDeals.length > 3 && <span className="text-[11px] text-muted-foreground">+{openDeals.length - 3}</span>}

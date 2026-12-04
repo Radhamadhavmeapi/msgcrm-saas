@@ -577,5 +577,30 @@
       "css": "[role=dialog]"
     },
     "note": "Contact = Asha Shah. The Add task dialog opened from the top card: Task filled, Due, Remind me, Assign to, Notes (optional). Do not submit."
+  },
+  {
+    "file": "contacts/deal-badges.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/contacts/pipeline",
+    "actions": [{"click": {"css": "[data-test=stage-card]:has-text('Asha Shah')"}}, {"wait": 1500}],
+    "highlight": {"testid": "contact-deal-badges"},
+    "note": "Contact stages board with Asha Shah open in the drawer; the open-deal badges under her name (stage colour, stage, value) are highlighted. Her card on the board also shows a deal badge. Needs Asha to have at least one open deal (two looks better)."
+  },
+  {
+    "file": "contacts/lead-details.webp",
+    "as": "demo",
+    "viewport": "desktop",
+    "path": "/contacts/pipeline?contact=10185",
+    "actions": [
+      {"wait": 1500},
+      {"click": {"css": "[data-test=contact-drawer] [role=tab]:has-text('Fields')"}},
+      {"wait": 600},
+      {"scroll": {"testid": "lead-details"}},
+      {"click": {"testid": "lead-tracking-toggle"}},
+      {"wait": 400}
+    ],
+    "clip": {"css": "[data-test=lead-details]"},
+    "note": "The Lead details card on the Fields tab with 'Show tracking details' opened (Form, Business, Business type, City, Clients, Services chips, Ad / Campaign / Page short labels, UTM values with copy buttons). DEV ONLY: contact 10185 is a contact with a marketing lead in the demo workspace; msgsaas:docs-demo does not create one. If it is gone, pick any contact with a marketing_leads row (or add a lead + a {lead_contact} id to DocsDemo)."
   }
 ]
