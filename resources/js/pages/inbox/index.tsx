@@ -18,6 +18,7 @@ import type { InteractivePayload } from '@/components/inbox/interactive-composer
 import { InteractiveComposer } from '@/components/inbox/interactive-composer';
 import type { BubbleAction, ChatMessage } from '@/components/inbox/message-bubble';
 import { MessageBubble, Ticks } from '@/components/inbox/message-bubble';
+import { StickerTray } from '@/components/inbox/sticker-tray';
 import { EmojiPicker } from '@/components/messaging/emoji-picker';
 import type { MediaItem } from '@/components/messaging/media-picker';
 import { MediaPicker } from '@/components/messaging/media-picker';
@@ -1254,6 +1255,7 @@ function InboxPage(props: Props) {
                                 ) : (
                                     <>
                                         <EmojiPicker onPick={(e) => setText((x) => x + e)} />
+                                        {mode === 'reply' && <StickerTray disabled={!canReply || sending} onSend={(st) => send(undefined, { sticker_id: st.id })} />}
                                         {mode === 'reply' && (
                                             <DropdownMenu>
                                                 <DropdownMenuTrigger asChild>

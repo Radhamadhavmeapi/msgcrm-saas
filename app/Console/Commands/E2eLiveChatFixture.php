@@ -10,6 +10,7 @@ use App\Models\Message;
 use App\Models\User;
 use App\Models\WaNumber;
 use App\Models\Workspace;
+use App\Support\Stickers\Stickers;
 use App\Support\Tenancy\CurrentWorkspace;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Storage;
@@ -75,6 +76,7 @@ class E2eLiveChatFixture extends Command
 
                 return (string) ob_get_clean();
             });
+            Stickers::remember($sticker); // for the sticker tray check
             $doc = $this->media($ws, $user, 'Quotation-March.pdf', 'document', 'application/pdf', fn () => "%PDF-1.4\n% e2e fixture\n");
             $voice = $this->media($ws, $user, 'voice-note.ogg', 'audio', 'audio/ogg', fn () => 'OggS');
 

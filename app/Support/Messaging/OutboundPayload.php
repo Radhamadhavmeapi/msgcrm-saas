@@ -5,6 +5,7 @@ namespace App\Support\Messaging;
 use App\Models\Contact;
 use App\Models\Media;
 use App\Models\MessageTemplate;
+use App\Models\Sticker;
 
 /** Builds the engine's /messages body (type + content) from a template or free text. */
 class OutboundPayload
@@ -18,7 +19,8 @@ class OutboundPayload
 
         return match ($template->type) {
             'text' => ['type' => 'text', 'text' => $text],
-            'image', 'video', 'document' => ['type' => $template->type, 'media' => self::media($template->media), 'caption' => $text ?: null],
+            'image' => Sticker::isSticker($template->media) && trim($text) === '' ? self::sticker($template->media) : ['type' => 'image', 'media' => self::media($template->media), 'caption' => $text ?: null],
+            'video', 'document' => ['type' => $template->type, 'media' => self::media($template->media), 'caption' => $text ?: null],
             'audio' => ['type' => 'audio', 'media' => self::media($template->media)],
             'location' => ['type' => 'location', 'location' => ['lat' => (float) ($p['lat'] ?? 0), 'lng' => (float) ($p['lng'] ?? 0), 'name' => $p['name'] ?? null, 'address' => $p['address'] ?? null]],
             'contact' => ['type' => 'contact', 'contact' => ['name' => (string) ($p['name'] ?? ''), 'phone' => (string) ($p['phone'] ?? '')]],
@@ -32,6 +34,9 @@ class OutboundPayload
     {
         $rendered = TemplateRenderer::render($text, TemplateRenderer::variables($contact, [], $context));
 
+        if ($media && Sticker::isSticker($media) && trim($rendered) === '') {
+            return self::sticker($media); // a library sticker (quick replies, flows) goes out as a real sticker
+        }
         if ($media) {
             return $media->kind === 'audio'
                 ? ['type' => 'audio', 'media' => self::media($media)]
@@ -52,6 +57,10 @@ class OutboundPayload
     /** A media message with an already-rendered caption. @return array<string, mixed> */
     public static function forMedia(Media $media, ?string $caption = null): array
     {
+        if (! $caption && Sticker::isSticker($media)) {
+            return self::sticker($media);
+        }
+
         return $media->kind === 'audio'
             ? ['type' => 'audio', 'media' => self::media($media)]
             : ['type' => $media->kind, 'media' => self::media($media), 'caption' => $caption ?: null];
@@ -68,6 +77,12 @@ class OutboundPayload
             'interactive' => $payload['fallback'],
             default => trim(($payload['caption'] ?? '') ?: '['.$payload['type'].']'),
         };
+    }
+
+    /** A library sticker as a real WhatsApp sticker. @return array<string, mixed> */
+    public static function sticker(Media $media): array
+    {
+        return ['type' => 'sticker', 'media' => self::media($media)];
     }
 
     /** @return array<string, string|null> */

@@ -317,6 +317,16 @@ class WhatsAppEngine
         $this->call('POST', "/numbers/{$number->id}/block", ['phone' => $phone, 'action' => $block ? 'block' : 'unblock']);
     }
 
+    /**
+     * Make a WhatsApp sticker (512×512 WebP, pack metadata) from a picture at a signed media URL.
+     *
+     * @return array{data: string, animated: bool, note: ?string, size: int}
+     */
+    public function makeSticker(string $url, string $pack, string $publisher): array
+    {
+        return $this->call('POST', '/stickers/convert', ['url' => $url, 'pack' => $pack, 'publisher' => $publisher], 60);
+    }
+
     public function health(): array
     {
         return $this->call('GET', '/health');
@@ -326,14 +336,14 @@ class WhatsAppEngine
      * @param  array<string, mixed>|null  $payload
      * @return array<string, mixed>
      */
-    private function call(string $method, string $path, ?array $payload = null): array
+    private function call(string $method, string $path, ?array $payload = null, int $timeout = 20): array
     {
         $body = $payload === null ? '' : json_encode($payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
 
         try {
             $response = Http::withHeaders(Signature::headers($this->secret, $method, $path, $body))
                 ->acceptJson()
-                ->timeout(20)
+                ->timeout($timeout)
                 ->withBody($body, 'application/json')
                 ->send($method, rtrim($this->url, '/').$path);
         } catch (ConnectionException $e) {

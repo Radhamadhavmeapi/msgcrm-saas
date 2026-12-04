@@ -140,6 +140,16 @@ for (const theme of ['light', 'dark']) {
             await page.keyboard.press('Escape');
         }
 
+        // Sticker tray: opens with the library (the fixture's sticker is in it).
+        await page.click('[data-test="sticker-tray-button"]');
+        if (!(await page.locator('[data-test="sticker-tray"] [data-test="sticker-item"]').first().waitFor({ state: 'visible', timeout: 8000 }).then(() => true).catch(() => false))) {
+            failures.push(`${where}: sticker tray shows no stickers`);
+            if (SHOTS) await page.screenshot({ path: join(SHOTS, `failed-stickers-${theme}-${width}.png`) });
+        }
+        else if (SHOTS && width > 500) await page.screenshot({ path: join(SHOTS, `livechat-${theme}-${width}-stickers.png`) });
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(150);
+
         // Ctrl+K focuses the chat search (wide screens keep the chat open).
         if (width > 500) {
             await page.locator('[data-test="chat-stream"]').click({ position: { x: 5, y: 5 } });

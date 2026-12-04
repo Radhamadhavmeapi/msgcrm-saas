@@ -18,7 +18,8 @@
     "baileys": "7.0.0",
     "ioredis": "6.1.0",
     "mysql2": "3.26.0",
-    "pino": "10.4.0"
+    "pino": "10.4.0",
+    "sharp": "0.35.6"
   },
   "devDependencies": {
     "@types/node": "22.20.7",

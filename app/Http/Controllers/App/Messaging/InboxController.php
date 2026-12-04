@@ -24,6 +24,7 @@ use App\Models\MessageTemplate;
 use App\Models\Pipeline;
 use App\Models\QuickReply;
 use App\Models\SavedView;
+use App\Models\Sticker;
 use App\Models\Tag;
 use App\Models\User;
 use App\Models\WaNumber;
@@ -144,6 +145,7 @@ class InboxController extends Controller
             'text' => ['nullable', 'string', 'max:4096'],
             'media_id' => ['nullable', 'integer'],
             'voice' => ['nullable', 'boolean'], // recorded in Live Chat: send as a voice note when it is Ogg/Opus
+            'sticker_id' => ['nullable', 'integer'],
             'template_id' => ['nullable', 'integer'],
             'reply_to' => ['nullable', 'integer'],
             // Composer → Interactive: buttons (≤ 3), list, or CTA (URL / copy code). Experimental on QR-connected numbers.
@@ -176,6 +178,7 @@ class InboxController extends Controller
 
         $payload = match (true) {
             $interactive !== null => $interactive,
+            ! empty($data['sticker_id']) => OutboundPayload::sticker(($sticker = Sticker::with('media')->findOrFail($data['sticker_id']))->media ?? abort(404)),
             ! empty($data['location']) => ['type' => 'location', 'location' => ['lat' => (float) $data['location']['lat'], 'lng' => (float) $data['location']['lng'], 'name' => $data['location']['name'] ?? null, 'address' => $data['location']['address'] ?? null]],
             ! empty($data['contact_card']) => ['type' => 'contact', 'contact' => ['name' => $data['contact_card']['name'], 'phone' => preg_replace('/\D/', '', $data['contact_card']['phone'])]],
             ! empty($data['template_id']) => OutboundPayload::fromTemplate(MessageTemplate::with('media')->findOrFail($data['template_id']), $c->contact),
@@ -201,7 +204,7 @@ class InboxController extends Controller
             'direction' => 'out',
             'type' => $payload['type'],
             'body' => mb_substr(OutboundPayload::summary($payload), 0, 4096),
-            'media_id' => ! empty($data['media_id']) ? (int) $data['media_id'] : null,
+            'media_id' => isset($sticker) ? $sticker->media_id : (! empty($data['media_id']) ? (int) $data['media_id'] : null),
             'wa_message_id' => $waId,
             'remote_phone' => $c->phone,
             'status' => 'sent',
@@ -226,6 +229,9 @@ class InboxController extends Controller
             'status' => 'open',
         ])->save();
         Inbox::outgoing($message);
+        if (isset($sticker)) {
+            $sticker->forceFill(['use_count' => $sticker->use_count + 1, 'last_used_at' => now()])->save(); // "Recent" in the tray
+        }
         Cache::forget('agent-typing:'.$c->id); // WhatsApp ends "typing…" when the message lands
 
         return $request->wantsJson() ? response()->json(['message' => Inbox::messageCard($message)]) : back();

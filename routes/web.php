@@ -31,6 +31,7 @@ use App\Http\Controllers\App\Messaging\CampaignController;
 use App\Http\Controllers\App\Messaging\InboxController;
 use App\Http\Controllers\App\Messaging\MessageHelperController;
 use App\Http\Controllers\App\Messaging\QuickSendController;
+use App\Http\Controllers\App\Messaging\StickerController;
 use App\Http\Controllers\App\NumberController;
 use App\Http\Controllers\App\NumberToolsController;
 use App\Http\Controllers\App\ReportController;
@@ -289,6 +290,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('live-chat/{conversation}/messages', [InboxController::class, 'messages'])->whereNumber('conversation')->name('inbox.messages');
         Route::post('live-chat/{conversation}/messages', [InboxController::class, 'send'])->whereNumber('conversation')->middleware('throttle:60,1')->name('inbox.send');
         Route::post('live-chat/{conversation}/read', [InboxController::class, 'read'])->whereNumber('conversation')->name('inbox.read');
+        Route::get('live-chat/stickers', [StickerController::class, 'index'])->name('inbox.stickers.index');
+        Route::post('live-chat/stickers', [StickerController::class, 'store'])->middleware('throttle:20,1')->name('inbox.stickers.store');
+        Route::patch('live-chat/stickers/{sticker}', [StickerController::class, 'update'])->whereNumber('sticker')->name('inbox.stickers.update');
+        Route::delete('live-chat/stickers/{sticker}', [StickerController::class, 'destroy'])->whereNumber('sticker')->name('inbox.stickers.destroy');
         Route::post('live-chat/{conversation}/messages/{message}/react', [InboxController::class, 'react'])->whereNumber(['conversation', 'message'])->middleware('throttle:60,1')->name('inbox.react');
         Route::post('live-chat/{conversation}/messages/{message}/star', [InboxController::class, 'star'])->whereNumber(['conversation', 'message'])->name('inbox.star');
         Route::post('live-chat/{conversation}/messages/{message}/hide', [InboxController::class, 'hide'])->whereNumber(['conversation', 'message'])->name('inbox.hide');

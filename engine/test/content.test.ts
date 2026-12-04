@@ -23,7 +23,7 @@ describe('outbound content', () => {
         expect(() => parseContent({ type: 'text', text: '' }, ORIGIN)).toThrow('invalid_message');
         expect(() => parseContent({ type: 'poll', poll: { name: 'x', options: ['A'] } }, ORIGIN)).toThrow('invalid_poll');
         expect(() => parseContent({ type: 'location', location: { lat: 200, lng: 0 } }, ORIGIN)).toThrow('invalid_location');
-        expect(() => parseContent({ type: 'sticker' }, ORIGIN)).toThrow('unsupported_type');
+        expect(() => parseContent({ type: 'carousel' }, ORIGIN)).toThrow('unsupported_type');
     });
 
     it('caps media size while streaming', async () => {
@@ -48,6 +48,11 @@ describe('interactive (beta)', () => {
 
         const l = parseContent({ ...base, interactive: { kind: 'list', body: 'Menu', button_text: 'View', sections: [{ title: 'Sweets', rows: [{ id: 'kaju', title: 'Kaju katli', description: '₹900/kg' }] }] } }, 'http://app');
         expect(l).toMatchObject({ interactive: { kind: 'list', button_text: 'View', sections: [{ rows: [{ id: 'kaju' }] }] } });
+    });
+
+    it('sends a sticker as a real sticker', async () => {
+        const c = parseContent({ type: 'sticker', media: { url: 'http://app/m/1', mime: 'image/webp' } }, 'http://app');
+        expect(await toBaileys(c, async () => Buffer.from('RIFF'))).toEqual({ sticker: Buffer.from('RIFF'), mimetype: 'image/webp' });
     });
 
     it('builds reactions (and removing one) for the chat', async () => {

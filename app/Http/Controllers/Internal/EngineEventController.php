@@ -27,6 +27,7 @@ use App\Support\Groups\GroupWatch;
 use App\Support\Inbox\Inbox;
 use App\Support\Numbers\NumberProfile;
 use App\Support\Settings\Settings;
+use App\Support\Stickers\Stickers;
 use App\Support\Tenancy\CurrentWorkspace;
 use App\Support\Usage;
 use App\Support\Webhooks\Webhooks;
@@ -365,6 +366,9 @@ class EngineEventController extends Controller
             'original_name' => mb_substr(preg_replace('/[^\pL\pN.\- _()]/u', '_', (string) ($p['file_name'] ?? '')) ?: 'whatsapp-'.$kind.'.'.$ext, 0, 191),
         ]);
         $message->forceFill(['media_id' => $media->id])->save();
+        if ($message->type === 'sticker') {
+            Stickers::remember($media); // the workspace sticker library (same file = same sticker)
+        }
 
         if ($c = Conversation::where('wa_number_id', $number->id)->where('phone', $message->remote_phone)->first()) {
             Inbox::push($c, $message);

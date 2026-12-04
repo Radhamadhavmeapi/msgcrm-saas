@@ -9,6 +9,7 @@ export type OutboundContent =
     | { type: 'text'; text: string }
     | { type: 'image' | 'video'; media: MediaRef; caption?: string }
     | { type: 'audio'; media: MediaRef; ptt?: boolean }
+    | { type: 'sticker'; media: MediaRef }
     | { type: 'document'; media: MediaRef; caption?: string }
     | { type: 'location'; location: { lat: number; lng: number; name?: string; address?: string } }
     | { type: 'contact'; contact: { name: string; phone: string } }
@@ -115,6 +116,8 @@ export function parseContent(json: Record<string, unknown>, mediaOrigin: string)
             return { type, media: media(), caption: str(json.caption, 1024) };
         case 'audio':
             return { type, media: media(), ptt: json.ptt === true };
+        case 'sticker':
+            return { type, media: media() };
         case 'location': {
             const l = (json.location ?? {}) as Record<string, unknown>;
             const lat = Number(l.lat);
@@ -277,6 +280,8 @@ export async function toBaileys(c: OutboundContent, fetchMedia: MediaFetch, to =
         case 'audio':
             // A voice note (ptt) must be Ogg/Opus to play as one; anything else goes as an audio file.
             return { audio: await fetchMedia(c.media.url), mimetype: c.ptt ? 'audio/ogg; codecs=opus' : (c.media.mime ?? 'audio/mp4'), ...(c.ptt ? { ptt: true } : {}) };
+        case 'sticker':
+            return { sticker: await fetchMedia(c.media.url), mimetype: 'image/webp' };
         case 'document':
             return { document: await fetchMedia(c.media.url), mimetype: c.media.mime ?? 'application/octet-stream', fileName: c.media.file_name ?? 'file', caption: c.caption };
         case 'location':

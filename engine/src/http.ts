@@ -1,4 +1,5 @@
 import { makeMediaFetch, parseContent, parseQuote, plain, toBaileys } from './content.js';
+import { makeSticker, StickerError } from './sticker.js';
 import { CHANNEL_JID, channelSummary, inviteCode, parseReactions } from './channels.js';
 import type { ChannelSocket } from './channels.js';
 import { GROUP_JID, groupDetails, listGroups, toJid } from './groups.js';
@@ -95,6 +96,21 @@ export function createApi(manager: SessionManager, secret: string, log: Logger, 
             }
 
             const json = body ? JSON.parse(body) : {};
+
+            // Make a WhatsApp sticker from an uploaded picture (fetched from the app's signed media URL).
+            if (method === 'POST' && url.pathname === '/stickers/convert') {
+                const src = typeof json.url === 'string' ? json.url : '';
+                if (!/^https?:\/\//.test(src)) {
+                    throw new HttpError(422, 'invalid_url');
+                }
+                try {
+                    const r = await makeSticker(await fetchMedia(src), { pack: String(json.pack ?? 'Stickers').slice(0, 64), publisher: String(json.publisher ?? '').slice(0, 64), emojis: Array.isArray(json.emojis) ? json.emojis.slice(0, 3).map(String) : [] });
+
+                    return send(res, 200, { data: r.data.toString('base64'), animated: r.animated, note: r.note, size: r.data.length });
+                } catch (err) {
+                    throw new HttpError(422, err instanceof StickerError ? err.message : 'unsupported_image');
+                }
+            }
             const pm = url.pathname.match(/^\/numbers\/(\d+)\/(profile|status-post|blocklist|block)$/);
 
             if (pm) {
