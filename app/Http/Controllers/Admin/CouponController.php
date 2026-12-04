@@ -6,8 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\Coupon;
 use App\Models\Plan;
 use App\Support\Audit;
+use App\Support\Settings\Settings;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -34,9 +36,15 @@ class CouponController extends Controller
             'max_uses' => ['nullable', 'integer', 'min:1'],
             'valid_until' => ['nullable', 'date'],
             'is_active' => ['boolean'],
+            'once_per_workspace' => ['boolean'],
+            'new_customers_only' => ['boolean'],
         ]);
         $data['code'] = strtoupper($data['code']);
         $data['plan_ids'] = array_values(array_map('intval', $data['plan_ids'] ?? [])) ?: null;
+        // A date without a time means "valid through that day" in the platform's time zone (IST), not 00:00 UTC.
+        if (! empty($data['valid_until']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $data['valid_until'])) {
+            $data['valid_until'] = Carbon::parse($data['valid_until'], (string) (Settings::get('general.timezone') ?: 'Asia/Kolkata'))->endOfDay()->utc();
+        }
         $row->fill($data)->save();
         Audit::log($coupon ? 'billing.coupon_updated' : 'billing.coupon_created', $row, ['code' => $row->code]);
 

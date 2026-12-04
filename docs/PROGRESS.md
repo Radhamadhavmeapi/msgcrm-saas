@@ -440,3 +440,18 @@ One module for every admin notification (docs/ADMIN_ALERTS.md): Admin → System
   drawer closed (also on the old Live-Chat-from-board drawer).
 - **Ops note:** run deploy as `su - msgsaas` (login shell); with Claude Code's env Pest prints JSON and the gate
   aborts silently after green tests.
+
+## Follow-ups: offer + new templates, coupon rules (2026-12-04)
+- **Stage chip** "Connected, not used yet" (number linked 24 h+, no message sent / campaign / chatbot flow / contact import;
+  warm-up does not count). Filterable; disappears by itself.
+- **Templates** (built in, editable, resettable; existing ones unchanged): `connected_not_used`, `trial_last_day` (Trial active,
+  only at 1 day left, suggested first), `limited_offer` (Trial ended, Connected no plan, Expired). New variables connect_link,
+  campaign_guide, flow_guide, coupon_code, offer_text, offer_ends; `{{payment_link}}` now opens checkout in the person's own
+  workspace with their plan (and the coupon in offer templates).
+- **Current offer** card (Settings): text, coupon, end date, on/off. Offer templates are disabled automatically when it is off
+  or expired (no preview, send, bulk or automation; queued ones cancelled). Set to MSGCRM20 / "20% off your first month" / 31 Dec.
+- **Coupons:** "One use per workspace" and "New customers only (never paid)"; date-only expiry = 23:59 IST. MSGCRM20 created by
+  migration: 20% off the first Starter / Premium payment, until 31 Dec 2026 23:59 IST.
+- **Billing:** `/billing?ws=&plan=&coupon=` switches workspace (own only), opens checkout, pre-fills the code (validated again).
+- **Automation stays OFF.** Rules can now pick one of the stage's extra templates.
+- Tests: 7 new in tests/Feature/Admin/FollowupsTest.php.

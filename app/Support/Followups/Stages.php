@@ -2,11 +2,17 @@
 
 namespace App\Support\Followups;
 
+use App\Models\FollowupPerson;
 use App\Support\Settings\Settings;
 
 /**
  * Follow-up stages (chips) and their message templates. Stages are computed by Followups::sync(); a person can
- * be in several. Copy rule: WhatsApp chat, guides, demo links and videos only.
+ * be in several. Copy rule: WhatsApp chat, guides, demo links and videos only (no calls, no "bulk", no "official API").
+ *
+ * Templates are built in (defaults() below) and can be edited or reset in Admin → Follow-ups → Templates (edits are
+ * stored per template key in the followups.templates setting). Each stage has its main template, keyed by the stage;
+ * extra templates name the stages they are for and may add a condition (e.g. trial_days_left = 1). A template that
+ * uses an offer variable is disabled while the Current offer is off or expired (Offer::problem()).
  */
 class Stages
 {
@@ -18,6 +24,7 @@ class Stages
             'email_unverified' => ['label' => 'E-mail not verified', 'tone' => 'warning', 'hint' => 'Account exists, e-mail not verified yet'],
             'never_logged_in' => ['label' => 'Never logged in', 'tone' => 'warning', 'hint' => 'No login since signing up (over a day ago)'],
             'wa_not_connected' => ['label' => 'WhatsApp not connected', 'tone' => 'warning', 'hint' => 'No number connected yet'],
+            'connected_not_used' => ['label' => 'Connected, not used yet', 'tone' => 'warning', 'hint' => 'Number connected 24 h+ ago, but no message sent, campaign, chatbot flow or contact import yet'],
             'connected_no_plan' => ['label' => 'Connected, no plan', 'tone' => 'info', 'hint' => 'Number connected but no paid plan'],
             'trial_active' => ['label' => 'Trial active', 'tone' => 'success', 'hint' => 'Inside the free trial'],
             'trial_ended' => ['label' => 'Trial ended, no plan', 'tone' => 'danger', 'hint' => 'Trial finished without paying'],
@@ -29,12 +36,33 @@ class Stages
     }
 
     /** Stages that have a message template. */
-    public const TEMPLATED = ['lead_new', 'email_unverified', 'never_logged_in', 'wa_not_connected', 'connected_no_plan', 'trial_active', 'trial_ended', 'payment_pending', 'renewal_due', 'expired'];
+    public const TEMPLATED = ['lead_new', 'email_unverified', 'never_logged_in', 'wa_not_connected', 'connected_not_used', 'connected_no_plan', 'trial_active', 'trial_ended', 'payment_pending', 'renewal_due', 'expired'];
 
-    public const VARS = ['name', 'business', 'trial_days_left', 'renewal_date', 'signup_link', 'login_link', 'pricing_link', 'payment_link', 'renew_link', 'guide_link', 'coupon_line'];
+    public const VARS = ['name', 'business', 'trial_days_left', 'renewal_date', 'signup_link', 'login_link', 'pricing_link', 'payment_link', 'renew_link', 'guide_link', 'coupon_line',
+        'connect_link', 'campaign_guide', 'flow_guide', 'coupon_code', 'offer_text', 'offer_ends'];
 
-    /** @return array<string, array{enabled: bool, whatsapp: string, subject: string, email: string, guide: ?string}> */
+    /** Template keys in display order (main stage templates first, then the extra ones). */
+    public static function keys(): array
+    {
+        return array_keys(self::defaults());
+    }
+
+    /**
+     * Built-in templates, keyed by template key.
+     *
+     * @return array<string, array{enabled: bool, whatsapp: string, subject: string, email: string, guide: ?string, label: string, stages: list<string>, when: array<string, int>|null, name_fallback: bool}>
+     */
     public static function defaults(): array
+    {
+        $labels = self::all();
+        $main = collect(self::mainDefaults())->map(fn ($t, $k) => [...$t, 'label' => $labels[$k]['label'], 'stages' => [$k], 'when' => null, 'name_fallback' => false]);
+        $extra = collect(self::extraDefaults())->map(fn ($t) => ['enabled' => true, 'guide' => null, 'when' => null, 'name_fallback' => true, ...$t]);
+
+        return $main->merge($extra)->all();
+    }
+
+    /** One per stage, keyed by the stage. */
+    private static function mainDefaults(): array
     {
         $sign = "\n\nTeam MsgCRM";
 
@@ -79,15 +107,88 @@ class Stages
                 'whatsapp' => 'Hi {{name}}, your MsgCRM plan has ended and sending is paused. Your contacts and chats are safe; renew any time: {{renew_link}}{{coupon_line}}',
                 'subject' => 'We miss you at MsgCRM',
                 'email' => "Hi {{name}},\n\nYour MsgCRM plan has ended, so sending is paused. Your contacts, chats and campaigns are all still there. Renew any time to pick up where you left off:\n{{renew_link}}{{coupon_line}}".$sign],
+            'connected_not_used' => ['enabled' => true, 'guide' => '/docs/campaigns',
+                'whatsapp' => "Hi {{name}} 🎉 Your WhatsApp is connected to *MsgCRM*!\n\nTry one of these today:\n1️⃣ Send your first campaign: {{campaign_guide}}\n2️⃣ Set up an auto-reply chatbot: {{flow_guide}}\n\nStuck anywhere? Just reply here and we'll help you set it up.",
+                'subject' => "Your WhatsApp is connected – here's what to try first",
+                'email' => "Hi {{name}},\n\nYour WhatsApp number is connected to MsgCRM. Here are two quick wins to try today:\n\n1. Send your first campaign: {{campaign_guide}}\n2. Set up an auto-reply chatbot: {{flow_guide}}\n\nReply to this email if you'd like help.\nTeam MsgCRM"],
         ];
     }
 
-    /** @return array<string, array{enabled: bool, whatsapp: string, subject: string, email: string, guide: ?string, custom: bool}> */
+    /** Extra templates on existing stages. */
+    private static function extraDefaults(): array
+    {
+        return [
+            'trial_last_day' => ['label' => 'Trial ends tomorrow', 'stages' => ['trial_active'], 'when' => ['trial_days_left' => 1], 'guide' => '/docs/billing-plans',
+                'whatsapp' => "Hi {{name}}, your *MsgCRM* free trial ends tomorrow ⏳\n\nKeep your chats, contacts and chatbots running. Plans start at *₹599/month*, with no per-message fees:\n{{payment_link}}",
+                'subject' => 'Your MsgCRM trial ends tomorrow',
+                'email' => "Hi {{name}},\n\nYour free trial ends tomorrow. To keep your chats, contacts and chatbots running, choose a plan (from ₹599/month + GST, no per-message fees):\n\n{{payment_link}}\n\nTeam MsgCRM"],
+            'limited_offer' => ['label' => 'Limited-time offer', 'stages' => ['trial_ended', 'connected_no_plan', 'expired'], 'guide' => '/docs/billing-plans',
+                'whatsapp' => "🎁 *Limited-time offer for {{business}}*\n\nGet *{{offer_text}}* on MsgCRM with code *{{coupon_code}}*. Valid till *{{offer_ends}}* only.\n\n✅ Campaigns, chatbots, team inbox & CRM\n✅ No per-message fees\n✅ Plans from ₹599/month\n\nActivate now 👉 {{payment_link}}\n\n_Offer for first payment only. Prices + GST._",
+                'subject' => '{{offer_text}} on MsgCRM – ends {{offer_ends}}',
+                'email' => "Hi {{name}},\n\nFor a limited time, get {{offer_text}} on MsgCRM with code {{coupon_code}}. The offer ends on {{offer_ends}}.\n\nCampaigns, chatbots, team inbox and CRM on your own WhatsApp number, with no per-message fees. Plans from ₹599/month + GST.\n\nActivate now: {{payment_link}}\n\nTeam MsgCRM\n(Valid on your first payment only.)"],
+        ];
+    }
+
+    /**
+     * The templates as used: built-in defaults with the admin's edits, plus "builtin", "custom" (edited),
+     * "needs_offer" (uses an offer variable) and "blocked" (why it cannot be sent right now, or null).
+     *
+     * @return array<string, array<string, mixed>>
+     */
     public static function templates(): array
     {
         $over = json_decode((string) Settings::get('followups.templates'), true) ?: [];
+        $offerProblem = null;
+        $checked = false;
 
-        return collect(self::defaults())->map(fn ($d, $k) => [...$d, ...array_intersect_key((array) ($over[$k] ?? []), array_flip(['enabled', 'whatsapp', 'subject', 'email'])), 'custom' => isset($over[$k])])->all();
+        return collect(self::defaults())->map(function ($d, $k) use ($over, &$offerProblem, &$checked) {
+            $t = [...$d, ...array_intersect_key((array) ($over[$k] ?? []), array_flip(['enabled', 'whatsapp', 'subject', 'email'])), 'builtin' => true, 'custom' => isset($over[$k])];
+            $t['needs_offer'] = Offer::uses($t['whatsapp'], $t['subject'], $t['email']);
+            if ($t['needs_offer'] && ! $checked) {
+                [$offerProblem, $checked] = [Offer::problem(), true];
+            }
+            $t['blocked'] = $t['needs_offer'] ? $offerProblem : null;
+
+            return $t;
+        })->all();
+    }
+
+    /** Can this template go to this person now: on, not blocked, for one of their stages, and its condition holds? */
+    public static function applies(array $t, FollowupPerson $p): bool
+    {
+        return ! empty($t['enabled']) && empty($t['blocked']) && array_intersect((array) $t['stages'], $p->stageKeys()) !== [] && self::conditionHolds($t, $p);
+    }
+
+    public static function conditionHolds(array $t, FollowupPerson $p): bool
+    {
+        foreach ((array) ($t['when'] ?? []) as $field => $value) {
+            if ($p->{$field} === null || (int) $p->{$field} !== (int) $value) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /** The stage a message with this template is filed under: the person's first matching stage, else the template's first. */
+    public static function stageFor(string $key, ?FollowupPerson $p = null): string
+    {
+        $stages = (array) (self::defaults()[$key]['stages'] ?? [$key]);
+
+        return ($p ? collect($stages)->first(fn ($s) => in_array($s, $p->stageKeys(), true)) : null) ?? $stages[0];
+    }
+
+    /**
+     * The template to suggest for a person: an extra template with a condition that matches them (e.g. "Trial ends
+     * tomorrow": time-critical, so it wins), else the main template of their first templated stage. Offer templates
+     * have no condition and are only sent when picked.
+     */
+    public static function suggest(FollowupPerson $p, ?array $templates = null): ?string
+    {
+        $templates ??= self::templates();
+        $special = collect($templates)->keys()->first(fn ($k) => ! empty($templates[$k]['when']) && self::applies($templates[$k], $p));
+
+        return $special ?? collect(self::TEMPLATED)->first(fn ($s) => in_array($s, $p->stageKeys(), true));
     }
 
     /** @param  array<string, scalar|null>  $vars */

@@ -7,7 +7,8 @@ use App\Models\FollowupPerson;
 
 /**
  * Stage rules (Follow-ups → Automation, off by default): "when a person enters stage X, wait N hours, send template
- * Y by channel Z; repeat up to M times, D days apart". WhatsApp only to opted-in people (others get e-mail);
+ * Y (the stage's own, or one picked for it) by channel Z; repeat up to M times, D days apart". A template with a
+ * condition (e.g. "Trial ends tomorrow") only goes while it holds; offer templates only while the offer is on. WhatsApp only to opted-in people (others get e-mail);
  * never to people who are done, snoozed, opted out or whose automation stopped (replied / done). Pre-sale stages
  * disappear once someone pays, so their rules stop by themselves; a queued message is re-checked before it goes.
  */
@@ -23,11 +24,13 @@ class FollowupAutomation
 
         foreach (Followups::rules() as $rule) {
             $stage = (string) ($rule['stage'] ?? '');
-            if (empty($rule['enabled']) || ! ($templates[$stage]['enabled'] ?? false)) {
+            $key = (string) (($rule['template'] ?? null) ?: $stage);
+            $tpl = $templates[$key] ?? null;
+            if (empty($rule['enabled']) || ! $tpl || ! $tpl['enabled'] || $tpl['blocked'] || ! in_array($stage, (array) $tpl['stages'], true)) {
                 continue;
             }
             foreach ($people as $p) {
-                if ($queued >= $max || ! in_array($stage, $p->stageKeys(), true) || $p->messages()->where('status', 'queued')->exists()) {
+                if ($queued >= $max || ! in_array($stage, $p->stageKeys(), true) || ! Stages::conditionHolds($tpl, $p) || $p->messages()->where('status', 'queued')->exists()) {
                     continue;
                 }
                 $since = isset($p->stage_since[$stage]) ? now()->parse($p->stage_since[$stage]) : null;
@@ -47,8 +50,8 @@ class FollowupAutomation
                 if (! $channel) {
                     continue;
                 }
-                $r = Followups::render($p, $stage);
-                Followups::queue($p, $channel, $stage, $channel === 'whatsapp' ? $r['whatsapp'] : $r['email'], $r['subject'], null, (string) $rule['id']);
+                $r = Followups::render($p, $key);
+                Followups::queue($p, $channel, $key, $channel === 'whatsapp' ? $r['whatsapp'] : $r['email'], $r['subject'], null, (string) $rule['id']);
                 $queued++;
             }
         }

@@ -182,6 +182,7 @@ Route::middleware(['auth', 'verified', 'super-admin', 'not-impersonating', 'admi
     Route::delete('followups/templates/{stage}', [FollowupController::class, 'resetTemplate'])->where('stage', '[a-z_]+')->name('followups.templates.reset');
     Route::put('followups/rules', [FollowupController::class, 'saveRules'])->name('followups.rules');
     Route::put('followups/settings', [FollowupController::class, 'saveSettings'])->name('followups.settings');
+    Route::put('followups/offer', [FollowupController::class, 'saveOffer'])->name('followups.offer');
     Route::get('followups/people/{person}/history', [FollowupController::class, 'history'])->whereNumber('person')->name('followups.history');
     Route::post('followups/people/{person}/preview', [FollowupController::class, 'preview'])->whereNumber('person')->name('followups.preview');
     Route::post('followups/people/{person}/send', [FollowupController::class, 'send'])->whereNumber('person')->middleware('throttle:30,1,followups-send')->name('followups.send');

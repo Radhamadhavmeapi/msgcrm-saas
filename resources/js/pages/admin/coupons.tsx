@@ -16,11 +16,11 @@ import { Switch } from '@/components/ui/switch';
 import { useAsk } from '@/components/admin/confirm-dialog';
 import { useTrans } from '@/hooks/use-trans';
 
-type Coupon = { id: number; code: string; type: 'percent' | 'fixed'; value: string; plan_ids: number[] | null; max_uses: number | null; used: number; valid_until: string | null; is_active: boolean };
+type Coupon = { id: number; code: string; type: 'percent' | 'fixed'; value: string; plan_ids: number[] | null; max_uses: number | null; used: number; valid_until: string | null; is_active: boolean; once_per_workspace: boolean; new_customers_only: boolean };
 
 function CouponDialog({ row, plans, onClose }: { row: Coupon | null; plans: { id: number; name: string }[]; onClose: () => void }) {
     const { t } = useTrans();
-    const form = useForm({ code: row?.code ?? '', type: row?.type ?? 'percent', value: row?.value ?? '10', plan_ids: row?.plan_ids ?? ([] as number[]), max_uses: row?.max_uses ? String(row.max_uses) : '', valid_until: row?.valid_until?.slice(0, 10) ?? '', is_active: row?.is_active ?? true });
+    const form = useForm({ code: row?.code ?? '', type: row?.type ?? 'percent', value: row?.value ?? '10', plan_ids: row?.plan_ids ?? ([] as number[]), max_uses: row?.max_uses ? String(row.max_uses) : '', valid_until: row?.valid_until?.slice(0, 10) ?? '', is_active: row?.is_active ?? true, once_per_workspace: row?.once_per_workspace ?? false, new_customers_only: row?.new_customers_only ?? false });
 
     return (
         <Dialog open onOpenChange={(o) => !o && onClose()}>
@@ -74,6 +74,14 @@ function CouponDialog({ row, plans, onClose }: { row: Coupon | null; plans: { id
                             </label>
                         ))}
                     </fieldset>
+                    <label className="flex items-center gap-2 text-sm">
+                        <Checkbox checked={form.data.once_per_workspace} onCheckedChange={(v) => form.setData('once_per_workspace', v === true)} data-test="coupon-once" />
+                        {t('One use per workspace')}
+                    </label>
+                    <label className="flex items-center gap-2 text-sm">
+                        <Checkbox checked={form.data.new_customers_only} onCheckedChange={(v) => form.setData('new_customers_only', v === true)} data-test="coupon-new-only" />
+                        {t('New customers only (never paid before)')}
+                    </label>
                     <label className="flex items-center justify-between text-sm">
                         {t('Active')}
                         <Switch checked={form.data.is_active} onCheckedChange={(v) => form.setData('is_active', v)} />
@@ -120,8 +128,10 @@ export default function Coupons({ coupons, plans }: { coupons: Coupon[]; plans: 
                                 <span className="text-sm">{c.type === 'percent' ? `${Number(c.value)}%` : `₹${Number(c.value)}`}</span>
                                 <span className="min-w-0 flex-1 text-xs text-muted-foreground">
                                     {t('used :n:max', { n: c.used, max: c.max_uses ? ` / ${c.max_uses}` : '' })}
-                                    {c.valid_until && ` · ${t('until :d', { d: new Date(c.valid_until).toLocaleDateString('en-IN') })}`}
+                                    {c.valid_until && ` · ${t('until :d', { d: new Date(c.valid_until).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }) })}`}
                                     {c.plan_ids?.length ? ` · ${plans.filter((p) => c.plan_ids?.includes(p.id)).map((p) => p.name).join(', ')}` : ''}
+                                    {c.once_per_workspace && ` · ${t('once per workspace')}`}
+                                    {c.new_customers_only && ` · ${t('new customers only')}`}
                                 </span>
                                 {!c.is_active && <Badge variant="muted">{t('Off')}</Badge>}
                                 <Button size="sm" variant="outline" onClick={() => setOpen(c)}>

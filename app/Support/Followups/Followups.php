@@ -4,8 +4,11 @@ namespace App\Support\Followups;
 
 use App\Jobs\ProcessFollowups;
 use App\Models\AuditLog;
+use App\Models\Campaign;
 use App\Models\Contact;
+use App\Models\ContactImport;
 use App\Models\Coupon;
+use App\Models\Flow;
 use App\Models\FollowupMessage;
 use App\Models\FollowupPerson;
 use App\Models\MarketingLead;
@@ -15,6 +18,7 @@ use App\Models\User;
 use App\Models\WaNumber;
 use App\Models\Workspace;
 use App\Support\AdminAlerts\AdminAlerts;
+use App\Support\Billing\Pricing;
 use App\Support\Settings\Settings;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -176,6 +180,7 @@ class Followups
             || $payments->whereIn('status', ['failed', 'rejected'])->filter(fn ($x) => $x->created_at->gt($now->subDays(14)) && (! $lastApproved || $x->created_at->gt($lastApproved)))->isNotEmpty();
         $expires = $ws->plan_expires_at ? CarbonImmutable::parse($ws->plan_expires_at) : null;
         $connected = WaNumber::withoutGlobalScopes()->where('workspace_id', $ws->id)->whereNotNull('first_linked_at')->exists();
+        $notUsed = $connected && WaNumber::withoutGlobalScopes()->where('workspace_id', $ws->id)->where('first_linked_at', '<=', $now->subDay())->exists() && ! self::usedProduct($ws->id);
         $trialActive = ! $paidEver && $expires && $expires->isFuture();
         $trialEnded = ! $paidEver && $expires && $expires->isPast();
         $expired = ($paidEver && $expires && $expires->isPast()) || in_array($ws->status, ['cancelled', 'canceled'], true);
@@ -194,6 +199,7 @@ class Followups
             ! $u->email_verified_at ? 'email_unverified' : null,
             $neverLoggedIn ? 'never_logged_in' : null,
             ! $connected ? 'wa_not_connected' : null,
+            $notUsed ? 'connected_not_used' : null,
             $connected && ! $paidEver && ! $trialActive && ! $trialEnded && ! $expired ? 'connected_no_plan' : null,
             $trialActive ? 'trial_active' : null,
             $trialEnded ? 'trial_ended' : null,
@@ -202,6 +208,15 @@ class Followups
             $expired ? 'expired' : null,
             $hadDemo ? 'had_demo' : null,
         ]));
+    }
+
+    /** Any real use of the product: a message sent (not number warm-up), a campaign, a chatbot flow or imported contacts. */
+    public static function usedProduct(int $workspaceId): bool
+    {
+        return Message::withoutGlobalScopes()->where('workspace_id', $workspaceId)->where('direction', 'out')->where(fn ($q) => $q->whereNull('source')->orWhere('source', '!=', 'warmup'))->exists()
+            || Campaign::withoutGlobalScopes()->where('workspace_id', $workspaceId)->exists()
+            || Flow::withoutGlobalScopes()->where('workspace_id', $workspaceId)->exists()
+            || ContactImport::withoutGlobalScopes()->where('workspace_id', $workspaceId)->where('created_count', '>', 0)->exists();
     }
 
     private static function save(FollowupPerson $p, CarbonInterface $now): int
@@ -260,30 +275,67 @@ class Followups
 
     // ---------------------------------------------------------------- messages
 
-    /** @return array<string, string> */
-    public static function vars(FollowupPerson $p, ?string $stage = null): array
+    /**
+     * Template variables for a person. $template is a template key (its guide link, and whether {{business}} falls
+     * back to the first name); offer templates also get the coupon in their {{payment_link}}.
+     *
+     * @return array<string, string>
+     */
+    public static function vars(FollowupPerson $p, ?string $template = null, bool $sample = false): array
     {
         $app = rtrim(AdminAlerts::absolute('/'), '/');
-        $guide = $stage ? (Stages::defaults()[$stage]['guide'] ?? null) : null;
+        $def = $template ? (Stages::defaults()[$template] ?? null) : null;
+        $guide = $def['guide'] ?? null;
         $first = trim((string) Str::of((string) $p->name)->before(' ')) ?: 'there';
         $coupon = trim((string) Settings::get('followups.winback_coupon'));
         $coupon = $coupon && Coupon::where('code', $coupon)->where('is_active', true)->whereNull('reseller_id')->exists() ? $coupon : '';
         $ws = $p->workspace_id ? Workspace::withoutGlobalScopes()->find($p->workspace_id) : null;
+        $offer = $sample ? Offer::sampleVars() : Offer::vars();
+        $usesOffer = $template && (Stages::templates()[$template]['needs_offer'] ?? false);
 
         return [
-            'name' => $first, 'business' => $p->business ?: 'your business',
+            'name' => $first, 'business' => $p->business ?: (! empty($def['name_fallback']) ? $first : 'your business'),
             'trial_days_left' => (string) ($p->trial_days_left ?? ''), 'renewal_date' => $ws?->plan_expires_at?->setTimezone(self::tz())->format('j M Y') ?? '',
             'signup_link' => $app.'/register', 'login_link' => $app.'/login', 'pricing_link' => 'https://msgcrm.in/pricing',
-            'payment_link' => $app.'/billing', 'renew_link' => $app.'/billing',
+            'payment_link' => self::checkoutLink($app, $ws, $usesOffer && $offer['coupon_code'] !== '' ? $offer['coupon_code'] : null), 'renew_link' => $app.'/billing',
             'guide_link' => $guide ? $app.$guide : $app.'/docs', 'coupon_line' => $coupon ? "\nUse code {$coupon} at checkout for a welcome-back discount." : '',
+            'connect_link' => $app.'/docs/connect-qr', 'campaign_guide' => $app.'/docs/campaigns', 'flow_guide' => $app.'/docs/flow-builder',
+            ...$offer,
         ];
     }
 
-    /** @return array{subject: string, whatsapp: string, email: string} */
-    public static function render(FollowupPerson $p, string $stage, ?array $override = null): array
+    /**
+     * {{payment_link}}: the billing page with the person's workspace and plan picked, so checkout opens straight away
+     * (their current plan when it can be bought (and, with a coupon, the coupon covers it), else the coupon's first
+     * plan). The coupon is only pre-filled: checkout validates it again.
+     */
+    public static function checkoutLink(string $app, ?Workspace $ws, ?string $coupon = null): string
     {
-        $t = $override ?? (Stages::templates()[$stage] ?? throw new InvalidArgumentException('Unknown template'));
-        $vars = self::vars($p, $stage);
+        if (! $ws) {
+            return $app.'/billing'.($coupon ? '?coupon='.rawurlencode($coupon) : '');
+        }
+        $buyable = Pricing::plans($ws)->filter(fn ($pl) => (float) $pl->price > 0)->pluck('id')->map(fn ($id) => (int) $id);
+        $couponPlans = $coupon ? collect(Coupon::whereNull('reseller_id')->where('code', $coupon)->value('plan_ids') ?? [])->map(fn ($id) => (int) $id) : collect();
+        $covered = fn (int $id) => $couponPlans->isEmpty() || $couponPlans->contains($id);
+        $plan = $ws->plan_id && $buyable->contains((int) $ws->plan_id) && $covered((int) $ws->plan_id) ? (int) $ws->plan_id
+            : ($couponPlans->first(fn ($id) => $buyable->contains($id)) ?? null);
+
+        return $app.'/billing?'.http_build_query(array_filter(['ws' => $ws->id, 'plan' => $plan, 'coupon' => $coupon]));
+    }
+
+    /**
+     * Render a template for a person. Refuses a template that needs the Current offer while it is off or expired
+     * (never sends an empty code); $sample previews use placeholder offer values instead.
+     *
+     * @return array{subject: string, whatsapp: string, email: string}
+     */
+    public static function render(FollowupPerson $p, string $template, ?array $override = null, bool $sample = false): array
+    {
+        $t = $override ?? (Stages::templates()[$template] ?? throw new InvalidArgumentException('Unknown template'));
+        if (! $sample && Offer::uses((string) ($t['whatsapp'] ?? ''), (string) ($t['subject'] ?? ''), (string) ($t['email'] ?? '')) && ($why = Offer::problem())) {
+            throw new InvalidArgumentException(__('This template uses the current offer and is disabled: :why', ['why' => $why]));
+        }
+        $vars = self::vars($p, $template, $sample);
 
         return ['subject' => Stages::render((string) ($t['subject'] ?? ''), $vars), 'whatsapp' => Stages::render((string) ($t['whatsapp'] ?? ''), $vars), 'email' => Stages::render((string) ($t['email'] ?? ''), $vars)];
     }
@@ -302,8 +354,12 @@ class Followups
      * Queue one follow-up. Manual sends ($by set, no rule, not bulk) may use WhatsApp for anyone not opted out
      * (the page asks the admin to confirm they agreed); automatic and bulk sends use WhatsApp for opted-in people only.
      */
-    public static function queue(FollowupPerson $p, string $channel, string $stage, string $body, ?string $subject = null, ?User $by = null, ?string $ruleId = null, bool $bulk = false): FollowupMessage
+    public static function queue(FollowupPerson $p, string $channel, string $template, string $body, ?string $subject = null, ?User $by = null, ?string $ruleId = null, bool $bulk = false): FollowupMessage
     {
+        $t = Stages::templates()[$template] ?? throw new InvalidArgumentException('Unknown template');
+        if ($t['blocked']) {
+            throw new InvalidArgumentException(__('This template uses the current offer and is disabled: :why', ['why' => $t['blocked']]));
+        }
         $to = $channel === 'whatsapp' ? $p->phone : $p->email;
         if (! in_array($channel, ['whatsapp', 'email'], true) || ! $to) {
             throw new InvalidArgumentException('No '.$channel.' address for this person.');
@@ -315,7 +371,7 @@ class Followups
             throw new InvalidArgumentException('That is the sending number itself.');
         }
 
-        $m = FollowupMessage::create(['followup_person_id' => $p->id, 'channel' => $channel, 'stage' => $stage, 'rule_id' => $ruleId, 'bulk' => $bulk,
+        $m = FollowupMessage::create(['followup_person_id' => $p->id, 'channel' => $channel, 'stage' => Stages::stageFor($template, $p), 'template' => $template, 'rule_id' => $ruleId, 'bulk' => $bulk,
             'subject' => $channel === 'email' ? Str::limit((string) $subject, 195, '') : null, 'body' => $body, 'to' => $to, 'status' => 'queued', 'sent_by' => $by?->id]);
         if (! $ruleId && ! $bulk) {
             ProcessFollowups::dispatch()->afterCommit();
@@ -325,13 +381,14 @@ class Followups
     }
 
     /**
-     * Bulk "Send to all N": each person gets their own first templated stage; WhatsApp for opted-in people (throttled queue,
-     * daily cap, sending window), e-mail for everyone else. $confirm must equal the count shown to the admin.
+     * Bulk "Send to all N": each person gets the template suggested for them (or $template, only to people it applies to:
+     * their stage, its condition, and the Current offer for offer templates); WhatsApp for opted-in people (throttled
+     * queue, daily cap, sending window), e-mail for everyone else. $confirm must equal the count shown to the admin.
      *
      * @param  Collection<int, FollowupPerson>  $people
      * @return array{whatsapp: int, email: int, skipped: int}
      */
-    public static function bulk(Collection $people, ?string $stage, int $confirm, User $by): array
+    public static function bulk(Collection $people, ?string $template, int $confirm, User $by): array
     {
         if ($confirm !== $people->count()) {
             throw new InvalidArgumentException('The list changed: '.$people->count().' people now match. Check and confirm again.');
@@ -339,9 +396,9 @@ class Followups
         $tpl = Stages::templates();
         $n = ['whatsapp' => 0, 'email' => 0, 'skipped' => 0];
         foreach ($people as $p) {
-            $s = $stage ?: collect(Stages::TEMPLATED)->first(fn ($k) => in_array($k, $p->stageKeys(), true));
+            $s = $template ?: Stages::suggest($p, $tpl);
             $channel = self::channelFor($p, 'whatsapp', true);
-            if (! $s || ! ($tpl[$s]['enabled'] ?? false) || ! $channel || ! $p->contactable()) {
+            if (! $s || ! isset($tpl[$s]) || ! Stages::applies($tpl[$s], $p) || ! $channel || ! $p->contactable()) {
                 $n['skipped']++;
 
                 continue;

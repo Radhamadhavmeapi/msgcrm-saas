@@ -78,7 +78,7 @@ class Pricing
             $coupon = Coupon::where('code', strtoupper(trim((string) $in['coupon'])))
                 ->where(fn ($q) => $q->whereNull('reseller_id')->when($ws->reseller_id, fn ($q) => $q->orWhere('reseller_id', $ws->reseller_id)))
                 ->orderByDesc('reseller_id')->first();
-            $couponError = ! $coupon ? 'not_found' : $coupon->problem($plan?->id);
+            $couponError = ! $coupon ? 'not_found' : $coupon->problem($plan?->id, $ws);
             if ($coupon && ! $couponError) {
                 $discount = $coupon->discountOn($subtotal);
                 $couponId = $coupon->id;

@@ -2,24 +2,34 @@
 
 use App\Models\AdminAlertDelivery;
 use App\Models\AdminAlertRecipient;
+use App\Models\Campaign;
 use App\Models\Contact;
+use App\Models\ContactImport;
+use App\Models\Coupon;
+use App\Models\Flow;
 use App\Models\FollowupMessage;
 use App\Models\FollowupPerson;
 use App\Models\MarketingLead;
 use App\Models\Message;
 use App\Models\Payment;
+use App\Models\Plan;
 use App\Models\Reseller;
 use App\Models\User;
 use App\Models\WaNumber;
 use App\Models\Workspace;
+use App\Support\Billing\Billing;
+use App\Support\Billing\Pricing;
+use App\Support\Followups\FollowupAutomation;
 use App\Support\Followups\Followups;
 use App\Support\Followups\FollowupSender;
+use App\Support\Followups\Offer;
 use App\Support\Followups\Stages;
 use App\Support\Inbox\Inbox;
 use App\Support\Settings\Settings;
 use App\Support\Tenancy\CurrentWorkspace;
 use Illuminate\Http\Client\Request;
 use Illuminate\Mail\Events\MessageSending;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
@@ -301,4 +311,225 @@ test('the Follow-ups page renders every tab and saves rules and settings', funct
 
 test('follow-ups: bulk Add to pipeline is only ready when the admin is in the marketing workspace', function () {
     $this->actingAs($this->admin)->get('/admin/followups')->assertOk()->assertInertia(fn ($p) => $p->where('pipelineWorkspace.ready', false));
+});
+
+// ---------------------------------------------------------------- offer templates, "Connected, not used yet", coupon rules
+
+/** Starter + Premium plans, the MSGCRM20 coupon and the Current offer, as the 2026_12_18 migration sets them up on live. */
+function fuOffer(array $offer = []): array
+{
+    $starter = Plan::create(['name' => 'Starter Plan', 'price' => 599, 'currency' => 'INR', 'interval' => 'month', 'is_public' => true, 'is_active' => true, 'sort' => 1]);
+    $premium = Plan::create(['name' => 'Premium Plan', 'price' => 799, 'currency' => 'INR', 'interval' => 'month', 'is_public' => true, 'is_active' => true, 'sort' => 2]);
+    $coupon = Coupon::create(['code' => 'MSGCRM20', 'type' => 'percent', 'value' => 20, 'plan_ids' => [$starter->id, $premium->id], 'is_active' => true,
+        'once_per_workspace' => true, 'new_customers_only' => true, 'valid_until' => Carbon::parse('2026-12-31 23:59:59', 'Asia/Kolkata')->utc()]);
+    Settings::set(['followups.offer_enabled' => true, 'followups.offer_text' => '20% off your first month', 'followups.offer_coupon' => 'MSGCRM20',
+        'followups.offer_ends_at' => Carbon::parse('2026-12-31 23:59:59', 'Asia/Kolkata')->utc()->toIso8601String(), ...$offer]);
+
+    return [$starter, $premium, $coupon];
+}
+
+test('every template renders with sample data, follows the copy rules, and the new ones carry their links', function () {
+    $this->travelTo(Carbon::parse('2026-12-10 11:00', 'Asia/Kolkata')->utc());
+    [$starter] = fuOffer();
+    $u = fuUser(['name' => 'Ravi Sharma'], ['plan_expires_at' => now()->addHours(30), 'plan_id' => $starter->id]);
+    Followups::sync();
+    $p = fuPerson($u)->fill(['business' => null]);
+
+    foreach (Stages::keys() as $key) {
+        $r = Followups::render($p, $key);
+        $all = $r['whatsapp']."\n".$r['subject']."\n".$r['email'];
+        expect($all)->not->toContain('{{')->not->toContain('[')
+            ->and(mb_strtolower($all))->not->toMatch('/\bcall(s|ed|ing)?\b|phone call|\bbulk\b|official api/');
+        expect(trim($r['subject']))->not->toBe('')->and(trim($r['email']))->not->toBe('');
+    }
+    $c = Followups::render($p, 'connected_not_used');
+    expect($c['whatsapp'])->toContain('*MsgCRM*')->toContain('/docs/campaigns')->toContain('/docs/flow-builder')->toStartWith('Hi Ravi');
+    $d = Followups::render($p, 'trial_last_day');
+    expect($d['whatsapp'])->toContain('ends tomorrow')->toContain('*₹599/month*')->toContain('/billing?ws='.$u->current_workspace_id.'&plan='.$starter->id)
+        ->and($d['subject'])->toBe('Your MsgCRM trial ends tomorrow');
+    $e = Followups::render($p, 'limited_offer');
+    expect($e['whatsapp'])->toContain('*Limited-time offer for Ravi*') // {{business}} falls back to the name
+        ->toContain('*20% off your first month*')->toContain('*MSGCRM20*')->toContain('*31 Dec*')
+        ->toContain('/billing?ws='.$u->current_workspace_id.'&plan='.$starter->id.'&coupon=MSGCRM20')
+        ->and($e['subject'])->toBe('20% off your first month on MsgCRM – ends 31 Dec')
+        ->and(substr_count($e['whatsapp'], 'http'))->toBe(1);
+    expect(Followups::render($p->fill(['business' => 'Sharma Clinic']), 'limited_offer')['whatsapp'])->toContain('for Sharma Clinic*');
+
+    // Built in, editable and resettable like the others; the existing stage templates are untouched.
+    expect(Stages::templates())->toHaveKeys(['connected_not_used', 'trial_last_day', 'limited_offer'])
+        ->and(Stages::templates()['limited_offer'])->builtin->toBeTrue()->stages->toBe(['trial_ended', 'connected_no_plan', 'expired'])
+        ->and(Stages::templates()['trial_active']['whatsapp'])->toContain('{{trial_days_left}} days left');
+    $this->actingAs($this->admin)->put('/admin/followups/templates/limited_offer', ['enabled' => true, 'whatsapp' => 'Code *{{coupon_code}}*', 'subject' => 'S', 'email' => 'E'])->assertSessionHasNoErrors();
+    expect(Stages::templates()['limited_offer']['custom'])->toBeTrue();
+    $this->actingAs($this->admin)->delete('/admin/followups/templates/limited_offer')->assertRedirect();
+    expect(Stages::templates()['limited_offer']['custom'])->toBeFalse();
+});
+
+test('offer templates are disabled when the offer is off, incomplete or expired, and never send an empty code', function () {
+    $this->travelTo(Carbon::parse('2026-12-10 11:00', 'Asia/Kolkata')->utc());
+    fuOffer();
+    $u = fuUser(['phone' => '919811100001'], ['plan_expires_at' => now()->subDay()]); // trial ended
+    Followups::sync();
+    $p = fuPerson($u);
+    $p->forceFill(['optin' => 'in', 'optin_manual' => 'in'])->save();
+    expect(Stages::templates()['limited_offer']['blocked'])->toBeNull()->and(Stages::applies(Stages::templates()['limited_offer'], $p))->toBeTrue();
+
+    // Queued while on (bulk: waits for the queue run); the offer is switched off before it goes: cancelled, nothing sent.
+    $queued = Followups::queue($p, 'whatsapp', 'limited_offer', 'Code MSGCRM20', null, $this->admin, null, true);
+    expect($queued)->template->toBe('limited_offer')->stage->toBe('trial_ended');
+    $this->actingAs($this->admin)->put('/admin/followups/offer', ['enabled' => false, 'text' => '20% off your first month', 'coupon' => 'MSGCRM20', 'ends_on' => '2026-12-31'])->assertSessionHasNoErrors();
+    app(FollowupSender::class)->run();
+    expect($queued->fresh())->status->toBe('cancelled')->error->toContain('Offer not available')->and(fuWaSent())->toBe([]);
+
+    foreach ([
+        'off' => ['followups.offer_enabled' => false],
+        'no coupon' => ['followups.offer_enabled' => true, 'followups.offer_coupon' => null],
+        'no text' => ['followups.offer_coupon' => 'MSGCRM20', 'followups.offer_text' => null],
+    ] as $case => $set) {
+        Settings::set($set);
+        expect(Stages::templates()['limited_offer']['blocked'])->not->toBeNull($case);
+        expect(fn () => Followups::render($p, 'limited_offer'))->toThrow(InvalidArgumentException::class);
+        $this->actingAs($this->admin)->postJson('/admin/followups/people/'.$p->id.'/preview', ['template' => 'limited_offer'])->assertStatus(422);
+        $this->actingAs($this->admin)->post('/admin/followups/people/'.$p->id.'/send', ['template' => 'limited_offer', 'channel' => 'whatsapp', 'body' => 'x'])->assertSessionHasErrors('channel');
+        $this->actingAs($this->admin)->post('/admin/followups/bulk?show=now', ['confirm' => 1, 'template' => 'limited_offer'])->assertSessionHasErrors('template');
+    }
+
+    // Expired: past the end date (and the coupon's), even though it is still "on".
+    Settings::set(['followups.offer_text' => '20% off your first month']);
+    expect(Offer::active())->toBeTrue();
+    $this->travelTo(Carbon::parse('2027-01-01 00:00:30', 'Asia/Kolkata')->utc());
+    expect(Offer::problem())->toContain('ended on 31 Dec')->and(Offer::vars())->toBe(['coupon_code' => '', 'offer_text' => '', 'offer_ends' => '']);
+    expect(fn () => Followups::render($p, 'limited_offer'))->toThrow(InvalidArgumentException::class);
+
+    // Automation never picks it up either (automation itself is off by default; switched on here only for the test).
+    Settings::set(['followups.automation' => true, 'followups.rules' => json_encode([['id' => 'offer', 'stage' => 'trial_ended', 'template' => 'limited_offer', 'wait_hours' => 0, 'channel' => 'whatsapp', 'repeats' => 0, 'every_days' => 1, 'enabled' => true]])]);
+    expect(FollowupAutomation::run())->toBe(0);
+    // ...but does once the offer is valid again.
+    $this->travelTo(Carbon::parse('2026-12-20 11:00', 'Asia/Kolkata')->utc());
+    expect(FollowupAutomation::run())->toBe(1)->and(FollowupMessage::latest('id')->first())->template->toBe('limited_offer')->body->toContain('MSGCRM20');
+});
+
+test('the Current offer card saves, and needs a coupon, text and a future end date when on', function () {
+    $this->travelTo(Carbon::parse('2026-12-10 11:00', 'Asia/Kolkata')->utc());
+    fuOffer(['followups.offer_enabled' => false]);
+    $this->actingAs($this->admin)->put('/admin/followups/offer', ['enabled' => true, 'text' => '', 'coupon' => null, 'ends_on' => null])->assertSessionHasErrors(['text', 'coupon', 'ends_on']);
+    $this->actingAs($this->admin)->put('/admin/followups/offer', ['enabled' => true, 'text' => 'x', 'coupon' => 'NOPE', 'ends_on' => '2026-12-31'])->assertSessionHasErrors('coupon');
+    $this->actingAs($this->admin)->put('/admin/followups/offer', ['enabled' => true, 'text' => 'x', 'coupon' => 'MSGCRM20', 'ends_on' => '2026-12-01'])->assertSessionHasErrors('ends_on');
+    $this->actingAs($this->admin)->put('/admin/followups/offer', ['enabled' => true, 'text' => '20% off your first month', 'coupon' => 'msgcrm20', 'ends_on' => '2026-12-31'])->assertSessionHasNoErrors();
+    expect(Offer::settings())->toMatchArray(['enabled' => true, 'coupon' => 'MSGCRM20'])
+        ->and(Offer::endsAt()->setTimezone('Asia/Kolkata')->format('Y-m-d H:i'))->toBe('2026-12-31 23:59')
+        ->and(Offer::vars()['offer_ends'])->toBe('31 Dec');
+    $this->withoutVite()->actingAs($this->admin)->get('/admin/followups?tab=settings')->assertOk()
+        ->assertInertia(fn ($page) => $page->where('offer.coupon', 'MSGCRM20')->where('offer.problem', null)->where('templates.limited_offer.blocked', null));
+});
+
+test('"Connected, not used yet" needs a number linked 24 h ago and no messages, campaigns, flows or imports', function () {
+    $mk = function (int $linkedHoursAgo) {
+        $u = fuUser();
+        $ws = $u->currentWorkspace;
+        $n = app(CurrentWorkspace::class)->runAs($ws, fn () => WaNumber::factory()->create(['workspace_id' => $ws->id, 'first_linked_at' => now()->subHours($linkedHoursAgo)]));
+
+        return [$u, $ws, $n];
+    };
+    [$fresh] = $mk(5);
+    [$idle, $idleWs, $idleNum] = $mk(30);
+    [$sent, $sentWs, $sentNum] = $mk(30);
+    [$camp, $campWs] = $mk(48);
+    [$flow, $flowWs] = $mk(48);
+    [$imp, $impWs] = $mk(48);
+    $run = fn ($ws, $fn) => app(CurrentWorkspace::class)->runAs($ws, $fn);
+    $run($idleWs, fn () => Message::create(['wa_number_id' => $idleNum->id, 'direction' => 'out', 'type' => 'text', 'body' => '[warm-up]', 'remote_phone' => '919000000002', 'status' => 'sent', 'source' => 'warmup']));
+    $run($sentWs, fn () => Message::create(['wa_number_id' => $sentNum->id, 'direction' => 'out', 'type' => 'text', 'body' => 'Hello', 'remote_phone' => '919000000003', 'status' => 'sent', 'source' => 'inbox']));
+    $run($campWs, fn () => Campaign::create(['name' => 'Diwali', 'status' => 'draft', 'number_ids' => []]));
+    $run($flowWs, fn () => Flow::create(['name' => 'Bot', 'status' => 'draft', 'trigger' => ['type' => 'keyword'], 'graph' => ['nodes' => [], 'edges' => []]]));
+    $run($impWs, fn () => ContactImport::create(['file_path' => 'imports/x.csv', 'original_name' => 'x.csv', 'status' => 'completed', 'created_count' => 12]));
+
+    Followups::sync();
+
+    expect(fuPerson($idle)->stageKeys())->toContain('connected_not_used', 'connected_no_plan') // warm-up does not count as use
+        ->and(fuPerson($fresh)->stageKeys())->not->toContain('connected_not_used')
+        ->and(fuPerson($sent)->stageKeys())->not->toContain('connected_not_used')
+        ->and(fuPerson($camp)->stageKeys())->not->toContain('connected_not_used')
+        ->and(fuPerson($flow)->stageKeys())->not->toContain('connected_not_used')
+        ->and(fuPerson($imp)->stageKeys())->not->toContain('connected_not_used')
+        ->and(fuPerson($idle)->stage_since)->toHaveKey('connected_not_used');
+
+    // It goes away by itself as soon as they use the product, and it is a stage filter.
+    $this->withoutVite()->actingAs($this->admin)->get('/admin/followups?stages[]=connected_not_used&show=all')
+        ->assertInertia(fn ($page) => $page->has('people.data', 1)->where('people.data.0.suggested', 'connected_not_used'));
+    $run($idleWs, fn () => Message::create(['wa_number_id' => $idleNum->id, 'direction' => 'out', 'type' => 'text', 'body' => 'First!', 'remote_phone' => '919000000004', 'status' => 'sent', 'source' => 'manual']));
+    Followups::sync();
+    expect(fuPerson($idle)->stageKeys())->not->toContain('connected_not_used');
+});
+
+test('"Trial ends tomorrow" is suggested and sent only when one trial day is left', function () {
+    $one = fuUser([], ['plan_expires_at' => now()->addHours(20)]);
+    $five = fuUser([], ['plan_expires_at' => now()->addDays(5)]);
+    Followups::sync();
+    expect(fuPerson($one)->trial_days_left)->toBe(1)->and(Stages::suggest(fuPerson($one)))->toBe('trial_last_day')
+        ->and(Stages::suggest(fuPerson($five)))->not->toBe('trial_last_day')
+        ->and(Stages::applies(Stages::templates()['trial_last_day'], fuPerson($five)))->toBeFalse();
+    // A picked template only goes to the people it fits.
+    $n = Followups::bulk(collect([fuPerson($one), fuPerson($five)]), 'trial_last_day', 2, $this->admin);
+    expect($n)->toMatchArray(['email' => 1, 'skipped' => 1])->and(FollowupMessage::where('template', 'trial_last_day')->count())->toBe(1);
+    // A rule may only use a template meant for its stage.
+    $this->actingAs($this->admin)->put('/admin/followups/rules', ['automation' => false, 'rules' => [['id' => 'x', 'stage' => 'lead_new', 'template' => 'trial_last_day', 'wait_hours' => 0, 'channel' => 'email', 'repeats' => 0, 'every_days' => 1, 'enabled' => true]]])->assertSessionHasErrors('rules');
+    $this->actingAs($this->admin)->put('/admin/followups/rules', ['automation' => false, 'rules' => [['id' => 'x', 'stage' => 'trial_active', 'template' => 'trial_last_day', 'wait_hours' => 0, 'channel' => 'email', 'repeats' => 0, 'every_days' => 1, 'enabled' => true]]])->assertSessionHasNoErrors();
+    expect(Settings::get('followups.automation'))->toBeFalse();
+});
+
+test('MSGCRM20: once per workspace, new customers only, Starter and Premium only', function () {
+    $this->travelTo(Carbon::parse('2026-12-10 11:00', 'Asia/Kolkata')->utc());
+    [$starter, $premium, $coupon] = fuOffer();
+    $other = Plan::create(['name' => 'Master Admin Plan', 'price' => 1999, 'currency' => 'INR', 'interval' => 'month', 'is_public' => true, 'is_active' => true]);
+    $ws = fuUser()->currentWorkspace;
+    $q = fn ($plan, $w = null) => Pricing::quote($w ?? $ws, ['purpose' => 'plan', 'plan_id' => $plan->id, 'coupon' => 'msgcrm20']);
+
+    expect($q($starter))->coupon_error->toBeNull()->discount->toBe(119.8)
+        ->and($q($premium))->coupon_error->toBeNull()->discount->toBe(159.8)
+        ->and($q($other)['coupon_error'])->toBe('not_for_plan');
+
+    // An abandoned checkout does not use it up; an approved payment does.
+    $pending = Billing::create($ws, null, $q($starter), 'razorpay');
+    expect($q($starter)['coupon_error'])->toBeNull();
+    Billing::approve($pending);
+    expect($coupon->fresh()->used)->toBe(1)->and($q($premium)['coupon_error'])->toBe('already_used');
+
+    // A customer who paid before (without the coupon) cannot use it.
+    $paid = fuUser()->currentWorkspace;
+    fuPayment($paid);
+    expect($q($starter, $paid)['coupon_error'])->toBe('not_new_customer');
+
+    // Checkout re-validates it.
+    $owner = fuUser();
+    fuPayment($owner->currentWorkspace);
+    Settings::set(['payments.upi.enabled' => true, 'payments.upi.vpa' => 'shop@okhdfcbank']);
+    $this->actingAs($owner)->postJson('/billing/checkout', ['purpose' => 'plan', 'plan_id' => $starter->id, 'coupon' => 'MSGCRM20', 'method' => 'upi'])->assertStatus(422);
+
+    // Expires at 23:59 IST on 31 Dec.
+    $this->travelTo(Carbon::parse('2026-12-31 23:58', 'Asia/Kolkata')->utc());
+    expect($q($starter, fuUser()->currentWorkspace)['coupon_error'])->toBeNull();
+    $this->travelTo(Carbon::parse('2027-01-01 00:00:01', 'Asia/Kolkata')->utc());
+    expect($q($starter, fuUser()->currentWorkspace)['coupon_error'])->toBe('expired');
+});
+
+test('the offer link opens checkout with the coupon filled in, in the person\'s own workspace', function () {
+    $this->travelTo(Carbon::parse('2026-12-10 11:00', 'Asia/Kolkata')->utc());
+    [$starter] = fuOffer();
+    $owner = fuUser([], ['plan_id' => $starter->id]);
+    $own = $owner->currentWorkspace;
+    $second = Workspace::factory()->create(['owner_id' => $owner->id]);
+    $owner->switchWorkspace($second);
+    $stranger = fuUser()->currentWorkspace;
+
+    $this->withoutVite();
+    $this->actingAs($owner)->get('/billing?ws='.$own->id.'&plan='.$starter->id.'&coupon=MSGCRM20')->assertRedirect('/billing?plan='.$starter->id.'&coupon=MSGCRM20');
+    expect($owner->fresh()->current_workspace_id)->toBe($own->id);
+    $this->actingAs($owner->fresh())->get('/billing?plan='.$starter->id.'&coupon=msgcrm20')->assertOk()
+        ->assertInertia(fn ($page) => $page->component('billing/index')->where('prefill.plan', $starter->id)->where('prefill.coupon', 'MSGCRM20'));
+    $this->actingAs($owner->fresh())->get('/billing?coupon=<script>')->assertInertia(fn ($page) => $page->where('prefill.coupon', null));
+
+    // Someone else's workspace id is ignored.
+    $this->actingAs($owner->fresh())->get('/billing?ws='.$stranger->id)->assertRedirect('/billing');
+    expect($owner->fresh()->current_workspace_id)->toBe($own->id);
 });

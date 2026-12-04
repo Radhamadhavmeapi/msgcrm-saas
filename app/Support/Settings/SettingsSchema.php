@@ -207,8 +207,12 @@ class SettingsSchema
             'followups.window_end' => $f('followups', 'string', '19:00'),
             'followups.lead_optin' => $f('followups', 'string', 'consent'),  // consent = only with the form's WhatsApp tick box; form = any demo-form lead
             'followups.winback_coupon' => $f('followups', 'string'),
-            'followups.templates' => $f('followups', 'text'),                // JSON overrides: stage => enabled/whatsapp/subject/email
+            'followups.templates' => $f('followups', 'text'),                // JSON overrides: template key => enabled/whatsapp/subject/email
             'followups.rules' => $f('followups', 'text'),                    // JSON list of automation rules
+            'followups.offer_enabled' => $f('followups', 'bool', false),      // "Current offer" card: offer templates only send while it is on and valid
+            'followups.offer_text' => $f('followups', 'string'),             // {{offer_text}}, e.g. "20% off your first month"
+            'followups.offer_coupon' => $f('followups', 'string'),           // {{coupon_code}}: a platform coupon code
+            'followups.offer_ends_at' => $f('followups', 'string'),          // ISO time the offer ends; {{offer_ends}} shows its date ("31 Dec")
 
             // Security
             'security.force_admin_2fa' => $f('security', 'bool', false),

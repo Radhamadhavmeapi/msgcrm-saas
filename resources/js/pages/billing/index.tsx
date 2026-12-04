@@ -23,7 +23,7 @@ import { cn } from '@/lib/utils';
 type Plan = { id: number; name: string; price: string; price_yearly: string | null; max_numbers: number | null; max_messages_month: number | null; max_contacts: number | null; max_storage_mb: number | null; max_agents: number | null; max_flows: number | null; features: string[] | null };
 type Payment = { id: number; purpose: string; total: string; method: string; status: string; reference: string | null; reject_reason: string | null; created_at: string; label: string; invoice_id: number | null };
 type Quote = { lines: { label: string; amount: number }[]; subtotal: number; discount: number; coupon_error: string | null; cgst: number; sgst: number; igst: number; tax: number; total: number; gst_rate: number };
-type Purchase = { purpose: 'plan' | 'addon' | 'wallet'; plan_id?: number; interval?: 'month' | 'year'; addons?: { extra_numbers?: number; extra_messages?: number }; amount?: number; title: string };
+type Purchase = { purpose: 'plan' | 'addon' | 'wallet'; plan_id?: number; interval?: 'month' | 'year'; addons?: { extra_numbers?: number; extra_messages?: number }; amount?: number; title: string; coupon?: string };
 type Props = {
     subscription: { plan_id: number | null; plan: { id: number; name: string } | null; expires_at: string | null; state: 'active' | 'grace' | 'paused'; grace_ends_at: string | null; addons: { extra_numbers?: number; extra_messages?: number; expires_at?: string } | null; profile: Record<string, string> };
     limits: { name: string; max_numbers: number | null; max_messages_month: number | null; max_contacts: number | null };
@@ -35,6 +35,8 @@ type Props = {
     addonPrices: { number: number; messages: number };
     walletMin: number;
     gstRate: number;
+    /** From a follow-up link: /billing?plan=…&coupon=… opens checkout for that plan with the code filled in. */
+    prefill?: { plan: number | null; coupon: string | null };
 };
 
 declare global {
@@ -90,7 +92,7 @@ function ProofForm({ payment, method, onDone }: { payment: number; method: 'upi'
 function Checkout({ purchase, p, onClose }: { purchase: Purchase; p: Props; onClose: () => void }) {
     const { t, locale } = useTrans();
     const [, copy] = useClipboard();
-    const [coupon, setCoupon] = useState('');
+    const [coupon, setCoupon] = useState(purchase.coupon ?? '');
     const [quote, setQuote] = useState<Quote | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
@@ -290,7 +292,12 @@ function Profile({ profile }: { profile: Record<string, string> }) {
 export default function Billing(p: Props) {
     const { t, locale } = useTrans();
     const [yearly, setYearly] = useState(false);
-    const [buy, setBuy] = useState<Purchase | null>(null);
+    const prefillCoupon = p.prefill?.coupon ?? undefined;
+    const [buy, setBuy] = useState<Purchase | null>(() => {
+        const plan = p.prefill?.plan ? p.plans.find((x) => x.id === p.prefill?.plan) : undefined;
+        if (!plan || Number(plan.price) <= 0) return null;
+        return { purpose: 'plan', plan_id: plan.id, interval: 'month', title: plan.id === p.subscription.plan_id ? t('Renew :plan', { plan: plan.name }) : t('Switch to :plan', { plan: plan.name }), coupon: prefillCoupon };
+    });
     const [proofFor, setProofFor] = useState<Payment | null>(null); // add the UTR / receipt later, or resubmit a rejected payment
     const [topup, setTopup] = useState(String(Math.max(p.walletMin, 500)));
     const [extraNumbers, setExtraNumbers] = useState(1);
@@ -373,7 +380,7 @@ export default function Billing(p: Props) {
                                                 </li>
                                             ))}
                                         </ul>
-                                        <Button className="mt-auto" variant={current ? 'outline' : 'gradient'} disabled={price <= 0 && !current} onClick={() => setBuy({ purpose: 'plan', plan_id: plan.id, interval: y ? 'year' : 'month', title: current ? t('Renew :plan', { plan: plan.name }) : t('Switch to :plan', { plan: plan.name }) })}>
+                                        <Button className="mt-auto" variant={current ? 'outline' : 'gradient'} disabled={price <= 0 && !current} onClick={() => setBuy({ purpose: 'plan', plan_id: plan.id, interval: y ? 'year' : 'month', title: current ? t('Renew :plan', { plan: plan.name }) : t('Switch to :plan', { plan: plan.name }), coupon: prefillCoupon })}>
                                             {current ? t('Renew') : t('Choose')}
                                         </Button>
                                     </div>

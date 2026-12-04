@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\Wallet;
+use App\Models\Workspace;
 use App\Support\AdminAlerts\PlatformEvents;
 use App\Support\Audit;
 use App\Support\Billing\Billing;
@@ -29,8 +30,21 @@ use Inertia\Response;
 /** Customer billing: plan & usage, checkout (Razorpay / UPI / bank / wallet), add-ons, wallet, invoices. */
 class BillingController extends Controller
 {
-    public function index(CurrentWorkspace $current): Response
+    /**
+     * Follow-up links ({{payment_link}}) open checkout straight away: ?ws= switches to the person's own workspace
+     * (only one they belong to), ?plan= opens checkout for that plan and ?coupon= pre-fills the code (checked again
+     * by the quote and at checkout).
+     */
+    public function index(Request $request, CurrentWorkspace $current): Response|RedirectResponse
     {
+        if ($request->filled('ws') && (int) $request->query('ws') !== $current->id()) {
+            $target = Workspace::withoutGlobalScopes()->find((int) $request->query('ws'));
+            if ($target && $request->user()->can('view', $target)) {
+                $request->user()->switchWorkspace($target);
+            }
+
+            return redirect()->to('/billing'.(($q = http_build_query($request->only(['plan', 'coupon']))) ? '?'.$q : ''));
+        }
         $ws = $current->get(); // viewing needs billing.view (workspace middleware); paying needs billing.manage
         $wallet = Wallet::for($ws);
 
@@ -45,6 +59,7 @@ class BillingController extends Controller
             'addonPrices' => ['number' => (int) Settings::get('billing.addon_number_price'), 'messages' => (int) Settings::get('billing.addon_messages_price')],
             'walletMin' => (int) (Settings::get('billing.wallet_min_topup') ?: 100),
             'gstRate' => (int) (Settings::get('billing.gst_rate') ?? 18),
+            'prefill' => ['plan' => $request->integer('plan') ?: null, 'coupon' => preg_match('/^[A-Za-z0-9_-]{1,32}$/', (string) $request->query('coupon')) ? strtoupper((string) $request->query('coupon')) : null],
         ]);
     }
 

@@ -12,8 +12,10 @@ use App\Support\Audit;
 use App\Support\Followups\Followups;
 use App\Support\Followups\FollowupSender;
 use App\Support\Followups\FollowupTracker;
+use App\Support\Followups\Offer;
 use App\Support\Followups\Stages;
 use App\Support\Settings\Settings;
+use App\Support\Tenancy\CurrentWorkspace;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -41,7 +43,8 @@ class FollowupController extends Controller
         $matching = $this->apply($all, $filters);
         $page = max(1, (int) $request->query('page', 1));
         $contacts = $this->contactIds($matching->forPage($page, 50));
-        $people = new LengthAwarePaginator($matching->forPage($page, 50)->map(fn ($p) => $this->row($p, $contacts))->values(), $matching->count(), 50, $page, ['path' => $request->url(), 'query' => $request->query()]);
+        $templates = Stages::templates();
+        $people = new LengthAwarePaginator($matching->forPage($page, 50)->map(fn ($p) => $this->row($p, $contacts, $templates))->values(), $matching->count(), 50, $page, ['path' => $request->url(), 'query' => $request->query()]);
 
         $sender = Followups::sender();
         $open = $all->whereNull('done_at');
@@ -55,10 +58,12 @@ class FollowupController extends Controller
             'totals' => ['all' => $all->count(), 'open' => $open->count(), 'snoozed' => $open->filter(fn ($p) => $p->snoozed_until?->isFuture())->count(), 'done' => $all->whereNotNull('done_at')->count(),
                 'optin' => $open->countBy('optin')->all()],
             'attention' => Followups::attention(),
-            'templates' => Stages::templates(),
+            'templates' => $templates,
             'defaults' => Stages::defaults(),
             'vars' => Stages::VARS,
             'samples' => $this->samples(),
+            'sampleVars' => Followups::vars($this->samplePerson(), 'limited_offer', true),
+            'offer' => [...Offer::settings(), 'problem' => Offer::problem()],
             'rules' => Followups::rules(),
             'automation' => (bool) Settings::get('followups.automation'),
             'queue' => ['sent_today' => FollowupSender::sentToday(), 'cap' => (int) Settings::get('followups.daily_cap'), 'queued' => FollowupMessage::where('status', 'queued')->count(),
@@ -68,11 +73,11 @@ class FollowupController extends Controller
             'numbers' => AdminAlertController::senderNumbers()->map(fn ($n) => ['id' => $n->id, 'label' => AdminAlerts::prettyPhone($n->phone).($n->name ? ' · '.$n->name : '').' ('.$n->workspace?->name.')', 'status' => $n->status])->values(),
             'alertsSenderId' => (int) Settings::get('admin_alerts.sender_number_id'),
             // Bulk "Add to pipeline…" works on the lead contacts in the marketing workspace, so the admin must be in it.
-            'pipelineWorkspace' => ['ready' => (int) Settings::get('marketing.workspace_id') > 0 && app(\App\Support\Tenancy\CurrentWorkspace::class)->id() === (int) Settings::get('marketing.workspace_id')],
+            'pipelineWorkspace' => ['ready' => (int) Settings::get('marketing.workspace_id') > 0 && app(CurrentWorkspace::class)->id() === (int) Settings::get('marketing.workspace_id')],
             'fromChoices' => AdminAlerts::fromChoices(),
             'coupons' => Coupon::whereNull('reseller_id')->where('is_active', true)->orderBy('code')->pluck('code'),
             'tracker' => $tab === 'tracker' ? FollowupTracker::build($request->query('from'), $request->query('to'), (string) $request->query('source', 'all')) : null,
-            'person' => $request->filled('person') ? $this->row(FollowupPerson::find((int) $request->query('person')) ?? abort(404), collect()) : null,
+            'person' => $request->filled('person') ? $this->row(FollowupPerson::find((int) $request->query('person')) ?? abort(404), collect(), $templates) : null,
         ]);
     }
 
@@ -132,13 +137,13 @@ class FollowupController extends Controller
     }
 
     /** @return array<string, mixed> */
-    private function row(FollowupPerson $p, Collection $contacts): array
+    private function row(FollowupPerson $p, Collection $contacts, array $templates): array
     {
         return [
             ...$p->only(['id', 'kind', 'name', 'business', 'email', 'source', 'source_detail', 'trial_days_left', 'optin', 'optin_manual', 'sent_count', 'done_reason', 'auto_stop_reason', 'had_demo', 'user_id', 'marketing_lead_id', 'workspace_id']),
             'phone' => $p->phone, 'phone_pretty' => AdminAlerts::prettyPhone($p->phone),
             'stages' => $p->stageKeys(),
-            'suggested' => collect(Stages::TEMPLATED)->first(fn ($s) => in_array($s, $p->stageKeys(), true)),
+            'suggested' => Stages::suggest($p, $templates),
             'signed_up_at' => $p->signed_up_at?->toIso8601String(), 'first_seen_at' => $p->first_seen_at?->toIso8601String(),
             'last_contacted_at' => $p->last_contacted_at?->toIso8601String(), 'snoozed_until' => $p->snoozed_until?->toIso8601String(),
             'done_at' => $p->done_at?->toIso8601String(), 'replied_at' => $p->replied_at?->toIso8601String(), 'auto_stopped_at' => $p->auto_stopped_at?->toIso8601String(),
@@ -147,12 +152,28 @@ class FollowupController extends Controller
         ];
     }
 
-    /** @return array<string, array{subject: string, whatsapp: string, email: string}> template previews with sample values */
+    private function samplePerson(): FollowupPerson
+    {
+        return new FollowupPerson(['name' => 'Ravi Sharma', 'business' => 'Sharma Clinic', 'trial_days_left' => 5]);
+    }
+
+    /** @return array<string, array{subject: string, whatsapp: string, email: string}> template previews with sample values (offer placeholders when it is off) */
     private function samples(): array
     {
-        $p = new FollowupPerson(['name' => 'Ravi Sharma', 'business' => 'Sharma Clinic', 'trial_days_left' => 5]);
+        $p = $this->samplePerson();
 
-        return collect(Stages::TEMPLATED)->mapWithKeys(fn ($s) => [$s => Followups::render($p, $s)])->all();
+        return collect(Stages::keys())->mapWithKeys(fn ($k) => [$k => Followups::render($p, $k, null, true)])->all();
+    }
+
+    /** The template a request names: "template" (a template key), or the older "stage" (= that stage's main template). */
+    private function templateKey(Request $request, bool $required = true): ?string
+    {
+        $d = $request->validate([
+            'template' => [Rule::requiredIf($required && ! $request->filled('stage')), 'nullable', Rule::in(Stages::keys())],
+            'stage' => ['nullable', Rule::in(Stages::TEMPLATED)],
+        ]);
+
+        return ($d['template'] ?? null) ?: ($d['stage'] ?? null);
     }
 
     public function sync(): RedirectResponse
@@ -171,16 +192,21 @@ class FollowupController extends Controller
 
     public function preview(Request $request, FollowupPerson $person): JsonResponse
     {
-        $d = $request->validate(['stage' => ['required', Rule::in(Stages::TEMPLATED)]]);
-        $r = Followups::render($person, $d['stage']);
+        $key = $this->templateKey($request);
+        try {
+            $r = Followups::render($person, $key);
+        } catch (InvalidArgumentException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
 
         return response()->json([...$r, 'whatsapp_ok' => (bool) $person->phone && $person->optin !== 'out', 'opted_in' => $person->optin === 'in', 'email_ok' => (bool) $person->email]);
     }
 
     public function send(Request $request, FollowupPerson $person): RedirectResponse
     {
+        $key = $this->templateKey($request);
         $d = $request->validate([
-            'stage' => ['required', Rule::in(Stages::TEMPLATED)], 'channel' => ['required', 'in:whatsapp,email'],
+            'channel' => ['required', 'in:whatsapp,email'],
             'body' => ['required', 'string', 'max:4000'], 'subject' => ['nullable', 'required_if:channel,email', 'string', 'max:190'],
             'agreed' => ['boolean'], // "they agreed to hear from us on WhatsApp" (needed when not opted in yet)
         ]);
@@ -191,11 +217,11 @@ class FollowupController extends Controller
             $person->forceFill(['optin_manual' => 'in', 'optin' => 'in'])->save();
         }
         try {
-            Followups::queue($person, $d['channel'], $d['stage'], $d['body'], $d['subject'] ?? null, $request->user());
+            Followups::queue($person, $d['channel'], $key, $d['body'], $d['subject'] ?? null, $request->user());
         } catch (InvalidArgumentException $e) {
             throw ValidationException::withMessages(['channel' => $e->getMessage()]);
         }
-        Audit::log('followups.queued', $person, ['channel' => $d['channel'], 'stage' => $d['stage']]);
+        Audit::log('followups.queued', $person, ['channel' => $d['channel'], 'template' => $key]);
 
         return back()->with('success', $d['channel'] === 'whatsapp' ? __('Queued: WhatsApp follow-ups go out one at a time, 60-90 seconds apart.') : __('E-mail queued.'));
     }
@@ -230,21 +256,25 @@ class FollowupController extends Controller
 
     public function bulk(Request $request): RedirectResponse
     {
-        $d = $request->validate(['confirm' => ['required', 'integer', 'min:1'], 'stage' => ['nullable', Rule::in(Stages::TEMPLATED)]]);
+        $d = $request->validate(['confirm' => ['required', 'integer', 'min:1']]);
+        $key = $this->templateKey($request, false);
+        if ($key && ($why = Stages::templates()[$key]['blocked'] ?? null)) {
+            throw ValidationException::withMessages(['template' => __('This template uses the current offer and is disabled: :why', ['why' => $why])]);
+        }
         $people = $this->apply(FollowupPerson::orderByDesc('first_seen_at')->orderByDesc('id')->get(), $this->filters($request))->filter(fn ($p) => $p->contactable())->values();
         try {
-            $n = Followups::bulk($people, $d['stage'] ?? null, (int) $d['confirm'], $request->user());
+            $n = Followups::bulk($people, $key, (int) $d['confirm'], $request->user());
         } catch (InvalidArgumentException $e) {
             throw ValidationException::withMessages(['confirm' => $e->getMessage()]);
         }
-        Audit::log('followups.bulk', null, [...$n, 'stage' => $d['stage'] ?? 'per person', 'filters' => $this->filters($request)]);
+        Audit::log('followups.bulk', null, [...$n, 'template' => $key ?? 'per person', 'filters' => $this->filters($request)]);
 
         return back()->with('success', __('Queued :w WhatsApp (throttled, within the sending window) and :e e-mails; :s skipped.', ['w' => $n['whatsapp'], 'e' => $n['email'], 's' => $n['skipped']]));
     }
 
     public function saveTemplate(Request $request, string $stage): RedirectResponse
     {
-        abort_unless(in_array($stage, Stages::TEMPLATED, true), 404);
+        abort_unless(in_array($stage, Stages::keys(), true), 404); // $stage is the template key
         $d = $request->validate(['enabled' => ['required', 'boolean'], 'whatsapp' => ['required', 'string', 'max:1500'], 'subject' => ['required', 'string', 'max:190'], 'email' => ['required', 'string', 'max:4000']]);
         $over = json_decode((string) Settings::get('followups.templates'), true) ?: [];
         $over[$stage] = $d;
@@ -255,6 +285,7 @@ class FollowupController extends Controller
 
     public function resetTemplate(string $stage): RedirectResponse
     {
+        abort_unless(in_array($stage, Stages::keys(), true), 404);
         $over = json_decode((string) Settings::get('followups.templates'), true) ?: [];
         unset($over[$stage]);
         Settings::set(['followups.templates' => $over ? json_encode($over) : null]);
@@ -269,6 +300,7 @@ class FollowupController extends Controller
             'rules' => ['present', 'array', 'max:30'],
             'rules.*.id' => ['required', 'string', 'max:40', 'regex:/^[a-z0-9_-]+$/'],
             'rules.*.stage' => ['required', Rule::in(Stages::TEMPLATED)],
+            'rules.*.template' => ['nullable', Rule::in(Stages::keys())],
             'rules.*.wait_hours' => ['required', 'integer', 'min:0', 'max:720'],
             'rules.*.channel' => ['required', 'in:whatsapp,email'],
             'rules.*.repeats' => ['required', 'integer', 'min:0', 'max:5'],
@@ -278,10 +310,42 @@ class FollowupController extends Controller
         if (count(array_unique(array_column($d['rules'], 'id'))) !== count($d['rules'])) {
             throw ValidationException::withMessages(['rules' => __('Each rule needs its own id.')]);
         }
+        $defaults = Stages::defaults();
+        foreach ($d['rules'] as $i => $r) {
+            $key = ($r['template'] ?? null) ?: $r['stage'];
+            if (! in_array($r['stage'], $defaults[$key]['stages'] ?? [], true)) {
+                throw ValidationException::withMessages(['rules' => __('Rule :n: that template is not for this stage.', ['n' => $i + 1])]);
+            }
+            $d['rules'][$i]['template'] = $key === $r['stage'] ? null : $key;
+        }
         Settings::set(['followups.rules' => json_encode(array_values($d['rules']))]);
         Settings::set(['followups.automation' => (bool) $d['automation']]);
 
         return back()->with('success', $d['automation'] ? __('Automation is on.') : __('Rules saved. Automation is off.'));
+    }
+
+    /** Follow-ups → Settings → "Current offer": fills {{offer_text}}, {{coupon_code}}, {{offer_ends}}. */
+    public function saveOffer(Request $request): RedirectResponse
+    {
+        if ($request->filled('coupon')) {
+            $request->merge(['coupon' => strtoupper(trim((string) $request->input('coupon')))]); // codes are stored upper-case
+        }
+        $d = $request->validate([
+            'enabled' => ['required', 'boolean'],
+            'text' => ['nullable', 'required_if:enabled,true', 'string', 'max:80'],
+            'coupon' => ['nullable', 'required_if:enabled,true', Rule::exists('coupons', 'code')->whereNull('reseller_id')],
+            'ends_on' => ['nullable', 'required_if:enabled,true', 'date_format:Y-m-d'],
+        ]);
+        $ends = $d['ends_on'] ? now()->parse($d['ends_on'], Followups::tz())->endOfDay()->utc() : null;
+        if ($d['enabled'] && $ends->isPast()) {
+            throw ValidationException::withMessages(['ends_on' => __('The end date has passed.')]);
+        }
+        Settings::set(['followups.offer_enabled' => (bool) $d['enabled'], 'followups.offer_text' => $d['text'] ? trim($d['text']) : null,
+            'followups.offer_coupon' => $d['coupon'] ? strtoupper($d['coupon']) : null, 'followups.offer_ends_at' => $ends?->toIso8601String()], $request->user());
+        $why = $d['enabled'] ? Offer::problem() : null;
+        $why ? $this->toast(__('Saved, but offer templates stay disabled: :why', ['why' => $why]), 'error') : $this->toast(__('Current offer saved.'));
+
+        return back();
     }
 
     public function saveSettings(Request $request): RedirectResponse

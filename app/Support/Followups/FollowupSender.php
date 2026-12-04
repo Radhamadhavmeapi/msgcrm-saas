@@ -19,7 +19,8 @@ use Illuminate\Support\Facades\Mail;
  *    for automatic / bulk sends only inside the sending window (10:00-19:00 IST). Sent through DirectSender on the
  *    follow-up number, so opt-outs, plan limits and the number's own caps still apply and the chat shows in Live Chat.
  *  - E-mail: up to 20 per run; automatic / bulk ones inside the window too.
- * Before sending it re-checks the person: done, snoozed, opted out, replied (automatic) or no longer in the stage.
+ * Before sending it re-checks the person: done, snoozed, opted out, replied (automatic) or no longer in the stage,
+ * and the template: an offer template is cancelled once the Current offer is off or expired (never an empty code).
  */
 class FollowupSender
 {
@@ -66,6 +67,10 @@ class FollowupSender
         if ($m->channel === 'whatsapp' && $p->optin === 'out') {
             return 'Opted out';
         }
+        $tpl = $m->template ? (Stages::templates()[$m->template] ?? null) : null;
+        if ($tpl && $tpl['blocked']) {
+            return mb_substr('Offer not available: '.$tpl['blocked'], 0, 300);
+        }
         if ($this->windowed($m)) {
             if ($p->snoozed_until?->isFuture()) {
                 return 'Snoozed';
@@ -75,6 +80,9 @@ class FollowupSender
             }
             if ($m->rule_id && ! in_array($m->stage, $p->stageKeys(), true)) {
                 return 'No longer in this stage';
+            }
+            if ($m->rule_id && $tpl && ! Stages::conditionHolds($tpl, $p)) {
+                return 'Template condition no longer holds';
             }
             if ($m->channel === 'whatsapp' && $p->optin !== 'in') {
                 return 'Not opted in';

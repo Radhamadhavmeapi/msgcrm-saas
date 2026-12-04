@@ -7,6 +7,7 @@ import {
     Clock,
     ExternalLink,
     FileText,
+    Gift,
     History,
     Mail,
     MessageCircle,
@@ -139,12 +140,31 @@ type Template = {
     subject: string;
     email: string;
     guide: string | null;
+    label: string;
+    /** The stages it is for (a stage's main template has just that stage). */
+    stages: string[];
+    /** Extra condition, e.g. { trial_days_left: 1 }. */
+    when: Record<string, number> | null;
+    builtin: boolean;
     custom: boolean;
+    /** Uses {{offer_text}}, {{coupon_code}} or {{offer_ends}}. */
+    needs_offer: boolean;
+    /** Why it cannot be sent right now (the Current offer is off or expired), else null. */
+    blocked: string | null;
+};
+type Offer = {
+    enabled: boolean;
+    text: string;
+    coupon: string;
+    ends_at: string | null;
+    problem: string | null;
 };
 type Rendered = { subject: string; whatsapp: string; email: string };
 type Rule = {
     id: string;
     stage: string;
+    /** A template picked for this stage; null = the stage's own template. */
+    template?: string | null;
     wait_hours: number;
     channel: Channel;
     repeats: number;
@@ -202,9 +222,12 @@ type Props = {
     };
     attention: FollowupAttention;
     templates: Record<string, Template>;
-    defaults: Record<string, Omit<Template, 'custom'>>;
+    defaults: Record<string, Omit<Template, 'custom' | 'builtin' | 'needs_offer' | 'blocked'>>;
     vars: string[];
     samples: Record<string, Rendered>;
+    /** Every variable's value for the sample person (offer placeholders while the offer is off). */
+    sampleVars: Record<string, string>;
+    offer: Offer;
     rules: Rule[];
     automation: boolean;
     queue: {
@@ -290,47 +313,11 @@ function queryString(q: Record<string, string | string[]>): string {
     return s.toString();
 }
 
-const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-/**
- * Sample values for the template preview, read back from the server's rendered samples: each saved template becomes a
- * pattern ({{var}} → a capture group) matched against its rendered sample, so the preview uses the same values.
- */
-function sampleVars(
-    templates: Record<string, Template>,
-    samples: Record<string, Rendered>,
-): Record<string, string> {
-    const out: Record<string, string> = {};
-    for (const [stage, tpl] of Object.entries(templates)) {
-        for (const field of ['subject', 'whatsapp', 'email'] as const) {
-            const rendered = samples[stage]?.[field];
-            if (!rendered) continue;
-            const names: string[] = [];
-            const pattern = (tpl[field] ?? '')
-                .trim()
-                .split(/(\{\{\s*[a-z_]+\s*\}\})/)
-                .map((part) => {
-                    const m = part.match(/^\{\{\s*([a-z_]+)\s*\}\}$/);
-                    if (!m)
-                        return escapeRe(part).replace(
-                            /[ \t]+\n/g,
-                            '[ \\t]*\\n',
-                        );
-                    names.push(m[1]);
-
-                    return '([\\s\\S]*?)';
-                })
-                .join('');
-            const match = rendered.match(new RegExp(`^${pattern}$`));
-            if (!match) continue;
-            names.forEach((n, i) => {
-                if (!(n in out) || (out[n] === '' && match[i + 1]))
-                    out[n] = match[i + 1] ?? '';
-            });
-        }
-    }
-
-    return out;
+/** Templates that can be picked for sending: switched on and not disabled by the Current offer. */
+function sendable(templates: Record<string, Template>): [string, string][] {
+    return Object.entries(templates)
+        .filter(([, x]) => x.enabled && !x.blocked)
+        .map(([k, x]) => [k, x.label]);
 }
 
 function fillVars(text: string, vars: Record<string, string>): string {
@@ -729,6 +716,7 @@ function PeopleTab({
     people,
     bulkCount,
     stages,
+    templates,
     totals,
     queue,
     person,
@@ -1171,7 +1159,7 @@ function PeopleTab({
 
             <FollowupDialog
                 person={followup}
-                stages={stages}
+                templates={templates}
                 cap={queue.cap}
                 onClose={() => setFollowup(null)}
             />
@@ -1189,7 +1177,7 @@ function PeopleTab({
                 open={bulkOpen}
                 count={bulkCount}
                 filters={filters}
-                stages={stages}
+                templates={templates}
                 cap={queue.cap}
                 onClose={() => setBulkOpen(false)}
             />
@@ -1435,18 +1423,19 @@ function RowActions({
 
 function FollowupDialog({
     person,
-    stages,
+    templates,
     cap,
     onClose,
 }: {
     person: Person | null;
-    stages: Stage[];
+    templates: Record<string, Template>;
     cap: number;
     onClose: () => void;
 }) {
     const { t, channel: channelLabel } = useLabels();
     const errors = usePage().props.errors as Record<string, string | undefined>;
-    const templated = stages.filter((s) => s.templated);
+    const options = sendable(templates);
+    // "stage" holds the picked template key.
     const [stage, setStage] = useState('');
     const [preview, setPreview] = useState<PreviewResult | null>(null);
     const [loading, setLoading] = useState(false);
@@ -1459,13 +1448,17 @@ function FollowupDialog({
     const [agreed, setAgreed] = useState(false);
     const [sending, setSending] = useState(false);
     const personId = person?.id ?? null;
-    const firstStage = templated[0]?.key ?? '';
+    const firstStage = options[0]?.[0] ?? '';
     const pickChannel = useRef(true);
 
     // A new person: start from their suggested template.
     useEffect(() => {
         if (!person) return;
-        setStage(person.suggested ?? firstStage);
+        setStage(
+            person.suggested && options.some(([k]) => k === person.suggested)
+                ? person.suggested
+                : firstStage,
+        );
         setAgreed(false);
         setPreview(null);
         pickChannel.current = true;
@@ -1477,7 +1470,7 @@ function FollowupDialog({
         let live = true;
         setLoading(true);
         void postJson<PreviewResult>(personUrl({ id: personId }, 'preview'), {
-            stage,
+            template: stage,
         })
             .then(({ ok, data }) => {
                 if (!live) return;
@@ -1532,7 +1525,7 @@ function FollowupDialog({
         router.post(
             personUrl(person, 'send'),
             {
-                stage,
+                template: stage,
                 channel,
                 body: bodies[channel],
                 subject: channel === 'email' ? subject : null,
@@ -1576,15 +1569,17 @@ function FollowupDialog({
                         </DialogDescription>
                     </DialogHeader>
                     <div className="grid gap-4">
-                        <Field label={t('Template')} error={errors.stage}>
+                        <Field
+                            label={t('Template')}
+                            error={errors.template ?? errors.stage}
+                        >
                             <Pick
                                 label={t('Template')}
                                 className="sm:w-full"
                                 value={stage}
                                 onChange={setStage}
-                                items={templated.map(
-                                    (s) =>
-                                        [s.key, t(s.label)] as [string, string],
+                                items={options.map(
+                                    ([k, l]) => [k, t(l)] as [string, string],
                                 )}
                             />
                         </Field>
@@ -1880,14 +1875,14 @@ function BulkDialog({
     open,
     count,
     filters,
-    stages,
+    templates,
     cap,
     onClose,
 }: {
     open: boolean;
     count: number;
     filters: Filters;
-    stages: Stage[];
+    templates: Record<string, Template>;
     cap: number;
     onClose: () => void;
 }) {
@@ -1899,7 +1894,7 @@ function BulkDialog({
     const confirm = () =>
         router.post(
             `${URL_BASE}/bulk?${queryString(filterQuery(filters))}`,
-            { confirm: count, stage: stage === 'own' ? null : stage },
+            { confirm: count, template: stage === 'own' ? null : stage },
             {
                 preserveScroll: true,
                 preserveState: true,
@@ -1928,7 +1923,14 @@ function BulkDialog({
                 </DialogHeader>
                 <Field
                     label={t('Template')}
-                    error={errors.confirm ?? errors.stage}
+                    error={errors.confirm ?? errors.template}
+                    hint={
+                        stage === 'own'
+                            ? undefined
+                            : t(
+                                  'A picked template only goes to the people it fits (its stages and condition).',
+                              )
+                    }
                 >
                     <Pick
                         label={t('Template')}
@@ -1937,12 +1939,9 @@ function BulkDialog({
                         onChange={setStage}
                         items={[
                             ['own', t("Each person's own stage")],
-                            ...stages
-                                .filter((s) => s.templated)
-                                .map(
-                                    (s) =>
-                                        [s.key, t(s.label)] as [string, string],
-                                ),
+                            ...sendable(templates).map(
+                                ([k, l]) => [k, t(l)] as [string, string],
+                            ),
                         ]}
                     />
                 </Field>
@@ -1971,11 +1970,7 @@ function BulkDialog({
 
 /* ------------------------------------------------------------------ Templates */
 
-function TemplatesTab({ templates, samples, vars, stages }: Props) {
-    const sample = useMemo(
-        () => sampleVars(templates, samples),
-        [templates, samples],
-    );
+function TemplatesTab({ templates, sampleVars, vars, stages }: Props) {
     const labels = Object.fromEntries(stages.map((s) => [s.key, s.label]));
 
     return (
@@ -1984,10 +1979,13 @@ function TemplatesTab({ templates, samples, vars, stages }: Props) {
                 <TemplateCard
                     key={key}
                     stage={key}
-                    name={labels[key] ?? key}
+                    name={templates[key].label ?? labels[key] ?? key}
+                    stageNames={templates[key].stages.map(
+                        (s) => labels[s] ?? s,
+                    )}
                     template={templates[key]}
                     vars={vars}
-                    sample={sample}
+                    sample={sampleVars}
                 />
             ))}
         </div>
@@ -1997,12 +1995,14 @@ function TemplatesTab({ templates, samples, vars, stages }: Props) {
 function TemplateCard({
     stage,
     name,
+    stageNames,
     template,
     vars,
     sample,
 }: {
     stage: string;
     name: string;
+    stageNames: string[];
     template: Template;
     vars: string[];
     sample: Record<string, string>;
@@ -2083,19 +2083,31 @@ function TemplateCard({
             title={
                 <span className="flex flex-wrap items-center gap-2">
                     {t(name)}
-                    {template.custom ? (
+                    {template.builtin && (
+                        <Badge variant="muted">{t('Built-in')}</Badge>
+                    )}
+                    {template.custom && (
                         <Badge variant="warning">{t('Edited')}</Badge>
-                    ) : (
-                        <Badge variant="muted">{t('Default')}</Badge>
                     )}
                     {!values.enabled && (
                         <Badge variant="muted">{t('Off')}</Badge>
                     )}
+                    {template.blocked && (
+                        <Badge variant="danger">{t('Disabled: offer')}</Badge>
+                    )}
                 </span>
             }
-            description={t(
-                'Click a variable to insert it where the cursor is.',
-            )}
+            description={
+                <>
+                    {t('For: :stages', {
+                        stages: stageNames.map((n) => t(n)).join(', '),
+                    })}
+                    {template.when?.trial_days_left !== undefined &&
+                        ` · ${t('only when :n trial day(s) are left', { n: template.when.trial_days_left })}`}
+                    {' · '}
+                    {t('Click a variable to insert it where the cursor is.')}
+                </>
+            }
             icon={FileText}
             testId={`followups-template-${stage}`}
             footer={
@@ -2123,6 +2135,22 @@ function TemplateCard({
                 </>
             }
         >
+            {template.blocked ? (
+                <p className="rounded-xl bg-destructive/15 px-3 py-2 text-sm">
+                    {t(
+                        'Disabled automatically, nothing is sent with it: :why Set the offer in Settings → Current offer.',
+                        { why: template.blocked },
+                    )}
+                </p>
+            ) : (
+                template.needs_offer && (
+                    <p className="text-xs text-muted-foreground">
+                        {t(
+                            'Uses the current offer (Settings → Current offer). It is disabled automatically when the offer is off or expired.',
+                        )}
+                    </p>
+                )
+            )}
             <label className="flex cursor-pointer items-center justify-between gap-4 rounded-xl border bg-surface/50 p-3">
                 <span className="text-sm font-medium">
                     {t('Use this template')}
@@ -2216,6 +2244,7 @@ function AutomationTab({
     automation,
     rules: savedRules,
     stages,
+    templates,
     queue,
 }: Props) {
     const { t, channel: channelLabel } = useLabels();
@@ -2415,7 +2444,9 @@ function AutomationTab({
                                 label={t('Stage')}
                                 className="h-8 sm:w-56"
                                 value={r.stage}
-                                onChange={(v) => set(i, { stage: v })}
+                                onChange={(v) =>
+                                    set(i, { stage: v, template: null })
+                                }
                                 items={templated.map(
                                     (s) =>
                                         [s.key, t(s.label)] as [string, string],
@@ -2432,6 +2463,37 @@ function AutomationTab({
                             <span>
                                 {t('h')} → {t("send that stage's template by")}
                             </span>
+                            {Object.entries(templates).some(
+                                ([k, x]) =>
+                                    k !== r.stage && x.stages.includes(r.stage),
+                            ) && (
+                                <Pick
+                                    label={t('Template')}
+                                    className="h-8 sm:w-52"
+                                    value={r.template ?? 'own'}
+                                    onChange={(v) =>
+                                        set(i, {
+                                            template: v === 'own' ? null : v,
+                                        })
+                                    }
+                                    items={[
+                                        ['own', t("Stage's own template")],
+                                        ...Object.entries(templates)
+                                            .filter(
+                                                ([k, x]) =>
+                                                    k !== r.stage &&
+                                                    x.stages.includes(r.stage),
+                                            )
+                                            .map(
+                                                ([k, x]) =>
+                                                    [k, t(x.label)] as [
+                                                        string,
+                                                        string,
+                                                    ],
+                                            ),
+                                    ]}
+                                />
+                            )}
                             <Pick
                                 label={t('Channel')}
                                 className="h-8 sm:w-32"
@@ -2713,7 +2775,138 @@ function TrackerTab({ tracker, stages }: Props) {
 
 /* ------------------------------------------------------------------ Settings */
 
-function SettingsTab({
+function SettingsTab(props: Props) {
+    return (
+        <div className="grid gap-6">
+            <GeneralSettings {...props} />
+            <OfferCard {...props} />
+        </div>
+    );
+}
+
+/** Settings → "Current offer": fills {{offer_text}}, {{coupon_code}}, {{offer_ends}}; offer templates only send while it is on and valid. */
+function OfferCard({ offer, coupons }: Props) {
+    const { t } = useTrans();
+    const endsOn = offer.ends_at
+        ? new Date(offer.ends_at).toLocaleDateString('en-CA', {
+              timeZone: 'Asia/Kolkata',
+          })
+        : '';
+    const form = useForm({
+        enabled: offer.enabled,
+        text: offer.text ?? '',
+        coupon: offer.coupon || 'none',
+        ends_on: endsOn,
+    });
+    const e = form.errors as Record<string, string | undefined>;
+    const submit = (ev: FormEvent) => {
+        ev.preventDefault();
+        form.transform((d) => ({
+            ...d,
+            text: d.text.trim() || null,
+            coupon: d.coupon === 'none' ? null : d.coupon,
+            ends_on: d.ends_on || null,
+        }));
+        form.put(`${URL_BASE}/offer`, {
+            preserveScroll: true,
+            preserveState: true,
+        });
+    };
+
+    return (
+        <Card
+            title={t('Current offer')}
+            icon={Gift}
+            onSubmit={submit}
+            testId="followups-offer"
+            description={t(
+                'Fills {{offer_text}}, {{coupon_code}} and {{offer_ends}} in the templates. Templates that use them are disabled automatically while the offer is off or expired, so a code is never sent empty.',
+            )}
+            footer={
+                <Button
+                    type="submit"
+                    variant="gradient"
+                    disabled={form.processing}
+                    data-test="followups-offer-save"
+                >
+                    {form.processing && <Spinner />}
+                    {t('Save offer')}
+                </Button>
+            }
+        >
+            <p
+                className={cn(
+                    'rounded-xl px-3 py-2 text-sm',
+                    offer.problem
+                        ? 'bg-[color-mix(in_oklab,var(--warning)_15%,transparent)]'
+                        : 'bg-[color-mix(in_oklab,var(--success)_15%,transparent)]',
+                )}
+                data-test="followups-offer-status"
+            >
+                {offer.problem
+                    ? t('Offer templates are disabled: :why', {
+                          why: offer.problem,
+                      })
+                    : t('The offer is live: offer templates can be sent.')}
+            </p>
+            <label className="flex cursor-pointer items-center justify-between gap-4 rounded-xl border bg-surface/50 p-3">
+                <span className="text-sm font-medium">{t('Offer is on')}</span>
+                <Switch
+                    checked={form.data.enabled}
+                    onCheckedChange={(v) => form.setData('enabled', v)}
+                />
+            </label>
+            <div className="grid gap-5 md:grid-cols-3">
+                <Field
+                    label={t('Offer text')}
+                    htmlFor="offer-text"
+                    error={e.text}
+                    hint={t('For example: 20% off your first month')}
+                >
+                    <Input
+                        id="offer-text"
+                        maxLength={80}
+                        value={form.data.text}
+                        onChange={(ev) => form.setData('text', ev.target.value)}
+                    />
+                </Field>
+                <Field
+                    label={t('Coupon')}
+                    error={e.coupon}
+                    hint={t('Active coupons from Admin → Coupons.')}
+                >
+                    <Pick
+                        label={t('Coupon')}
+                        className="sm:w-full"
+                        value={form.data.coupon}
+                        onChange={(v) => form.setData('coupon', v)}
+                        items={[
+                            ['none', t('No coupon')],
+                            ...coupons.map((c) => [c, c] as [string, string]),
+                        ]}
+                    />
+                </Field>
+                <Field
+                    label={t('Ends on')}
+                    htmlFor="offer-ends"
+                    error={e.ends_on}
+                    hint={t('The offer ends at 23:59 IST that day.')}
+                >
+                    <Input
+                        id="offer-ends"
+                        type="date"
+                        value={form.data.ends_on}
+                        onChange={(ev) =>
+                            form.setData('ends_on', ev.target.value)
+                        }
+                    />
+                </Field>
+            </div>
+        </Card>
+    );
+}
+
+function GeneralSettings({
     settings,
     numbers,
     alertsSenderId,
