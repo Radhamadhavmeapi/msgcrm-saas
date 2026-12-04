@@ -74,3 +74,6 @@ LAYOUT_BASE="$SMOKE_BASE" ui node tests/e2e/layout.mjs || fail "layout checks fa
 
 log "Contact drawer checks ($SMOKE_BASE)"
 DRAWER_BASE="$SMOKE_BASE" ui node tests/e2e/drawer.mjs || fail "contact drawer checks failed"
+
+log "Live Chat UI checks ($SMOKE_BASE)"
+PHP_BIN="$PHP" LIVECHAT_BASE="$SMOKE_BASE" ui node tests/e2e/livechat.mjs || fail "Live Chat UI checks failed"

@@ -233,6 +233,12 @@ class Inbox
             'body' => $m->body,
             'label' => $m->body === null || trim((string) $m->body) === '' ? $m->label() : null, // shown when there is no text
             'interactive' => $m->interactive, // buttons / list / CTA / menu reply: drawn like WhatsApp
+            'reactions' => $m->reactions ?: null,
+            'meta' => $m->meta ?: null, // location / contact card
+            'starred' => $m->starred_at !== null,
+            'sent_at' => $m->sent_at?->toIso8601String(),
+            'delivered_at' => $m->delivered_at?->toIso8601String(),
+            'read_at' => $m->read_at?->toIso8601String(),
             'status' => $m->status,
             'source' => $m->source,
             'wa_message_id' => $m->wa_message_id,

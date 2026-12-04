@@ -8,12 +8,13 @@ export type MediaRef = { url: string; mime?: string; file_name?: string };
 export type OutboundContent =
     | { type: 'text'; text: string }
     | { type: 'image' | 'video'; media: MediaRef; caption?: string }
-    | { type: 'audio'; media: MediaRef }
+    | { type: 'audio'; media: MediaRef; ptt?: boolean }
     | { type: 'document'; media: MediaRef; caption?: string }
     | { type: 'location'; location: { lat: number; lng: number; name?: string; address?: string } }
     | { type: 'contact'; contact: { name: string; phone: string } }
     | { type: 'poll'; poll: { name: string; options: string[]; selectable: number } }
-    | { type: 'interactive'; interactive: Interactive; fallback: string; mode: InteractiveMode };
+    | { type: 'interactive'; interactive: Interactive; fallback: string; mode: InteractiveMode }
+    | { type: 'reaction'; reaction: { id: string; from_me: boolean; emoji: string } };
 
 /**
  * auto: native buttons/list; the numbered text menu only when WhatsApp refuses it. native: native only (fails when refused).
@@ -113,7 +114,7 @@ export function parseContent(json: Record<string, unknown>, mediaOrigin: string)
         case 'document':
             return { type, media: media(), caption: str(json.caption, 1024) };
         case 'audio':
-            return { type, media: media() };
+            return { type, media: media(), ptt: json.ptt === true };
         case 'location': {
             const l = (json.location ?? {}) as Record<string, unknown>;
             const lat = Number(l.lat);
@@ -195,6 +196,17 @@ export function parseContent(json: Record<string, unknown>, mediaOrigin: string)
 
             return { type, interactive: out, fallback, mode };
         }
+        case 'reaction': {
+            const r = (json.reaction ?? {}) as Record<string, unknown>;
+            const id = str(r.id, 128);
+            const emoji = typeof r.emoji === 'string' ? r.emoji.slice(0, 16) : '';
+
+            if (!id || (emoji !== '' && [...emoji].length > 4)) {
+                throw new ContentError('invalid_reaction');
+            }
+
+            return { type, reaction: { id, from_me: Boolean(r.from_me), emoji } };
+        }
         default:
             throw new ContentError('unsupported_type');
     }
@@ -254,7 +266,7 @@ const vcard = (name: string, phone: string) =>
     ['BEGIN:VCARD', 'VERSION:3.0', `FN:${name.replace(/[\r\n;]/g, ' ')}`, `TEL;type=CELL;type=VOICE;waid=${phone}:+${phone}`, 'END:VCARD'].join('\n');
 
 /** Baileys AnyMessageContent for this content (media fetched into memory). */
-export async function toBaileys(c: OutboundContent, fetchMedia: MediaFetch): Promise<Record<string, unknown>> {
+export async function toBaileys(c: OutboundContent, fetchMedia: MediaFetch, to = ''): Promise<Record<string, unknown>> {
     switch (c.type) {
         case 'text':
             return { text: c.text };
@@ -263,7 +275,8 @@ export async function toBaileys(c: OutboundContent, fetchMedia: MediaFetch): Pro
         case 'video':
             return { video: await fetchMedia(c.media.url), caption: c.caption, mimetype: c.media.mime };
         case 'audio':
-            return { audio: await fetchMedia(c.media.url), mimetype: c.media.mime ?? 'audio/mp4' };
+            // A voice note (ptt) must be Ogg/Opus to play as one; anything else goes as an audio file.
+            return { audio: await fetchMedia(c.media.url), mimetype: c.ptt ? 'audio/ogg; codecs=opus' : (c.media.mime ?? 'audio/mp4'), ...(c.ptt ? { ptt: true } : {}) };
         case 'document':
             return { document: await fetchMedia(c.media.url), mimetype: c.media.mime ?? 'application/octet-stream', fileName: c.media.file_name ?? 'file', caption: c.caption };
         case 'location':
@@ -274,5 +287,7 @@ export async function toBaileys(c: OutboundContent, fetchMedia: MediaFetch): Pro
             return { poll: { name: c.poll.name, values: c.poll.options, selectableCount: c.poll.selectable } };
         case 'interactive':
             return { __interactive: c.interactive, __fallback: c.fallback, __mode: c.mode } satisfies InteractiveSend;
+        case 'reaction': // empty emoji removes our reaction
+            return { react: { text: c.reaction.emoji, key: { remoteJid: `${to}@s.whatsapp.net`, id: c.reaction.id, fromMe: c.reaction.from_me } } };
     }
 }

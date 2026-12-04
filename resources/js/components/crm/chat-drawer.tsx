@@ -196,10 +196,19 @@ export function ChatThread({ contactId, manage = true, className }: { contactId:
                     </Link>
                 </div>
             )}
-            <div className="min-h-48 flex-1 space-y-2 overflow-x-hidden overflow-y-auto bg-[#efeae2] p-3 [overflow-wrap:anywhere] dark:bg-[#0b141a]" data-test="chat-messages">
+            <div className="chat-wallpaper min-h-48 flex-1 overflow-x-hidden overflow-y-auto p-3 [overflow-wrap:anywhere]" data-test="chat-messages">
                 {!thread && !error && <Loader2 className="mx-auto mt-10 size-5 animate-spin text-muted-foreground" />}
                 {thread?.messages.length === 0 && <p className="mt-10 text-center text-sm text-muted-foreground">{t('No messages yet. Say hello!')}</p>}
-                {thread?.messages.map((m) => <MessageBubble key={m.id} m={m} onReply={() => undefined} time={clock(m.created_at)} />)}
+                {thread?.messages.map((m, i, all) => (
+                    <MessageBubble
+                        key={m.id}
+                        m={m}
+                        first={i === 0 || all[i - 1].direction !== m.direction}
+                        onAction={(a, msg) => a === 'copy' && navigator.clipboard?.writeText(msg.body ?? '')}
+                        onOpenMedia={(media) => window.open(media.url, '_blank', 'noopener')}
+                        time={clock(m.created_at)}
+                    />
+                ))}
                 <div ref={end} />
             </div>
             {error && <p className="border-t bg-destructive/10 px-3 py-2 text-sm">{error}</p>}

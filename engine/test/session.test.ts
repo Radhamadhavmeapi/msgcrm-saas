@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EngineEvent } from '../src/callbacks.js';
 import { SessionManager } from '../src/manager.js';
-import { describeMessage, interactiveOf, phoneFromJid, quotedIdOf, unwrapMessage } from '../src/session.js';
+import { describeMessage, interactiveOf, metaOf, phoneFromJid, quotedIdOf, unwrapMessage } from '../src/session.js';
 import type { SocketFactory } from '../src/session.js';
 import { captureLogger, FakeSocket, tick } from './helpers.js';
 
@@ -250,6 +250,20 @@ describe('Session lifecycle (Baileys mocked)', () => {
             .toMatchObject({ kind: 'list', button_text: 'Open', sections: [{ title: 'Plans', rows: [{ id: '1', title: 'Starter' }] }] });
         expect(interactiveOf({ listMessage: { description: 'Pick', buttonText: 'View', sections: [{ rows: [{ rowId: 'a', title: 'A' }] }] } })).toMatchObject({ kind: 'list', body: 'Pick', sections: [{ rows: [{ id: 'a', title: 'A' }] }] });
         expect(interactiveOf({ conversation: 'plain' })).toBeNull();
+    });
+
+    it('reads location pins and contact cards', () => {
+        expect(metaOf({ locationMessage: { degreesLatitude: 19.07, degreesLongitude: 72.87, name: 'Shop', address: 'MG Road' } })).toEqual({ lat: 19.07, lng: 72.87, name: 'Shop', address: 'MG Road', live: false });
+        expect(metaOf({ contactMessage: { displayName: 'Ravi', vcard: 'BEGIN:VCARD\nTEL;type=CELL;waid=919876543210:+91 98765 43210\nEND:VCARD' } })).toEqual({ name: 'Ravi', phone: '919876543210' });
+        expect(metaOf({ conversation: 'x' })).toBeNull();
+    });
+
+    it('reactions are reported on the message they react to, not as messages', async () => {
+        const { manager, sockets, events } = setup(true);
+        await manager.connect(20, 'qr', null);
+        sockets[0]!.emit('messages.upsert', { type: 'notify', messages: [{ key: { id: 'R1', remoteJid: '919876543210@s.whatsapp.net' }, message: { reactionMessage: { key: { id: 'OURS1', fromMe: true }, text: '👍' } } }] });
+        expect(events.filter((e) => e.event === 'message.incoming')).toHaveLength(0);
+        expect(events.at(-1)).toMatchObject({ event: 'message.reaction', data: { from: '919876543210', wa_message_id: 'OURS1', emoji: '👍' } });
     });
 
     it('maps delivery receipts to message.status', async () => {

@@ -220,6 +220,20 @@ export function interactiveOf(msg: any): Record<string, unknown> | null {
     return null;
 }
 
+/** Location pin or contact card details, so Live Chat can draw them. Null for other messages. */
+export function metaOf(msg: any): Record<string, unknown> | null {
+    const loc = msg?.locationMessage ?? msg?.liveLocationMessage;
+    if (loc && Number.isFinite(Number(loc.degreesLatitude)) && Number.isFinite(Number(loc.degreesLongitude))) {
+        return { lat: Number(loc.degreesLatitude), lng: Number(loc.degreesLongitude), name: cut(loc.name, 200) ?? null, address: cut(loc.address, 300) ?? null, live: Boolean(msg.liveLocationMessage) };
+    }
+    const card = msg?.contactMessage ?? msg?.contactsArrayMessage?.contacts?.[0];
+    if (card) {
+        const phone = /waid=(\d{6,15})/.exec(String(card.vcard ?? ''))?.[1] ?? /TEL[^:]*:\+?([\d\s-]{6,20})/.exec(String(card.vcard ?? ''))?.[1]?.replace(/\D/g, '') ?? null;
+        return { name: cut(card.displayName, 100) ?? null, phone };
+    }
+    return null;
+}
+
 /** The id of the message this one replies to (quoted), if any. */
 export function quotedIdOf(msg: any): string | null {
     for (const v of Object.values(msg ?? {})) {
@@ -497,6 +511,14 @@ export class Session {
             if (!msg) {
                 continue;
             }
+            // A reaction to a message: not a message of its own, Live Chat shows it on the message it reacts to.
+            if (msg.reactionMessage) {
+                const r = msg.reactionMessage;
+                if (phone && r.key?.id) {
+                    this.notify(this.numberId, 'message.reaction', { from: phone, wa_message_id: String(r.key.id), emoji: typeof r.text === 'string' ? r.text.slice(0, 16) : '' });
+                }
+                continue;
+            }
             const type = msg.conversation || msg.extendedTextMessage ? 'text' : (Object.keys(msg).find((k) => k.endsWith('Message') && k !== 'senderKeyDistributionMessage')?.replace('Message', '') ?? 'unknown');
             if (type === 'protocol') {
                 continue; // deletes, edits and chat settings: not a message to show
@@ -508,6 +530,8 @@ export class Session {
                 msg.videoMessage?.caption ??
                 msg.documentMessage?.caption ??
                 describeMessage(msg) ??
+                (msg.locationMessage ? ['📍', msg.locationMessage.name, msg.locationMessage.address].filter(Boolean).join(' ') : null) ??
+                (msg.contactMessage?.displayName ? `👤 ${msg.contactMessage.displayName}` : null) ??
                 msg.pollUpdateMessage?.vote?.selectedOptions?.[0] ??
                 null;
 
@@ -525,6 +549,7 @@ export class Session {
                 offline: u.type === 'append',
                 interactive: interactiveOf(msg),
                 quoted_id: quotedIdOf(msg),
+                meta: metaOf(msg),
             });
 
             if (media && this.opts.onMedia) {

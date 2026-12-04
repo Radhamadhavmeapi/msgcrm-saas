@@ -289,6 +289,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('live-chat/{conversation}/messages', [InboxController::class, 'messages'])->whereNumber('conversation')->name('inbox.messages');
         Route::post('live-chat/{conversation}/messages', [InboxController::class, 'send'])->whereNumber('conversation')->middleware('throttle:60,1')->name('inbox.send');
         Route::post('live-chat/{conversation}/read', [InboxController::class, 'read'])->whereNumber('conversation')->name('inbox.read');
+        Route::post('live-chat/{conversation}/messages/{message}/react', [InboxController::class, 'react'])->whereNumber(['conversation', 'message'])->middleware('throttle:60,1')->name('inbox.react');
+        Route::post('live-chat/{conversation}/messages/{message}/star', [InboxController::class, 'star'])->whereNumber(['conversation', 'message'])->name('inbox.star');
+        Route::post('live-chat/{conversation}/messages/{message}/hide', [InboxController::class, 'hide'])->whereNumber(['conversation', 'message'])->name('inbox.hide');
+        Route::post('live-chat/{conversation}/messages/{message}/forward', [InboxController::class, 'forward'])->whereNumber(['conversation', 'message'])->middleware('throttle:20,1')->name('inbox.forward');
         Route::post('live-chat/{conversation}/typing', [InboxController::class, 'typing'])->whereNumber('conversation')->middleware('throttle:30,1')->name('inbox.typing');
         Route::patch('live-chat/{conversation}', [InboxController::class, 'update'])->whereNumber('conversation')->name('inbox.update');
         Route::post('live-chat/{conversation}/notes', [InboxController::class, 'note'])->whereNumber('conversation')->name('inbox.note');

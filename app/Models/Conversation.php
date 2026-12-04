@@ -23,7 +23,7 @@ class Conversation extends Model
 
     public const STATUSES = ['open', 'pending', 'snoozed', 'resolved'];
 
-    protected $fillable = ['workspace_id', 'wa_number_id', 'contact_id', 'phone', 'name', 'status', 'assigned_to', 'unread_count', 'last_message_at', 'last_message_preview', 'last_direction', 'awaiting_since', 'resolved_at', 'resolved_by', 'starred', 'snoozed_until', 'opened_at', 'first_response_at', 'first_response_seconds', 'resolution_seconds', 'assigned_at', 'csat_requested_at', 'csat_score', 'csat_at'];
+    protected $fillable = ['workspace_id', 'wa_number_id', 'contact_id', 'phone', 'name', 'status', 'assigned_to', 'unread_count', 'last_message_at', 'last_message_preview', 'last_direction', 'awaiting_since', 'resolved_at', 'resolved_by', 'starred', 'snoozed_until', 'opened_at', 'first_response_at', 'first_response_seconds', 'resolution_seconds', 'assigned_at', 'csat_requested_at', 'csat_score', 'csat_at', 'pinned_at', 'muted_until'];
 
     protected static function booted(): void
     {
@@ -39,7 +39,7 @@ class Conversation extends Model
 
     protected function casts(): array
     {
-        return ['starred' => 'boolean', 'snoozed_until' => 'datetime', 'opened_at' => 'datetime', 'first_response_at' => 'datetime', 'assigned_at' => 'datetime', 'csat_requested_at' => 'datetime', 'csat_at' => 'datetime', 'last_message_at' => 'datetime', 'awaiting_since' => 'datetime', 'resolved_at' => 'datetime'];
+        return ['starred' => 'boolean', 'snoozed_until' => 'datetime', 'opened_at' => 'datetime', 'first_response_at' => 'datetime', 'assigned_at' => 'datetime', 'csat_requested_at' => 'datetime', 'csat_at' => 'datetime', 'last_message_at' => 'datetime', 'awaiting_since' => 'datetime', 'resolved_at' => 'datetime', 'pinned_at' => 'datetime', 'muted_until' => 'datetime'];
     }
 
     public function number(): BelongsTo
@@ -93,6 +93,10 @@ class Conversation extends Model
             'labels' => $this->labels->map->only(['id', 'name', 'color'])->values(),
             'opted_out' => (bool) $this->contact?->opted_out_at,
             'starred' => (bool) $this->starred,
+            'pinned' => $this->pinned_at !== null,
+            'muted' => (bool) $this->muted_until?->isFuture(),
+            // Ticks next to our last message in the chat list (the list query selects it; else one small query).
+            'last_status' => $this->last_direction === 'out' ? ($this->getAttribute('last_status') ?? $this->messages()->where('direction', 'out')->latest('id')->value('status')) : null,
             'snoozed_until' => $this->snoozed_until?->toIso8601String(),
             'opened_at' => $this->opened_at?->toIso8601String(),
             'csat' => $this->csat_score,

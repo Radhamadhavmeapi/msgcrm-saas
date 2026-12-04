@@ -67,11 +67,17 @@ class InboxController extends Controller
         $q = Conversation::query()->with(['contact', 'number', 'assignee', 'labels']);
         $this->filter($q, $filters, $request->user());
 
-        $conversations = $q->orderByDesc('last_message_at')->orderByDesc('id')->cursorPaginate(40)->withQueryString();
+        // Ticks for our last message, in one query for the whole page.
+        $q->addSelect(['conversations.*', 'last_status' => Message::select('status')->whereColumn('messages.wa_number_id', 'conversations.wa_number_id')
+            ->whereColumn('messages.remote_phone', 'conversations.phone')->where('direction', 'out')->latest('id')->limit(1)]);
+        // Pinned chats sit on top of the first page (same filters), the rest by last message.
+        $pinned = $request->filled('cursor') ? collect() : (clone $q)->whereNotNull('pinned_at')->orderByDesc('pinned_at')->limit(10)->get();
+        $conversations = $q->whereNull('pinned_at')->orderByDesc('last_message_at')->orderByDesc('id')->cursorPaginate(40)->withQueryString();
         $active = $request->integer('c') ? Conversation::with(['contact.tags', 'contact.stage', 'number', 'assignee', 'labels'])->find($request->integer('c')) : null;
 
         return Inertia::render('inbox/index', [
             'conversations' => $conversations->through(fn (Conversation $c) => $c->toCard()),
+            'pinned' => $pinned->map(fn (Conversation $c) => $c->toCard())->values(),
             'filters' => $filters,
             'counts' => [
                 'mine' => Conversation::where('status', 'open')->where('assigned_to', $request->user()->id)->count(),
@@ -126,7 +132,7 @@ class InboxController extends Controller
     {
         $c = Conversation::findOrFail($conversation);
         $before = $request->integer('before');
-        $rows = $c->messages()->when($before, fn ($q) => $q->where('id', '<', $before))->latest('id')->limit(50)->get();
+        $rows = $c->messages()->whereNull('hidden_at')->when($before, fn ($q) => $q->where('id', '<', $before))->latest('id')->limit(50)->get();
 
         return response()->json(['data' => $rows->reverse()->values()->map(fn (Message $m) => Inbox::messageCard($m)), 'more' => $rows->count() === 50]);
     }
@@ -137,9 +143,18 @@ class InboxController extends Controller
         $data = $request->validate([
             'text' => ['nullable', 'string', 'max:4096'],
             'media_id' => ['nullable', 'integer'],
+            'voice' => ['nullable', 'boolean'], // recorded in Live Chat: send as a voice note when it is Ogg/Opus
             'template_id' => ['nullable', 'integer'],
             'reply_to' => ['nullable', 'integer'],
             // Composer → Interactive: buttons (≤ 3), list, or CTA (URL / copy code). Experimental on QR-connected numbers.
+            'location' => ['nullable', 'array'],
+            'location.lat' => ['required_with:location', 'numeric', 'between:-90,90'],
+            'location.lng' => ['required_with:location', 'numeric', 'between:-180,180'],
+            'location.name' => ['nullable', 'string', 'max:200'],
+            'location.address' => ['nullable', 'string', 'max:300'],
+            'contact_card' => ['nullable', 'array'],
+            'contact_card.name' => ['required_with:contact_card', 'string', 'max:100'],
+            'contact_card.phone' => ['required_with:contact_card', 'string', 'regex:/^\+?[\d\s\-()]{8,20}$/'],
             'interactive' => ['nullable', 'array'],
             'interactive.kind' => ['required_with:interactive', Rule::in(Interactive::TYPES)],
             'interactive.body' => ['required_with:interactive', 'string', 'max:1024'],
@@ -161,8 +176,10 @@ class InboxController extends Controller
 
         $payload = match (true) {
             $interactive !== null => $interactive,
+            ! empty($data['location']) => ['type' => 'location', 'location' => ['lat' => (float) $data['location']['lat'], 'lng' => (float) $data['location']['lng'], 'name' => $data['location']['name'] ?? null, 'address' => $data['location']['address'] ?? null]],
+            ! empty($data['contact_card']) => ['type' => 'contact', 'contact' => ['name' => $data['contact_card']['name'], 'phone' => preg_replace('/\D/', '', $data['contact_card']['phone'])]],
             ! empty($data['template_id']) => OutboundPayload::fromTemplate(MessageTemplate::with('media')->findOrFail($data['template_id']), $c->contact),
-            filled($data['text'] ?? null) || ! empty($data['media_id']) => OutboundPayload::text((string) ($data['text'] ?? ''), $c->contact, ! empty($data['media_id']) ? Media::findOrFail($data['media_id']) : null),
+            filled($data['text'] ?? null) || ! empty($data['media_id']) => OutboundPayload::voice(OutboundPayload::text((string) ($data['text'] ?? ''), $c->contact, ! empty($data['media_id']) ? Media::findOrFail($data['media_id']) : null), ! empty($data['voice'])),
             default => throw ValidationException::withMessages(['text' => __('Write a message.')]),
         };
 
@@ -191,6 +208,11 @@ class InboxController extends Controller
             'source' => 'inbox',
             'sent_by' => $request->user()->id,
             'reply_to_message_id' => $quote?->id,
+            'meta' => match ($payload['type']) {
+                'location' => array_filter($payload['location'], fn ($v) => $v !== null),
+                'contact' => $payload['contact'],
+                default => null,
+            },
             'response_seconds' => $response,
             'sent_at' => now(),
         ]);
@@ -240,6 +262,90 @@ class InboxController extends Controller
         return response()->json(['ok' => true, 'presence' => Cache::get('presence:'.$c->id)]);
     }
 
+    /** React to a message (WhatsApp shows it to the customer); an empty emoji removes our reaction. */
+    public function react(Request $request, int $conversation, int $message): JsonResponse
+    {
+        [$c, $m] = $this->messageIn($conversation, $message);
+        $emoji = (string) ($request->validate(['emoji' => ['nullable', 'string', 'max:16']])['emoji'] ?? '');
+        if (! $m->wa_message_id || $c->number?->status !== 'connected') {
+            throw ValidationException::withMessages(['emoji' => __('This number is not connected. Reconnect it to reply.')]);
+        }
+        try {
+            $this->engine->send($c->number, $c->phone, ['type' => 'reaction', 'reaction' => ['id' => $m->wa_message_id, 'from_me' => $m->direction === 'out', 'emoji' => $emoji]], human: true);
+        } catch (EngineException $e) {
+            throw ValidationException::withMessages(['emoji' => __('WhatsApp did not accept the message (:reason).', ['reason' => $e->getMessage()])]);
+        }
+        $m->forceFill(['reactions' => array_filter([...($m->reactions ?? []), 'me' => $emoji !== '' ? $emoji : null]) ?: null])->save();
+        Inbox::push($c, $m);
+
+        return response()->json(['message' => Inbox::messageCard($m)]);
+    }
+
+    /** Star / unstar a message (for the team, in this workspace). */
+    public function star(int $conversation, int $message): JsonResponse
+    {
+        [, $m] = $this->messageIn($conversation, $message);
+        $m->forceFill(['starred_at' => $m->starred_at ? null : now()])->save();
+
+        return response()->json(['message' => Inbox::messageCard($m)]);
+    }
+
+    /** "Delete for me": hide the message in Live Chat (the customer still has it; exports keep it). */
+    public function hide(int $conversation, int $message): JsonResponse
+    {
+        [, $m] = $this->messageIn($conversation, $message);
+        $m->forceFill(['hidden_at' => now()])->save();
+        Audit::log('inbox.message_hidden', $m, ['conversation_id' => $conversation]);
+
+        return response()->json(['ok' => true]);
+    }
+
+    /** Forward a message's text / media to up to 5 other chats (each one a normal reply from that chat's number). */
+    public function forward(Request $request, int $conversation, int $message): JsonResponse
+    {
+        [, $m] = $this->messageIn($conversation, $message);
+        $data = $request->validate(['to' => ['required', 'array', 'min:1', 'max:5'], 'to.*' => ['integer']]);
+        $media = $m->media;
+        $caption = $m->body && $m->body !== '['.$m->type.']' ? $m->body : null;
+        $payload = $media ? OutboundPayload::forMedia($media, $caption) : ['type' => 'text', 'text' => (string) $m->body];
+        if (! $media && trim((string) $m->body) === '') {
+            throw ValidationException::withMessages(['to' => __('Nothing to forward.')]);
+        }
+        $sent = 0;
+        $errors = [];
+        foreach (Conversation::with(['contact', 'number'])->whereKey($data['to'])->get() as $target) {
+            $who = $target->contact?->name ?: $target->name ?: '+'.$target->phone;
+            if ($target->contact?->opted_out_at || $target->number?->status !== 'connected') {
+                $errors[] = $who.': '.__('not possible (opted out or number not connected)');
+
+                continue;
+            }
+            try {
+                $waId = $this->engine->send($target->number, $target->phone, $payload, human: true);
+            } catch (EngineException $e) {
+                $errors[] = $who.': '.$e->getMessage();
+
+                continue;
+            }
+            $out = Message::create(['wa_number_id' => $target->wa_number_id, 'contact_id' => $target->contact_id, 'direction' => 'out', 'type' => $payload['type'],
+                'body' => mb_substr(OutboundPayload::summary($payload), 0, 4096), 'media_id' => $media?->id, 'wa_message_id' => $waId, 'remote_phone' => $target->phone,
+                'status' => 'sent', 'source' => 'inbox', 'sent_by' => $request->user()->id, 'sent_at' => now()]);
+            Inbox::outgoing($out);
+            $sent++;
+        }
+
+        return response()->json(['sent' => $sent, 'errors' => $errors], $sent > 0 || $errors === [] ? 200 : 422);
+    }
+
+    /** @return array{0: Conversation, 1: Message} */
+    private function messageIn(int $conversation, int $message): array
+    {
+        $c = Conversation::with('number')->findOrFail($conversation);
+        $m = Message::where('wa_number_id', $c->wa_number_id)->where('remote_phone', $c->phone)->whereKey($message)->firstOrFail();
+
+        return [$c, $m];
+    }
+
     /**
      * The agent is typing (or stopped): "typing…" on the customer's phone. At most one update per chat every 4 s
      * (Typing::AGENT_THROTTLE_SECONDS); the browser sends "paused" after 6 s idle. Off: Settings → WhatsApp.
@@ -272,6 +378,8 @@ class InboxController extends Controller
             'status' => ['sometimes', Rule::in(Conversation::STATUSES)],
             'snoozed_until' => ['required_if:status,snoozed', 'nullable', 'date', 'after:now'],
             'starred' => ['sometimes', 'boolean'],
+            'pinned' => ['sometimes', 'boolean'],
+            'muted' => ['sometimes', 'nullable', Rule::in(['8h', '1w', 'always'])], // null = unmute
             'labels' => ['sometimes', 'array'],
             'labels.*' => ['integer'],
         ]);
@@ -289,6 +397,14 @@ class InboxController extends Controller
         }
         if (isset($data['status'])) {
             $this->applyStatus($c, $data['status'], $data['snoozed_until'] ?? null, $request->user(), $current);
+        }
+        if (array_key_exists('pinned', $data)) {
+            $c->pinned_at = $data['pinned'] ? now() : null;
+        }
+        if (array_key_exists('muted', $data)) {
+            $c->muted_until = match ($data['muted']) {
+                '8h' => now()->addHours(8), '1w' => now()->addWeek(), 'always' => now()->addYears(50), default => null,
+            };
         }
         if (array_key_exists('starred', $data)) {
             $c->starred = $data['starred'];
@@ -469,7 +585,7 @@ class InboxController extends Controller
             $c = Conversation::create(['wa_number_id' => $number->id, 'phone' => $row->phone, 'contact_id' => $row->id, 'name' => $row->name, 'status' => 'open', 'last_message_at' => now()]);
             $c->load(['number', 'contact']);
         }
-        $messages = $c->messages()->with(['media', 'sender:id,name'])->latest('id')->limit(50)->get()->reverse()->values();
+        $messages = $c->messages()->whereNull('hidden_at')->with(['media', 'sender:id,name'])->latest('id')->limit(50)->get()->reverse()->values();
 
         return response()->json([
             'conversation' => [...$c->toCard(), 'number_status' => $c->number?->status],
@@ -595,13 +711,13 @@ class InboxController extends Controller
     /** @return array<string, mixed> */
     private function thread(Conversation $c): array
     {
-        $messages = $c->messages()->with(['media', 'sender:id,name'])->latest('id')->limit(50)->get()->reverse()->values();
+        $messages = $c->messages()->whereNull('hidden_at')->with(['media', 'sender:id,name'])->latest('id')->limit(50)->get()->reverse()->values();
         $contact = $c->contact;
 
         return [
             ...$c->toCard(),
             'messages' => $messages->map(fn (Message $m) => Inbox::messageCard($m)),
-            'more' => $c->messages()->count() > 50,
+            'more' => $c->messages()->whereNull('hidden_at')->count() > 50,
             'notes' => $c->notes()->with('user:id,name')->latest()->limit(50)->get()->map(fn (ConversationNote $n) => ['id' => $n->id, 'body' => $n->body, 'user' => $n->user?->name, 'created_at' => $n->created_at->toIso8601String()]),
             'number_status' => $c->number?->status,
             'contact' => $contact ? [

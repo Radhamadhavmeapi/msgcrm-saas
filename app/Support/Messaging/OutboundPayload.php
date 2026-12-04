@@ -41,6 +41,14 @@ class OutboundPayload
         return ['type' => 'text', 'text' => $rendered];
     }
 
+    /** Mark a recorded Ogg/Opus clip as a voice note (WhatsApp plays only Opus as one). @return array<string, mixed> */
+    public static function voice(array $payload, bool $voice): array
+    {
+        $mime = strtolower((string) ($payload['media']['mime'] ?? ''));
+
+        return $voice && ($payload['type'] ?? '') === 'audio' && (str_contains($mime, 'ogg') || str_contains($mime, 'opus')) ? [...$payload, 'ptt' => true] : $payload;
+    }
+
     /** A media message with an already-rendered caption. @return array<string, mixed> */
     public static function forMedia(Media $media, ?string $caption = null): array
     {

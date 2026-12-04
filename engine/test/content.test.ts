@@ -50,6 +50,13 @@ describe('interactive (beta)', () => {
         expect(l).toMatchObject({ interactive: { kind: 'list', button_text: 'View', sections: [{ rows: [{ id: 'kaju' }] }] } });
     });
 
+    it('builds reactions (and removing one) for the chat', async () => {
+        const r = parseContent({ type: 'reaction', reaction: { id: 'M1', from_me: false, emoji: '❤️' } }, 'http://app');
+        expect(await toBaileys(r, async () => Buffer.alloc(0), '919800000001')).toEqual({ react: { text: '❤️', key: { remoteJid: '919800000001@s.whatsapp.net', id: 'M1', fromMe: false } } });
+        expect(parseContent({ type: 'reaction', reaction: { id: 'M1', emoji: '' } }, 'http://app')).toMatchObject({ reaction: { emoji: '' } });
+        expect(() => parseContent({ type: 'reaction', reaction: { emoji: '👍' } }, 'http://app')).toThrow('invalid_reaction');
+    });
+
     it('accepts copy-code CTA buttons and the delivery mode', async () => {
         const c = parseContent({ ...base, interactive_mode: 'text', interactive: { kind: 'cta', body: 'Your code', buttons: [{ type: 'url', title: 'Buy', url: 'https://x.in' }, { type: 'copy', title: 'Copy code', code: 'MSGCRM20' }] } }, 'http://app');
         expect(c).toMatchObject({ mode: 'text', interactive: { buttons: [{ type: 'url' }, { type: 'copy', code: 'MSGCRM20' }] } });

@@ -514,7 +514,7 @@ export function createApi(manager: SessionManager, secret: string, log: Logger, 
 
                 try {
                     const parsed = parseContent(json.type ? json : { type: 'text', text: json.text }, opts.mediaOrigin ?? '');
-                    content = await toBaileys(parsed, fetchMedia);
+                    content = await toBaileys(parsed, fetchMedia, to);
                 } catch (err) {
                     throw new HttpError(422, err instanceof Error ? err.message : 'invalid_message');
                 }

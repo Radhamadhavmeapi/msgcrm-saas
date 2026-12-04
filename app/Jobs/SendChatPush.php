@@ -32,8 +32,8 @@ class SendChatPush implements ShouldQueue
             return;
         }
         $c = Conversation::withoutGlobalScopes()->with(['contact', 'workspace'])->find($this->conversationId);
-        if (! $c || ! $c->workspace) {
-            return;
+        if (! $c || ! $c->workspace || ($this->kind === 'incoming' && $c->muted_until?->isFuture())) {
+            return; // muted chat: no push for new messages (mentions still notify)
         }
 
         $users = $c->workspace->users()->get()->filter(function (User $u) use ($c) {

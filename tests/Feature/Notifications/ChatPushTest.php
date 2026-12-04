@@ -7,6 +7,7 @@ use App\Models\Conversation;
 use App\Models\PushSubscription;
 use App\Models\User;
 use App\Models\WaNumber;
+use App\Support\Engine\Signature;
 use App\Support\Push\WebPushSender;
 use App\Support\Settings\Settings;
 use App\Support\Tenancy\CurrentWorkspace;
@@ -88,7 +89,7 @@ test('an incoming engine message queues a chat push', function () {
     Queue::fake();
     $number = WaNumber::withoutGlobalScopes()->first();
     $body = json_encode(['event' => 'message.incoming', 'number_id' => $number->id, 'data' => ['wa_message_id' => 'IN1', 'from' => '919800000002', 'body' => 'Hello', 'type' => 'text']]);
-    $h = App\Support\Engine\Signature::headers('test-engine-secret', 'POST', '/internal/engine/events', $body);
+    $h = Signature::headers('test-engine-secret', 'POST', '/internal/engine/events', $body);
     $this->call('POST', '/internal/engine/events', [], [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_X_ENGINE_TIMESTAMP' => $h['X-Engine-Timestamp'], 'HTTP_X_ENGINE_SIGNATURE' => $h['X-Engine-Signature']], $body)->assertOk();
     Queue::assertPushed(SendChatPush::class, fn (SendChatPush $j) => $j->kind === 'incoming' && $j->preview === 'Hello');
 });
@@ -153,8 +154,19 @@ test('the web app manifest and service worker are served', function () {
 });
 
 test('the real Web Push client builds with the installed library (regression: v11 constructor)', function () {
-    $keys = \Minishlink\WebPush\VAPID::createVapidKeys();
-    \App\Support\Settings\Settings::set(['push.vapid_public' => $keys['publicKey'], 'push.vapid_private' => $keys['privateKey']]);
+    $keys = VAPID::createVapidKeys();
+    Settings::set(['push.vapid_public' => $keys['publicKey'], 'push.vapid_private' => $keys['privateKey']]);
 
     expect((new WebPushSender)->client())->toBeInstanceOf(WebPush::class);
+});
+
+test('a muted chat sends no push for new messages until the mute ends; mentions still notify', function () {
+    ($this->member)(WorkspaceRole::Agent, 'Arjun All');
+    $this->conv->forceFill(['muted_until' => now()->addHour()])->save();
+    (new SendChatPush($this->conv->id, 'incoming', 'Hi'))->handle($this->sender);
+    expect($this->sender->sent)->toHaveCount(0);
+
+    $this->travel(2)->hours();
+    (new SendChatPush($this->conv->id, 'incoming', 'Hi again'))->handle($this->sender);
+    expect($this->sender->sent)->toHaveCount(1);
 });

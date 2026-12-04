@@ -50,7 +50,7 @@ class EngineEventController extends Controller
     public function __invoke(Request $request, CurrentWorkspace $current): JsonResponse
     {
         $data = $request->validate([
-            'event' => ['required', 'string', 'in:qr,pairing_code,connected,disconnected,logged_out,message.incoming,message.status,message.media,call.incoming,group.message,group.participants,presence'],
+            'event' => ['required', 'string', 'in:qr,pairing_code,connected,disconnected,logged_out,message.incoming,message.status,message.media,call.incoming,group.message,group.participants,presence,message.reaction'],
             'number_id' => ['required', 'integer'],
             'data' => ['array'],
         ]);
@@ -77,6 +77,7 @@ class EngineEventController extends Controller
             'group.participants' => GroupEvents::participants($number, $payload),
             'group.message' => GroupEvents::message($number, $payload),
             'presence' => $this->presence($number, $payload),
+            'message.reaction' => $this->reaction($number, $payload),
         });
 
         return response()->json(['ok' => true]);
@@ -236,6 +237,7 @@ class EngineEventController extends Controller
                 'remote_name' => isset($p['push_name']) ? mb_substr((string) $p['push_name'], 0, 100) : null,
                 // A menu (list / buttons) or a menu reply: drawn like WhatsApp in Live Chat. A reply quotes our message.
                 'interactive' => is_array($p['interactive'] ?? null) && strlen((string) json_encode($p['interactive'])) <= 16000 ? $p['interactive'] : null,
+                'meta' => is_array($p['meta'] ?? null) && strlen((string) json_encode($p['meta'])) <= 4000 ? $p['meta'] : null, // location / contact card
                 'reply_to_message_id' => ! empty($p['quoted_id']) ? Message::where('wa_number_id', $number->id)->where('wa_message_id', (string) $p['quoted_id'])->value('id') : null,
                 'status' => 'received',
                 'source' => 'incoming',
@@ -366,6 +368,22 @@ class EngineEventController extends Controller
 
         if ($c = Conversation::where('wa_number_id', $number->id)->where('phone', $message->remote_phone)->first()) {
             Inbox::push($c, $message);
+        }
+    }
+
+    /** The customer reacted to a message (empty emoji = removed): shown on that message in Live Chat. */
+    private function reaction(WaNumber $number, array $p): void
+    {
+        $m = Message::where('wa_number_id', $number->id)->where('wa_message_id', (string) ($p['wa_message_id'] ?? ''))->first();
+        $phone = preg_replace('/\D/', '', (string) ($p['from'] ?? ''));
+        if (! $m || $phone === '' || $m->remote_phone !== $phone) {
+            return;
+        }
+        $emoji = mb_substr((string) ($p['emoji'] ?? ''), 0, 16);
+        $reactions = array_filter([...($m->reactions ?? []), 'them' => $emoji !== '' ? $emoji : null]);
+        $m->forceFill(['reactions' => $reactions ?: null])->save();
+        if ($c = Conversation::where('wa_number_id', $number->id)->where('phone', $phone)->first()) {
+            Inbox::push($c, $m);
         }
     }
 

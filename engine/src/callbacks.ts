@@ -13,7 +13,8 @@ export type EngineEvent =
     | 'call.incoming'
     | 'group.message'
     | 'group.participants'
-    | 'presence';
+    | 'presence'
+    | 'message.reaction';
 
 export type Notify = (numberId: number, event: EngineEvent, data?: Record<string, unknown>) => void;
 

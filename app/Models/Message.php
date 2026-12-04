@@ -20,7 +20,7 @@ class Message extends Model
     use BelongsToWorkspace;
 
     protected $fillable = [
-        'workspace_id', 'wa_number_id', 'contact_id', 'campaign_id', 'direction', 'type', 'body', 'interactive', 'media_id',
+        'workspace_id', 'wa_number_id', 'contact_id', 'campaign_id', 'direction', 'type', 'body', 'interactive', 'media_id', 'starred_at', 'hidden_at', 'reactions', 'meta',
         'wa_message_id', 'remote_phone', 'remote_name', 'status', 'source', 'sent_by', 'reply_to_message_id', 'response_seconds', 'sent_at', 'delivered_at', 'read_at',
     ];
 
@@ -31,6 +31,10 @@ class Message extends Model
             'delivered_at' => 'datetime',
             'read_at' => 'datetime',
             'interactive' => 'array',
+            'reactions' => 'array',
+            'meta' => 'array',
+            'starred_at' => 'datetime',
+            'hidden_at' => 'datetime',
         ];
     }
 
