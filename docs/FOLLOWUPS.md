@@ -63,6 +63,10 @@ Partner Agreement and is stripped from the payload. The intake now accepts an op
 - Every queued message is re-checked before it goes (done, snoozed, opted out, automation stopped, stage left).
 - Delivery ticks are copied from the chat message every 5 minutes.
 
+**Duplicate guard:** the same template to the same person within 24 h (queued or sent, any channel) is refused unless
+"Send again anyway" is ticked; bulk skips them; automation never repeats a template within 20 h. Sent WhatsApp
+follow-ups show in the sender number's Live Chat (open, unassigned, no SLA until they reply).
+
 ## Automation (OFF by default, `followups.automation`)
 Rules `{stage, wait_hours, channel, repeats, every_days, enabled}` in `followups.rules`. Stops on reply
 (`Followups::inbound`, hooked in `Inbox::incoming` – also raises the `followup_reply` admin alert), on Mark done, and

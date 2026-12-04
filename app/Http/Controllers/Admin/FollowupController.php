@@ -148,6 +148,7 @@ class FollowupController extends Controller
             'last_contacted_at' => $p->last_contacted_at?->toIso8601String(), 'snoozed_until' => $p->snoozed_until?->toIso8601String(),
             'done_at' => $p->done_at?->toIso8601String(), 'replied_at' => $p->replied_at?->toIso8601String(), 'auto_stopped_at' => $p->auto_stopped_at?->toIso8601String(),
             'contact_id' => $p->phone ? ($contacts[$p->phone] ?? null) : null,
+            'queued' => $p->messages()->where('status', 'queued')->exists(), // a follow-up is waiting to go: the Follow up button stays off
             'admin_url' => $p->user_id ? '/admin/users/'.$p->user_id : '/admin/marketing-leads?lead='.$p->marketing_lead_id,
         ];
     }
@@ -209,7 +210,12 @@ class FollowupController extends Controller
             'channel' => ['required', 'in:whatsapp,email'],
             'body' => ['required', 'string', 'max:4000'], 'subject' => ['nullable', 'required_if:channel,email', 'string', 'max:190'],
             'agreed' => ['boolean'], // "they agreed to hear from us on WhatsApp" (needed when not opted in yet)
+            'again' => ['boolean'],  // "Send again anyway": the same template went to them in the last 24 h
         ]);
+        if (empty($d['again']) && ($prev = Followups::recentlySent($person, $key))) {
+            throw ValidationException::withMessages(['again' => __('This template already went to them :when (:status). Tick "Send again anyway" to send it once more.', [
+                'when' => $prev->created_at->diffForHumans(), 'status' => $prev->status])]);
+        }
         if ($d['channel'] === 'whatsapp' && $person->optin === 'email') {
             if (empty($d['agreed'])) {
                 throw ValidationException::withMessages(['agreed' => __('They have not opted in to WhatsApp. Confirm they agreed, or send an e-mail.')]);

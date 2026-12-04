@@ -455,3 +455,26 @@ One module for every admin notification (docs/ADMIN_ALERTS.md): Admin → System
 - **Billing:** `/billing?ws=&plan=&coupon=` switches workspace (own only), opens checkout, pre-fills the code (validated again).
 - **Automation stays OFF.** Rules can now pick one of the stage's extra templates.
 - Tests: 7 new in tests/Feature/Admin/FollowupsTest.php.
+
+## 2026-12-04 · Every outgoing message in Live Chat, duplicate guard, menu messages
+
+- **Cause:** `Inbox::outgoing()` only updated an existing chat. A first message to someone who had never written
+  (follow-ups, quick send, API, campaigns, CRM automations, CSAT) was stored without a conversation (and often without
+  a contact), so it never showed in Live Chat.
+- **Fix:** `Inbox::outgoing()` now always finds/creates the contact (by number, in the sending number's workspace,
+  within the plan's contact limit; a deleted contact is not brought back) and the conversation: status open,
+  unassigned, no SLA clock (`opened_at` empty) until the customer replies; `Inbox::incoming()` starts the open period
+  then. An existing chat keeps its status/assignee. Number test messages, billing renewal notices and WhatsApp
+  notifications are now recorded too (`Inbox::record`). Not chats: warm-up, groups, the platform's own numbers and
+  admin alerts (internal, to the team's own numbers; they stay in Admin → Alerts only).
+- **Backfill:** migration `2026_12_19_000100` (`Inbox::backfillOutgoing()`, idempotent) gives earlier outgoing messages
+  their contact and chat.
+- **Duplicate guard:** the same follow-up template to the same person within 24 h is refused unless "Send again
+  anyway" is ticked; bulk skips them, automation uses 20 h. The Follow up button shows "Queued" and is off while a
+  follow-up waits; the dialog can't submit twice.
+- **Menus:** the engine reads list/button/interactive/template messages (text + rows/buttons) and replies as
+  "Title (id)", unwraps view-once/disappearing/edited messages and skips protocol messages. Older empty ones show a
+  readable label ("List menu (content not saved)") in Live Chat, Numbers and the contact timeline.
+- **Late messages:** the engine now also forwards Baileys `append` messages (delivered after a reconnect); before,
+  they were dropped. Laravel de-duplicates them and auto-replies/bots skip ones older than 15 min.
+- Tests: tests/Feature/Messaging/OutgoingChatsTest.php (6), 1 in FollowupsTest, 2 engine tests.

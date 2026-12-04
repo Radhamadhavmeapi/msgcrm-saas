@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EngineEvent } from '../src/callbacks.js';
 import { SessionManager } from '../src/manager.js';
-import { phoneFromJid } from '../src/session.js';
+import { describeMessage, phoneFromJid, unwrapMessage } from '../src/session.js';
 import type { SocketFactory } from '../src/session.js';
 import { captureLogger, FakeSocket, tick } from './helpers.js';
 
@@ -200,6 +200,40 @@ describe('Session lifecycle (Baileys mocked)', () => {
         expect(incoming[0]!.data).toMatchObject({ from: '919876543210', body: 'secret order 42', type: 'text', push_name: 'Ravi' });
         expect(incoming[1]!.data.from).toBe('918888777766');
         expect(raw.join('')).not.toContain('secret order 42');
+    });
+
+    it('forwards messages delivered late (append) flagged offline, skips protocol messages, unwraps view-once', async () => {
+        const { manager, sockets, events } = setup(true);
+        await manager.connect(19, 'qr', null);
+        sockets[0]!.emit('messages.upsert', {
+            type: 'append',
+            messages: [
+                { key: { id: 'L1', remoteJid: '919876543210@s.whatsapp.net' }, message: { conversation: 'sent while reconnecting' }, messageTimestamp: 1700000000 },
+                { key: { id: 'L2', remoteJid: '919876543210@s.whatsapp.net' }, message: { protocolMessage: { type: 0 } } },
+                { key: { id: 'L3', remoteJid: '919876543210@s.whatsapp.net' }, message: { viewOnceMessageV2: { message: { imageMessage: { caption: 'once', mimetype: 'image/jpeg' } } } } },
+            ],
+        });
+        const incoming = events.filter((e) => e.event === 'message.incoming');
+        expect(incoming.map((e) => e.data.wa_message_id)).toEqual(['L1', 'L3']);
+        expect(incoming[0]!.data).toMatchObject({ body: 'sent while reconnecting', offline: true });
+        expect(incoming[1]!.data).toMatchObject({ type: 'image', body: 'once' });
+
+        sockets[0]!.emit('messages.upsert', { type: 'notify', messages: [{ key: { id: 'N1', remoteJid: '919876543210@s.whatsapp.net' }, message: { conversation: 'live' } }] });
+        expect(events.at(-1)!.data).toMatchObject({ wa_message_id: 'N1', offline: false });
+    });
+
+    it('reads menu replies as "title (id)" and menus as text with their rows and buttons', () => {
+        expect(describeMessage({ listResponseMessage: { title: 'Pricing', singleSelectReply: { selectedRowId: 'plans_1' } } })).toBe('Pricing (plans_1)');
+        expect(describeMessage({ buttonsResponseMessage: { selectedDisplayText: 'Yes', selectedButtonId: 'yes' } })).toBe('Yes');
+        expect(describeMessage({ templateButtonReplyMessage: { selectedDisplayText: 'Book now', selectedId: 'book' } })).toBe('Book now (book)');
+        expect(describeMessage({ interactiveResponseMessage: { nativeFlowResponseMessage: { paramsJson: '{"id":"opt_2","title":"Talk to sales"}' } } })).toBe('Talk to sales (opt_2)');
+        expect(describeMessage({ listMessage: { title: 'Menu', description: 'Pick one', buttonText: 'Open', sections: [{ title: 'Plans', rows: [{ title: 'Starter', description: '₹599' }, { title: 'Premium' }] }] } }))
+            .toBe('Menu\nPick one\n*Plans*\n• Starter — ₹599\n• Premium\n[Open]');
+        expect(describeMessage({ interactiveMessage: { body: { text: 'Welcome!' }, footer: { text: 'Acme' }, nativeFlowMessage: { buttons: [{ buttonParamsJson: '{"display_text":"Shop"}' }] } } })).toBe('Welcome!\nAcme\n▫️ Shop');
+        expect(describeMessage({ templateMessage: { hydratedTemplate: { hydratedContentText: 'Your order shipped', hydratedButtons: [{ urlButton: { displayText: 'Track' } }] } } })).toBe('Your order shipped\n▫️ Track');
+        expect(describeMessage({ buttonsMessage: { contentText: 'Choose', buttons: [{ buttonText: { displayText: 'A' } }] } })).toBe('Choose\n▫️ A');
+        expect(describeMessage({ conversation: 'plain' })).toBeNull();
+        expect(unwrapMessage({ ephemeralMessage: { message: { listMessage: { title: 'x' } } } })).toEqual({ listMessage: { title: 'x' } });
     });
 
     it('maps delivery receipts to message.status', async () => {

@@ -4,6 +4,7 @@ namespace App\Notifications\Channels;
 
 use App\Models\WaNumber;
 use App\Services\WhatsAppEngine;
+use App\Support\Inbox\Inbox;
 use App\Support\Phone;
 use App\Support\Settings\Settings;
 use Illuminate\Notifications\Notification;
@@ -29,7 +30,9 @@ class WhatsAppChannel
             return;
         }
         try {
-            $this->engine->send($number, $to, ['type' => 'text', 'text' => $notification->toWhatsApp($notifiable)]);
+            $payload = ['type' => 'text', 'text' => $notification->toWhatsApp($notifiable)];
+            $waId = $this->engine->send($number, $to, $payload);
+            Inbox::record($number, $to, $payload, $waId, 'notification');
         } catch (Throwable $e) {
             report($e);
         }

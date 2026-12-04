@@ -254,7 +254,12 @@ class EngineEventController extends Controller
             Webhooks::dispatch($number->workspace_id, 'message.incoming', ['message_id' => $message->id, 'wa_message_id' => $message->wa_message_id, 'number_id' => $number->id, 'from' => $phone, 'name' => $message->remote_name, 'contact_id' => $contact?->id, 'type' => $message->type, 'text' => $message->body, 'received_at' => $message->created_at?->toIso8601String()]);
             $conversation = Inbox::incoming($number, $message, $contact, $p['push_name'] ?? null);
             SendChatPush::dispatch($conversation->id, 'incoming', Inbox::preview($message));
-            app(Automation::class)->onIncoming($number, $message, $contact);
+            // Delivered late (sent while the number was reconnecting or the engine restarted): stored and shown, but keyword
+            // replies and bots only answer if it is still fresh, never to a message that is hours old.
+            $stale = ! empty($p['offline']) && isset($p['timestamp']) && (int) $p['timestamp'] < now()->subMinutes(15)->getTimestamp();
+            if (! $stale) {
+                app(Automation::class)->onIncoming($number, $message, $contact);
+            }
         }
 
         $number->forceFill(['last_seen_at' => now()])->save();

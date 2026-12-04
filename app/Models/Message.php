@@ -46,4 +46,27 @@ class Message extends Model
     {
         return $this->belongsTo(WaNumber::class, 'wa_number_id');
     }
+
+    /**
+     * What to show when a message has no text: menus, replies and votes from before the engine read their content
+     * (Dec 2026), or types we do not read. Messages with text show the text.
+     */
+    public function label(): string
+    {
+        $body = trim((string) $this->body);
+        if ($body !== '') {
+            return $body;
+        }
+
+        return match ($this->type) {
+            'list' => __('List menu (content not saved)'),
+            'interactive', 'buttons' => __('Buttons message (content not saved)'),
+            'template' => __('Template message (content not saved)'),
+            'listResponse', 'buttonsResponse', 'templateButtonReply', 'interactiveResponse' => __('Menu reply (choice not saved)'),
+            'pollUpdate' => __('Poll vote'),
+            'image' => __('Photo'), 'video' => __('Video'), 'audio', 'ptt' => __('Voice message'), 'document' => __('Document'), 'sticker' => __('Sticker'),
+            'location' => __('Location'), 'contact' => __('Contact card'), 'reaction' => __('Reaction'),
+            default => '['.$this->type.']',
+        };
+    }
 }

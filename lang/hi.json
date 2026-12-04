@@ -5342,5 +5342,18 @@
     "Rule :n: that template is not for this stage.": "नियम :n: वह टेम्पलेट इस स्टेज के लिए नहीं है।",
     "The end date has passed.": "आख़िरी तारीख़ निकल चुकी है।",
     "Saved, but offer templates stay disabled: :why": "सेव हो गया, पर ऑफ़र टेम्पलेट बंद रहेंगे: :why",
-    "Current offer saved.": "मौजूदा ऑफ़र सेव हो गया।"
+    "Current offer saved.": "मौजूदा ऑफ़र सेव हो गया।",
+    "Notification": "सूचना",
+    "A follow-up is queued for them and goes out shortly.": "इनके लिए एक फ़ॉलो-अप कतार में है और जल्द भेजा जाएगा।",
+    "Send again anyway": "फिर भी दोबारा भेजें",
+    "This template already went to them :when (:status). Tick \"Send again anyway\" to send it once more.": "यह टेम्पलेट इन्हें :when पहले ही भेजा जा चुका है (:status)। एक बार और भेजने के लिए \"फिर भी दोबारा भेजें\" चुनें।",
+    "List menu (content not saved)": "लिस्ट मेन्यू (सामग्री सेव नहीं हुई)",
+    "Buttons message (content not saved)": "बटन वाला मैसेज (सामग्री सेव नहीं हुई)",
+    "Template message (content not saved)": "टेम्पलेट मैसेज (सामग्री सेव नहीं हुई)",
+    "Menu reply (choice not saved)": "मेन्यू जवाब (चुना गया विकल्प सेव नहीं हुआ)",
+    "Poll vote": "पोल वोट",
+    "Photo": "फ़ोटो",
+    "Voice message": "वॉइस मैसेज",
+    "Sticker": "स्टिकर",
+    "Reaction": "रिएक्शन"
 }

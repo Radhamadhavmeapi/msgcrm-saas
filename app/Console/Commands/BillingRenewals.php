@@ -7,6 +7,7 @@ use App\Models\Workspace;
 use App\Services\WhatsAppEngine;
 use App\Support\AdminAlerts\PlatformEvents;
 use App\Support\Billing\Billing;
+use App\Support\Inbox\Inbox;
 use App\Support\Phone;
 use App\Support\Settings\Settings;
 use Illuminate\Console\Command;
@@ -74,7 +75,9 @@ class BillingRenewals extends Command
             return;
         }
         try {
-            $engine->send($number, $to, ['type' => 'text', 'text' => $text]);
+            $payload = ['type' => 'text', 'text' => $text];
+            $waId = $engine->send($number, $to, $payload);
+            Inbox::record($number, $to, $payload, $waId, 'billing');
         } catch (Throwable $e) {
             report($e);
         }

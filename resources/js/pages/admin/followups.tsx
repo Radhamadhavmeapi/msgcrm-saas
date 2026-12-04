@@ -124,6 +124,8 @@ type Person = {
     replied_at: string | null;
     auto_stopped_at: string | null;
     contact_id: number | null;
+    /** A follow-up is waiting in the queue: the Follow up button stays off until it goes. */
+    queued: boolean;
     admin_url: string;
 };
 type Stage = {
@@ -1254,11 +1256,12 @@ function RowActions({
                 size="sm"
                 variant="outline"
                 onClick={onFollowup}
-                disabled={!!p.done_at}
+                disabled={!!p.done_at || p.queued}
+                title={p.queued ? t('A follow-up is queued for them and goes out shortly.') : undefined}
                 data-test="followups-followup-btn"
             >
-                <Send />
-                {t('Follow up')}
+                {p.queued ? <Spinner /> : <Send />}
+                {p.queued ? t('Queued') : t('Follow up')}
             </Button>
             <Button
                 size="icon"
@@ -1446,6 +1449,7 @@ function FollowupDialog({
     });
     const [subject, setSubject] = useState('');
     const [agreed, setAgreed] = useState(false);
+    const [again, setAgain] = useState(false);
     const [sending, setSending] = useState(false);
     const personId = person?.id ?? null;
     const firstStage = options[0]?.[0] ?? '';
@@ -1460,6 +1464,7 @@ function FollowupDialog({
                 : firstStage,
         );
         setAgreed(false);
+        setAgain(false);
         setPreview(null);
         pickChannel.current = true;
     }, [personId]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -1521,7 +1526,8 @@ function FollowupDialog({
             : !mailBlocked && subject.trim() !== '');
 
     const send = () => {
-        if (!person) return;
+        if (!person || sending) return;
+        setSending(true); // before the request starts: a second click can never queue it twice
         router.post(
             personUrl(person, 'send'),
             {
@@ -1530,6 +1536,7 @@ function FollowupDialog({
                 body: bodies[channel],
                 subject: channel === 'email' ? subject : null,
                 agreed: needsAgree ? agreed : false,
+                again,
             },
             {
                 preserveScroll: true,
@@ -1680,6 +1687,20 @@ function FollowupDialog({
                                     </span>
                                 </label>
                                 <InputError message={errors.agreed} />
+                            </div>
+                        )}
+                        {errors.again && (
+                            <div className="grid gap-1 rounded-xl border border-[color-mix(in_oklab,var(--warning)_40%,transparent)] p-3">
+                                <InputError message={errors.again} />
+                                <label className="flex items-start gap-2 text-sm">
+                                    <Checkbox
+                                        checked={again}
+                                        onCheckedChange={(v) => setAgain(v === true)}
+                                        className="mt-0.5"
+                                        data-test="followups-again"
+                                    />
+                                    <span>{t('Send again anyway')}</span>
+                                </label>
                             </div>
                         )}
                         {channel === 'whatsapp' && (

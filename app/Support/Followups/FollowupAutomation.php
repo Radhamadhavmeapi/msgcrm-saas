@@ -47,7 +47,7 @@ class FollowupAutomation
                     continue;
                 }
                 $channel = Followups::channelFor($p, (string) $rule['channel'], true);
-                if (! $channel) {
+                if (! $channel || Followups::recentlySent($p, $key, 20)) { // never the same template twice in a day (20 h: a daily rule may still run)
                     continue;
                 }
                 $r = Followups::render($p, $key);

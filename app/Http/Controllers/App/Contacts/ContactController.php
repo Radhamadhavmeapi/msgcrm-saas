@@ -261,7 +261,7 @@ class ContactController extends Controller
             ->orWhereIn('id', DealFile::whereIn('deal_id', $deals->pluck('id'))->pluck('media_id'))->latest('id')->limit(60)->get();
 
         $timeline = collect()
-            ->concat($messages->map(fn (Message $m) => ['id' => 'm'.$m->id, 'kind' => 'message', 'at' => $m->created_at?->toIso8601String(), 'user' => null, 'data' => ['direction' => $m->direction, 'body' => Str::limit((string) ($m->body ?? '['.$m->type.']'), 400), 'source' => $m->source, 'status' => $m->status]]))
+            ->concat($messages->map(fn (Message $m) => ['id' => 'm'.$m->id, 'kind' => 'message', 'at' => $m->created_at?->toIso8601String(), 'user' => null, 'data' => ['direction' => $m->direction, 'body' => Str::limit($m->label(), 400), 'source' => $m->source, 'status' => $m->status]]))
             ->concat($row->notes()->with('user:id,name')->latest()->limit(50)->get()->map(fn (ContactNote $n) => ['id' => 'n'.$n->id, 'kind' => 'note', 'at' => $n->created_at?->toIso8601String(), 'user' => $n->user?->name, 'data' => ['body' => $n->body, 'deal_id' => $n->deal_id, 'deal' => $n->deal_id ? $deals->firstWhere('id', $n->deal_id)?->title : null]]))
             ->concat($row->tasks()->latest()->limit(50)->get()->map(fn (ContactTask $t) => ['id' => 't'.$t->id, 'kind' => $t->done_at ? 'task_done' : 'task', 'at' => ($t->done_at ?? $t->created_at)?->toIso8601String(), 'user' => null, 'data' => ['title' => $t->title, 'due_at' => $t->due_at?->toIso8601String()]]))
             ->concat(DealActivity::whereIn('deal_id', $deals->pluck('id'))->whereIn('type', ['created', 'stage', 'won', 'lost', 'quotation', 'payment', 'reopened'])->with('user:id,name')->latest('id')->limit(60)->get()

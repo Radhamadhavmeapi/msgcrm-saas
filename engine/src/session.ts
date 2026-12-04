@@ -53,16 +53,91 @@ const BAD_SESSION_LIMIT = 3;
 const STATUS_MAP: Record<number, string> = { 0: 'failed', 2: 'sent', 3: 'delivered', 4: 'read', 5: 'read' };
 
 /** Text of a tapped native-flow button / list row (title, else id), for automation and Live Chat. */
-export function interactiveReply(r: any): string | null {
-    if (!r) {
+const WRAPPERS = ['ephemeralMessage', 'viewOnceMessage', 'viewOnceMessageV2', 'viewOnceMessageV2Extension', 'documentWithCaptionMessage', 'editedMessage'];
+
+/** The real content of a message: view-once, disappearing, edited and captioned-document messages wrap it. */
+export function unwrapMessage(msg: any): any {
+    let m = msg;
+    for (let i = 0; i < 4 && m; i++) {
+        const key = WRAPPERS.find((k) => m[k]?.message);
+        if (!key) break;
+        m = m[key].message;
+    }
+    return m;
+}
+
+const lines = (...parts: (string | null | undefined | false)[]): string | null => {
+    const out = parts.map((p) => (typeof p === 'string' ? p.trim() : '')).filter((p) => p !== '');
+    return out.length ? out.join('\n') : null;
+};
+
+/** "Title (id)" for a menu choice; just one of them when the other is missing or the same. */
+const choice = (title: unknown, id: unknown): string | null => {
+    const t = typeof title === 'string' ? title.trim() : '';
+    const i = typeof id === 'string' ? id.trim() : '';
+    return t && i && t.toLowerCase() !== i.toLowerCase() ? `${t} (${i})` : t || i || null;
+};
+
+const buttonLabel = (paramsJson: unknown): string | null => {
+    try {
+        const p = JSON.parse(String(paramsJson ?? '{}'));
+        return p.display_text ?? p.title ?? null;
+    } catch {
         return null;
     }
-    try {
-        const params = JSON.parse(r.nativeFlowResponseMessage?.paramsJson ?? '{}');
-        return params.title ?? params.display_text ?? params.id ?? r.body?.text ?? null;
-    } catch {
-        return r.body?.text ?? null;
+};
+
+/**
+ * Readable text for menus and menu replies: the chosen row / button as "Title (id)", and for list, button,
+ * interactive and template messages their text plus the rows / buttons. Null when there is nothing to show.
+ */
+export function describeMessage(msg: any): string | null {
+    if (!msg) return null;
+    if (msg.listResponseMessage) {
+        const r = msg.listResponseMessage;
+        return choice(r.title, r.singleSelectReply?.selectedRowId);
     }
+    if (msg.buttonsResponseMessage) {
+        const r = msg.buttonsResponseMessage;
+        return choice(r.selectedDisplayText, r.selectedButtonId);
+    }
+    if (msg.templateButtonReplyMessage) {
+        const r = msg.templateButtonReplyMessage;
+        return choice(r.selectedDisplayText, r.selectedId);
+    }
+    if (msg.interactiveResponseMessage) {
+        const r = msg.interactiveResponseMessage;
+        try {
+            const p = JSON.parse(r.nativeFlowResponseMessage?.paramsJson ?? '{}');
+            return choice(p.title ?? p.display_text ?? r.body?.text, p.id) ?? r.body?.text ?? null;
+        } catch {
+            return r.body?.text ?? null;
+        }
+    }
+    if (msg.listMessage) {
+        const l = msg.listMessage;
+        const rows = (l.sections ?? []).flatMap((sec: any) => [sec.title ? `*${sec.title}*` : null, ...(sec.rows ?? []).map((r: any) => (r.title ? `• ${r.title}${r.description ? ` — ${r.description}` : ''}` : null))]);
+        return lines(l.title, l.description, ...rows, l.footerText, l.buttonText ? `[${l.buttonText}]` : null);
+    }
+    if (msg.buttonsMessage) {
+        const b = msg.buttonsMessage;
+        return lines(b.text, b.contentText, b.footerText, ...(b.buttons ?? []).map((x: any) => (x.buttonText?.displayText ? `▫️ ${x.buttonText.displayText}` : null)));
+    }
+    if (msg.interactiveMessage) {
+        const i = msg.interactiveMessage;
+        return lines(i.header?.title, i.body?.text, i.footer?.text, ...(i.nativeFlowMessage?.buttons ?? []).map((x: any) => {
+            const label = buttonLabel(x.buttonParamsJson);
+            return label ? `▫️ ${label}` : null;
+        }));
+    }
+    if (msg.templateMessage) {
+        const t = msg.templateMessage.hydratedTemplate ?? msg.templateMessage.hydratedFourRowTemplate ?? msg.templateMessage.interactiveMessageTemplate ?? {};
+        return lines(t.hydratedTitleText, t.hydratedContentText ?? t.body?.text, t.hydratedFooterText, ...(t.hydratedButtons ?? []).map((x: any) => {
+            const label = x.quickReplyButton?.displayText ?? x.urlButton?.displayText ?? x.callButton?.displayText;
+            return label ? `▫️ ${label}` : null;
+        }));
+    }
+    return null;
 }
 
 export function phoneFromJid(jid: string | undefined | null): string | null {
@@ -301,7 +376,9 @@ export class Session {
     }
 
     private onMessages(u: { type?: string; messages?: any[] }): void {
-        if (u.type !== 'notify') {
+        // 'append' = delivered late (sent while this socket was reconnecting or down) or a retried decryption: real messages
+        // that used to be dropped. Laravel de-duplicates by wa_message_id and skips auto-replies for stale ones (`offline`).
+        if (u.type !== 'notify' && u.type !== 'append') {
             return;
         }
 
@@ -326,19 +403,21 @@ export class Session {
                 continue;
             }
 
-            const msg = m.message;
-            const type = msg.conversation || msg.extendedTextMessage ? 'text' : (Object.keys(msg).find((k) => k.endsWith('Message'))?.replace('Message', '') ?? 'unknown');
+            const msg = unwrapMessage(m.message);
+            if (!msg) {
+                continue;
+            }
+            const type = msg.conversation || msg.extendedTextMessage ? 'text' : (Object.keys(msg).find((k) => k.endsWith('Message') && k !== 'senderKeyDistributionMessage')?.replace('Message', '') ?? 'unknown');
+            if (type === 'protocol') {
+                continue; // deletes, edits and chat settings: not a message to show
+            }
             const body: string | null =
                 msg.conversation ??
                 msg.extendedTextMessage?.text ??
                 msg.imageMessage?.caption ??
                 msg.videoMessage?.caption ??
                 msg.documentMessage?.caption ??
-                msg.buttonsResponseMessage?.selectedDisplayText ??
-                msg.listResponseMessage?.title ??
-                msg.templateButtonReplyMessage?.selectedDisplayText ??
-                msg.listResponseMessage?.singleSelectReply?.selectedRowId ??
-                interactiveReply(msg.interactiveResponseMessage) ??
+                describeMessage(msg) ??
                 msg.pollUpdateMessage?.vote?.selectedOptions?.[0] ??
                 null;
 
@@ -353,6 +432,7 @@ export class Session {
                 type,
                 body,
                 timestamp: Number(m.messageTimestamp ?? Math.floor(Date.now() / 1000)),
+                offline: u.type === 'append',
             });
 
             if (media && this.opts.onMedia) {

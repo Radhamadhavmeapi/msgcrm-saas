@@ -340,6 +340,14 @@ class Followups
         return ['subject' => Stages::render((string) ($t['subject'] ?? ''), $vars), 'whatsapp' => Stages::render((string) ($t['whatsapp'] ?? ''), $vars), 'email' => Stages::render((string) ($t['email'] ?? ''), $vars)];
     }
 
+    /** The same template already queued or sent to this person within $hours (any channel): the duplicate guard. */
+    public static function recentlySent(FollowupPerson $p, string $template, int $hours = 24): ?FollowupMessage
+    {
+        return FollowupMessage::where('followup_person_id', $p->id)->whereNotIn('status', ['cancelled', 'failed'])->where('created_at', '>=', now()->subHours($hours))
+            ->where(fn ($q) => $q->where('template', $template)->orWhere(fn ($q) => $q->whereNull('template')->where('stage', $template)))
+            ->latest('id')->first();
+    }
+
     /** Which channel can reach this person (WhatsApp only for opted-in people when $strict). */
     public static function channelFor(FollowupPerson $p, string $wanted, bool $strict): ?string
     {
@@ -398,7 +406,7 @@ class Followups
         foreach ($people as $p) {
             $s = $template ?: Stages::suggest($p, $tpl);
             $channel = self::channelFor($p, 'whatsapp', true);
-            if (! $s || ! isset($tpl[$s]) || ! Stages::applies($tpl[$s], $p) || ! $channel || ! $p->contactable()) {
+            if (! $s || ! isset($tpl[$s]) || ! Stages::applies($tpl[$s], $p) || ! $channel || ! $p->contactable() || self::recentlySent($p, $s)) {
                 $n['skipped']++;
 
                 continue;

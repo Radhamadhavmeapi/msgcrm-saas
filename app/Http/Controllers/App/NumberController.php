@@ -12,6 +12,7 @@ use App\Models\WaNumberEvent;
 use App\Services\EngineException;
 use App\Services\WhatsAppEngine;
 use App\Support\Audit;
+use App\Support\Inbox\Inbox;
 use App\Support\NumberHealth;
 use App\Support\Numbers\NumberInsights;
 use App\Support\Numbers\NumberProfile;
@@ -82,7 +83,7 @@ class NumberController extends Controller
                 'id' => $m->id,
                 'direction' => $m->direction,
                 'type' => $m->type,
-                'body' => $m->body,
+                'body' => $m->label(),
                 'remote_phone' => $m->remote_phone,
                 'remote_name' => $m->remote_name,
                 'status' => $m->status,
@@ -253,7 +254,7 @@ class NumberController extends Controller
             return back()->withErrors(['to' => $this->engineError($e)]);
         }
 
-        Message::create([
+        $message = Message::create([
             'wa_number_id' => $row->id,
             'direction' => 'out',
             'type' => 'text',
@@ -264,6 +265,7 @@ class NumberController extends Controller
             'source' => 'test',
             'sent_at' => now(),
         ]);
+        Inbox::outgoing($message);
         $this->toast(__('Test message sent.'));
 
         return back();

@@ -4,6 +4,7 @@ use App\Models\AdminAlertDelivery;
 use App\Models\AdminAlertRecipient;
 use App\Models\Campaign;
 use App\Models\Contact;
+use App\Models\Conversation;
 use App\Models\ContactImport;
 use App\Models\Coupon;
 use App\Models\Flow;
@@ -532,4 +533,41 @@ test('the offer link opens checkout with the coupon filled in, in the person\'s 
     // Someone else's workspace id is ignored.
     $this->actingAs($owner->fresh())->get('/billing?ws='.$stranger->id)->assertRedirect('/billing');
     expect($owner->fresh()->current_workspace_id)->toBe($own->id);
+});
+
+test('the same template never goes to the same person twice within 24 h unless "Send again anyway" is ticked', function () {
+    $l = fuLead(['checks' => ['whatsapp_consent' => true], 'phone' => '919049009901']);
+    $other = fuLead(['checks' => ['whatsapp_consent' => true]]);
+    Followups::sync();
+    $p = fuPerson($l);
+    $send = fn (array $extra = []) => $this->actingAs($this->admin)->post('/admin/followups/people/'.$p->id.'/send', ['template' => 'lead_new', 'channel' => 'whatsapp', 'body' => 'Hi from MsgCRM', ...$extra]);
+
+    $send()->assertSessionHasNoErrors();
+    expect(fuWaSent())->toHaveCount(1);
+    // Sent → it shows in the sender number's Live Chat with the contact.
+    $chat = Conversation::withoutGlobalScopes()->where('wa_number_id', $this->sender->id)->where('phone', '919049009901')->sole();
+    expect($chat)->workspace_id->toBe($this->hq->id)->status->toBe('open')->assigned_to->toBeNull()->last_message_preview->toBe('Hi from MsgCRM')
+        ->and(Contact::withoutGlobalScopes()->where('workspace_id', $this->hq->id)->where('phone', '919049009901')->exists())->toBeTrue();
+
+    // Again 4 minutes later: blocked, nothing queued.
+    $this->travel(4)->minutes();
+    $send()->assertSessionHasErrors('again');
+    expect(FollowupMessage::where('followup_person_id', $p->id)->count())->toBe(1);
+
+    // Bulk skips them too (the other person still gets it).
+    $this->actingAs($this->admin)->post('/admin/followups/bulk?show=now&stages[]=lead_new', ['confirm' => 2, 'template' => 'lead_new'])->assertSessionHasNoErrors();
+    expect(FollowupMessage::where('followup_person_id', $p->id)->count())->toBe(1)
+        ->and(FollowupMessage::where('followup_person_id', fuPerson($other)->id)->count())->toBe(1);
+
+    // While a follow-up waits in the queue, their Follow up button is off.
+    $this->actingAs($this->admin)->get('/admin/followups?show=now')->assertInertia(fn ($page) => $page->where('people.data', fn ($rows) => collect($rows)->firstWhere('id', fuPerson($other)->id)['queued'] === true
+        && collect($rows)->firstWhere('id', $p->id)['queued'] === false));
+
+    // Ticked: it goes once more. A different template is not blocked. After 24 h it is allowed again.
+    $send(['again' => true])->assertSessionHasNoErrors();
+    expect(FollowupMessage::where('followup_person_id', $p->id)->count())->toBe(2)
+        ->and(Followups::recentlySent($p, 'lead_new'))->not->toBeNull()
+        ->and(Followups::recentlySent($p, 'limited_offer'))->toBeNull();
+    $this->travel(25)->hours();
+    expect(Followups::recentlySent($p, 'lead_new'))->toBeNull();
 });
