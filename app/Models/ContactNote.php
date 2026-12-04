@@ -16,4 +16,10 @@ class ContactNote extends Model
     {
         return $this->belongsTo(User::class);
     }
+
+    /** Set when the note was added on a deal: it shows on the contact's timeline tagged with the deal. */
+    public function deal(): BelongsTo
+    {
+        return $this->belongsTo(Deal::class);
+    }
 }

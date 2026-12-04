@@ -11,6 +11,7 @@ use App\Http\Controllers\App\Contacts\ContactImportController;
 use App\Http\Controllers\App\Contacts\ContactSettingsController;
 use App\Http\Controllers\App\Contacts\SegmentController;
 use App\Http\Controllers\App\Crm\CompanyController;
+use App\Http\Controllers\App\Crm\ContactDealController;
 use App\Http\Controllers\App\Crm\DealController;
 use App\Http\Controllers\App\Crm\PipelineController;
 use App\Http\Controllers\App\Crm\PipelineSettingsController;
@@ -154,6 +155,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
             Route::post('deals', [DealController::class, 'store'])->middleware('throttle:120,1')->name('deals.store');
             Route::post('deals/bulk', [PipelineController::class, 'bulk'])->name('deals.bulk');
+            Route::get('deals/add', [ContactDealController::class, 'options'])->name('deals.add.options');
+            Route::post('deals/add', [ContactDealController::class, 'store'])->middleware('throttle:60,1')->name('deals.add');
+            Route::get('deals/{deal}/panel', [DealController::class, 'panel'])->whereNumber('deal')->name('deals.panel');
             Route::get('deals/{deal}', [DealController::class, 'show'])->whereNumber('deal')->name('deals.show');
             Route::patch('deals/{deal}', [DealController::class, 'update'])->whereNumber('deal')->name('deals.update');
             Route::delete('deals/{deal}', [DealController::class, 'destroy'])->whereNumber('deal')->name('deals.destroy');

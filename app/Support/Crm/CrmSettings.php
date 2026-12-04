@@ -7,7 +7,7 @@ use App\Models\Workspace;
 /**
  * Workspace CRM settings (workspaces.crm_settings), merged over defaults:
  *  currency, won/lost reasons, lead-score rules + hot/warm thresholds, Live Chat SLA targets,
- *  CSAT survey, round-robin assignment, quotation terms.
+ *  CSAT survey, round-robin assignment, quotation terms, contact-stage ↔ deal sync rules.
  */
 class CrmSettings
 {
@@ -31,6 +31,8 @@ class CrmSettings
         'csat' => ['enabled' => false, 'message' => 'Thanks for chatting with us! How would you rate our help? Reply with a number from 1 (poor) to 5 (excellent).', 'thanks' => 'Thank you for your feedback!'],
         'round_robin' => ['enabled' => false],
         'quotation' => ['validity_days' => 15, 'terms' => 'Prices include GST where shown. Valid for the period above.', 'logo_media_id' => null],
+        // Contact stage ↔ deal sync (StageSync). inactive_days 0 = off.
+        'stage_sync' => ['enabled' => true, 'prospect_on_deal' => true, 'customer_on_won' => true, 'lead_on_all_lost' => true, 'inactive_days' => 0],
     ];
 
     /** @return array<string, mixed> */
@@ -63,6 +65,8 @@ class CrmSettings
             'csat.enabled' => ['boolean'], 'csat.message' => ['string', 'max:500'], 'csat.thanks' => ['string', 'max:300'],
             'round_robin.enabled' => ['boolean'],
             'quotation.validity_days' => ['integer', 'min:1', 'max:365'], 'quotation.terms' => ['nullable', 'string', 'max:2000'],
+            'stage_sync.enabled' => ['boolean'], 'stage_sync.prospect_on_deal' => ['boolean'], 'stage_sync.customer_on_won' => ['boolean'],
+            'stage_sync.lead_on_all_lost' => ['boolean'], 'stage_sync.inactive_days' => ['integer', 'min:0', 'max:365'],
         ];
     }
 }

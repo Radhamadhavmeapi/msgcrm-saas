@@ -5,11 +5,13 @@ namespace App\Support\Marketing;
 use App\Models\Contact;
 use App\Models\ContactNote;
 use App\Models\Deal;
+use App\Models\LifecycleStage;
 use App\Models\MarketingLead;
 use App\Models\Pipeline;
 use App\Models\Tag;
 use App\Models\Workspace;
 use App\Support\AdminAlerts\AdminAlerts;
+use App\Support\Crm\ContactDeals;
 use App\Support\Crm\CrmSettings;
 use App\Support\Settings\Settings;
 use App\Support\Tenancy\CurrentWorkspace;
@@ -62,6 +64,12 @@ class LeadCrm
             ]);
             $deal->tags()->syncWithoutDetaching($tags);
             $deal->log('created', ['stage' => $stage->name, 'source' => 'marketing site'], $ws->owner_id);
+            // The person starts as "Lead"; their auto-created deal then moves them to "Prospect" (StageSync).
+            if (! $contact->lifecycle_stage_id && ($leadStage = LifecycleStage::ordered()->first(fn ($s) => mb_strtolower($s->name) === 'lead'))) {
+                $contact->autoStageChange = true;
+                $contact->forceFill(['lifecycle_stage_id' => $leadStage->id, 'stage_auto' => true])->save();
+            }
+            ContactDeals::afterCreate($deal);
 
             $lead->update(['workspace_id' => $ws->id, 'contact_id' => $contact->id, 'deal_id' => $deal->id]);
         });

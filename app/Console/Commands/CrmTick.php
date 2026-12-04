@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Models\Workspace;
 use App\Notifications\AppNotification;
 use App\Support\Branding\BrandContext;
+use App\Support\Crm\StageSync;
 use App\Support\Inbox\Inbox;
 use App\Support\Push\WebPushSender;
 use App\Support\Tenancy\CurrentWorkspace;
@@ -16,7 +17,7 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\App;
 use Throwable;
 
-/** Every minute: task reminders (in-app + push) and snoozed chats coming back. */
+/** Every minute: task reminders (in-app + push) and snoozed chats coming back; daily: optional contact "Inactive" sweep. */
 class CrmTick extends Command
 {
     protected $signature = 'crm:tick';
@@ -59,6 +60,12 @@ class CrmTick extends Command
                 $ws = Workspace::find($c->workspace_id);
                 $ws && $current->runAs($ws, fn () => Inbox::push($c));
             });
+
+        // Once a day (03:10): optional "Inactive N days after all deals were lost" (Settings → Pipelines, off by default).
+        if (now()->format('H:i') === '03:10') {
+            Workspace::query()->whereNotNull('crm_settings')->where('crm_settings', 'like', '%inactive_days%')->get()
+                ->each(fn (Workspace $ws) => rescue(fn () => $current->runAs($ws, fn () => StageSync::sweepInactive($ws))));
+        }
 
         return self::SUCCESS;
     }

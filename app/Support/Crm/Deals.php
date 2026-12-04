@@ -11,10 +11,15 @@ use Illuminate\Support\Facades\DB;
 /** Deal lifecycle: stage moves (status, timestamps, timeline, automations), line items -> value. */
 class Deals
 {
-    /** Move a deal to a stage (any pipeline stage of the deal's pipeline). Runs the stage's automations. */
+    /** Move a deal to a stage (in its pipeline or another one). Runs the stage's automations and the contact-stage sync. */
     public static function move(Deal $deal, PipelineStage $stage, ?string $reason = null, ?int $userId = null, ?int $position = null): Deal
     {
-        abort_unless($stage->pipeline_id === $deal->pipeline_id, 422, __('That stage belongs to another pipeline.'));
+        if ($stage->pipeline_id !== $deal->pipeline_id) {
+            // Moving to another pipeline (deal drawer's pipeline/stage picker): switch pipeline, then move as usual.
+            $old = $deal->pipeline?->name;
+            $deal->forceFill(['pipeline_id' => $stage->pipeline_id])->save();
+            $deal->log('pipeline', ['from' => $old, 'to' => $stage->pipeline?->name]);
+        }
         $from = $deal->stage;
         if ($from?->id === $stage->id) {
             if ($position !== null) {
@@ -46,6 +51,8 @@ class Deals
         $deal->log($type, ['from' => $from?->name, 'to' => $stage->name, 'reason' => $reason], $userId);
         Webhooks::dispatch($deal->workspace_id, in_array($status, ['won', 'lost'], true) ? 'deal.'.$status : 'deal.stage_changed', ['deal' => $deal->toCard(), 'from_stage' => $from?->name]);
         StageAutomations::run($deal, $stage);
+        // Contact stage follows the deal (Prospect / Customer / back to Lead): StageSync, switchable per workspace.
+        $status === 'open' ? ($type === 'reopened' && StageSync::dealOpened($deal)) : StageSync::dealClosed($deal);
         $deal->contact && LeadScore::recalc($deal->contact);
 
         return $deal;

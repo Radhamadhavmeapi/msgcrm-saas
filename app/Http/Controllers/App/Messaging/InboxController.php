@@ -224,7 +224,7 @@ class InboxController extends Controller
         return response()->json(['ok' => true]);
     }
 
-    public function update(Request $request, CurrentWorkspace $current, int $conversation): RedirectResponse
+    public function update(Request $request, CurrentWorkspace $current, int $conversation): RedirectResponse|JsonResponse
     {
         $c = Conversation::findOrFail($conversation);
         $data = $request->validate([
@@ -260,7 +260,7 @@ class InboxController extends Controller
         }
         Inbox::push($c->fresh());
 
-        return back();
+        return $request->wantsJson() ? response()->json(['conversation' => [...$c->fresh(['number', 'contact', 'assignee', 'labels'])->toCard(), 'number_status' => $c->number?->status]]) : back();
     }
 
     /** open / pending (waiting on the customer) / snoozed (until a time) / resolved (+ CSAT question). */
@@ -415,7 +415,12 @@ class InboxController extends Controller
     }
 
     /** The chat with a contact as JSON (chat drawer on the pipeline board, contact page): opened if needed. */
-    public function forContact(int $contact): JsonResponse
+    /**
+     * The chat with a contact for chat drawers and the deal drawer's Chat tab: conversation (status, assignee),
+     * last 50 messages, and with ?composer=1 the reply-box lookups (quick replies, templates, members). Replies go
+     * through the normal Live Chat send endpoint, on the conversation's own number.
+     */
+    public function forContact(Request $request, CurrentWorkspace $current, int $contact): JsonResponse
     {
         $row = Contact::findOrFail($contact);
         $c = Conversation::where('contact_id', $row->id)->orWhere('phone', $row->phone)->with(['number', 'contact'])->latest('last_message_at')->first();
@@ -431,6 +436,11 @@ class InboxController extends Controller
             'conversation' => [...$c->toCard(), 'number_status' => $c->number?->status],
             'messages' => $messages->map(fn (Message $m) => Inbox::messageCard($m)),
             'opted_out' => $row->opted_out_at !== null,
+            ...($request->boolean('composer') ? [
+                'quick_replies' => QuickReply::with('media')->orderBy('shortcut')->get()->map(fn (QuickReply $r) => ['id' => $r->id, 'shortcut' => $r->shortcut, 'title' => $r->title, 'body' => $r->body, 'media' => $r->media?->toCard()]),
+                'templates' => MessageTemplate::orderBy('name')->get(['id', 'name', 'type']),
+                'members' => $current->get()->users()->orderBy('name')->get(['users.id', 'users.name'])->map->only(['id', 'name']),
+            ] : []),
         ]);
     }
 

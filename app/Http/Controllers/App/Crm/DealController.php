@@ -17,6 +17,7 @@ use App\Models\PipelineStage;
 use App\Models\Tag;
 use App\Models\WaNumber;
 use App\Support\Audit;
+use App\Support\Crm\ContactDeals;
 use App\Support\Crm\CrmSettings;
 use App\Support\Crm\Deals;
 use App\Support\Crm\LeadScore;
@@ -61,17 +62,41 @@ class DealController extends Controller
         $deal->tags()->sync(Tag::whereIn('id', $data['tags'] ?? [])->pluck('id'));
         $deal->log('created', ['stage' => $stage->name, 'value' => (float) $deal->value]);
         Audit::log('deal.created', $deal, ['title' => $deal->title]);
-        $contact && LeadScore::recalc($contact);
+        ContactDeals::afterCreate($deal);
+        $request->user() && ContactDeals::rememberPipeline($request->user(), $current->id(), $pipeline->id);
 
         return $request->wantsJson() ? response()->json(['deal' => $deal->toCard()]) : back()->with('success', __('Deal created.'));
     }
 
     public function show(Request $request, CurrentWorkspace $current, int $deal): Response
     {
+        return Inertia::render('pipeline/deal', $this->showProps($current, $deal));
+    }
+
+    /**
+     * The deal drawer (?deal=<id> on boards and lists): the deal page's props plus the contact page's props for its
+     * contact (Chat, Notes, Tasks, Files, Timeline and Audit are shared with the contact), as JSON.
+     */
+    public function panel(Request $request, CurrentWorkspace $current, int $deal): JsonResponse
+    {
+        $props = $this->showProps($current, $deal);
+        $contactId = $props['contact']['id'] ?? null;
+
+        return response()->json([
+            'deal_id' => $deal,
+            'contact_id' => $contactId,
+            'props' => $props,
+            'contact_props' => $contactId ? app(\App\Http\Controllers\App\Contacts\ContactController::class)->showProps($request, $current, Contact::with(['tags', 'stage', 'owner'])->findOrFail($contactId)) : null,
+        ]);
+    }
+
+    /** @return array<string, mixed> */
+    private function showProps(CurrentWorkspace $current, int $deal): array
+    {
         $d = Deal::with(['contact.tags', 'contact.stage', 'contact.owner:id,name', 'company', 'items.product', 'files.media', 'pipeline.stages', 'owner:id,name', 'tags'])->findOrFail($deal);
         $crm = CrmSettings::for($current->get());
 
-        return Inertia::render('pipeline/deal', [
+        return [
             'deal' => [
                 ...$d->toCard(),
                 'company' => $d->company?->only(['id', 'name']),
@@ -99,7 +124,7 @@ class DealController extends Controller
             'reasons' => ['won' => $crm['won_reasons'], 'lost' => $crm['lost_reasons']],
             'numbers' => WaNumber::orderBy('id')->get(['id', 'name', 'phone', 'status']),
             'quotationNumber' => QuotationPdf::number($d),
-        ]);
+        ];
     }
 
     public function update(Request $request, CurrentWorkspace $current, int $deal): RedirectResponse|JsonResponse

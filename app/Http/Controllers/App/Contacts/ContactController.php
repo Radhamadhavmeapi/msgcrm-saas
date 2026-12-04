@@ -27,7 +27,9 @@ use App\Models\Segment;
 use App\Models\Tag;
 use App\Models\WaNumber;
 use App\Support\Audit;
+use App\Support\Marketing\LeadDetails;
 use App\Support\Contacts\ContactFilter;
+use App\Support\Crm\ContactDeals;
 use App\Support\Crm\CrmSettings;
 use App\Support\Crm\LeadScore;
 use App\Support\Permissions\WorkspacePermissions;
@@ -72,8 +74,11 @@ class ContactController extends Controller
         $query = $this->filtered($filters, $segmentId)->with(['tags', 'stage', 'owner']);
         $sort === 'name' ? $query->orderByRaw('name is null')->orderBy('name', $dir) : $query->orderBy($sort, $dir);
 
+        $page = $query->orderBy('id', $dir)->paginate(25)->withQueryString();
+        $badges = ContactDeals::badges($page->getCollection()->pluck('id'));
+
         return Inertia::render('contacts/index', [
-            'contacts' => $query->orderBy('id', $dir)->paginate(25)->withQueryString()->through(fn (Contact $c) => $c->toRow()),
+            'contacts' => $page->through(fn (Contact $c) => [...$c->toRow(), 'deals' => $badges[$c->id] ?? []]),
             'filters' => [...$filters, 'segment' => $segmentId, 'sort' => $sort, 'dir' => $dir],
             'counts' => [
                 'all' => Contact::count(),
@@ -91,24 +96,45 @@ class ContactController extends Controller
 
     public function pipeline(Request $request, CurrentWorkspace $current): Response
     {
-        $filters = ContactFilter::clean($request->query());
+        // Filters are saved per user: a plain visit brings back the last ones, ?reset=1 clears them.
+        $filters = ContactDeals::rememberFilters($request->user(), $current->id(), 'contacts_board', ContactFilter::clean($request->query()), $request->boolean('reset'));
         $stages = LifecycleStage::ordered();
+        $load = fn (Builder $q) => $q->with(['tags', 'stage', 'owner'])->latest('updated_at')->limit(50)->get();
         $columns = $stages->map(fn (LifecycleStage $s) => [
             'id' => (string) $s->id,
             'title' => $s->name,
             'tone' => $s->color,
             'total' => $this->filtered($filters)->where('lifecycle_stage_id', $s->id)->count(),
-            'items' => $this->filtered($filters)->with(['tags', 'stage', 'owner'])->where('lifecycle_stage_id', $s->id)->latest('updated_at')->limit(50)->get()->map->toRow(),
+            'items' => $load($this->filtered($filters)->where('lifecycle_stage_id', $s->id)),
         ]);
         $columns->prepend([
             'id' => 'none',
             'title' => __('No stage'),
             'tone' => '#94a3b8',
             'total' => $this->filtered($filters)->whereNull('lifecycle_stage_id')->count(),
-            'items' => $this->filtered($filters)->with(['tags', 'stage', 'owner'])->whereNull('lifecycle_stage_id')->latest('updated_at')->limit(50)->get()->map->toRow(),
+            'items' => $load($this->filtered($filters)->whereNull('lifecycle_stage_id')),
         ]);
+        $ids = $columns->flatMap(fn ($c) => $c['items']->pluck('id'));
+        $badges = ContactDeals::badges($ids);
+        $chats = ContactDeals::chats($ids);
+        $columns = $columns->map(fn ($c) => [...$c, 'items' => $c['items']->map(fn (Contact $x) => [
+            ...$x->toRow(),
+            'deals' => $badges[$x->id] ?? [],
+            'unread' => $chats[$x->id]['unread'] ?? 0,
+            'preview' => $chats[$x->id]['preview'] ?? null,
+        ])->values()]);
+        $ws = $current->get();
+        $pipelineOn = $ws->hasFeature('crm_pipeline') && WorkspacePermissions::can($request->user(), $ws, 'pipeline');
 
-        return Inertia::render('contacts/pipeline', ['columns' => $columns->values(), 'filters' => $filters, ...$this->lookups($current)]);
+        return Inertia::render('contacts/pipeline', [
+            'columns' => $columns->values(),
+            'filters' => $filters,
+            'pipelines' => $pipelineOn ? Pipeline::orderBy('sort')->orderBy('id')->get(['id', 'name']) : [],
+            'canPipeline' => $pipelineOn,
+            'sources' => Contact::query()->whereNotNull('source')->distinct()->limit(30)->pluck('source'),
+            'leadSources' => ContactFilter::leadSourceOptions(),
+            ...$this->lookups($current),
+        ]);
     }
 
     public function show(Request $request, CurrentWorkspace $current, int $contact): Response
@@ -132,7 +158,7 @@ class ContactController extends Controller
     }
 
     /** @return array<string, mixed> */
-    private function showProps(Request $request, CurrentWorkspace $current, Contact $row): array
+    public function showProps(Request $request, CurrentWorkspace $current, Contact $row): array
     {
         $messages = Message::query()->with('number:id,name,phone')
             ->where(fn (Builder $q) => $q->where('contact_id', $row->id)->orWhere('remote_phone', $row->phone))
@@ -163,9 +189,11 @@ class ContactController extends Controller
                 'received' => Message::where('contact_id', $row->id)->where('direction', 'in')->count(),
                 'campaigns' => Message::where('contact_id', $row->id)->where('source', 'campaign')->count(),
             ],
-            'notes' => $row->notes()->with('user:id,name')->latest()->get()->map(fn (ContactNote $n) => [
+            'notes' => $row->notes()->with(['user:id,name', 'deal:id,title'])->latest()->get()->map(fn (ContactNote $n) => [
                 'id' => $n->id, 'body' => $n->body, 'user' => $n->user?->name, 'user_id' => $n->user_id, 'created_at' => $n->created_at->toIso8601String(),
+                'deal' => $n->deal ? ['id' => $n->deal->id, 'title' => $n->deal->title] : null,
             ]),
+            'lead' => LeadDetails::forContact($row),
             'tasks' => $row->tasks()->with('assignee:id,name')->orderByRaw('done_at is not null')->orderBy('due_at')->get()->map(fn (ContactTask $t) => [
                 'id' => $t->id, 'title' => $t->title, 'due_at' => $t->due_at?->toIso8601String(), 'done' => $t->done_at !== null, 'assignee' => $t->assignee?->only(['id', 'name']),
             ]),
@@ -233,7 +261,7 @@ class ContactController extends Controller
 
         $timeline = collect()
             ->concat($messages->map(fn (Message $m) => ['id' => 'm'.$m->id, 'kind' => 'message', 'at' => $m->created_at?->toIso8601String(), 'user' => null, 'data' => ['direction' => $m->direction, 'body' => Str::limit((string) ($m->body ?? '['.$m->type.']'), 400), 'source' => $m->source, 'status' => $m->status]]))
-            ->concat($row->notes()->with('user:id,name')->latest()->limit(50)->get()->map(fn (ContactNote $n) => ['id' => 'n'.$n->id, 'kind' => 'note', 'at' => $n->created_at?->toIso8601String(), 'user' => $n->user?->name, 'data' => ['body' => $n->body, 'deal_id' => $n->deal_id]]))
+            ->concat($row->notes()->with('user:id,name')->latest()->limit(50)->get()->map(fn (ContactNote $n) => ['id' => 'n'.$n->id, 'kind' => 'note', 'at' => $n->created_at?->toIso8601String(), 'user' => $n->user?->name, 'data' => ['body' => $n->body, 'deal_id' => $n->deal_id, 'deal' => $n->deal_id ? $deals->firstWhere('id', $n->deal_id)?->title : null]]))
             ->concat($row->tasks()->latest()->limit(50)->get()->map(fn (ContactTask $t) => ['id' => 't'.$t->id, 'kind' => $t->done_at ? 'task_done' : 'task', 'at' => ($t->done_at ?? $t->created_at)?->toIso8601String(), 'user' => null, 'data' => ['title' => $t->title, 'due_at' => $t->due_at?->toIso8601String()]]))
             ->concat(DealActivity::whereIn('deal_id', $deals->pluck('id'))->whereIn('type', ['created', 'stage', 'won', 'lost', 'quotation', 'payment', 'reopened'])->with('user:id,name')->latest('id')->limit(60)->get()
                 ->map(fn (DealActivity $a) => ['id' => 'd'.$a->id, 'kind' => 'deal_'.$a->type, 'at' => $a->created_at?->toIso8601String(), 'user' => $a->user?->name, 'data' => [...($a->data ?? []), 'deal' => $deals->firstWhere('id', $a->deal_id)?->title, 'deal_id' => $a->deal_id]]))
@@ -364,7 +392,7 @@ class ContactController extends Controller
             })(),
             'stage' => (function () use ($ids, $value) {
                 $stageId = $value === null || $value === 'none' ? null : LifecycleStage::findOrFail((int) $value)->id;
-                Contact::whereIn('id', $ids)->update(['lifecycle_stage_id' => $stageId]);
+                Contact::whereIn('id', $ids)->update(['lifecycle_stage_id' => $stageId, 'stage_auto' => false]);
 
                 return __(':count contacts moved.', ['count' => $ids->count()]);
             })(),

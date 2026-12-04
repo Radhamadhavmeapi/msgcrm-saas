@@ -63,6 +63,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             'changelog_seen_at' => 'datetime',
             'onboarding' => 'array',
             'chat_alerts' => 'array',
+            'crm_prefs' => 'array',
         ];
     }
 

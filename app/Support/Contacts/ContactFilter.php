@@ -17,7 +17,8 @@ use Illuminate\Support\Facades\DB;
 class ContactFilter
 {
     public const KEYS = ['search', 'tags', 'stage', 'owner', 'status', 'whatsapp', 'last_message', 'replied', 'field', 'field_value', 'created_from', 'created_to',
-        'not_replied_days', 'heat', 'no_deal', 'has_open_deal', 'overdue_tasks', 'source', 'company_id', 'score_min'];
+        'not_replied_days', 'heat', 'no_deal', 'has_open_deal', 'overdue_tasks', 'source', 'company_id', 'score_min',
+        'unread', 'no_activity_days', 'pipeline', 'lead_source'];
 
     /** @param array<string, mixed> $f */
     public static function apply(Builder $q, array $f): Builder
@@ -116,7 +117,61 @@ class ContactFilter
         }
         is_numeric($f['company_id'] ?? null) && $q->where('company_id', (int) $f['company_id']);
 
+        // Contacts ↔ deals board filters.
+        if (! empty($f['unread'])) {
+            $q->whereExists(fn ($s) => $s->select(DB::raw(1))->from('conversations')->whereColumn('conversations.contact_id', 'contacts.id')->where('conversations.unread_count', '>', 0));
+        }
+        if (is_numeric($f['no_activity_days'] ?? null) && (int) $f['no_activity_days'] > 0) {
+            $since = now()->subDays((int) $f['no_activity_days']);
+            $q->where('contacts.created_at', '<', $since)->where(fn ($w) => $w->whereNull('last_message_at')->orWhere('last_message_at', '<', $since));
+        }
+        if (is_numeric($f['pipeline'] ?? null)) {
+            $q->whereExists(fn ($s) => $s->select(DB::raw(1))->from('deals')->whereColumn('deals.contact_id', 'contacts.id')->where('deals.pipeline_id', (int) $f['pipeline'])->where('deals.status', 'open')->whereNull('deals.deleted_at'));
+        }
+        if (! empty($f['lead_source']) && ($leads = self::leadSource((string) $f['lead_source']))) {
+            $q->whereIn('contacts.id', $leads);
+        }
+
         return $q;
+    }
+
+    /**
+     * Marketing-site leads by where they came from ("ad", "ad:<ad name>", "organic", "partner"): a sub-query of
+     * contact ids in the current workspace, or null for an unknown value.
+     */
+    public static function leadSource(string $v): ?\Closure
+    {
+        $ws = app(CurrentWorkspace::class)->id();
+        if (! $ws || ! preg_match('/^(ad|ad:.{1,191}|organic|partner)$/u', $v)) {
+            return null;
+        }
+
+        return function ($s) use ($v, $ws) {
+            $s->select('contact_id')->from('marketing_leads')->where('workspace_id', $ws)->whereNotNull('contact_id');
+            match (true) {
+                $v === 'partner' => $s->where('form', 'partner'),
+                $v === 'organic' => $s->where('form', '!=', 'partner')->whereNull('ad_name'),
+                $v === 'ad' => $s->whereNotNull('ad_name'),
+                default => $s->where('ad_name', substr($v, 3)),
+            };
+        };
+    }
+
+    /** Lead-source choices for the board filters (only where this workspace has marketing leads). @return list<array{value: string, label: string}> */
+    public static function leadSourceOptions(): array
+    {
+        $ws = app(CurrentWorkspace::class)->id();
+        if (! $ws || ! DB::table('marketing_leads')->where('workspace_id', $ws)->exists()) {
+            return [];
+        }
+        $ads = DB::table('marketing_leads')->where('workspace_id', $ws)->whereNotNull('ad_name')->distinct()->orderBy('ad_name')->limit(30)->pluck('ad_name');
+
+        return [
+            ['value' => 'organic', 'label' => 'Organic (website)'],
+            ['value' => 'partner', 'label' => 'Partner applications'],
+            ['value' => 'ad', 'label' => 'Any ad'],
+            ...$ads->map(fn ($a) => ['value' => 'ad:'.$a, 'label' => 'Ad: '.$a])->all(),
+        ];
     }
 
     /** @return array<string, mixed> only known, non-empty keys */

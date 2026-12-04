@@ -14,6 +14,7 @@ use App\Models\Tag;
 use App\Models\User;
 use App\Models\WaNumber;
 use App\Support\Audit;
+use App\Support\Crm\ContactDeals;
 use App\Support\Crm\CrmSettings;
 use App\Support\Crm\Deals;
 use App\Support\Tenancy\CurrentWorkspace;
@@ -32,26 +33,48 @@ class PipelineController extends Controller
 {
     public const SOURCES = ['whatsapp', 'link', 'qr', 'widget', 'form', 'campaign', 'api', 'import', 'group', 'manual', 'referral', 'website', 'other'];
 
+    public const BOARD_FILTERS = ['owner', 'q', 'source', 'lead_source', 'tag', 'created_from', 'created_to', 'unread', 'overdue', 'stale', 'closed'];
+
     public function board(Request $request, CurrentWorkspace $current): Response
     {
+        // The board reopens on the pipeline last viewed (per user).
+        if (! $request->filled('pipeline') && ($last = ContactDeals::pref($request->user(), $current->id(), 'board_pipeline'))) {
+            $request->merge(['pipeline' => $last]);
+        }
         $pipeline = $this->pipeline($request);
-        $filters = $request->only(['owner', 'q', 'source', 'tag']);
-        $stages = $pipeline->stages;
+        ContactDeals::pref($request->user(), $current->id(), 'board_pipeline') === $pipeline->id || ContactDeals::setPref($request->user(), $current->id(), 'board_pipeline', $pipeline->id);
+        // Filters are saved per user (a plain visit brings back the last ones; ?reset=1 clears them).
+        $given = array_filter($request->only(self::BOARD_FILTERS), fn ($v) => $v !== null && $v !== '');
+        $filters = ContactDeals::rememberFilters($request->user(), $current->id(), 'deals', $given, $request->boolean('reset'));
+        $showClosed = ! empty($filters['closed']);
+        $stages = $pipeline->stages->filter(fn (PipelineStage $s) => $showClosed || $s->type === 'open')->values();
         $deals = $this->filtered(Deal::query()->where('pipeline_id', $pipeline->id), $filters, $request->user())
-            ->where(fn ($q) => $q->where('status', 'open')->orWhere('closed_at', '>=', now()->subDays(30)))
+            ->where(fn ($q) => $q->where('status', 'open')->orWhere(fn ($w) => $w->where('closed_at', '>=', now()->subDays(30))->when(! $showClosed, fn ($x) => $x->whereRaw('1 = 0'))))
             ->with(['contact', 'owner:id,name', 'stage', 'tags'])
             ->withCount(['tasks as open_tasks_count' => fn ($q) => $q->whereNull('done_at'), 'tasks as overdue_tasks_count' => fn ($q) => $q->whereNull('done_at')->where('due_at', '<', now())])
-            ->orderBy('position')->orderByDesc('id')->limit(1000)->get()->groupBy('stage_id');
+            ->withMin(['tasks as next_task_at' => fn ($q) => $q->whereNull('done_at')], 'due_at')
+            ->orderBy('position')->orderByDesc('id')->limit(1000)->get();
+        $chats = ContactDeals::chats($deals->pluck('contact_id'));
+        $card = fn (Deal $d) => [
+            ...$d->toCard(),
+            'next_task_at' => $d->next_task_at ? Carbon::parse($d->next_task_at)->toIso8601String() : null,
+            'last_activity_at' => ($d->last_activity_at ?? $d->updated_at)?->toIso8601String(),
+            'chat' => $d->contact_id && isset($chats[$d->contact_id]) ? $chats[$d->contact_id] : null,
+        ];
+        $byStage = $deals->groupBy('stage_id');
 
         return Inertia::render('pipeline/board', [
             ...$this->shared($current, $pipeline),
             'filters' => $filters,
+            'leadSources' => \App\Support\Contacts\ContactFilter::leadSourceOptions(),
+            'wonRecent' => round((float) Deal::where('pipeline_id', $pipeline->id)->where('status', 'won')->where('closed_at', '>=', now()->subDays(30))->sum('value'), 2),
+            'closedCount' => Deal::where('pipeline_id', $pipeline->id)->where('status', '!=', 'open')->where('closed_at', '>=', now()->subDays(30))->count(),
             'columns' => $stages->map(fn (PipelineStage $s) => [
                 'stage' => $s->only(['id', 'name', 'color', 'probability', 'type']),
-                'deals' => ($deals[$s->id] ?? collect())->map->toCard()->values(),
-                'count' => ($deals[$s->id] ?? collect())->count(),
-                'total' => round((float) ($deals[$s->id] ?? collect())->sum('value'), 2),
-                'weighted' => round((float) ($deals[$s->id] ?? collect())->sum(fn (Deal $d) => $d->weightedValue()), 2),
+                'deals' => ($byStage[$s->id] ?? collect())->map($card)->values(),
+                'count' => ($byStage[$s->id] ?? collect())->count(),
+                'total' => round((float) ($byStage[$s->id] ?? collect())->sum('value'), 2),
+                'weighted' => round((float) ($byStage[$s->id] ?? collect())->sum(fn (Deal $d) => $d->weightedValue()), 2),
             ]),
         ]);
     }
@@ -229,12 +252,24 @@ class PipelineController extends Controller
         isset($f['close_to']) && strtotime((string) $f['close_to']) && $q->whereDate('expected_close_on', '<=', $f['close_to']);
         isset($f['tag']) && $q->whereHas('tags', fn ($t) => $t->whereKey((int) $f['tag']));
         isset($f['source']) && $q->where('source', (string) $f['source']);
-        isset($f['overdue']) && $q->whereHas('tasks', fn ($t) => $t->whereNull('done_at')->where('due_at', '<', now()));
+        ! empty($f['overdue']) && $q->whereHas('tasks', fn ($t) => $t->whereNull('done_at')->where('due_at', '<', now()));
+        isset($f['created_from']) && strtotime((string) $f['created_from']) && $q->whereDate('deals.created_at', '>=', $f['created_from']);
+        isset($f['created_to']) && strtotime((string) $f['created_to']) && $q->whereDate('deals.created_at', '<=', $f['created_to']);
+        ! empty($f['unread']) && $q->whereIn('contact_id', fn ($s) => $s->select('contact_id')->from('conversations')->whereNotNull('contact_id')->where('unread_count', '>', 0));
+        // No activity in 7 days: nothing logged on the deal (moves, notes, tasks, files…) and no message from the person.
+        if (! empty($f['stale'])) {
+            $since = now()->subDays(7);
+            $q->where(fn ($w) => $w->whereNull('last_activity_at')->orWhere('last_activity_at', '<', $since))->where('deals.created_at', '<', $since)
+                ->where(fn ($w) => $w->whereNull('contact_id')->orWhereNotIn('contact_id', fn ($s) => $s->select('id')->from('contacts')->where('last_message_at', '>=', $since)));
+        }
+        if (! empty($f['lead_source']) && ($leads = \App\Support\Contacts\ContactFilter::leadSource((string) $f['lead_source']))) {
+            $q->whereIn('contact_id', $leads);
+        }
         if (($term = trim((string) ($f['q'] ?? ''))) !== '') {
             $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $term).'%';
             $digits = preg_replace('/\D/', '', $term);
             $q->where(fn ($w) => $w->where('title', 'like', $like)
-                ->orWhereIn('contact_id', Contact::query()->select('id')->where('name', 'like', $like)->when(strlen($digits) >= 4, fn ($c) => $c->orWhere('phone', 'like', "%$digits%"))));
+                ->orWhereIn('contact_id', Contact::query()->select('id')->where(fn ($c) => $c->where('name', 'like', $like)->orWhere('company', 'like', $like))->when(strlen($digits) >= 4, fn ($c) => $c->orWhere('phone', 'like', "%$digits%"))));
         }
 
         return $q;

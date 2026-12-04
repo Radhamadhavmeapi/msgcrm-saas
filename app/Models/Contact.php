@@ -40,12 +40,23 @@ class Contact extends Model
             'last_message_at' => 'datetime',
             'last_incoming_at' => 'datetime',
             'score' => 'integer',
+            'stage_auto' => 'boolean',
         ];
     }
+
+    /** Set by StageSync just before it saves a rules-driven stage change (not a column). */
+    public bool $autoStageChange = false;
 
     protected static function booted(): void
     {
         static::created(fn (Contact $c) => Webhooks::dispatch($c->workspace_id, 'contact.created', ['contact_id' => $c->id, 'phone' => $c->phone, 'name' => $c->name, 'email' => $c->email, 'source' => $c->source]));
+        // A stage change that is not made by the contact/deal sync rules (StageSync sets stage_auto itself) is manual.
+        static::saving(function (Contact $c) {
+            if ($c->exists && $c->isDirty('lifecycle_stage_id')) {
+                $c->stage_auto = $c->autoStageChange;
+            }
+            $c->autoStageChange = false;
+        });
     }
 
     public function tags(): BelongsToMany
@@ -113,6 +124,7 @@ class Contact extends Model
             'email' => $this->email,
             'company' => $this->company,
             'stage' => $this->stage ? ['id' => $this->stage->id, 'name' => $this->stage->name, 'color' => $this->stage->color] : null,
+            'stage_auto' => (bool) $this->stage_auto,
             'owner' => $this->owner ? ['id' => $this->owner->id, 'name' => $this->owner->name] : null,
             'tags' => $this->tags->map(fn (Tag $t) => ['id' => $t->id, 'name' => $t->name, 'color' => $t->color])->values(),
             'opted_out' => $this->opted_out_at !== null,
