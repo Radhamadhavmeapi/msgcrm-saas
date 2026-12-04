@@ -17,8 +17,8 @@ export default function WhatsAppSettings({ settings, canUpdate, textMenus }: Pro
     const [form, setForm] = useState<Settings>(settings);
     const [saving, setSaving] = useState(false);
     const modes: { value: Settings['interactive']; title: string; hint: string }[] = [
-        { value: 'auto', title: t('Auto (recommended)'), hint: t('Native buttons and lists; if WhatsApp refuses them, a numbered text menu goes instead. After 3 refusals in a row a number uses text menus for 24 hours.') },
-        { value: 'text', title: t('Always text menu'), hint: t('Always a numbered text menu ("Reply with a number"). Works on every phone.') },
+        { value: 'text', title: t('Always text menu (recommended)'), hint: t('Always a numbered text menu ("Reply with a number"). Works on every phone.') },
+        { value: 'auto', title: t('Auto (experimental)'), hint: t('Native buttons and lists; if WhatsApp refuses them, a numbered text menu goes instead. After 3 refusals in a row a number uses text menus for 24 hours. On QR-linked numbers WhatsApp sometimes accepts a native menu that the customer\'s phone does not show: test on your own phone first.') },
         { value: 'native', title: t('Always native'), hint: t('Native buttons and lists only. If WhatsApp refuses them, the message fails.') },
     ];
     const rows: { key: 'typing_auto' | 'typing_agents' | 'read_receipts'; title: string; hint: string }[] = [

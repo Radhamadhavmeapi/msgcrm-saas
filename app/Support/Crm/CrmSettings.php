@@ -35,7 +35,7 @@ class CrmSettings
         'stage_sync' => ['enabled' => true, 'prospect_on_deal' => true, 'customer_on_won' => true, 'lead_on_all_lost' => true, 'inactive_days' => 0],
         // Settings → WhatsApp: "typing…" before automatic replies / while agents type, blue ticks when a chat is opened.
         // interactive: auto (native, text menu if refused) | text | native — see Support\Messaging\Interactive.
-        'whatsapp' => ['typing_auto' => true, 'typing_agents' => true, 'read_receipts' => true, 'interactive' => 'auto'],
+        'whatsapp' => ['typing_auto' => true, 'typing_agents' => true, 'read_receipts' => true, 'interactive' => 'text'], // text menus by default: on QR-linked numbers WhatsApp may accept native menus the phone never shows
     ];
 
     /** @return array<string, mixed> */

@@ -108,7 +108,7 @@ test('opening a chat: blue ticks only when on; presence subscription; the contac
 test('Settings → WhatsApp shows and saves the switches and the interactive mode (owners only)', function () {
     $this->withoutVite();
     $this->actingAs($this->owner)->get('/settings/whatsapp')->assertOk()
-        ->assertInertia(fn ($p) => $p->component('settings/whatsapp')->where('settings', ['typing_auto' => true, 'typing_agents' => true, 'read_receipts' => true, 'interactive' => 'auto']));
+        ->assertInertia(fn ($p) => $p->component('settings/whatsapp')->where('settings', ['typing_auto' => true, 'typing_agents' => true, 'read_receipts' => true, 'interactive' => 'text']));
     $this->actingAs($this->owner)->put('/settings/whatsapp', ['typing_auto' => false, 'typing_agents' => true, 'read_receipts' => false, 'interactive' => 'text'])->assertSessionHasNoErrors();
     expect(Typing::enabled($this->workspace->fresh(), 'typing_auto'))->toBeFalse()->and(Typing::enabled($this->workspace->fresh(), 'read_receipts'))->toBeFalse()
         ->and(Typing::enabled($this->workspace->fresh(), 'typing_agents'))->toBeTrue();

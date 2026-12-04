@@ -30,6 +30,8 @@ beforeEach(function () {
 
         return Http::response(['wa_message_id' => 'W'.Str::random(10), ...(($r->data()['type'] ?? null) === 'interactive' ? ['delivery' => $this->delivery] : [])], 202);
     });
+    // These tests cover native delivery: the workspace opts in to Auto (the default is text menus).
+    $this->workspace->forceFill(['crm_settings' => ['whatsapp' => ['interactive' => 'auto']]])->save();
     $this->ws = fn (callable $fn) => app(CurrentWorkspace::class)->runAs($this->workspace, $fn);
     $this->number = ($this->ws)(fn () => WaNumber::factory()->create(['workspace_id' => $this->workspace->id, 'status' => 'connected', 'phone' => '919152346237']));
     $this->send = fn (array $payload) => ($this->ws)(fn () => app(DirectSender::class)->send($this->number, '919811100001', $payload, 'quick_send'));
@@ -127,4 +129,10 @@ test('a customer\'s menu choice quotes our message and keeps the chosen title; r
     $list = Message::withoutGlobalScopes()->where('wa_message_id', 'IN2')->sole();
     expect($list->interactive['sections'][0]['rows'][0]['title'])->toBe('A')
         ->and(Conversation::withoutGlobalScopes()->where('phone', '919811100002')->exists())->toBeTrue();
+});
+
+test('by default menus go as numbered text (native menus are opt-in)', function () {
+    $this->workspace->forceFill(['crm_settings' => null])->save();
+    ($this->send)($this->buttons);
+    expect(collect($this->calls)->last()['interactive_mode'])->toBe('text');
 });

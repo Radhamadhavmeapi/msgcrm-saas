@@ -5491,5 +5491,8 @@
     "Use a PNG, JPG, GIF or WebP picture.": "PNG, JPG, GIF या WebP तस्वीर इस्तेमाल करें।",
     "This picture is too large to make a sticker (max 10 MB, and the sticker must fit WhatsApp's size limit).": "यह तस्वीर स्टिकर बनाने के लिए बहुत बड़ी है (अधिकतम 10 MB, और स्टिकर WhatsApp की साइज़ सीमा में होना चाहिए)।",
     "This picture could not be read. Use a PNG, JPG, GIF or WebP picture.": "यह तस्वीर पढ़ी नहीं जा सकी। PNG, JPG, GIF या WebP तस्वीर इस्तेमाल करें।",
-    "The animation was too large for a sticker, so it was saved as a still sticker.": "एनिमेशन स्टिकर के लिए बहुत बड़ा था, इसलिए इसे स्थिर स्टिकर के रूप में सेव किया गया।"
+    "The animation was too large for a sticker, so it was saved as a still sticker.": "एनिमेशन स्टिकर के लिए बहुत बड़ा था, इसलिए इसे स्थिर स्टिकर के रूप में सेव किया गया।",
+    "Always text menu (recommended)": "हमेशा टेक्स्ट मेन्यू (सुझाया गया)",
+    "Auto (experimental)": "ऑटो (प्रायोगिक)",
+    "Native buttons and lists; if WhatsApp refuses them, a numbered text menu goes instead. After 3 refusals in a row a number uses text menus for 24 hours. On QR-linked numbers WhatsApp sometimes accepts a native menu that the customer's phone does not show: test on your own phone first.": "नेटिव बटन और सूचियाँ; अगर WhatsApp इन्हें मना करे, तो इनकी जगह नंबर वाला टेक्स्ट मेन्यू जाता है। लगातार 3 बार मना होने पर वह नंबर 24 घंटे टेक्स्ट मेन्यू इस्तेमाल करता है। QR से जुड़े नंबरों पर WhatsApp कभी-कभी ऐसा नेटिव मेन्यू स्वीकार कर लेता है जो ग्राहक के फ़ोन पर नहीं दिखता: पहले अपने फ़ोन पर जाँचें।"
 }
