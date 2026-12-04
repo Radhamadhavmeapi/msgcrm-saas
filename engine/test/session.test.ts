@@ -385,3 +385,71 @@ describe('linked-device name (white-label partners)', () => {
         expect(parseOverrides({ browser_name: '   ' }).browserName).toBeUndefined();
     });
 });
+
+describe('typing and presence', () => {
+    beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] }));
+    afterEach(() => vi.useRealTimers());
+
+    const connected = async (id: number) => {
+        const env = setup(true);
+        const s = await env.manager.connect(id, 'qr', null);
+        const sock = env.sockets[0]! as any;
+        const calls: string[] = [];
+        sock.sendPresenceUpdate = async (type: string, jid: string) => void calls.push(`${type}:${jid}`);
+        sock.presenceSubscribe = async (jid: string) => void calls.push(`subscribe:${jid}`);
+        const origSend = sock.sendMessage.bind(sock);
+        sock.sendMessage = async (jid: string, content: Record<string, unknown>) => {
+            calls.push(`send:${jid}`);
+            return origSend(jid, content);
+        };
+        env.sockets[0]!.emit('connection.update', { connection: 'open' });
+        await tick();
+
+        return { ...env, s, sock, calls };
+    };
+
+    it('shows typing for the given time, sends, then stops typing', async () => {
+        const { s, calls } = await connected(80);
+        const done = s.sendWithTyping('919111111111', { text: 'Hi there' }, undefined, { ms: 1500, state: 'composing' });
+        await vi.advanceTimersByTimeAsync(0);
+        expect(calls).toEqual(['subscribe:919111111111@s.whatsapp.net', 'composing:919111111111@s.whatsapp.net']);
+        await vi.advanceTimersByTimeAsync(1499);
+        expect(calls).not.toContain('send:919111111111@s.whatsapp.net');
+        await vi.advanceTimersByTimeAsync(1);
+        await done;
+        expect(calls.slice(2)).toEqual(['send:919111111111@s.whatsapp.net', 'paused:919111111111@s.whatsapp.net']);
+    });
+
+    it('uses "recording" for voice notes, caps the wait at 5 s and still sends when presence fails', async () => {
+        const { s, sock, calls } = await connected(81);
+        sock.sendPresenceUpdate = async () => {
+            throw new Error('presence failed');
+        };
+        const done = s.sendWithTyping('919111111111', { text: 'x' }, undefined, { ms: 60000, state: 'recording' });
+        await vi.advanceTimersByTimeAsync(5000);
+        expect(await done).not.toBeNull();
+        expect(calls).toContain('send:919111111111@s.whatsapp.net');
+
+        const { s: s2, calls: c2 } = await connected(82);
+        const rec = s2.sendWithTyping('919222222222', { text: 'y' }, undefined, { ms: 900, state: 'recording' });
+        await vi.advanceTimersByTimeAsync(900);
+        await rec;
+        expect(c2).toContain('recording:919222222222@s.whatsapp.net');
+    });
+
+    it('forwards the contact\'s presence once per change', async () => {
+        const { sockets, events } = await connected(83);
+        const emit = (state: string, lastSeen?: number) => sockets[0]!.emit('presence.update', { id: '919111111111@s.whatsapp.net', presences: { '919111111111@s.whatsapp.net': { lastKnownPresence: state, lastSeen } } });
+        emit('composing');
+        emit('composing');
+        emit('paused');
+        emit('unavailable', 1700000000);
+        sockets[0]!.emit('presence.update', { id: '1203630@g.us', presences: { x: { lastKnownPresence: 'composing' } } });
+        const p = events.filter((e) => e.event === 'presence').map((e) => e.data);
+        expect(p).toEqual([
+            { from: '919111111111', state: 'composing', last_seen: null },
+            { from: '919111111111', state: 'paused', last_seen: null },
+            { from: '919111111111', state: 'unavailable', last_seen: 1700000000 },
+        ]);
+    });
+});

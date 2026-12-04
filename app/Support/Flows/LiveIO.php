@@ -15,12 +15,14 @@ use App\Models\Tag;
 use App\Models\WaNumber;
 use App\Support\Ai\Ai;
 use App\Support\Messaging\TemplateRenderer;
+use App\Support\Messaging\Typing;
 use Illuminate\Support\Facades\DB;
 
 /** Real side effects: WhatsApp replies (queued in order), CRM updates, handoff to Live Chat. */
 class LiveIO implements FlowIO
 {
-    private int $queued = 0;
+    /** Seconds after the first reply at which the next one in this burst may start (after the previous one's typing). */
+    private int $offset = 2;
 
     public function __construct(
         private readonly Flow $flow,
@@ -32,9 +34,11 @@ class LiveIO implements FlowIO
 
     public function send(array $payload): void
     {
-        // Messages in one burst keep their order: 2 s apart after a short pause.
-        SendAutoReply::dispatch($this->number->workspace_id, $this->number->id, $this->phone, $payload, 'flow')
-            ->delay(now()->addSeconds(2 + 2 * $this->queued++));
+        // Messages in one burst keep their order: each starts after the previous one finished "typing" + 2 s.
+        $typing = Typing::enabled($this->number->workspace, 'typing_auto') ? Typing::for($payload) : null;
+        SendAutoReply::dispatch($this->number->workspace_id, $this->number->id, $this->phone, $payload, 'flow', $typing)
+            ->delay(now()->addSeconds($this->offset));
+        $this->offset += 2 + (int) ceil(($typing['ms'] ?? 0) / 1000);
     }
 
     public function variables(array $vars): array

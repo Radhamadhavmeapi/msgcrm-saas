@@ -115,6 +115,31 @@ function SlaBadge({ c, long = false }: { c: Conv; long?: boolean }) {
     );
 }
 
+type Presence = { state: 'available' | 'unavailable' | 'composing' | 'recording' | 'paused'; last_seen: string | null; at: string };
+
+/** "typing…" / "recording audio…" / "online" / "last seen …", when WhatsApp shares it (many people hide it). */
+export function PresenceLine({ presence }: { presence: Presence | null }) {
+    const { t, locale } = useTrans();
+    if (!presence) return null;
+    const label =
+        presence.state === 'composing'
+            ? t('typing…')
+            : presence.state === 'recording'
+              ? t('recording audio…')
+              : presence.state === 'available' || presence.state === 'paused'
+                ? t('online')
+                : presence.last_seen
+                  ? t('last seen :when', { when: new Intl.DateTimeFormat(locale === 'hi' ? 'hi-IN' : 'en-IN', { dateStyle: new Date(presence.last_seen).toDateString() === new Date().toDateString() ? undefined : 'medium', timeStyle: 'short' }).format(new Date(presence.last_seen)) })
+                  : null;
+    if (!label) return null;
+
+    return (
+        <span className={cn('block truncate text-xs', ['composing', 'recording'].includes(presence.state) ? 'font-medium text-brand' : 'text-muted-foreground')} data-test="chat-presence" aria-live="polite">
+            {label}
+        </span>
+    );
+}
+
 function TransferDialog({ members, current, onClose, onSubmit }: { members: { id: number; name: string }[]; current: number | null; onClose: () => void; onSubmit: (to: number, note: string) => void }) {
     const { t } = useTrans();
     const [to, setTo] = useState(members.find((m) => m.id !== current)?.id ?? 0);
@@ -213,6 +238,8 @@ function InboxPage(props: Props) {
     const stream = useRef<HTMLDivElement>(null);
     const fill = useFillHeight<HTMLDivElement>();
     const lastTyping = useRef(0);
+    const idleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const [presence, setPresence] = useState<Presence | null>(null);
     const activeId = active?.id;
 
     useEffect(() => setList(conversations.data), [conversations.data]);
@@ -222,12 +249,23 @@ function InboxPage(props: Props) {
         setMore(props.active?.more ?? false);
         setReplyTo(null);
         setError(null);
+        setPresence(null);
 
-        if (props.active && props.active.unread > 0) {
-            postJson(`/live-chat/${props.active.id}/read`);
-            setList((l) => l.map((c) => (c.id === props.active!.id ? { ...c, unread: 0 } : c)));
+        if (props.active) {
+            // Clears unread, sends blue ticks (if on) and asks WhatsApp for their online / typing status.
+            const id = props.active.id;
+            postJson<{ presence: Presence | null }>(`/live-chat/${id}/read`).then((r) => r.ok && r.data.presence && setPresence(r.data.presence));
+            if (props.active.unread > 0) setList((l) => l.map((c) => (c.id === id ? { ...c, unread: 0 } : c)));
         }
     }, [props.active]);
+    useEcho<{ conversation_id: number } & Presence>(`workspace.${workspace?.id ?? 0}`, '.inbox.presence', (e) => e.conversation_id === activeId && setPresence(e), [workspace?.id, activeId]);
+    // "typing…" only lasts while WhatsApp keeps repeating it: drop it if nothing came for 25 s.
+    useEffect(() => {
+        if (!presence || !['composing', 'recording'].includes(presence.state)) return;
+        const id = setTimeout(() => setPresence((p) => (p ? { ...p, state: 'available' } : p)), 25000);
+
+        return () => clearTimeout(id);
+    }, [presence]);
     useEffect(() => {
         stream.current?.scrollTo({ top: stream.current.scrollHeight });
     }, [messages.length, activeId]);
@@ -314,6 +352,8 @@ function InboxPage(props: Props) {
         }
 
         setMessages((ms) => (ms.some((m) => m.id === res.data.message.id) ? ms : [...ms, res.data.message]));
+        if (idleTimer.current) clearTimeout(idleTimer.current);
+        lastTyping.current = 0;
         setText('');
         setMedia(null);
         setReplyTo(null);
@@ -337,14 +377,23 @@ function InboxPage(props: Props) {
         }
     };
 
+    // The customer sees "typing…": one update at most every 4 s, "paused" after 6 s without a keystroke.
     const onType = (v: string) => {
         setText(v);
 
-        if (mode === 'reply' && activeId && Date.now() - lastTyping.current > 8000 && v.trim()) {
+        if (mode !== 'reply' || !activeId || !v.trim()) return;
+        if (Date.now() - lastTyping.current > 4000) {
             lastTyping.current = Date.now();
-            postJson(`/live-chat/${activeId}/typing`);
+            postJson(`/live-chat/${activeId}/typing`, { state: 'composing' });
         }
+        if (idleTimer.current) clearTimeout(idleTimer.current);
+        const id = activeId;
+        idleTimer.current = setTimeout(() => {
+            lastTyping.current = 0;
+            postJson(`/live-chat/${id}/typing`, { state: 'paused' });
+        }, 6000);
     };
+    useEffect(() => () => void (idleTimer.current && clearTimeout(idleTimer.current)), [activeId]);
 
     const loadOlder = async () => {
         if (!activeId || !messages.length) {
@@ -561,6 +610,7 @@ function InboxPage(props: Props) {
                             </Button>
                             <span className="min-w-40 flex-1">
                                 <span className="block truncate font-semibold">{active.name || formatPhone(active.phone)}</span>
+                                <PresenceLine presence={presence} />
                                 <span className="block truncate text-xs text-muted-foreground">
                                     {formatPhone(active.phone)} · {t('via :number', { number: active.number ?? '' })}
                                     {active.number_status !== 'connected' && <span className="text-destructive-foreground"> · {t('number not connected')}</span>}

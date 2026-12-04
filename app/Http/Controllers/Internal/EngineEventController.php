@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Internal;
 
 use App\Enums\WorkspaceRole;
+use App\Events\ChatPresence;
 use App\Events\NumberUpdated;
 use App\Http\Controllers\Controller;
 use App\Jobs\SendChatPush;
@@ -49,7 +50,7 @@ class EngineEventController extends Controller
     public function __invoke(Request $request, CurrentWorkspace $current): JsonResponse
     {
         $data = $request->validate([
-            'event' => ['required', 'string', 'in:qr,pairing_code,connected,disconnected,logged_out,message.incoming,message.status,message.media,call.incoming,group.message,group.participants'],
+            'event' => ['required', 'string', 'in:qr,pairing_code,connected,disconnected,logged_out,message.incoming,message.status,message.media,call.incoming,group.message,group.participants,presence'],
             'number_id' => ['required', 'integer'],
             'data' => ['array'],
         ]);
@@ -75,6 +76,7 @@ class EngineEventController extends Controller
             'call.incoming' => $this->call($number, $payload),
             'group.participants' => GroupEvents::participants($number, $payload),
             'group.message' => GroupEvents::message($number, $payload),
+            'presence' => $this->presence($number, $payload),
         });
 
         return response()->json(['ok' => true]);
@@ -361,6 +363,27 @@ class EngineEventController extends Controller
 
         if ($c = Conversation::where('wa_number_id', $number->id)->where('phone', $message->remote_phone)->first()) {
             Inbox::push($c, $message);
+        }
+    }
+
+    /** The contact is typing / online / last seen: shown live in the open chat's header (kept 10 min, never stored). */
+    private function presence(WaNumber $number, array $p): void
+    {
+        $phone = preg_replace('/\D/', '', (string) ($p['from'] ?? ''));
+        $state = (string) ($p['state'] ?? '');
+        if ($phone === '' || ! in_array($state, ['available', 'unavailable', 'composing', 'recording', 'paused'], true)) {
+            return;
+        }
+        $c = Conversation::where('wa_number_id', $number->id)->where('phone', $phone)->first(['id', 'workspace_id']);
+        if (! $c) {
+            return;
+        }
+        $seen = isset($p['last_seen']) && is_numeric($p['last_seen']) ? Carbon::createFromTimestamp((int) $p['last_seen'])->toIso8601String() : null;
+        $presence = ['state' => $state, 'last_seen' => $seen ?? (Cache::get('presence:'.$c->id)['last_seen'] ?? null), 'at' => now()->toIso8601String()];
+        Cache::put('presence:'.$c->id, $presence, 600);
+        try {
+            ChatPresence::dispatch($c->workspace_id, $c->id, $presence);
+        } catch (Throwable) {
         }
     }
 

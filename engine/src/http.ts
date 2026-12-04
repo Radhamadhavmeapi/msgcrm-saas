@@ -485,7 +485,11 @@ export function createApi(manager: SessionManager, secret: string, log: Logger, 
                 }
 
                 if (action === 'presence') {
-                    await s.presence(to, json.state === 'paused' ? 'paused' : 'composing').catch(() => undefined);
+                    if (json.state === 'subscribe') {
+                        await s.subscribePresence(to).catch(() => undefined);
+                    } else {
+                        await s.presence(to, json.state === 'paused' ? 'paused' : json.state === 'recording' ? 'recording' : 'composing').catch(() => undefined);
+                    }
                 } else {
                     const ids = Array.isArray(json.ids) ? json.ids.map(String).filter((x: string) => x.length > 0 && x.length <= 128).slice(0, 100) : [];
                     await s.markRead(to, ids).catch(() => undefined);
@@ -515,7 +519,11 @@ export function createApi(manager: SessionManager, secret: string, log: Logger, 
                     throw new HttpError(422, err instanceof Error ? err.message : 'invalid_message');
                 }
 
-                const waMessageId = await s.sendContent(to, content, parseQuote(json, to)).catch((err: Error) => {
+                // Automatic replies (bots, keywords, AI): "typing…" first, like a person. Laravel decides when.
+                const t = json.typing as { ms?: unknown; state?: unknown } | undefined;
+                const typing = t && typeof t === 'object' ? { ms: Math.max(0, Math.min(Number(t.ms) || 0, 5000)), state: t.state === 'recording' ? ('recording' as const) : ('composing' as const) } : null;
+                const sending = typing && typing.ms > 0 ? s.sendWithTyping(to, content, parseQuote(json, to), typing) : s.sendContent(to, content, parseQuote(json, to));
+                const waMessageId = await sending.catch((err: Error) => {
                     throw new HttpError(err.message === 'not_connected' ? 409 : 502, err.message);
                 });
 

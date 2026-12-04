@@ -86,17 +86,19 @@ class WhatsAppEngine
 
     /**
      * Send any content built by OutboundPayload (text, media, location, contact, poll).
+     * $typing (automatic replies only, see Typing): the engine shows "typing…" for that long first.
      *
      * @param  array<string, mixed>  $payload
+     * @param  array{ms: int, state: string}|null  $typing
      */
-    public function send(WaNumber $number, string $to, array $payload, bool $human = false): ?string
+    public function send(WaNumber $number, string $to, array $payload, bool $human = false, ?array $typing = null): ?string
     {
         $this->guardBilling($number);
         if (! $human) {
             $this->guardPaused($number);
         }
 
-        return $this->call('POST', "/numbers/{$number->id}/messages", ['to' => $to, ...$payload])['wa_message_id'] ?? null;
+        return $this->call('POST', "/numbers/{$number->id}/messages", ['to' => $to, ...$payload, ...($typing ? ['typing' => $typing] : [])])['wa_message_id'] ?? null;
     }
 
     /**
@@ -140,6 +142,7 @@ class WhatsAppEngine
         $this->call('POST', "/numbers/{$number->id}/read", ['to' => $from, 'ids' => array_values($waMessageIds)]);
     }
 
+    /** $state: composing, recording, paused, or subscribe (get the contact's online / typing updates). */
     public function presence(WaNumber $number, string $to, string $state = 'composing'): void
     {
         $this->call('POST', "/numbers/{$number->id}/presence", ['to' => $to, 'state' => $state]);

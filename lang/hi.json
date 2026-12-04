@@ -5355,5 +5355,15 @@
     "Photo": "फ़ोटो",
     "Voice message": "वॉइस मैसेज",
     "Sticker": "स्टिकर",
-    "Reaction": "रिएक्शन"
+    "Reaction": "रिएक्शन",
+    "recording audio…": "ऑडियो रिकॉर्ड कर रहे हैं…",
+    "last seen :when": "आख़िरी बार :when देखा गया",
+    "How your numbers look to customers while you chat.": "चैट करते समय आपके नंबर ग्राहकों को कैसे दिखते हैं।",
+    "Show typing before automatic replies": "अपने-आप जाने वाले जवाबों से पहले टाइपिंग दिखाएँ",
+    "Bots, flows, keyword, AI, welcome and away replies show \"typing…\" for a moment (about 1–3.5 s, longer for longer messages) before they arrive. Campaigns never wait.": "बॉट, फ़्लो, कीवर्ड, AI, वेलकम और अवे जवाब आने से पहले कुछ पल (लगभग 1–3.5 सेकंड, लंबे मैसेज के लिए ज़्यादा) \"टाइप कर रहे हैं…\" दिखाते हैं। कैंपेन कभी इंतज़ार नहीं करते।",
+    "Show typing while agents type": "एजेंट के टाइप करते समय टाइपिंग दिखाएँ",
+    "Customers see \"typing…\" while someone on your team writes a reply in Live Chat.": "जब आपकी टीम का कोई Live Chat में जवाब लिखता है, तो ग्राहकों को \"टाइप कर रहे हैं…\" दिखता है।",
+    "Mark messages as read when a chat is opened (blue ticks)": "चैट खोलने पर मैसेज पढ़ा हुआ दिखाएँ (नीले टिक)",
+    "Off: customers do not see blue ticks when your team reads their messages.": "बंद: जब आपकी टीम मैसेज पढ़ती है तो ग्राहकों को नीले टिक नहीं दिखते।",
+    "WhatsApp settings saved.": "WhatsApp सेटिंग्स सेव हो गईं।"
 }

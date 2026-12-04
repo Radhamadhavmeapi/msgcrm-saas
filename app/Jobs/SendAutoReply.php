@@ -10,6 +10,7 @@ use App\Services\EngineException;
 use App\Services\WhatsAppEngine;
 use App\Support\Inbox\Inbox;
 use App\Support\Messaging\OutboundPayload;
+use App\Support\Messaging\Typing;
 use App\Support\Tenancy\CurrentWorkspace;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -28,12 +29,16 @@ class SendAutoReply implements ShouldQueue
 
     public int $backoff = 30;
 
-    /** @param array<string, mixed> $payload */
-    public function __construct(public int $workspaceId, public int $numberId, public string $phone, public array $payload, public string $source = 'automation') {}
+    /**
+     * @param  array<string, mixed>  $payload
+     * @param  array{ms: int, state: string}|null  $typing  set by the caller to keep a burst in order; else computed here
+     */
+    public function __construct(public int $workspaceId, public int $numberId, public string $phone, public array $payload, public string $source = 'automation', public ?array $typing = null) {}
 
     public function handle(CurrentWorkspace $current, WhatsAppEngine $engine): void
     {
-        $current->runAs(Workspace::findOrFail($this->workspaceId), function () use ($engine) {
+        $ws = Workspace::findOrFail($this->workspaceId);
+        $current->runAs($ws, function () use ($engine, $ws) {
             $number = WaNumber::find($this->numberId);
             $contact = Contact::where('phone', $this->phone)->first();
 
@@ -47,7 +52,9 @@ class SendAutoReply implements ShouldQueue
             }
 
             try {
-                $waId = $engine->send($number, $this->phone, $this->payload);
+                // "typing…" first, like a person (Settings → WhatsApp → Show typing before automatic replies).
+                $typing = Typing::enabled($ws, 'typing_auto') ? ($this->typing ?? Typing::for($this->payload)) : null;
+                $waId = $engine->send($number, $this->phone, $this->payload, typing: $typing);
             } catch (EngineException $e) {
                 if ($e->getCode() >= 500) {
                     throw $e; // retry once

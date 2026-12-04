@@ -36,6 +36,7 @@ use App\Support\Crm\CrmSettings;
 use App\Support\Crm\LeadScore;
 use App\Support\Inbox\Inbox;
 use App\Support\Messaging\OutboundPayload;
+use App\Support\Messaging\Typing;
 use App\Support\Permissions\WorkspacePermissions;
 use App\Support\Tenancy\CurrentWorkspace;
 use Illuminate\Database\Eloquent\Builder;
@@ -44,6 +45,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -189,39 +191,63 @@ class InboxController extends Controller
             'status' => 'open',
         ])->save();
         Inbox::outgoing($message);
+        Cache::forget('agent-typing:'.$c->id); // WhatsApp ends "typing…" when the message lands
 
         return $request->wantsJson() ? response()->json(['message' => Inbox::messageCard($message)]) : back();
     }
 
     /** Agent opened the chat: clear unread and send blue ticks (best effort). */
-    public function read(int $conversation): JsonResponse
+    /**
+     * Agent opened the chat: clear unread, send blue ticks (Settings → WhatsApp, default on) and ask WhatsApp for the
+     * contact's online / typing presence (shown in the chat header when they share it). Returns the last known presence.
+     */
+    public function read(CurrentWorkspace $current, int $conversation): JsonResponse
     {
         $c = Conversation::with('number')->findOrFail($conversation);
+        $connected = $c->number?->status === 'connected';
 
         if ($c->unread_count > 0) {
             $ids = $c->messages()->where('direction', 'in')->latest('id')->limit(min(50, $c->unread_count))->pluck('wa_message_id')->filter()->values()->all();
             $c->forceFill(['unread_count' => 0])->save();
 
             try {
-                $c->number?->status === 'connected' && $ids && $this->engine->markRead($c->number, $c->phone, $ids);
+                $connected && $ids && Typing::enabled($current->get(), 'read_receipts') && $this->engine->markRead($c->number, $c->phone, $ids);
             } catch (Throwable) {
             }
             Inbox::push($c);
         }
 
-        return response()->json(['ok' => true]);
-    }
-
-    public function typing(int $conversation): JsonResponse
-    {
-        $c = Conversation::with('number')->findOrFail($conversation);
-
-        try {
-            $c->number?->status === 'connected' && $this->engine->presence($c->number, $c->phone, 'composing');
-        } catch (Throwable) {
+        if ($connected && Cache::add('presence-sub:'.$c->id, 1, 60)) {
+            try {
+                $this->engine->presence($c->number, $c->phone, 'subscribe');
+            } catch (Throwable) {
+            }
         }
 
-        return response()->json(['ok' => true]);
+        return response()->json(['ok' => true, 'presence' => Cache::get('presence:'.$c->id)]);
+    }
+
+    /**
+     * The agent is typing (or stopped): "typing…" on the customer's phone. At most one update per chat every 4 s
+     * (Typing::AGENT_THROTTLE_SECONDS); the browser sends "paused" after 6 s idle. Off: Settings → WhatsApp.
+     */
+    public function typing(Request $request, CurrentWorkspace $current, int $conversation): JsonResponse
+    {
+        $c = Conversation::with('number')->findOrFail($conversation);
+        $state = $request->input('state') === 'paused' ? 'paused' : 'composing';
+        if ($c->number?->status !== 'connected' || ! Typing::enabled($current->get(), 'typing_agents')) {
+            return response()->json(['ok' => true, 'sent' => false]);
+        }
+        $key = 'agent-typing:'.$c->id;
+        $send = $state === 'paused' ? Cache::pull($key) !== null : Cache::add($key, 1, Typing::AGENT_THROTTLE_SECONDS);
+        if ($send) {
+            try {
+                $this->engine->presence($c->number, $c->phone, $state);
+            } catch (Throwable) {
+            }
+        }
+
+        return response()->json(['ok' => true, 'sent' => $send]);
     }
 
     public function update(Request $request, CurrentWorkspace $current, int $conversation): RedirectResponse|JsonResponse

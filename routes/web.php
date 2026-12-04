@@ -45,6 +45,7 @@ use App\Http\Controllers\PublicDocsController;
 use App\Http\Controllers\PublicLinkController;
 use App\Http\Controllers\Settings\BusinessDetailsController;
 use App\Http\Controllers\Settings\MemberController;
+use App\Http\Controllers\Settings\WhatsAppSettingsController;
 use App\Http\Controllers\Settings\WorkspaceSettingsController;
 use App\Http\Controllers\WhatsNewController;
 use App\Http\Controllers\WorkspaceController;
@@ -103,6 +104,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
         Route::get('settings/business', [BusinessDetailsController::class, 'edit'])->name('business.edit');
         Route::patch('settings/business', [BusinessDetailsController::class, 'update'])->name('business.update');
+        Route::get('settings/whatsapp', [WhatsAppSettingsController::class, 'edit'])->name('whatsapp-settings.edit');
+        Route::put('settings/whatsapp', [WhatsAppSettingsController::class, 'update'])->name('whatsapp-settings.update');
 
         // Shared message box: variables, preview, sample contacts (never sends).
         Route::get('messaging/variables', [MessageHelperController::class, 'catalog'])->name('messaging.variables');

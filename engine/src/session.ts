@@ -15,7 +15,8 @@ export interface SocketLike {
     logout(msg?: string): Promise<void>;
     requestPairingCode(phone: string): Promise<string>;
     sendMessage(jid: string, content: Record<string, unknown>, options?: Record<string, unknown>): Promise<{ key?: { id?: string | null } } | undefined>;
-    sendPresenceUpdate?(type: 'available' | 'composing' | 'paused', jid?: string): Promise<void>;
+    sendPresenceUpdate?(type: 'available' | 'unavailable' | 'composing' | 'recording' | 'paused', jid?: string): Promise<void>;
+    presenceSubscribe?(jid: string): Promise<void>;
     readMessages?(keys: { remoteJid: string; id: string; fromMe: boolean }[]): Promise<void>;
     rejectCall?(callId: string, callFrom: string): Promise<void>;
     profilePictureUrl?(jid: string, type?: 'image' | 'preview', timeoutMs?: number): Promise<string | undefined>;
@@ -140,6 +141,8 @@ export function describeMessage(msg: any): string | null {
     return null;
 }
 
+export type TypingState = 'composing' | 'recording';
+
 export function phoneFromJid(jid: string | undefined | null): string | null {
     const m = jid?.match(/^(\d{6,15})(?::\d+)?@s\.whatsapp\.net$/);
 
@@ -210,6 +213,7 @@ export class Session {
         socket.ev.on('messages.upsert', (u) => this.onMessages(u));
         socket.ev.on('messages.update', (u) => this.onStatusUpdates(u));
         socket.ev.on('call', (calls) => this.onCalls(calls));
+        socket.ev.on('presence.update', (u) => this.onPresence(u));
         socket.ev.on('group-participants.update', (u) => this.onGroupParticipants(u));
     }
 
@@ -581,11 +585,60 @@ export class Session {
         return res?.key?.id ?? null;
     }
 
-    /** "typing…" / stop typing in a chat (best effort). */
-    async presence(to: string, state: 'composing' | 'paused'): Promise<void> {
+    /** "typing…" / "recording audio…" / stop, in one chat (best effort). */
+    async presence(to: string, state: TypingState | 'paused'): Promise<void> {
         if (this.status === 'connected' && this.socket?.sendPresenceUpdate) {
             await this.socket.sendPresenceUpdate(state, `${to.replace(/\D/g, '')}@s.whatsapp.net`);
         }
+    }
+
+    /**
+     * Ask WhatsApp for this contact's presence (online / last seen / typing): updates arrive as
+     * `presence` events while the subscription lasts. Best effort: many people hide it.
+     */
+    async subscribePresence(to: string): Promise<void> {
+        if (this.status === 'connected' && this.socket?.presenceSubscribe) {
+            await this.socket.presenceSubscribe(`${to.replace(/\D/g, '')}@s.whatsapp.net`);
+        }
+    }
+
+    /**
+     * Human-like automatic reply: "typing…" (or "recording audio…") for `ms`, send, then stop.
+     * Presence failures never block the message; presence updates are not messages (no rate limit).
+     */
+    async sendWithTyping(to: string, content: Record<string, unknown>, options: Record<string, unknown> | undefined, typing: { ms: number; state: TypingState }): Promise<string | null> {
+        await this.subscribePresence(to).catch(() => undefined);
+        await this.presence(to, typing.state).catch(() => undefined);
+        await new Promise((r) => setTimeout(r, Math.max(0, Math.min(typing.ms, 5000))));
+        try {
+            return await this.sendContent(to, content, options);
+        } finally {
+            await this.presence(to, 'paused').catch(() => undefined);
+        }
+    }
+
+    private lastPresence = new Map<string, string>();
+
+    /** The contact's presence (only for chats we subscribed to): forwarded so Live Chat shows "typing… / online". */
+    private onPresence(u: { id?: string; presences?: Record<string, { lastKnownPresence?: string; lastSeen?: number }> }): void {
+        const phone = phoneFromJid(u.id);
+        if (!phone || !u.presences) {
+            return;
+        }
+        const p = Object.values(u.presences)[0];
+        const state = p?.lastKnownPresence;
+        if (!state || !['available', 'unavailable', 'composing', 'recording', 'paused'].includes(state)) {
+            return;
+        }
+        const key = `${state}:${p.lastSeen ?? ''}`;
+        if (this.lastPresence.get(phone) === key) {
+            return; // WhatsApp repeats "composing" every few seconds while they type
+        }
+        this.lastPresence.set(phone, key);
+        if (this.lastPresence.size > 2000) {
+            this.lastPresence.clear();
+        }
+        this.notify(this.numberId, 'presence', { from: phone, state, last_seen: typeof p.lastSeen === 'number' ? p.lastSeen : null });
     }
 
     /** Blue ticks for incoming messages an agent has seen (best effort). */
