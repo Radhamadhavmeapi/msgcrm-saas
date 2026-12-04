@@ -5,6 +5,7 @@ namespace App\Support\Flows;
 use App\Models\Flow;
 use App\Models\Media;
 use App\Models\MessageTemplate;
+use App\Support\Messaging\Interactive;
 use App\Support\Messaging\OutboundPayload;
 use App\Support\Messaging\TemplateRenderer;
 use App\Support\Phone;
@@ -76,13 +77,9 @@ class FlowRunner
 
         if ($state['wait'] === 'menu') {
             $options = array_values($d['options'] ?? []);
-            $pick = null;
-            foreach ($options as $i => $o) {
-                if ($text === (string) ($i + 1) || mb_strtolower($text) === mb_strtolower((string) ($o['label'] ?? ''))) {
-                    $pick = $o;
-                    break;
-                }
-            }
+            // The native button / list choice ("Title (id)"), its number or its title: all the same choice.
+            $i = Interactive::choice($text, array_map(fn ($o) => (string) ($o['label'] ?? ''), $options));
+            $pick = $i === null ? null : $options[$i];
 
             if (! $pick) {
                 if (($state['attempts'] ?? 0) >= 1) {
@@ -152,7 +149,8 @@ class FlowRunner
                     break;
 
                 case 'menu':
-                    $io->send(OutboundPayload::text($this->menuText($d, $state, $io)));
+                    // Native reply buttons (≤ 3) or a list (≤ 10); the numbered text menu when WhatsApp refuses it.
+                    $io->send(Interactive::menu($this->render((string) ($d['text'] ?? ''), $state, $io), array_map(fn ($o) => (string) ($o['label'] ?? ''), array_values($d['options'] ?? [])), $d['button_text'] ?? null));
 
                     return [...$state, 'wait' => 'menu', 'attempts' => 0];
 

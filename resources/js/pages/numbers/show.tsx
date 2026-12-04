@@ -1,4 +1,6 @@
 import { Form, Head, Link, router, usePage } from '@inertiajs/react';
+import type { InteractiveData } from '@/components/inbox/interactive-card';
+import { InteractiveCard, sentAsText } from '@/components/inbox/interactive-card';
 import {
     Activity,
     AlertTriangle,
@@ -66,6 +68,7 @@ type Msg = {
     direction: 'in' | 'out';
     type: string;
     body: string | null;
+    interactive?: InteractiveData | null;
     remote_phone: string | null;
     remote_name: string | null;
     status: string;
@@ -1041,7 +1044,13 @@ export default function NumberShow({ number: initial, linking: initialLinking, s
                                                     </span>
                                                     <span className="shrink-0">{relativeTime(m.created_at, locale)}</span>
                                                 </span>
-                                                <span className="text-sm break-words">{m.body ?? <em className="text-muted-foreground">[{m.type}]</em>}</span>
+                                                {m.interactive && !sentAsText(m.interactive) ? (
+                                                    <div className="max-w-sm rounded-xl bg-card px-2.5 py-1.5 text-sm shadow-sm">
+                                                        <InteractiveCard i={m.interactive} compact />
+                                                    </div>
+                                                ) : (
+                                                    <span className="text-sm break-words">{m.body ?? <em className="text-muted-foreground">[{m.type}]</em>}</span>
+                                                )}
                                                 {m.direction === 'out' && <span className="text-[11px] text-muted-foreground">{t(`msg.${m.status}`)}</span>}
                                             </div>
                                         </li>

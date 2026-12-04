@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\InteractiveSend;
+use App\Models\WaNumber;
 use App\Services\WhatsAppEngine;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
@@ -56,6 +58,30 @@ class SystemController extends Controller
                 'laravel' => app()->version(),
                 'commit' => $safe(fn () => trim((string) @file_get_contents(base_path('.git/refs/heads/main'))) ?: null),
             ],
+            'interactive' => $safe(fn () => self::interactiveStats(), null),
         ]);
+    }
+
+    /**
+     * Interactive messages (buttons / list / CTA), last 30 days: how many went out natively vs as the text menu, per
+     * type. Native success rate = native / (native + fallback + failed); "text" sends (text mode) are not attempts.
+     *
+     * @return array<string, mixed>
+     */
+    public static function interactiveStats(): array
+    {
+        $rows = InteractiveSend::where('created_at', '>=', now()->subDays(30))->selectRaw('kind, result, count(*) as n')->groupBy('kind', 'result')->get();
+        $kinds = collect(['buttons', 'list', 'cta'])->map(function ($k) use ($rows) {
+            $c = fn ($r) => (int) ($rows->where('kind', $k)->where('result', $r)->first()->n ?? 0);
+            $tried = $c('native') + $c('fallback') + $c('failed');
+
+            return ['kind' => $k, 'native' => $c('native'), 'fallback' => $c('fallback'), 'failed' => $c('failed'), 'text' => $c('text'), 'rate' => $tried ? round($c('native') / $tried * 100) : null];
+        })->values();
+
+        return [
+            'kinds' => $kinds,
+            'text_mode_numbers' => WaNumber::withoutGlobalScopes()->where('interactive_text_until', '>', now())->get(['id', 'phone', 'interactive_text_until'])
+                ->map(fn (WaNumber $n) => ['id' => $n->id, 'phone' => $n->phone, 'until' => $n->interactive_text_until->toIso8601String()])->values(),
+        ];
     }
 }

@@ -1,3 +1,4 @@
+import type { Delivery } from './content.js';
 import { interactiveMessage, isInteractive, plain } from './content.js';
 import type { InteractiveSend } from './content.js';
 import type { Logger } from 'pino';
@@ -142,6 +143,91 @@ export function describeMessage(msg: any): string | null {
 }
 
 export type TypingState = 'composing' | 'recording';
+
+const cut = (v: unknown, max: number): string | undefined => (typeof v === 'string' && v.trim() !== '' ? v.trim().slice(0, max) : undefined);
+
+/**
+ * Structured content of a menu (list / buttons / interactive / template) or a menu reply, so Live Chat can draw it like
+ * WhatsApp does: header, body, footer, button rows, list sections. Null for other messages.
+ */
+export function interactiveOf(msg: any): Record<string, unknown> | null {
+    if (!msg) return null;
+    const btns = (arr: any[], f: (x: any) => Record<string, unknown> | null) => arr.map(f).filter(Boolean).slice(0, 10);
+    if (msg.listResponseMessage) {
+        const r = msg.listResponseMessage;
+        return { kind: 'reply', choice: { title: cut(r.title, 100), id: cut(r.singleSelectReply?.selectedRowId, 200) } };
+    }
+    if (msg.buttonsResponseMessage) {
+        const r = msg.buttonsResponseMessage;
+        return { kind: 'reply', choice: { title: cut(r.selectedDisplayText, 100), id: cut(r.selectedButtonId, 200) } };
+    }
+    if (msg.templateButtonReplyMessage) {
+        const r = msg.templateButtonReplyMessage;
+        return { kind: 'reply', choice: { title: cut(r.selectedDisplayText, 100), id: cut(r.selectedId, 200) } };
+    }
+    if (msg.interactiveResponseMessage) {
+        const r = msg.interactiveResponseMessage;
+        let p: any = {};
+        try {
+            p = JSON.parse(r.nativeFlowResponseMessage?.paramsJson ?? '{}');
+        } catch {
+            p = {};
+        }
+        return { kind: 'reply', choice: { title: cut(p.title ?? p.display_text ?? r.body?.text, 100), id: cut(p.id, 200) } };
+    }
+    if (msg.listMessage) {
+        const l = msg.listMessage;
+        return {
+            kind: 'list', header: cut(l.title, 60), body: cut(l.description, 1024) ?? '', footer: cut(l.footerText, 60), button_text: cut(l.buttonText, 20) ?? 'Options',
+            sections: (l.sections ?? []).slice(0, 10).map((sec: any) => ({ title: cut(sec.title, 24), rows: (sec.rows ?? []).slice(0, 10).map((r: any) => ({ id: cut(r.rowId, 200), title: cut(r.title, 24) ?? '', description: cut(r.description, 72) })) })),
+        };
+    }
+    if (msg.buttonsMessage) {
+        const b = msg.buttonsMessage;
+        return { kind: 'buttons', body: cut(b.contentText ?? b.text, 1024) ?? '', footer: cut(b.footerText, 60), buttons: btns(b.buttons ?? [], (x) => (x.buttonText?.displayText ? { title: cut(x.buttonText.displayText, 25), id: cut(x.buttonId, 200) } : null)) };
+    }
+    if (msg.interactiveMessage) {
+        const i = msg.interactiveMessage;
+        const flow = (i.nativeFlowMessage?.buttons ?? []) as any[];
+        const parsed = flow.map((x) => {
+            try {
+                return { name: x.name as string, p: JSON.parse(x.buttonParamsJson ?? '{}') };
+            } catch {
+                return { name: x.name as string, p: {} as any };
+            }
+        });
+        const select = parsed.find((x) => x.name === 'single_select');
+        if (select) {
+            return {
+                kind: 'list', header: cut(i.header?.title, 60), body: cut(i.body?.text, 1024) ?? '', footer: cut(i.footer?.text, 60), button_text: cut(select.p.title, 20) ?? 'Options',
+                sections: (select.p.sections ?? []).slice(0, 10).map((sec: any) => ({ title: cut(sec.title, 24), rows: (sec.rows ?? []).slice(0, 10).map((r: any) => ({ id: cut(r.id, 200), title: cut(r.title, 24) ?? '', description: cut(r.description, 72) })) })),
+            };
+        }
+        const buttons = btns(parsed, (x) => {
+            const title = cut(x.p.display_text, 25);
+            if (!title) return null;
+            return x.name === 'cta_url' ? { type: 'url', title, url: cut(x.p.url, 2000) } : x.name === 'cta_copy' ? { type: 'copy', title, code: cut(x.p.copy_code, 60) } : x.name === 'cta_call' ? { type: 'call', title, phone: cut(x.p.phone_number, 20) } : { title, id: cut(x.p.id, 200) };
+        });
+        return { kind: buttons.some((b: any) => b.type) ? 'cta' : 'buttons', header: cut(i.header?.title, 60), body: cut(i.body?.text, 1024) ?? '', footer: cut(i.footer?.text, 60), buttons };
+    }
+    if (msg.templateMessage) {
+        const t = msg.templateMessage.hydratedTemplate ?? msg.templateMessage.hydratedFourRowTemplate ?? {};
+        const buttons = btns(t.hydratedButtons ?? [], (x) =>
+            x.urlButton ? { type: 'url', title: cut(x.urlButton.displayText, 25), url: cut(x.urlButton.url, 2000) } : x.callButton ? { type: 'call', title: cut(x.callButton.displayText, 25), phone: cut(x.callButton.phoneNumber, 20) } : x.quickReplyButton ? { title: cut(x.quickReplyButton.displayText, 25), id: cut(x.quickReplyButton.id, 200) } : null,
+        );
+        return { kind: buttons.some((b: any) => b.type) ? 'cta' : 'buttons', header: cut(t.hydratedTitleText, 60), body: cut(t.hydratedContentText, 1024) ?? '', footer: cut(t.hydratedFooterText, 60), buttons };
+    }
+    return null;
+}
+
+/** The id of the message this one replies to (quoted), if any. */
+export function quotedIdOf(msg: any): string | null {
+    for (const v of Object.values(msg ?? {})) {
+        const id = (v as any)?.contextInfo?.stanzaId;
+        if (typeof id === 'string' && id.length > 0 && id.length <= 128) return id;
+    }
+    return null;
+}
 
 export function phoneFromJid(jid: string | undefined | null): string | null {
     const m = jid?.match(/^(\d{6,15})(?::\d+)?@s\.whatsapp\.net$/);
@@ -437,6 +523,8 @@ export class Session {
                 body,
                 timestamp: Number(m.messageTimestamp ?? Math.floor(Date.now() / 1000)),
                 offline: u.type === 'append',
+                interactive: interactiveOf(msg),
+                quoted_id: quotedIdOf(msg),
             });
 
             if (media && this.opts.onMedia) {
@@ -528,6 +616,11 @@ export class Session {
 
     /** Send any Baileys content (already built by content.ts) to a phone (digits). */
     async sendContent(to: string, content: Record<string, unknown>, options?: Record<string, unknown>): Promise<string | null> {
+        return (await this.send(to, content, options)).id;
+    }
+
+    /** Send and report how an interactive message went out (native / fallback / text); null for other content. */
+    async send(to: string, content: Record<string, unknown>, options?: Record<string, unknown>): Promise<{ id: string | null; delivery: Delivery | null }> {
         if (this.status !== 'connected' || !this.socket) {
             throw new Error('not_connected');
         }
@@ -540,33 +633,42 @@ export class Session {
 
         const res = await this.socket.sendMessage(jid, content, options);
 
-        return res?.key?.id ?? null;
+        return { id: res?.key?.id ?? null, delivery: null };
     }
 
     /**
-     * Interactive (beta): try the native buttons/list message, then ALWAYS send the plain-text
-     * fallback so every device (incl. linked-device recipients where buttons do not render) sees the
-     * content. The fallback's id is returned: it is the message whose receipts are reliable.
+     * Interactive buttons / list / CTA. QR-linked numbers are not the official API: WhatsApp may refuse native
+     * interactive messages, so by mode: auto = native, and the numbered text menu only if it is refused;
+     * native = native or error ('interactive_failed'); text = the numbered text menu only.
      */
-    private async sendInteractive(jid: string, content: InteractiveSend, options?: Record<string, unknown>): Promise<string | null> {
+    private async sendInteractive(jid: string, content: InteractiveSend, options?: Record<string, unknown>): Promise<{ id: string | null; delivery: Delivery }> {
         const socket = this.socket!;
-        let interactiveId: string | null = null;
+        const mode = content.__mode ?? 'auto';
 
-        if (socket.relayMessage && this.opts.buildMessage) {
+        if (mode !== 'text') {
             try {
-                const msg = this.opts.buildMessage(jid, { viewOnceMessage: { message: { messageContextInfo: { deviceListMetadata: {}, deviceListMetadataVersion: 2 }, interactiveMessage: interactiveMessage(content.__interactive) } } }, { userJid: socket.user?.id ?? '' });
-                if (msg.key.id && msg.message) {
-                    await socket.relayMessage(jid, msg.message, { messageId: msg.key.id });
-                    interactiveId = msg.key.id;
+                if (!socket.relayMessage || !this.opts.buildMessage) {
+                    throw new Error('interactive_unsupported');
                 }
+                const msg = this.opts.buildMessage(jid, { viewOnceMessage: { message: { messageContextInfo: { deviceListMetadata: {}, deviceListMetadataVersion: 2 }, interactiveMessage: interactiveMessage(content.__interactive) } } }, { userJid: socket.user?.id ?? '' });
+                if (!msg.key.id || !msg.message) {
+                    throw new Error('interactive_build_failed');
+                }
+                await socket.relayMessage(jid, msg.message, { messageId: msg.key.id });
+
+                return { id: msg.key.id, delivery: 'native' };
             } catch (err) {
-                this.log.warn({ numberId: this.numberId, err: err instanceof Error ? err.message : String(err) }, 'interactive message failed; text fallback only');
+                const reason = err instanceof Error ? err.message : String(err);
+                this.log.warn({ numberId: this.numberId, err: reason, mode }, 'native interactive message refused');
+                if (mode === 'native') {
+                    throw new Error('interactive_failed');
+                }
             }
         }
 
         const res = await socket.sendMessage(jid, { text: content.__fallback }, options);
 
-        return res?.key?.id ?? interactiveId;
+        return { id: res?.key?.id ?? null, delivery: mode === 'text' ? 'text' : 'fallback' };
     }
 
     /** Raw socket for group operations (only while connected). */
@@ -606,12 +708,12 @@ export class Session {
      * Human-like automatic reply: "typing…" (or "recording audio…") for `ms`, send, then stop.
      * Presence failures never block the message; presence updates are not messages (no rate limit).
      */
-    async sendWithTyping(to: string, content: Record<string, unknown>, options: Record<string, unknown> | undefined, typing: { ms: number; state: TypingState }): Promise<string | null> {
+    async sendWithTyping(to: string, content: Record<string, unknown>, options: Record<string, unknown> | undefined, typing: { ms: number; state: TypingState }): Promise<{ id: string | null; delivery: Delivery | null }> {
         await this.subscribePresence(to).catch(() => undefined);
         await this.presence(to, typing.state).catch(() => undefined);
         await new Promise((r) => setTimeout(r, Math.max(0, Math.min(typing.ms, 5000))));
         try {
-            return await this.sendContent(to, content, options);
+            return await this.send(to, content, options);
         } finally {
             await this.presence(to, 'paused').catch(() => undefined);
         }

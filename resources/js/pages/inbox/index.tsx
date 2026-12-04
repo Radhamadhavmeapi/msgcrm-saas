@@ -9,13 +9,15 @@ import { CrmPanel } from '@/components/inbox/crm-panel';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Switch } from '@/components/ui/switch';
-import { AlarmClock, ArrowLeft, ArrowRightLeft, Bell, CheckCircle2, ChevronDown, Download, Hourglass, Languages, LayoutTemplate, Loader2, MessagesSquare, Paperclip, PanelRight, RotateCcw, Search, Send, Star, StickyNote, Tag, Timer, UserRound, WandSparkles, X, BarChart3 } from 'lucide-react';
+import { AlarmClock, ArrowLeft, ArrowRightLeft, Bell, CheckCircle2, ChevronDown, Download, Hourglass, Languages, LayoutTemplate, ListChecks, Loader2, MessagesSquare, Paperclip, PanelRight, RotateCcw, Search, Send, Star, StickyNote, Tag, Timer, UserRound, WandSparkles, X, BarChart3 } from 'lucide-react';
 import type { KeyboardEvent } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StageDot, TagPill, initials } from '@/components/contacts/tag-pill';
 import { EmptyState } from '@/components/empty-state';
 import type { ChatMessage } from '@/components/inbox/message-bubble';
 import { MessageBubble } from '@/components/inbox/message-bubble';
+import type { InteractivePayload } from '@/components/inbox/interactive-composer';
+import { InteractiveComposer } from '@/components/inbox/interactive-composer';
 import { AiAssistMenu } from '@/components/ai/ai-assist-menu';
 import { EmojiPicker } from '@/components/messaging/emoji-picker';
 import type { MediaItem } from '@/components/messaging/media-picker';
@@ -202,6 +204,8 @@ function InboxPage(props: Props) {
     const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
     const [media, setMedia] = useState<MediaItem | null>(null);
     const [picking, setPicking] = useState(false);
+    const [composing, setComposing] = useState(false);
+    const [composeError, setComposeError] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [sending, setSending] = useState(false);
     const [profile, setProfile] = useState(true);
@@ -357,6 +361,21 @@ function InboxPage(props: Props) {
         setText('');
         setMedia(null);
         setReplyTo(null);
+    };
+
+    const sendInteractive = async (interactive: InteractivePayload) => {
+        if (!active) return false;
+        setComposeError(null);
+        const res = await postJson<{ message: ChatMessage }>(`/live-chat/${active.id}/messages`, { interactive, reply_to: replyTo?.id ?? null });
+        if (!res.ok) {
+            setComposeError(firstError(res.data, t('Could not send the message.')));
+
+            return false;
+        }
+        setMessages((ms) => (ms.some((m) => m.id === res.data.message.id) ? ms : [...ms, res.data.message]));
+        setReplyTo(null);
+
+        return true;
     };
 
     const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -826,6 +845,9 @@ function InboxPage(props: Props) {
                                                 <Button type="button" variant="ghost" size="icon" className="size-8" onClick={() => setPicking(true)} aria-label={t('Attach')}>
                                                     <Paperclip className="size-4" />
                                                 </Button>
+                                                <Button type="button" variant="ghost" size="icon" className="size-8" onClick={() => setComposing(true)} aria-label={t('Interactive message')} title={t('Interactive message (buttons, list, link) — experimental on QR-connected numbers')} data-test="composer-interactive">
+                                                    <ListChecks className="size-4" />
+                                                </Button>
                                                 <DropdownMenu>
                                                     <DropdownMenuTrigger asChild>
                                                         <Button type="button" variant="ghost" size="icon" className="size-8" aria-label={t('Send a template')}>
@@ -883,6 +905,7 @@ function InboxPage(props: Props) {
                     </aside>
                 )}
             </div>
+            <InteractiveComposer open={composing} onOpenChange={setComposing} onSend={sendInteractive} error={composeError} />
             <MediaPicker open={picking} onOpenChange={setPicking} kinds={['image', 'video', 'audio', 'document']} onPick={setMedia} />
             {transferring && active && <TransferDialog members={members} current={active.assigned_to?.id ?? null} onClose={() => setTransferring(false)} onSubmit={(to, note) => { patch({ assigned_to: to, note }); setTransferring(false); }} />}
             {snoozing && active && <SnoozeDialog onClose={() => setSnoozing(false)} onSubmit={(at) => { patch({ status: 'snoozed', snoozed_until: at }); setSnoozing(false); }} />}

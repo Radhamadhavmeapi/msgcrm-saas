@@ -35,7 +35,7 @@ class WaNumber extends Model
 
     public const STATUSES = ['pending', 'qr', 'pairing', 'connecting', 'connected', 'disconnected', 'logged_out'];
 
-    protected $fillable = ['workspace_id', 'connect_method', 'phone', 'name', 'avatar_path', 'status', 'last_error', 'connected_at', 'last_seen_at', 'hourly_cap', 'daily_cap', 'health_score', 'first_linked_at', 'sending_paused_at', 'wa_profile'];
+    protected $fillable = ['workspace_id', 'connect_method', 'phone', 'name', 'avatar_path', 'status', 'last_error', 'connected_at', 'last_seen_at', 'hourly_cap', 'daily_cap', 'health_score', 'first_linked_at', 'sending_paused_at', 'wa_profile', 'interactive_text_until'];
 
     protected function casts(): array
     {
@@ -44,6 +44,7 @@ class WaNumber extends Model
             'last_seen_at' => 'datetime',
             'first_linked_at' => 'datetime',
             'sending_paused_at' => 'datetime',
+            'interactive_text_until' => 'datetime',
             'wa_profile' => 'array',
             'hourly_cap' => 'integer',
             'daily_cap' => 'integer',

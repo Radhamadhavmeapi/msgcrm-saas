@@ -34,7 +34,8 @@ class CrmSettings
         // Contact stage ↔ deal sync (StageSync). inactive_days 0 = off.
         'stage_sync' => ['enabled' => true, 'prospect_on_deal' => true, 'customer_on_won' => true, 'lead_on_all_lost' => true, 'inactive_days' => 0],
         // Settings → WhatsApp: "typing…" before automatic replies / while agents type, blue ticks when a chat is opened.
-        'whatsapp' => ['typing_auto' => true, 'typing_agents' => true, 'read_receipts' => true],
+        // interactive: auto (native, text menu if refused) | text | native — see Support\Messaging\Interactive.
+        'whatsapp' => ['typing_auto' => true, 'typing_agents' => true, 'read_receipts' => true, 'interactive' => 'auto'],
     ];
 
     /** @return array<string, mixed> */
@@ -69,7 +70,7 @@ class CrmSettings
             'quotation.validity_days' => ['integer', 'min:1', 'max:365'], 'quotation.terms' => ['nullable', 'string', 'max:2000'],
             'stage_sync.enabled' => ['boolean'], 'stage_sync.prospect_on_deal' => ['boolean'], 'stage_sync.customer_on_won' => ['boolean'],
             'stage_sync.lead_on_all_lost' => ['boolean'], 'stage_sync.inactive_days' => ['integer', 'min:0', 'max:365'],
-            'whatsapp.typing_auto' => ['boolean'], 'whatsapp.typing_agents' => ['boolean'], 'whatsapp.read_receipts' => ['boolean'],
+            'whatsapp.typing_auto' => ['boolean'], 'whatsapp.typing_agents' => ['boolean'], 'whatsapp.read_receipts' => ['boolean'], 'whatsapp.interactive' => ['in:auto,text,native'],
         ];
     }
 }

@@ -13,21 +13,30 @@ export type OutboundContent =
     | { type: 'location'; location: { lat: number; lng: number; name?: string; address?: string } }
     | { type: 'contact'; contact: { name: string; phone: string } }
     | { type: 'poll'; poll: { name: string; options: string[]; selectable: number } }
-    | { type: 'interactive'; interactive: Interactive; fallback: string };
+    | { type: 'interactive'; interactive: Interactive; fallback: string; mode: InteractiveMode };
 
-/** Quick-reply buttons, call-to-action buttons (URL / call) or a list. Beta: always sent with a text fallback. */
+/**
+ * auto: native buttons/list; the numbered text menu only when WhatsApp refuses it. native: native only (fails when refused).
+ * text: the numbered text menu only.
+ */
+export type InteractiveMode = 'auto' | 'native' | 'text';
+
+/** How an interactive message went out: native, fallback (auto, native refused), text (text mode). */
+export type Delivery = 'native' | 'fallback' | 'text';
+
+/** Quick-reply buttons, call-to-action buttons (URL / call / copy code) or a list, with a numbered-text fallback. */
 export type Interactive = {
     kind: 'buttons' | 'cta' | 'list';
     body: string;
     header?: string;
     footer?: string;
-    buttons?: { id?: string; title: string; type?: 'url' | 'call'; url?: string; phone?: string }[];
+    buttons?: { id?: string; title: string; type?: 'url' | 'call' | 'copy'; url?: string; phone?: string; code?: string }[];
     button_text?: string;
     sections?: { title?: string; rows: { id: string; title: string; description?: string }[] }[];
 };
 
-/** Marker returned by toBaileys for interactive content: Session sends it natively + the fallback text. */
-export type InteractiveSend = { __interactive: Interactive; __fallback: string };
+/** Marker returned by toBaileys for interactive content: Session sends it natively and/or as the fallback text. */
+export type InteractiveSend = { __interactive: Interactive; __fallback: string; __mode?: InteractiveMode };
 
 export function isInteractive(content: Record<string, unknown>): content is Record<string, unknown> & InteractiveSend {
     return typeof content.__fallback === 'string' && typeof content.__interactive === 'object';
@@ -49,7 +58,9 @@ export function interactiveMessage(i: Interactive): Record<string, unknown> {
                       ? { name: 'quick_reply', buttonParamsJson: json({ display_text: b.title, id: b.id ?? String(n + 1) }) }
                       : b.type === 'call'
                         ? { name: 'cta_call', buttonParamsJson: json({ display_text: b.title, phone_number: `+${b.phone}`, id: `call_${n}` }) }
-                        : { name: 'cta_url', buttonParamsJson: json({ display_text: b.title, url: b.url, merchant_url: b.url }) },
+                        : b.type === 'copy'
+                          ? { name: 'cta_copy', buttonParamsJson: json({ display_text: b.title, copy_code: b.code, id: `copy_${n}` }) }
+                          : { name: 'cta_url', buttonParamsJson: json({ display_text: b.title, url: b.url, merchant_url: b.url }) },
               );
 
     return {
@@ -165,21 +176,24 @@ export function parseContent(json: Record<string, unknown>, mediaOrigin: string)
                 const buttons = (Array.isArray(i.buttons) ? i.buttons : []).map((b: any) => ({
                     id: short(b?.id, 200),
                     title: short(b?.title, 25),
-                    type: b?.type === 'call' ? ('call' as const) : b?.type === 'url' ? ('url' as const) : undefined,
+                    type: b?.type === 'call' ? ('call' as const) : b?.type === 'url' ? ('url' as const) : b?.type === 'copy' ? ('copy' as const) : undefined,
                     url: short(b?.url, 2000),
                     phone: String(b?.phone ?? '').replace(/\D/g, ''),
+                    code: short(b?.code, 60),
                 }));
                 const ok =
                     kind === 'buttons'
                         ? buttons.length >= 1 && buttons.length <= 3 && buttons.every((b: any) => b.title)
-                        : buttons.length >= 1 && buttons.length <= 2 && buttons.every((b: any) => b.title && (b.type === 'url' ? /^https?:\/\//.test(b.url) : b.type === 'call' && b.phone.length >= 8));
+                        : buttons.length >= 1 && buttons.length <= 2 && buttons.every((b: any) => b.title && (b.type === 'url' ? /^https?:\/\//.test(b.url) : b.type === 'call' ? b.phone.length >= 8 : b.type === 'copy' && b.code.length > 0));
                 if (!ok) {
                     throw new ContentError('invalid_interactive');
                 }
                 out.buttons = buttons;
             }
 
-            return { type, interactive: out, fallback };
+            const mode: InteractiveMode = json.interactive_mode === 'native' || json.interactive_mode === 'text' ? json.interactive_mode : 'auto';
+
+            return { type, interactive: out, fallback, mode };
         }
         default:
             throw new ContentError('unsupported_type');
@@ -259,6 +273,6 @@ export async function toBaileys(c: OutboundContent, fetchMedia: MediaFetch): Pro
         case 'poll':
             return { poll: { name: c.poll.name, values: c.poll.options, selectableCount: c.poll.selectable } };
         case 'interactive':
-            return { __interactive: c.interactive, __fallback: c.fallback } satisfies InteractiveSend;
+            return { __interactive: c.interactive, __fallback: c.fallback, __mode: c.mode } satisfies InteractiveSend;
     }
 }

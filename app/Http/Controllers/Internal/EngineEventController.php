@@ -234,6 +234,9 @@ class EngineEventController extends Controller
                 'body' => isset($p['body']) ? (string) $p['body'] : null,
                 'remote_phone' => isset($p['from']) ? preg_replace('/\D/', '', (string) $p['from']) : null,
                 'remote_name' => isset($p['push_name']) ? mb_substr((string) $p['push_name'], 0, 100) : null,
+                // A menu (list / buttons) or a menu reply: drawn like WhatsApp in Live Chat. A reply quotes our message.
+                'interactive' => is_array($p['interactive'] ?? null) && strlen((string) json_encode($p['interactive'])) <= 16000 ? $p['interactive'] : null,
+                'reply_to_message_id' => ! empty($p['quoted_id']) ? Message::where('wa_number_id', $number->id)->where('wa_message_id', (string) $p['quoted_id'])->value('id') : null,
                 'status' => 'received',
                 'source' => 'incoming',
                 'sent_at' => isset($p['timestamp']) ? Carbon::createFromTimestamp((int) $p['timestamp']) : now(),

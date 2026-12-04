@@ -1,5 +1,5 @@
 import { Head, router } from '@inertiajs/react';
-import { Activity, Cpu, Database, ExternalLink, HardDrive, Layers3, Server, Smartphone } from 'lucide-react';
+import { Activity, Cpu, Database, ExternalLink, HardDrive, Layers3, MousePointerClick, Server, Smartphone } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { PageBody, PageHeader } from '@/components/page-header';
 import { Badge } from '@/components/ui/badge';
@@ -20,6 +20,10 @@ type Props = {
     database: { driver: string; size_mb: number | null } | null;
     redis: { used_memory: string | null } | null;
     versions: { php: string; laravel: string; commit: string | null };
+    interactive: {
+        kinds: { kind: 'buttons' | 'list' | 'cta'; native: number; fallback: number; failed: number; text: number; rate: number | null }[];
+        text_mode_numbers: { id: number; phone: string | null; until: string }[];
+    } | null;
 };
 
 function Tile({ icon: Icon, title, status, children }: { icon: typeof Activity; title: string; status: 'ok' | 'warn' | 'down'; children: ReactNode }) {
@@ -42,7 +46,7 @@ function Tile({ icon: Icon, title, status, children }: { icon: typeof Activity; 
 const gb = (b: number) => (b / 1024 ** 3).toFixed(1);
 const uptime = (s: number) => (s > 86400 ? `${Math.floor(s / 86400)}d ${Math.floor((s % 86400) / 3600)}h` : s > 3600 ? `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m` : `${Math.floor(s / 60)}m`);
 
-export default function AdminSystem({ horizon, queues, failedJobs, failedList, engine, disks, database, redis, versions }: Props) {
+export default function AdminSystem({ horizon, queues, failedJobs, failedList, engine, disks, database, redis, versions, interactive }: Props) {
     const ask = useAsk();
     const { t } = useTrans();
 
@@ -143,6 +147,39 @@ export default function AdminSystem({ horizon, queues, failedJobs, failedList, e
                             </ul>
                         </Tile>
                     </StaggerItem>
+                    {interactive && (
+                        <StaggerItem>
+                            <Tile icon={MousePointerClick} title={t('Interactive messages (30 days)')} status={interactive.text_mode_numbers.length ? 'warn' : 'ok'}>
+                                <table className="w-full text-xs" data-test="interactive-stats">
+                                    <thead className="text-muted-foreground">
+                                        <tr>
+                                            <th className="text-left font-normal">{t('Type')}</th>
+                                            <th className="text-right font-normal">{t('Native')}</th>
+                                            <th className="text-right font-normal">{t('Text menu')}</th>
+                                            <th className="text-right font-normal">{t('Failed')}</th>
+                                            <th className="text-right font-normal">{t('Success')}</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="tabular">
+                                        {interactive.kinds.map((k) => (
+                                            <tr key={k.kind}>
+                                                <td>{{ buttons: t('Buttons'), list: t('List'), cta: t('CTA') }[k.kind]}</td>
+                                                <td className="text-right">{k.native}</td>
+                                                <td className="text-right" title={t(':n by setting', { n: k.text })}>{k.fallback + k.text}</td>
+                                                <td className="text-right">{k.failed}</td>
+                                                <td className="text-right font-medium">{k.rate === null ? '—' : `${k.rate}%`}</td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                                {interactive.text_mode_numbers.map((n) => (
+                                    <p key={n.id} className="mt-1 text-xs text-muted-foreground">
+                                        {t(':number uses text menus until :until (native refused 3 times in a row).', { number: n.phone ? `+${n.phone}` : `#${n.id}`, until: new Date(n.until).toLocaleString() })}
+                                    </p>
+                                ))}
+                            </Tile>
+                        </StaggerItem>
+                    )}
                 </Stagger>
 
                 <section id="failed-jobs" className="scroll-mt-20 rounded-2xl border bg-card/80 p-5 shadow-soft">

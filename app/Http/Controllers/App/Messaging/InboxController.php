@@ -35,6 +35,7 @@ use App\Support\Crm\Assignment;
 use App\Support\Crm\CrmSettings;
 use App\Support\Crm\LeadScore;
 use App\Support\Inbox\Inbox;
+use App\Support\Messaging\Interactive;
 use App\Support\Messaging\OutboundPayload;
 use App\Support\Messaging\Typing;
 use App\Support\Permissions\WorkspacePermissions;
@@ -138,7 +139,18 @@ class InboxController extends Controller
             'media_id' => ['nullable', 'integer'],
             'template_id' => ['nullable', 'integer'],
             'reply_to' => ['nullable', 'integer'],
+            // Composer → Interactive: buttons (≤ 3), list, or CTA (URL / copy code). Experimental on QR-connected numbers.
+            'interactive' => ['nullable', 'array'],
+            'interactive.kind' => ['required_with:interactive', Rule::in(Interactive::TYPES)],
+            'interactive.body' => ['required_with:interactive', 'string', 'max:1024'],
         ]);
+        $interactive = null;
+        if (! empty($data['interactive'])) {
+            $kind = $data['interactive']['kind'];
+            $rules = collect(Interactive::rules($kind))->mapWithKeys(fn ($r, $k) => ['interactive.'.$k => array_map(fn ($x) => is_string($x) ? preg_replace('/^required_if:/', 'required_if:interactive.', $x) : $x, $r)])->all();
+            $extra = $request->validate($rules)['interactive'] ?? [];
+            $interactive = Interactive::payload($kind, trim($data['interactive']['body']), Interactive::normalise($kind, $extra));
+        }
 
         if ($c->contact?->opted_out_at) {
             throw ValidationException::withMessages(['text' => __('This contact opted out. Opt them back in from their profile only if they asked you to.')]);
@@ -148,6 +160,7 @@ class InboxController extends Controller
         }
 
         $payload = match (true) {
+            $interactive !== null => $interactive,
             ! empty($data['template_id']) => OutboundPayload::fromTemplate(MessageTemplate::with('media')->findOrFail($data['template_id']), $c->contact),
             filled($data['text'] ?? null) || ! empty($data['media_id']) => OutboundPayload::text((string) ($data['text'] ?? ''), $c->contact, ! empty($data['media_id']) ? Media::findOrFail($data['media_id']) : null),
             default => throw ValidationException::withMessages(['text' => __('Write a message.')]),

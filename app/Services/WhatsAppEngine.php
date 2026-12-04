@@ -6,6 +6,7 @@ use App\Models\Reseller;
 use App\Models\WaNumber;
 use App\Models\Workspace;
 use App\Support\Engine\Signature;
+use App\Support\Messaging\Interactive;
 use App\Support\Settings\Settings;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
@@ -98,7 +99,25 @@ class WhatsAppEngine
             $this->guardPaused($number);
         }
 
-        return $this->call('POST', "/numbers/{$number->id}/messages", ['to' => $to, ...$payload, ...($typing ? ['typing' => $typing] : [])])['wa_message_id'] ?? null;
+        $body = ['to' => $to, ...$payload, ...($typing ? ['typing' => $typing] : [])];
+        if (($payload['type'] ?? null) !== 'interactive') {
+            return $this->call('POST', "/numbers/{$number->id}/messages", $body)['wa_message_id'] ?? null;
+        }
+
+        // Buttons / list / CTA: native or the numbered text menu, by the workspace setting (Interactive).
+        $mode = Interactive::modeFor($number);
+        try {
+            $res = $this->call('POST', "/numbers/{$number->id}/messages", [...$body, 'interactive_mode' => $mode]);
+        } catch (EngineException $e) {
+            if ($e->getMessage() === 'interactive_failed') {
+                Interactive::record($number, $payload, $mode, 'failed', error: $e->getMessage());
+            }
+            throw $e;
+        }
+        $waId = $res['wa_message_id'] ?? null;
+        Interactive::record($number, $payload, $mode, in_array($res['delivery'] ?? null, ['native', 'fallback', 'text'], true) ? $res['delivery'] : 'fallback', $waId);
+
+        return $waId;
     }
 
     /**

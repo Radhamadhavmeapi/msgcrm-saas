@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EngineEvent } from '../src/callbacks.js';
 import { SessionManager } from '../src/manager.js';
-import { describeMessage, phoneFromJid, unwrapMessage } from '../src/session.js';
+import { describeMessage, interactiveOf, phoneFromJid, quotedIdOf, unwrapMessage } from '../src/session.js';
 import type { SocketFactory } from '../src/session.js';
 import { captureLogger, FakeSocket, tick } from './helpers.js';
 
@@ -136,7 +136,7 @@ describe('Session lifecycle (Baileys mocked)', () => {
         expect(events.at(-1)).toMatchObject({ event: 'disconnected', data: { gave_up: true, reason: 'bad_session' } });
     });
 
-    it('interactive: native message relayed, text fallback ALWAYS sent; fallback alone when relay fails', async () => {
+    it('interactive: auto = native (no extra text), the text menu only when refused; native mode errors; text mode', async () => {
         const buildMessage = (_jid: string, message: Record<string, unknown>) => ({ key: { id: 'INT1' }, message });
         const { manager, sockets } = setup(true, { buildMessage });
         const s = await manager.connect(30, 'qr', null);
@@ -144,15 +144,19 @@ describe('Session lifecycle (Baileys mocked)', () => {
         await tick();
         const content = { __interactive: { kind: 'buttons', body: 'Pick', buttons: [{ id: 'y', title: 'Yes' }] }, __fallback: 'Pick\n1. Yes' };
 
-        expect(await s.sendContent('919800000001', content)).toBe('WAMID1');
+        expect(await s.send('919800000001', content)).toEqual({ id: 'INT1', delivery: 'native' });
         expect(sockets[0]!.relayed).toHaveLength(1);
         expect((sockets[0]!.relayed[0]!.message as any).viewOnceMessage.message.interactiveMessage.body.text).toBe('Pick');
-        expect(sockets[0]!.sent.map((m) => m.text)).toEqual(['Pick\n1. Yes']);
+        expect(sockets[0]!.sent).toHaveLength(0);
 
         sockets[0]!.relayFails = true;
-        expect(await s.sendContent('919800000001', content)).toBe('WAMID1');
+        expect(await s.send('919800000001', content)).toEqual({ id: 'WAMID1', delivery: 'fallback' });
+        expect(sockets[0]!.sent.map((m) => m.text)).toEqual(['Pick\n1. Yes']);
+        await expect(s.send('919800000001', { ...content, __mode: 'native' })).rejects.toThrow('interactive_failed');
+
+        sockets[0]!.relayFails = false;
+        expect(await s.send('919800000001', { ...content, __mode: 'text' })).toMatchObject({ delivery: 'text' });
         expect(sockets[0]!.relayed).toHaveLength(1);
-        expect(sockets[0]!.sent).toHaveLength(2);
 
         await s.sendToJid('120363@g.us', content);
         expect(sockets[0]!.sent.at(-1)!.content).toEqual({ text: 'Pick\n1. Yes' });
@@ -234,6 +238,18 @@ describe('Session lifecycle (Baileys mocked)', () => {
         expect(describeMessage({ buttonsMessage: { contentText: 'Choose', buttons: [{ buttonText: { displayText: 'A' } }] } })).toBe('Choose\n▫️ A');
         expect(describeMessage({ conversation: 'plain' })).toBeNull();
         expect(unwrapMessage({ ephemeralMessage: { message: { listMessage: { title: 'x' } } } })).toEqual({ listMessage: { title: 'x' } });
+    });
+
+    it('gives menus and menu replies their structure, and the quoted message id', () => {
+        expect(interactiveOf({ listResponseMessage: { title: 'Premium', singleSelectReply: { selectedRowId: '2' }, contextInfo: { stanzaId: 'ORIG1' } } })).toEqual({ kind: 'reply', choice: { title: 'Premium', id: '2' } });
+        expect(quotedIdOf({ listResponseMessage: { contextInfo: { stanzaId: 'ORIG1' } } })).toBe('ORIG1');
+        expect(quotedIdOf({ conversation: 'hi' })).toBeNull();
+        expect(interactiveOf({ interactiveMessage: { body: { text: 'Hi' }, nativeFlowMessage: { buttons: [{ name: 'cta_url', buttonParamsJson: '{"display_text":"Shop","url":"https://x.in"}' }, { name: 'cta_copy', buttonParamsJson: '{"display_text":"Copy code","copy_code":"SAVE20"}' }] } } }))
+            .toMatchObject({ kind: 'cta', body: 'Hi', buttons: [{ type: 'url', title: 'Shop', url: 'https://x.in' }, { type: 'copy', title: 'Copy code', code: 'SAVE20' }] });
+        expect(interactiveOf({ interactiveMessage: { body: { text: 'Menu' }, nativeFlowMessage: { buttons: [{ name: 'single_select', buttonParamsJson: '{"title":"Open","sections":[{"title":"Plans","rows":[{"id":"1","title":"Starter"}]}]}' }] } } }))
+            .toMatchObject({ kind: 'list', button_text: 'Open', sections: [{ title: 'Plans', rows: [{ id: '1', title: 'Starter' }] }] });
+        expect(interactiveOf({ listMessage: { description: 'Pick', buttonText: 'View', sections: [{ rows: [{ rowId: 'a', title: 'A' }] }] } })).toMatchObject({ kind: 'list', body: 'Pick', sections: [{ rows: [{ id: 'a', title: 'A' }] }] });
+        expect(interactiveOf({ conversation: 'plain' })).toBeNull();
     });
 
     it('maps delivery receipts to message.status', async () => {

@@ -232,6 +232,7 @@ class Inbox
             'type' => $m->type,
             'body' => $m->body,
             'label' => $m->body === null || trim((string) $m->body) === '' ? $m->label() : null, // shown when there is no text
+            'interactive' => $m->interactive, // buttons / list / CTA / menu reply: drawn like WhatsApp
             'status' => $m->status,
             'source' => $m->source,
             'wa_message_id' => $m->wa_message_id,

@@ -50,6 +50,17 @@ describe('interactive (beta)', () => {
         expect(l).toMatchObject({ interactive: { kind: 'list', button_text: 'View', sections: [{ rows: [{ id: 'kaju' }] }] } });
     });
 
+    it('accepts copy-code CTA buttons and the delivery mode', async () => {
+        const c = parseContent({ ...base, interactive_mode: 'text', interactive: { kind: 'cta', body: 'Your code', buttons: [{ type: 'url', title: 'Buy', url: 'https://x.in' }, { type: 'copy', title: 'Copy code', code: 'MSGCRM20' }] } }, 'http://app');
+        expect(c).toMatchObject({ mode: 'text', interactive: { buttons: [{ type: 'url' }, { type: 'copy', code: 'MSGCRM20' }] } });
+        const msg = interactiveMessage((c as Extract<typeof c, { type: 'interactive' }>).interactive) as any;
+        expect(msg.nativeFlowMessage.buttons.map((b: any) => b.name)).toEqual(['cta_url', 'cta_copy']);
+        expect(JSON.parse(msg.nativeFlowMessage.buttons[1].buttonParamsJson).copy_code).toBe('MSGCRM20');
+        expect(((await toBaileys(c, async () => Buffer.alloc(0))) as any).__mode).toBe('text');
+        expect(parseContent({ ...base, interactive: { kind: 'buttons', body: 'x', buttons: [{ title: 'A' }] } }, 'http://app')).toMatchObject({ mode: 'auto' });
+        expect(() => parseContent({ ...base, interactive: { kind: 'cta', body: 'x', buttons: [{ type: 'copy', title: 'Copy' }] } }, 'http://app')).toThrow('invalid_interactive');
+    });
+
     it('builds native-flow buttons and falls back to text where interactive is impossible', async () => {
         const c = parseContent({ ...base, interactive: { kind: 'cta', body: 'Visit us', buttons: [{ type: 'url', title: 'Website', url: 'https://example.com' }, { type: 'call', title: 'Call', phone: '+91 98765 43210' }] } }, 'http://app');
         const content = await toBaileys(c, async () => Buffer.alloc(0));

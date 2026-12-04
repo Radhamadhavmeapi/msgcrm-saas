@@ -84,6 +84,7 @@ class NumberController extends Controller
                 'direction' => $m->direction,
                 'type' => $m->type,
                 'body' => $m->label(),
+                'interactive' => $m->interactive,
                 'remote_phone' => $m->remote_phone,
                 'remote_name' => $m->remote_name,
                 'status' => $m->status,

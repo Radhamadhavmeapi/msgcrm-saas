@@ -522,12 +522,12 @@ export function createApi(manager: SessionManager, secret: string, log: Logger, 
                 // Automatic replies (bots, keywords, AI): "typing…" first, like a person. Laravel decides when.
                 const t = json.typing as { ms?: unknown; state?: unknown } | undefined;
                 const typing = t && typeof t === 'object' ? { ms: Math.max(0, Math.min(Number(t.ms) || 0, 5000)), state: t.state === 'recording' ? ('recording' as const) : ('composing' as const) } : null;
-                const sending = typing && typing.ms > 0 ? s.sendWithTyping(to, content, parseQuote(json, to), typing) : s.sendContent(to, content, parseQuote(json, to));
-                const waMessageId = await sending.catch((err: Error) => {
+                const sending = typing && typing.ms > 0 ? s.sendWithTyping(to, content, parseQuote(json, to), typing) : s.send(to, content, parseQuote(json, to));
+                const sent = await sending.catch((err: Error) => {
                     throw new HttpError(err.message === 'not_connected' ? 409 : 502, err.message);
                 });
 
-                return send(res, 202, { wa_message_id: waMessageId });
+                return send(res, 202, { wa_message_id: sent.id, ...(sent.delivery ? { delivery: sent.delivery } : {}) });
             }
 
             throw new HttpError(405, 'method_not_allowed');

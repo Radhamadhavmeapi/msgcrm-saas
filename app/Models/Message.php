@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToWorkspace;
+use App\Support\Messaging\Interactive;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -19,7 +20,7 @@ class Message extends Model
     use BelongsToWorkspace;
 
     protected $fillable = [
-        'workspace_id', 'wa_number_id', 'contact_id', 'campaign_id', 'direction', 'type', 'body', 'media_id',
+        'workspace_id', 'wa_number_id', 'contact_id', 'campaign_id', 'direction', 'type', 'body', 'interactive', 'media_id',
         'wa_message_id', 'remote_phone', 'remote_name', 'status', 'source', 'sent_by', 'reply_to_message_id', 'response_seconds', 'sent_at', 'delivered_at', 'read_at',
     ];
 
@@ -29,7 +30,19 @@ class Message extends Model
             'sent_at' => 'datetime',
             'delivered_at' => 'datetime',
             'read_at' => 'datetime',
+            'interactive' => 'array',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        // An interactive message we just sent: its structure and delivery (native / fallback / text) were noted by
+        // WhatsAppEngine::send under its WhatsApp id; every sender stores the row itself, so attach them here.
+        static::creating(function (Message $m) {
+            if ($m->direction === 'out' && $m->type === 'interactive' && $m->interactive === null && $m->wa_message_id) {
+                $m->interactive = Interactive::pullSent((string) $m->wa_message_id);
+            }
+        });
     }
 
     public function media(): BelongsTo

@@ -29,7 +29,7 @@ beforeEach(function () {
     Http::fake(function (Request $r) {
         $path = parse_url($r->url(), PHP_URL_PATH);
         if (str_contains($r->url(), 'engine.test')) {
-            str_ends_with($path, '/messages') && $this->sent[] = $r->data()['text'] ?? $r->data()['type'];
+            str_ends_with($path, '/messages') && $this->sent[] = $r->data()['text'] ?? $r->data()['fallback'] ?? $r->data()['type'];
 
             return Http::response(['wa_message_id' => uniqid('W'), 'ok' => true]);
         }

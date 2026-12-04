@@ -1,4 +1,5 @@
 import { Link, router, useForm, usePage } from '@inertiajs/react';
+import { InteractiveCard, sentAsText } from '@/components/inbox/interactive-card';
 import { Loader2, Sparkles, Wand2, ArrowRightLeft, BadgeIndianRupee, Bell, BellOff, Building2, CalendarClock, Check, CheckCircle2, Copy, FileText, Handshake, History, ListPlus, Mail, Megaphone, MessageCircle, MessageSquare, MoreHorizontal, Paperclip, Pencil, Phone, Plus, ShieldCheck, SlidersHorizontal, StickyNote, Trash2, Trophy, UserRound, XCircle } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { useState } from 'react';
@@ -192,7 +193,7 @@ export function ContactTimeline({ entries }: { entries: TimelineEntry[] }) {
         const x = e.data;
         const deal = x.deal_id ? <DealLink id={x.deal_id} title={x.deal ?? `#${x.deal_id}`} /> : null;
         switch (e.kind) {
-            case 'message': return { icon: x.direction === 'in' ? MessageCircle : MessageSquare, text: <span className="whitespace-pre-wrap">{x.direction === 'in' ? '← ' : '→ '}{x.body}{x.source === 'campaign' || x.source === 'quick_send' ? <Badge variant="outline" className="ml-1 h-4 px-1 text-[9px]">{t('Campaign')}</Badge> : null}</span>, tone: x.direction === 'in' ? 'text-brand' : undefined };
+            case 'message': return { icon: x.direction === 'in' ? MessageCircle : MessageSquare, text: x.interactive && !sentAsText(x.interactive) ? <span className="block max-w-sm rounded-xl border bg-card px-2.5 py-1.5">{x.direction === 'in' ? '← ' : '→ '}<InteractiveCard i={x.interactive} compact /></span> : <span className="whitespace-pre-wrap">{x.direction === 'in' ? '← ' : '→ '}{x.body}{x.source === 'campaign' || x.source === 'quick_send' ? <Badge variant="outline" className="ml-1 h-4 px-1 text-[9px]">{t('Campaign')}</Badge> : null}</span>, tone: x.direction === 'in' ? 'text-brand' : undefined };
             case 'note': return { icon: StickyNote, text: <>{deal && <Badge variant="outline" className="mr-1 h-5 max-w-full px-1.5 text-[10px] font-normal" data-test="note-deal-tag"><Handshake className="size-3" />{deal}</Badge>}<NoteBody body={x.body} /></>, tone: 'text-[var(--tile-amber)]' };
             case 'task': return { icon: CalendarClock, text: t('Task: :title', { title: x.title }) };
             case 'task_done': return { icon: CheckCircle2, text: t('Task done: :title', { title: x.title }), tone: 'text-brand' };

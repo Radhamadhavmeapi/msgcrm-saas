@@ -163,6 +163,7 @@ class AlertEvents
             'resources' => $watch('RAM or disk over 90%', 'system', self::ALL, true),
             'platform_down' => $watch('Site, API, engine or queue down', 'system', self::ALL, true),
             'numbers_down' => $watch('Customer number disconnected for long', 'system', self::NO_WA, false),
+            'interactive_text_mode' => $watch('Interactive messages switched to text menus on a number (3 native failures in a row)', 'system', self::NO_WA, false),
         ];
     }
 
