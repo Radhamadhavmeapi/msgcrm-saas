@@ -37,6 +37,7 @@ import {
     useContactDrawer,
     withContactDrawer,
 } from '@/components/contacts/contact-drawer';
+import { AddToPipelineDialog } from '@/components/crm/add-to-pipeline';
 import { EmptyState } from '@/components/empty-state';
 import InputError from '@/components/input-error';
 import { relativeTime } from '@/components/numbers/number-card';
@@ -216,6 +217,7 @@ type Props = {
     settings: Settings;
     numbers: { id: number; label: string; status: string }[];
     alertsSenderId: number;
+    pipelineWorkspace: { ready: boolean };
     fromChoices: string[];
     coupons: string[];
     tracker: Tracker | null;
@@ -730,6 +732,7 @@ function PeopleTab({
     totals,
     queue,
     person,
+    pipelineWorkspace,
 }: Props) {
     const { t, ago, date, source: sourceLabel } = useLabels();
     const drawer = useContactDrawer();
@@ -740,6 +743,8 @@ function PeopleTab({
     const [followup, setFollowup] = useState<Person | null>(null);
     const [history, setHistory] = useState<Person | null>(null);
     const [bulkOpen, setBulkOpen] = useState(false);
+    const [picked, setPicked] = useState<number[]>([]);
+    const [toPipeline, setToPipeline] = useState(false);
     const opened = useRef<number | null>(null);
 
     // ?person= (the reply alert links here): open that person's history if they replied, else the follow-up dialog.
@@ -913,6 +918,18 @@ function PeopleTab({
                             done: totals.done,
                         })}
                     </p>
+                    {picked.length > 0 && (
+                        <Button
+                            variant="outline"
+                            disabled={!pipelineWorkspace.ready}
+                            title={pipelineWorkspace.ready ? undefined : t('Switch to the marketing workspace to add leads to a pipeline.')}
+                            onClick={() => setToPipeline(true)}
+                            data-test="bulk-add-to-pipeline"
+                        >
+                            <Plus />
+                            {t('Add to pipeline… (:n)', { n: picked.length })}
+                        </Button>
+                    )}
                     <Button
                         variant="gradient"
                         disabled={bulkCount === 0}
@@ -939,6 +956,13 @@ function PeopleTab({
                         <table className="w-full text-sm">
                             <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
                                 <tr>
+                                    <th className="w-8 px-3 py-2">
+                                        <Checkbox
+                                            aria-label={t('Select all on this page')}
+                                            checked={picked.length > 0 && picked.length === people.data.filter((x) => x.contact_id).length}
+                                            onCheckedChange={(c) => setPicked(c ? people.data.filter((x) => x.contact_id).map((x) => x.contact_id!) : [])}
+                                        />
+                                    </th>
                                     {[
                                         t('Person'),
                                         t('Source'),
@@ -965,6 +989,16 @@ function PeopleTab({
                                         className="border-t align-top"
                                         data-test="followups-row"
                                     >
+                                        <td className="px-3 py-2">
+                                            {p.contact_id && (
+                                                <Checkbox
+                                                    aria-label={t('Select :name', { name: p.name || p.phone_pretty || '' })}
+                                                    checked={picked.includes(p.contact_id)}
+                                                    onCheckedChange={() => setPicked((s) => (s.includes(p.contact_id!) ? s.filter((x) => x !== p.contact_id) : [...s, p.contact_id!]))}
+                                                    data-test="followups-select"
+                                                />
+                                            )}
+                                        </td>
                                         <td className="px-3 py-2">
                                             <p className="font-medium">
                                                 {p.name || '—'}
@@ -1150,6 +1184,7 @@ function PeopleTab({
                     setFollowup(p);
                 }}
             />
+            <AddToPipelineDialog ids={picked} open={toPipeline} onClose={() => setToPipeline(false)} onDone={() => setPicked([])} />
             <BulkDialog
                 open={bulkOpen}
                 count={bulkCount}

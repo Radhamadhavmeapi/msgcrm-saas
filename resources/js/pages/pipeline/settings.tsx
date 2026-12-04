@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
+import { cn } from '@/lib/utils';
 import { Textarea } from '@/components/ui/textarea';
 import { MessageEditor } from '@/components/messaging/message-editor';
 import { useTrans } from '@/hooks/use-trans';
@@ -25,6 +26,7 @@ type Settings = {
     score: Record<string, number>; sla: { first_response_minutes: number; resolution_hours: number };
     csat: { enabled: boolean; message: string; thanks: string }; round_robin: { enabled: boolean };
     quotation: { validity_days: number; terms: string | null; logo_media_id: number | null };
+    stage_sync: { enabled: boolean; prospect_on_deal: boolean; customer_on_won: boolean; lead_on_all_lost: boolean; inactive_days: number };
 };
 type Ref = { id: number; name: string };
 type Props = { pipelines: Pipeline[]; settings: Settings; templates: (Ref & { type: string })[]; numbers: { id: number; name: string | null; phone: string | null }[]; tags: (Ref & { color: string })[]; members: Ref[]; canManage: boolean };
@@ -241,6 +243,28 @@ export default function PipelineSettings(p: Props) {
                                 <Textarea id={k} rows={5} value={s[k].join('\n')} onChange={(e) => setS({ ...s, [k]: e.target.value.split('\n') })} disabled={!p.canManage} />
                             </div>
                         ))}
+                    </div>
+                </Card>
+
+                <Card
+                    title={t('Contact stage sync')}
+                    description={t('Deals move the person along their contact stage. You can still change a stage by hand at any time; stages set by these rules show a small "auto" icon.')}
+                    footer={save}
+                >
+                    <div className="grid gap-3" data-test="stage-sync">
+                        {([
+                            ['enabled', t('Keep contact stages in step with deals')],
+                            ['prospect_on_deal', t('A new deal moves someone with no stage, or a Lead, to Prospect')],
+                            ['customer_on_won', t('A won deal moves the person to Customer')],
+                            ['lead_on_all_lost', t('When all of a Prospect\'s deals are lost (none open), move them back to Lead')],
+                        ] as const).map(([k, label]) => (
+                            <label key={k} className={cn('flex items-center gap-3 text-sm', k !== 'enabled' && !s.stage_sync.enabled && 'opacity-50')}>
+                                <Switch checked={!!s.stage_sync[k]} disabled={!p.canManage || (k !== 'enabled' && !s.stage_sync.enabled)} onCheckedChange={(v) => setS({ ...s, stage_sync: { ...s.stage_sync, [k]: v } })} data-test={`sync-${k}`} />
+                                {label}
+                            </label>
+                        ))}
+                        {num(t('Then mark them Inactive after (0 = never)'), s.stage_sync.inactive_days, (n) => setS({ ...s, stage_sync: { ...s.stage_sync, inactive_days: Math.max(0, Math.min(365, n)) } }), t('days'))}
+                        <p className="text-xs text-muted-foreground">{t('Customers are never moved back by these rules. Stage automations on your deal stages still run as before.')}</p>
                     </div>
                 </Card>
 

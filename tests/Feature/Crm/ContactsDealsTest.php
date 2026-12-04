@@ -331,3 +331,18 @@ test('deal moves to another pipeline from the drawer\'s pipeline/stage picker', 
     $this->actingAs($this->owner)->post("/deals/{$deal->id}/move", ['stage_id' => $target->id])->assertRedirect();
     expect($deal->fresh())->pipeline_id->toBe($this->partner->id)->stage_id->toBe($target->id);
 });
+
+test('contacts table: Deals column data and bulk Add to pipeline flag; owner "Mine" filter on the stage board', function () {
+    $mine = ($this->contact)(['name' => 'Mine One', 'owner_id' => $this->owner->id]);
+    ($this->contact)(['name' => 'Nobody\'s']);
+    $this->actingAs($this->owner)->postJson('/deals/add', ['ids' => [$mine->id], 'stage_id' => ($this->first)($this->partner)->id])->assertOk();
+
+    $this->actingAs($this->owner)->get('/contacts')->assertInertia(fn (Assert $p) => $p->where('canPipeline', true)
+        ->where('contacts.data', fn ($rows) => collect($rows)->firstWhere('id', $mine->id)['deals'][0]['pipeline'] === 'Partner leads'));
+    $this->actingAs($this->owner)->get('/contacts/pipeline?owner=me')->assertInertia(fn (Assert $p) => $p
+        ->where('columns', fn ($cols) => collect($cols)->flatMap(fn ($c) => collect($c['items'])->pluck('name'))->values()->all() === ['Mine One']));
+});
+
+test('e2e fixtures command refuses outside the local environment (never touches live data)', function () {
+    $this->artisan('msgsaas:e2e-fixtures')->assertFailed();
+});

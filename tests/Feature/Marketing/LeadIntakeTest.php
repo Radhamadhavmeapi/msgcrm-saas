@@ -256,7 +256,9 @@ test('admin: Marketing leads page, per-ad counts, export; settings tab with encr
         ->where('ads.0.ad', 'Video ad 3')->where('ads.0.leads', 2)->where('ads.0.qualified', 1));
     $this->actingAs($this->admin)->get('/admin/marketing-leads?status=not_fit')->assertInertia(fn ($p) => $p->where('leads.total', 1));
     $id = MarketingLead::first()->id;
-    $this->actingAs($this->admin)->get("/admin/marketing-leads?lead={$id}")->assertInertia(fn ($p) => $p->where('detail.id', $id)->has('detail.events'));
+    $this->actingAs($this->admin)->get("/admin/marketing-leads?lead={$id}")->assertInertia(fn ($p) => $p->where('detail.id', $id)->has('detail.events')
+        // The same lead details card as the contact / deal drawers (services list, short labels, tracking kept apart).
+        ->has('detail.card.services')->has('detail.card.tracking')->where('detail.card.ad', fn ($a) => $a === null || str_contains($a, 'Video ad 3')));
     $this->actingAs($this->admin)->get('/admin/marketing-leads/export?format=csv')->assertOk();
 
     $this->actingAs($this->admin)->post('/admin/settings/marketing', ['section' => 'capi', 'marketing__capi_enabled' => true, 'marketing__pixel_id' => '987', 'marketing__capi_token' => 'EAAsecret', 'marketing__capi_version' => 'v26.0'])->assertSessionHasNoErrors();

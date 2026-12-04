@@ -11,7 +11,7 @@
  *
  *   const drawer = useContactDrawer();
  *     drawer.open(42)                          open contact #42
- *     drawer.open({ kind: 'deal', id: 7 })     open deal #7's contact with its Deals tab and that deal highlighted
+ *     drawer.open({ kind: 'deal', id: 7 })     open deal #7 (deal view: Chat first, then Details, Notes, Tasks, Files…)
  *     drawer.close()
  *     drawer.target                            what is open ({ kind, id }) or null
  *     <a {...drawer.link(42)}>…</a>            real link to the full page (Ctrl/Cmd/middle-click opens a new tab);
@@ -21,8 +21,9 @@
  *   <ContactDrawer target={42 | { kind, id } | null} onClose={…} />
  *     Stand-alone drawer with no URL state (for pages that manage their own).
  *
- * Data: GET /contacts/panel?contact=<id> | ?deal=<id> returns the contact page's props as JSON
- * (ContactController@panel). Every action in the drawer is a normal Inertia visit that redirects back, so the page
+ * Data: GET /contacts/panel?contact=<id> returns the contact page's props as JSON (ContactController@panel);
+ * GET /deals/<id>/panel returns the deal page's props plus its contact's props (DealController@panel).
+ * Layout: the drawer never scrolls sideways (overflow-x hidden, min-width 0 all the way down, long text wraps). Every action in the drawer is a normal Inertia visit that redirects back, so the page
  * underneath reloads its props (board cards update at once, state and scroll are kept); after any successful
  * non-GET visit the drawer refetches its own data.
  */
@@ -33,13 +34,17 @@ import type { ComponentType, MouseEvent, ReactNode } from 'react';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ContactProfileData } from '@/components/contacts/contact-profile';
 import { ContactProfile } from '@/components/contacts/contact-profile';
+import type { DealProfileData } from '@/components/crm/deal-profile';
+import { DealProfile } from '@/components/crm/deal-profile';
 import { Button } from '@/components/ui/button';
 import { useTrans } from '@/hooks/use-trans';
 import { cn } from '@/lib/utils';
 
 export type DrawerTarget = { kind: 'contact' | 'deal'; id: number };
 type Input = number | DrawerTarget;
-type Panel = { contact_id: number; deal_id: number | null; props: ContactProfileData };
+type Panel =
+    | { kind: 'contact'; contact_id: number; deal_id: null; props: ContactProfileData }
+    | { kind: 'deal'; contact_id: number | null; deal_id: number; props: DealProfileData; contact_props: ContactProfileData | null };
 
 const toTarget = (x: Input): DrawerTarget => (typeof x === 'number' ? { kind: 'contact', id: x } : x);
 const same = (a: DrawerTarget | null, b: DrawerTarget | null) => !!a && !!b && a.kind === b.kind && a.id === b.id;
@@ -72,12 +77,11 @@ function urlFor(target: DrawerTarget | null): string {
     return url.pathname + url.search + url.hash;
 }
 
-/** Full page for a target: the contact page with ?from= (so its "← Back" returns here), or the deal page for a deal. */
-export function fullPageHref(target: DrawerTarget, contactId?: number | null): string {
+/** Full page for a target: the contact page with ?from= (so its "← Back" returns here), or the deal page. */
+export function fullPageHref(target: DrawerTarget): string {
     const from = typeof window === 'undefined' ? '' : `?from=${encodeURIComponent(withoutDrawerParams(window.location.href))}`;
-    const id = target.kind === 'contact' ? target.id : contactId;
 
-    return id ? `/contacts/${id}${from}` : `/deals/${target.id}`;
+    return target.kind === 'contact' ? `/contacts/${target.id}${from}` : `/deals/${target.id}`;
 }
 
 const isPlainClick = (e: MouseEvent) => e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && !e.defaultPrevented;
@@ -229,15 +233,22 @@ export function ContactDrawer({ target: input, onClose, prev, next }: { target: 
             if (!target) return;
             const n = ++seq.current;
             if (!quiet) setError(null);
-            fetch(`/contacts/panel?${target.kind}=${target.id}`, { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' })
+            const url = target.kind === 'deal' ? `/deals/${target.id}/panel` : `/contacts/panel?contact=${target.id}`;
+            fetch(url, { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' })
                 .then(async (r) => {
                     if (n !== seq.current) return;
                     if (!r.ok) {
-                        setError(r.status === 404 ? t('This contact is not in the workspace you are using. Switch workspace or open the full page.') : t('Could not load this contact.'));
+                        setError(
+                            r.status === 404
+                                ? target.kind === 'deal'
+                                    ? t('This deal is not in the workspace you are using. Switch workspace or open the full page.')
+                                    : t('This contact is not in the workspace you are using. Switch workspace or open the full page.')
+                                : t('Could not load this contact.'),
+                        );
 
                         return;
                     }
-                    setPanel({ key, data: (await r.json()) as Panel });
+                    setPanel({ key, data: { kind: target.kind, ...(await r.json()) } as Panel });
                 })
                 .catch(() => n === seq.current && setError(t('Could not load this contact.')));
         },
@@ -286,8 +297,8 @@ export function ContactDrawer({ target: input, onClose, prev, next }: { target: 
     const current = panel && (panel.key === key || !target) ? panel.data : null;
     const shown = current ?? (panel && target ? panel.data : null);
     const loading = !!target && !current && !error;
-    const contact = shown?.props.contact;
-    const fullHref = target ? fullPageHref(target, current?.contact_id) : '#';
+    const heading = !shown ? (target?.kind === 'deal' ? t('Deal') : t('Contact')) : shown.kind === 'deal' ? shown.props.deal.title : shown.props.contact.name || `+${shown.props.contact.phone}`;
+    const fullHref = target ? fullPageHref(target) : '#';
 
     return (
         <DialogPrimitive.Root open={target !== null} onOpenChange={(o) => !o && onClose()}>
@@ -302,13 +313,14 @@ export function ContactDrawer({ target: input, onClose, prev, next }: { target: 
                         content.current?.focus();
                     }}
                     tabIndex={-1}
-                    className="fixed inset-0 z-50 flex flex-col bg-background shadow-lg outline-none data-[state=closed]:animate-out data-[state=closed]:slide-out-to-right data-[state=open]:animate-in data-[state=open]:slide-in-from-right md:inset-y-0 md:right-0 md:left-auto md:w-[min(680px,92vw)] md:border-l"
+                    data-kind={target?.kind}
+                    className="fixed inset-0 z-50 flex max-w-full min-w-0 flex-col overflow-hidden bg-background shadow-lg outline-none data-[state=closed]:animate-out data-[state=closed]:slide-out-to-right data-[state=open]:animate-in data-[state=open]:slide-in-from-right md:inset-y-0 md:right-0 md:left-auto md:w-[min(720px,92vw)] md:border-l"
                 >
                     <header className="flex shrink-0 items-center gap-1 border-b px-2 py-2 md:px-3">
                         <Button variant="ghost" size="icon" className="md:hidden" onClick={onClose} aria-label={t('Back')}>
                             <ArrowLeft />
                         </Button>
-                        <DialogPrimitive.Title className="min-w-0 flex-1 truncate px-1 text-sm font-semibold">{contact ? contact.name || `+${contact.phone}` : t('Contact')}</DialogPrimitive.Title>
+                        <DialogPrimitive.Title className="min-w-0 flex-1 truncate px-1 text-sm font-semibold">{heading}</DialogPrimitive.Title>
                         {(prev || next) && (
                             <>
                                 <Button variant="ghost" size="icon" onClick={prev} disabled={!prev} aria-label={t('Previous')} title={`${t('Previous')} (↑)`} data-test="drawer-prev">
@@ -335,14 +347,16 @@ export function ContactDrawer({ target: input, onClose, prev, next }: { target: 
                             </Button>
                         </DialogPrimitive.Close>
                     </header>
-                    <div className={cn('min-h-0 flex-1 overflow-y-auto p-3 md:p-4', loading && shown && 'opacity-60 transition-opacity')} data-test="contact-drawer-body" aria-busy={loading}>
+                    <div className={cn('min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain p-3 [overflow-wrap:anywhere] md:p-4', loading && shown && 'opacity-60 transition-opacity')} data-test="contact-drawer-body" aria-busy={loading}>
                         {error ? (
                             <div className="grid gap-3 p-6 text-center text-sm text-muted-foreground">
                                 <p>{error}</p>
                                 <a href={fullHref} className="text-brand hover:underline">{t('Open full page')}</a>
                             </div>
+                        ) : shown?.kind === 'deal' ? (
+                            <DealProfile key={`d${shown.deal_id}`} data={shown.props} contactData={shown.contact_props} variant="drawer" />
                         ) : shown ? (
-                            <ContactProfile key={shown.contact_id} data={shown.props} variant="drawer" highlightDealId={current?.deal_id ?? null} />
+                            <ContactProfile key={`c${shown.contact_id}`} data={shown.props} variant="drawer" />
                         ) : (
                             <Loader2 className="mx-auto mt-16 size-6 animate-spin text-muted-foreground" />
                         )}

@@ -67,6 +67,8 @@ class FollowupController extends Controller
                 ->mapWithKeys(fn ($k) => [$k => Settings::get('followups.'.$k)]),
             'numbers' => AdminAlertController::senderNumbers()->map(fn ($n) => ['id' => $n->id, 'label' => AdminAlerts::prettyPhone($n->phone).($n->name ? ' · '.$n->name : '').' ('.$n->workspace?->name.')', 'status' => $n->status])->values(),
             'alertsSenderId' => (int) Settings::get('admin_alerts.sender_number_id'),
+            // Bulk "Add to pipeline…" works on the lead contacts in the marketing workspace, so the admin must be in it.
+            'pipelineWorkspace' => ['ready' => (int) Settings::get('marketing.workspace_id') > 0 && app(\App\Support\Tenancy\CurrentWorkspace::class)->id() === (int) Settings::get('marketing.workspace_id')],
             'fromChoices' => AdminAlerts::fromChoices(),
             'coupons' => Coupon::whereNull('reseller_id')->where('is_active', true)->orderBy('code')->pluck('code'),
             'tracker' => $tab === 'tracker' ? FollowupTracker::build($request->query('from'), $request->query('to'), (string) $request->query('source', 'all')) : null,

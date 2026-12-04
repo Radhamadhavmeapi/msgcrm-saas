@@ -41,6 +41,9 @@ class ContactFilter
 
         foreach (['stage' => 'lifecycle_stage_id', 'owner' => 'owner_id'] as $key => $col) {
             $v = $f[$key] ?? null;
+            if ($key === 'owner' && $v === 'me') {
+                $v = (string) auth()->id();
+            }
             if ($v === 'none') {
                 $q->whereNull($col);
             } elseif (is_numeric($v)) {

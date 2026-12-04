@@ -29,8 +29,67 @@ function TabsTrigger({ className, ...props }: React.ComponentProps<typeof TabsPr
     );
 }
 
+/**
+ * A tab row that never makes its container wider: it scrolls sideways inside its own strip, with fade edges where
+ * more tabs are hidden, and keeps the active tab in view (on mount and whenever it changes).
+ */
+function ScrollTabsList({ className, children, ...props }: React.ComponentProps<typeof TabsPrimitive.List>) {
+    const strip = React.useRef<HTMLDivElement>(null);
+    const [edges, setEdges] = React.useState({ left: false, right: false });
+
+    const update = React.useCallback(() => {
+        const el = strip.current;
+        if (!el) return;
+        setEdges({ left: el.scrollLeft > 2, right: el.scrollLeft + el.clientWidth < el.scrollWidth - 2 });
+    }, []);
+
+    const reveal = React.useCallback(() => {
+        const el = strip.current;
+        const active = el?.querySelector<HTMLElement>('[role="tab"][data-state="active"]');
+        if (!el || !active) return;
+        const left = active.offsetLeft - 24;
+        const right = active.offsetLeft + active.offsetWidth + 24;
+        if (left < el.scrollLeft) el.scrollLeft = Math.max(0, left);
+        else if (right > el.scrollLeft + el.clientWidth) el.scrollLeft = right - el.clientWidth;
+        update();
+    }, [update]);
+
+    React.useEffect(() => {
+        const el = strip.current;
+        if (!el) return;
+        reveal();
+        const ro = new ResizeObserver(update);
+        ro.observe(el);
+        const mo = new MutationObserver(reveal);
+        mo.observe(el, { subtree: true, attributes: true, attributeFilter: ['data-state'] });
+
+        return () => {
+            ro.disconnect();
+            mo.disconnect();
+        };
+    }, [reveal, update]);
+
+    const fade = `linear-gradient(to right, ${edges.left ? 'transparent' : '#000'} 0, #000 28px, #000 calc(100% - 28px), ${edges.right ? 'transparent' : '#000'} 100%)`;
+
+    return (
+        <div
+            ref={strip}
+            onScroll={update}
+            data-slot="tabs-strip"
+            data-overflow-left={edges.left || undefined}
+            data-overflow-right={edges.right || undefined}
+            className="max-w-full min-w-0 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            style={{ maskImage: fade, WebkitMaskImage: fade }}
+        >
+            <TabsList className={cn('w-max justify-start', className)} {...props}>
+                {children}
+            </TabsList>
+        </div>
+    );
+}
+
 function TabsContent({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.Content>) {
     return <TabsPrimitive.Content data-slot="tabs-content" className={cn('flex-1 outline-none', className)} {...props} />;
 }
 
-export { Tabs, TabsContent, TabsList, TabsTrigger };
+export { ScrollTabsList, Tabs, TabsContent, TabsList, TabsTrigger };

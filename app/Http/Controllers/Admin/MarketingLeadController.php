@@ -51,6 +51,7 @@ class MarketingLeadController extends Controller
                 'phone' => '+'.$l->phone,
                 'user' => $l->user?->only(['id', 'name', 'email']),
                 'events' => $l->capiEvents->map(fn (MetaCapiEvent $e) => self::event($e)),
+                'card' => \App\Support\Marketing\LeadDetails::of($l),
             ] : null;
         }
 

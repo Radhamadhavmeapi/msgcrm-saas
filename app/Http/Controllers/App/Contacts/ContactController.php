@@ -91,6 +91,7 @@ class ContactController extends Controller
             'sources' => array_values(array_unique([...PipelineController::SOURCES, ...Contact::query()->whereNotNull('source')->distinct()->limit(30)->pluck('source')->all()])),
             'companies' => Company::orderBy('name')->limit(300)->get(['id', 'name']),
             'exportColumns' => self::EXPORT_COLUMNS,
+            'canPipeline' => $current->get()->hasFeature('crm_pipeline') && WorkspacePermissions::can($request->user(), $current->get(), 'pipeline'),
         ]);
     }
 

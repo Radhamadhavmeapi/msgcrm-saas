@@ -6,13 +6,14 @@ export type KanbanColumn<T> = { id: string; title: string; items: T[]; tone?: st
 
 /**
  * Kanban board with native drag & drop (and keyboard: focus a card, press 1-9 to move it to that
- * column). onMove(itemId, toColumnId) persists the change.
+ * column). onMove(itemId, toColumnId) persists the change. On phones the columns are swipeable
+ * (one column per screen, snapping). `cardClassName` adds classes per card (e.g. a stale edge).
  */
-function Kanban<T extends { id: number }>({ columns, renderCard, onMove, label }: { columns: KanbanColumn<T>[]; renderCard: (item: T) => ReactNode; onMove: (id: number, to: string) => void; label: string }) {
+function Kanban<T extends { id: number }>({ columns, renderCard, onMove, label, cardClassName }: { columns: KanbanColumn<T>[]; renderCard: (item: T) => ReactNode; onMove: (id: number, to: string) => void; label: string; cardClassName?: (item: T) => string | undefined }) {
     const [over, setOver] = useState<string | null>(null);
 
     return (
-        <div className="flex gap-4 overflow-x-auto pb-2" role="list" aria-label={label}>
+        <div className="-mx-1 flex snap-x snap-mandatory gap-4 overflow-x-auto px-1 pb-2 md:snap-none" role="list" aria-label={label} data-test="kanban">
             {columns.map((col) => (
                 <section
                     key={col.id}
@@ -32,7 +33,7 @@ function Kanban<T extends { id: number }>({ columns, renderCard, onMove, label }
                             onMove(id, col.id);
                         }
                     }}
-                    className={cn('flex w-72 shrink-0 flex-col gap-2 rounded-2xl border bg-surface/60 p-3 transition-colors', over === col.id && 'border-[color-mix(in_oklab,var(--primary)_50%,transparent)] bg-[color-mix(in_oklab,var(--primary)_6%,transparent)]')}
+                    className={cn('flex w-[85vw] max-w-80 shrink-0 snap-start flex-col gap-2 rounded-2xl border bg-surface/60 p-3 transition-colors sm:w-72', over === col.id && 'border-[color-mix(in_oklab,var(--primary)_50%,transparent)] bg-[color-mix(in_oklab,var(--primary)_6%,transparent)]')}
                 >
                     <header className="flex items-center justify-between px-1 text-sm font-medium">
                         <span className="flex items-center gap-2">
@@ -55,7 +56,7 @@ function Kanban<T extends { id: number }>({ columns, renderCard, onMove, label }
                                         onMove(item.id, columns[n - 1].id);
                                     }
                                 }}
-                                className="cursor-grab rounded-xl border bg-card p-3 shadow-soft active:cursor-grabbing"
+                                className={cn('group relative min-w-0 cursor-grab rounded-xl border bg-card p-3 shadow-soft active:cursor-grabbing', cardClassName?.(item))}
                             >
                                 {renderCard(item)}
                             </div>

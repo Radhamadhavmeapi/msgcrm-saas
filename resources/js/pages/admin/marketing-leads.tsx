@@ -2,6 +2,8 @@ import { Head, Link, router, usePage } from '@inertiajs/react';
 import { CheckCircle2, CircleSlash, RotateCcw, Target, UserRound } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { DetailDrawer } from '@/components/admin/detail-drawer';
+import type { LeadDetails } from '@/components/crm/lead-details';
+import { LeadDetailsCard } from '@/components/crm/lead-details';
 import { useContactDrawer, withContactDrawer } from '@/components/contacts/contact-drawer';
 import { KpiTile } from '@/components/admin/kpi-tile';
 import { EmptyState } from '@/components/empty-state';
@@ -225,11 +227,7 @@ function LeadDetail({ d, contactLink }: { d: Detail; contactLink: { href: string
         [t('Status'), d.status === 'qualified' ? t('Qualified') : `${t('Not a fit')}: ${((d.reasons as string[] | null) ?? []).join(', ')}`],
         [t('Form'), d.form === 'partner' ? t('Partner') : t('Demo')],
         [t('Received'), new Date(String(d.created_at)).toLocaleString()],
-        [t('Business type'), d.business_type], [t('Team size'), d.team_size], [t('Customers per month'), d.monthly_customers], [t('City'), d.city],
-        [t('Interests'), ((d.interests as string[] | null) ?? []).join(', ')], [t('Message'), d.message],
-        [t('Website'), d.website], [t('Clients'), d.clients_count], [t('Services'), ((d.services as string[] | null) ?? []).join(', ')],
-        [t('Ad'), d.ad_name], ['UTM', [d.utm_source, d.utm_medium, d.utm_campaign, d.utm_content, d.utm_term].filter(Boolean).join(' / ')],
-        [t('Page'), d.page_url], ['fbclid / fbc / fbp', [d.fbclid, d.fbc, d.fbp].filter(Boolean).join(' · ')], [t('Event ID'), d.event_id],
+        ['fbc / fbp', [d.fbc, d.fbp].filter(Boolean).join(' · ')], [t('Event ID'), d.event_id],
         [t('IP'), d.ip], [t('Spam checks'), JSON.stringify(d.checks ?? {})],
         [t('CRM'), d.contact_id ? t('Contact #:c, deal #:d (workspace #:w)', { c: String(d.contact_id), d: String(d.deal_id ?? '—'), w: String(d.workspace_id ?? '—') }) : '—'],
         [t('Signed up'), d.user ? `${d.user.name} (${d.user.email}) · ${new Date(String(d.signed_up_at)).toLocaleDateString()}` : '—'],
@@ -239,9 +237,10 @@ function LeadDetail({ d, contactLink }: { d: Detail; contactLink: { href: string
     return (
         <div className="grid gap-4">
             {contactLink && <ContactLink {...contactLink} />}
-            <dl className="grid gap-2 text-sm">
+            {!!d.card && <LeadDetailsCard lead={d.card as LeadDetails} />}
+            <dl className="grid min-w-0 gap-2 text-sm">
                 {rows.filter(([, v]) => v !== null && v !== undefined && v !== '').map(([k, v]) => (
-                    <div key={k} className="grid grid-cols-[9rem_1fr] gap-2"><dt className="text-muted-foreground">{k}</dt><dd className="break-words">{String(v)}</dd></div>
+                    <div key={k} className="grid min-w-0 grid-cols-[minmax(0,9rem)_minmax(0,1fr)] gap-2"><dt className="text-muted-foreground">{k}</dt><dd className="min-w-0 [overflow-wrap:anywhere]">{String(v)}</dd></div>
                 ))}
             </dl>
             <div className="grid gap-2">

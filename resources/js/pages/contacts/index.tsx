@@ -31,6 +31,8 @@ import { HeatBadge } from '@/components/crm/heat-badge';
 import type { SavedViewRow } from '@/components/crm/saved-views';
 import { SavedViews } from '@/components/crm/saved-views';
 import { SOURCE_LABELS } from '@/components/crm/types';
+import { AddToPipelineDialog } from '@/components/crm/add-to-pipeline';
+import { DealBadges } from '@/components/crm/deal-badges';
 
 type Props = ContactLookups & {
     contacts: Paginated<ContactRow>;
@@ -41,6 +43,7 @@ type Props = ContactLookups & {
     sources: string[];
     companies: { id: number; name: string }[];
     exportColumns: string[];
+    canPipeline: boolean;
 };
 
 const FILTER_KEYS = ['search', 'tags', 'stage', 'owner', 'status', 'whatsapp', 'last_message', 'replied', 'segment', 'not_replied_days', 'heat', 'no_deal', 'has_open_deal', 'overdue_tasks', 'source', 'company_id', 'sort', 'dir'] as const;
@@ -141,6 +144,7 @@ function ContactsIndex(props: Props) {
     };
     const [exporting, setExporting] = useState(false);
     const [settingField, setSettingField] = useState<{ ids: number[]; clear: () => void } | null>(null);
+    const [toPipeline, setToPipeline] = useState<{ ids: number[]; clear: () => void } | null>(null);
 
     const columns: Column<ContactRow>[] = [
         {
@@ -190,6 +194,9 @@ function ContactsIndex(props: Props) {
                     <span className="text-muted-foreground">—</span>
                 ),
         },
+        ...(props.canPipeline
+            ? [{ key: 'deals', label: t('Deals'), header: t('Deals'), value: (c: ContactRow) => c.deals?.length ?? 0, cell: (c: ContactRow) => (c.deals?.length ? <DealBadges deals={c.deals} className="max-w-64" /> : <span className="text-muted-foreground">—</span>) } as Column<ContactRow>]
+            : []),
         { key: 'owner', label: t('Owner'), header: t('Owner'), value: (c) => c.owner?.name ?? '', cell: (c) => c.owner?.name ?? <span className="text-muted-foreground">—</span> },
         {
             key: 'status',
@@ -406,6 +413,12 @@ function ContactsIndex(props: Props) {
                                     {allMatching ? t('Only this page') : t('Select all :count', { count: contacts.total })}
                                 </Button>
                             )}
+                            {props.canPipeline && (
+                                <Button size="sm" variant="outline" onClick={() => setToPipeline({ ids, clear })} data-test="bulk-add-to-pipeline" title={allMatching ? t('Adds the contacts on this page') : undefined}>
+                                    <Plus className="size-3.5" />
+                                    {t('Add to pipeline…')}
+                                </Button>
+                            )}
                             <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
                                     <Button size="sm" variant="outline">
@@ -509,6 +522,7 @@ function ContactsIndex(props: Props) {
             </PageBody>
             <ContactFormDialog open={adding} onOpenChange={setAdding} lookups={props} />
             <SaveSegmentDialog open={saving} onOpenChange={setSaving} filters={filters} />
+            <AddToPipelineDialog ids={toPipeline?.ids ?? []} open={!!toPipeline} onClose={() => setToPipeline(null)} onDone={() => { toPipeline?.clear(); setToPipeline(null); }} />
             {exporting && <ExportDialog columns={props.exportColumns} fields={props.fields} onClose={() => setExporting(false)} />}
             {settingField && (
                 <BulkFieldDialog

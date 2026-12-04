@@ -1,7 +1,7 @@
 import { Link, router } from '@inertiajs/react';
-import { CalendarClock, Handshake, StickyNote } from 'lucide-react';
+import { CalendarClock, StickyNote } from 'lucide-react';
 import { useState } from 'react';
-import { DealDialog } from '@/components/crm/deal-dialog';
+import { AddToPipelineButton } from '@/components/crm/add-to-pipeline';
 import { HeatBadge } from '@/components/crm/heat-badge';
 import { TaskDialog } from '@/components/crm/task-dialog';
 import type { DealCard, Member, StageRef, TaskCard } from '@/components/crm/types';
@@ -47,7 +47,6 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 /** Live Chat right panel: the contact's CRM card, editable inline (saves on change). */
 export function CrmPanel({ contact, lookups }: { contact: CrmContact; lookups: CrmLookups }) {
     const { t, locale } = useTrans();
-    const [dealOpen, setDealOpen] = useState(false);
     const [taskOpen, setTaskOpen] = useState(false);
     const [note, setNote] = useState('');
     const drawer = useContactDrawer();
@@ -149,7 +148,7 @@ export function CrmPanel({ contact, lookups }: { contact: CrmContact; lookups: C
                                 )}
                             </div>
                         ))}
-                        <Button size="sm" variant="outline" className="w-fit" onClick={() => setDealOpen(true)}><Handshake className="size-3.5" />{t('Create deal')}</Button>
+                        <AddToPipelineButton contactId={contact.id} label={t('Create deal')} className="w-fit" />
                     </div>
                 </Row>
             )}
@@ -182,9 +181,6 @@ export function CrmPanel({ contact, lookups }: { contact: CrmContact; lookups: C
                 </div>
             </Row>
 
-            {dealOpen && lookups.pipeline && (
-                <DealDialog open onClose={() => setDealOpen(false)} stages={lookups.pipeline.stages} members={lookups.members} tags={lookups.tags} sources={lookups.pipeline.sources} currency={lookups.pipeline.currency} contact={{ id: contact.id, name: contact.name, phone: contact.phone }} />
-            )}
             {taskOpen && <TaskDialog open onClose={() => setTaskOpen(false)} url="/tasks" members={lookups.members} extra={{ contact_id: contact.id }} />}
         </div>
     );

@@ -298,3 +298,7 @@ test('the Follow-ups page renders every tab and saves rules and settings', funct
     $agent = User::factory()->create();
     $this->actingAs($agent)->get('/admin/followups')->assertForbidden();
 });
+
+test('follow-ups: bulk Add to pipeline is only ready when the admin is in the marketing workspace', function () {
+    $this->actingAs($this->admin)->get('/admin/followups')->assertOk()->assertInertia(fn ($p) => $p->where('pipelineWorkspace.ready', false));
+});
