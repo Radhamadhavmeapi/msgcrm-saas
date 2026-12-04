@@ -18,6 +18,8 @@
         </include>
     </source>
     <php>
+        <!-- Parallel workers each run many test files in one process; PDF tests (dompdf) push that past the CLI's 128M. -->
+        <ini name="memory_limit" value="256M"/>
         <env name="APP_ENV" value="testing"/>
         <!-- Never read production caches (bootstrap/cache/*.php) during tests. -->
         <env name="APP_CONFIG_CACHE" value="bootstrap/cache/testing-config.php"/>
