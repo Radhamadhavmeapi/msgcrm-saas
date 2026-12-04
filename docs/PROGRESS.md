@@ -407,3 +407,36 @@ One module for every admin notification (docs/ADMIN_ALERTS.md): Admin → System
 - Capacity: pm2-msgsaas cgroup MemoryHigh 2G / MemoryMax 2.2G, engine max_memory_restart 1500M (repo default too),
   whatsapp.max_live_sessions 30; number 3 reconnected in ~4 s.
 - Landing WhatsApp-consent tick box: no push access to msgcrm-landing; patch in ~/reports/landing-whatsapp-consent.patch.
+
+## Contacts ↔ deals + drawer layout (2026-12-04) ✅ deployed 543875f
+- **Drawer layout:** never scrolls sideways (min-w-0 grid columns, overflow-x hidden, overflow-wrap anywhere,
+  wrapping service chips, Select values truncate); tab row scrolls in its own strip with fade edges and keeps the
+  active tab in view. Lead details card (Form, Business, Business type, City, Clients, services as chips, short
+  Ad / Campaign / Page labels, "Show tracking details" with copy buttons) on the contact Fields tab, the deal
+  Details tab and Admin → Marketing leads.
+- **Add to pipeline:** popover (pipeline = last used, stage = first, title "<Business or Name> – <pipeline>",
+  value = plan price on the marketing workspace, owner = me, expected close) on the contact card/drawer and as
+  "Create deal" in Live Chat; bulk on Contact stages, Contacts table and Follow-ups (marketing workspace only);
+  duplicate guard "Already in X at Y. Open it?" / "Create anyway".
+- **Both ways:** deal badges on contact cards/header/table (+N); deal cards show avatar, name, phone, unread dot +
+  preview, next task (red overdue), days idle, amber edge after 3 days; contact ↔ deal links switch the drawer in
+  place.
+- **Deal drawer** (`?deal=`, shared `components/crm/deal-profile.tsx` with the deal page): header with
+  pipeline/stage (any pipeline), owner, expected close, Won/Lost (reason); Chat first (Live Chat reply box,
+  assign/snooze/close; opening it does not mark read); Details; Notes/Tasks/Files/Timeline/Audit shared with the
+  contact (deal notes tagged on the contact timeline). Esc/Back keep the board; ↑/↓ move in a column.
+- **Stage sync** (Settings → Pipelines, each switchable, on by default): deal → Prospect (from none/Lead); won →
+  Customer; all lost & none open → Lead (Prospects only, Customers never demoted), optional Inactive after N
+  days (03:10 sweep). "auto" icon on rule-set stages; manual changes clear it. Lead intake starts as Lead.
+- **Boards:** count + ₹ total per column, weighted forecast; filters (owner incl. Mine, tag, source incl. ad
+  name/organic/partner, pipeline, date range, unread, overdue, no activity 7 d) + search, saved per user
+  (`users.crm_prefs`); Won/Lost behind a toggle; hover quick actions; swipeable columns + full-screen sheets on
+  phones. Default stages NOT added: live "Demo requests" and "Partner leads" already had more than "New".
+- **Help centre:** new guide contacts-vs-deals; pipelines-stages, kanban-board, create-deal, contact-profile
+  updated (en + hi) with 7 new screenshots.
+- **Tests:** tests/Feature/Crm/ContactsDealsTest.php (19), drawer.mjs now 33 checks incl. no horizontal scroll at
+  1440/1280/1024/768/390 (dev fixture `artisan msgsaas:e2e-fixtures`, refuses on live).
+- **Fix:** chat thread effect returned `scrollIntoView()`'s Promise (current Chromium) → crash when the chat
+  drawer closed (also on the old Live-Chat-from-board drawer).
+- **Ops note:** run deploy as `su - msgsaas` (login shell); with Claude Code's env Pest prints JSON and the gate
+  aborts silently after green tests.
