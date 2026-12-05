@@ -5522,5 +5522,9 @@
     "Name, Live Chat nickname and colour, sending caps.": "नाम, Live Chat उपनाम और रंग, भेजने की सीमा।",
     "Nickname in Live Chat": "Live Chat में उपनाम",
     "e.g. Sales": "जैसे Sales",
-    "New message on :number from :name": ":number पर :name का नया संदेश"
+    "New message on :number from :name": ":number पर :name का नया संदेश",
+    "Enlarge photo": "फ़ोटो बड़ी करें",
+    "Profile photo": "प्रोफ़ाइल फ़ोटो",
+    "About the business": "बिज़नेस के बारे में",
+    "First messaged you on :date": "पहला मैसेज :date को भेजा"
 }

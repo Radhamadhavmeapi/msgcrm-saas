@@ -254,6 +254,11 @@ class EngineEventController extends Controller
             $message->contact_id ??= $contact->id;
             $message->save();
             $contact->wasRecentlyCreated && $body !== '' && LeadSource::attribute($contact, $body);
+            // The sender's own WhatsApp name (pushName), kept apart from the name saved in the CRM.
+            $wa = mb_substr(trim((string) ($p['push_name'] ?? '')), 0, 150);
+            if ($wa !== '' && $contact->wa_name !== $wa) {
+                $contact->forceFill(['wa_name' => $wa, 'wa_name_updated_at' => now()]);
+            }
             $contact->forceFill(['last_message_at' => now(), 'last_incoming_at' => now(), 'on_whatsapp' => true])->save();
             $message->wasRecentlyCreated && LeadScore::recalc($contact);
         }

@@ -55,6 +55,23 @@ function send(res: ServerResponse, status: number, payload: unknown): void {
  */
 const phoneFromJidSafe = (jid: string) => (jid ?? '').split(/[@:]/)[0] ?? '';
 
+/** At most one contact lookup per second per connected number (photos / business / About are WhatsApp server queries). */
+const lookupChains = new Map<number, Promise<unknown>>();
+export function throttled<T>(numberId: number, fn: () => Promise<T>, gapMs = 1000): Promise<T> {
+    const prev = lookupChains.get(numberId) ?? Promise.resolve();
+    const run = prev.then(fn, fn);
+    const next = run.then(
+        () => new Promise((r) => setTimeout(r, gapMs)),
+        () => new Promise((r) => setTimeout(r, gapMs)),
+    );
+    lookupChains.set(numberId, next);
+    void next.then(() => lookupChains.get(numberId) === next && lookupChains.delete(numberId));
+
+    return run;
+}
+
+const within = <T>(p: Promise<T>, ms = 6000): Promise<T | undefined> => Promise.race([p, new Promise<undefined>((r) => setTimeout(() => r(undefined), ms))]);
+
 export type ApiOptions = { mediaOrigin?: string; fetchMedia?: MediaFetch; dryRun?: boolean };
 
 export function createApi(manager: SessionManager, secret: string, log: Logger, startedAt = new Date(), opts: ApiOptions = {}): Server {
@@ -111,7 +128,7 @@ export function createApi(manager: SessionManager, secret: string, log: Logger, 
                     throw new HttpError(422, err instanceof StickerError ? err.message : 'unsupported_image');
                 }
             }
-            const pm = url.pathname.match(/^\/numbers\/(\d+)\/(profile|status-post|blocklist|block)$/);
+            const pm = url.pathname.match(/^\/numbers\/(\d+)\/(profile|status-post|blocklist|block|contact-info)$/);
 
             if (pm) {
                 const s = manager.get(Number(pm[1]));
@@ -176,6 +193,43 @@ export function createApi(manager: SessionManager, secret: string, log: Logger, 
                     const r = await guard(() => sock.sendMessage('status@broadcast', plain(content), { statusJidList: [own, ...recipients.map(toJid)], backgroundColor: color, font: 1 }));
 
                     return send(res, 202, { wa_message_id: r?.key?.id ?? null });
+                }
+                // Another person's public identity, as WhatsApp shows it to us: photo URL, business profile, About.
+                // Hidden by their privacy settings = null (never worked around). Throttled per number.
+                if (op === 'contact-info' && method === 'POST') {
+                    const phone = String(json.phone ?? '').replace(/\D/g, '');
+                    if (phone.length < 8 || phone.length > 15) {
+                        throw new HttpError(422, 'invalid_phone');
+                    }
+                    const jid = toJid(phone);
+                    const loose = sock as unknown as {
+                        profilePictureUrl?: (jid: string, type?: 'image' | 'preview', timeoutMs?: number) => Promise<string | undefined>;
+                        getBusinessProfile?: (jid: string) => Promise<any>;
+                    };
+                    const out = await throttled(Number(pm[1]), async () => {
+                        const r: { photo_url: string | null; business: Record<string, unknown> | null; is_business: boolean | null; about: string | null } = { photo_url: null, business: null, is_business: null, about: null };
+                        if (json.photo !== false && loose.profilePictureUrl) {
+                            r.photo_url = (await within(loose.profilePictureUrl(jid, 'image', 5000).catch(() => undefined))) ?? null;
+                        }
+                        if (json.business === true && loose.getBusinessProfile) {
+                            const b = await within(loose.getBusinessProfile(jid).catch(() => undefined));
+                            r.is_business = Boolean(b);
+                            if (b) {
+                                const str = (v: unknown, n: number) => (typeof v === 'string' && v.trim() !== '' ? v.trim().slice(0, n) : null);
+                                const site = Array.isArray(b.website) ? b.website[0] : b.website;
+                                r.business = { category: str(b.category, 100), description: str(b.description, 500), website: str(site, 200), email: str(b.email, 150), address: str(b.address, 300) };
+                            }
+                        }
+                        if (json.about === true && sock.fetchStatus) {
+                            const st = await within(sock.fetchStatus(jid).catch(() => null));
+                            const about = Array.isArray(st) ? st[0]?.status?.status : st?.status;
+                            r.about = typeof about === 'string' && about.trim() !== '' ? about.slice(0, 500) : null;
+                        }
+
+                        return r;
+                    });
+
+                    return send(res, 200, out);
                 }
                 if (op === 'blocklist' && method === 'GET') {
                     const list = await guard(async () => (await sock.fetchBlocklist?.()) ?? []);

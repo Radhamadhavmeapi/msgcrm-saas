@@ -67,7 +67,12 @@ type Conv = {
     pinned?: boolean;
     muted?: boolean;
     last_status?: string | null;
+    saved_name?: string | null;
+    wa_name?: string | null;
+    photo?: string | null;
+    business?: boolean;
 };
+type Identity = Pick<Conv, 'saved_name' | 'wa_name' | 'photo' | 'business'>;
 type Active = Conv & {
     messages: ChatMessage[];
     more: boolean;
@@ -238,8 +243,23 @@ const merge = (...lists: Conv[][]) => {
     return [...seen.values()];
 };
 
-function Avatar({ name, phone, className }: { name: string | null; phone: string; className?: string }) {
+function Avatar({ name, phone, photo, className }: { name: string | null; phone: string; photo?: string | null; className?: string }) {
+    const [broken, setBroken] = useState<string | null>(null);
+    if (photo && broken !== photo) {
+        return <img src={photo} alt="" loading="lazy" onError={() => setBroken(photo)} className={cn('shrink-0 rounded-full bg-[var(--chat-panel)] object-cover', className ?? 'size-11')} data-test="contact-photo" />;
+    }
+
     return <span className={cn('flex shrink-0 items-center justify-center rounded-full bg-[color-mix(in_oklab,var(--chat-accent)_22%,var(--chat-panel))] text-xs font-semibold text-[var(--chat-ink)]', className ?? 'size-11')}>{initials(name, phone)}</span>;
+}
+
+/** Bold = the saved name (else the number); "~ WhatsApp name" under it when it differs. */
+const shownName = (c: Pick<Conv, 'name' | 'phone' | 'saved_name' | 'contact_id'>) => (c.saved_name !== undefined ? c.saved_name || formatPhone(c.phone) : c.name || formatPhone(c.phone));
+const waAlias = (c: Pick<Conv, 'saved_name' | 'wa_name'>) => (c.wa_name && c.wa_name.trim() !== (c.saved_name ?? '').trim() ? c.wa_name : null);
+
+function BusinessBadge() {
+    const { t } = useTrans();
+
+    return <span className="shrink-0 rounded border border-[var(--chat-accent)] px-1 text-[10px] leading-4 font-medium text-[var(--chat-accent)]" data-test="business-badge">{t('Business')}</span>;
 }
 
 function InboxPage(props: Props) {
@@ -340,6 +360,33 @@ function InboxPage(props: Props) {
     const idleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const [presence, setPresence] = useState<Presence | null>(null);
     const activeId = active?.id;
+
+    // Identity (photo, WhatsApp name, Business) for the chats on screen: looked up lazily by the server
+    // (throttled, cached 7 days); asked once more a few seconds later when lookups were queued.
+    const [ident, setIdent] = useState<Record<number, Identity>>({});
+    const shownIds = list.slice(0, 40).map((c) => c.id).join(',');
+    useEffect(() => {
+        if (!shownIds) return;
+        let stop = false;
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const ask = (again: boolean) =>
+            postJson<{ chats: (Identity & { id: number })[]; queued: number }>('/live-chat/identity', { ids: shownIds.split(',').map(Number) }).then((r) => {
+                if (stop || !r.ok) return;
+                setIdent((m) => ({ ...m, ...Object.fromEntries(r.data.chats.map(({ id, ...x }) => [id, x])) }));
+                if (again && r.data.queued > 0) timer = setTimeout(() => ask(false), 8000);
+            });
+        const first = setTimeout(() => ask(true), 400);
+
+        return () => {
+            stop = true;
+            clearTimeout(first);
+            if (timer) clearTimeout(timer);
+        };
+    }, [shownIds]);
+    const withId = <T extends Conv>(c: T): T => ({ ...c, ...(ident[c.id] ?? {}) });
+    const [enlarged, setEnlarged] = useState<string | null>(null);
+    // The open chat with the latest identity (its own card, or a newer lookup from the list).
+    const activeView: Active = active ? { ...active, ...Object.fromEntries(Object.entries(ident[active.id] ?? {}).filter(([, v]) => v !== null && v !== undefined)) } : ({} as Active);
 
     // The chat list: a new page of results replaces it, "load more" (scrolling down) appends.
     useEffect(() => {
@@ -903,21 +950,23 @@ function InboxPage(props: Props) {
                     </div>
                     <ul className="flex-1 overflow-y-auto" role="listbox" aria-label={t('Conversations')}>
                         {list.length === 0 && <li className="p-6 text-center text-sm text-muted-foreground">{t('No conversations here. New WhatsApp messages appear instantly.')}</li>}
-                        {list.map((c) => (
+                        {list.map(withId).map((c) => (
                             <li key={c.id} role="option" aria-selected={c.id === activeId} className="chat-list-item group/item relative">
                                 {selecting && (
                                     <Checkbox className="absolute top-1/2 left-2 z-10 -translate-y-1/2 bg-background" checked={selected.includes(c.id)} onCheckedChange={(on) => setSelected((x) => (on ? [...x, c.id] : x.filter((y) => y !== c.id)))} aria-label={t('Select :name', { name: c.name || c.phone })} />
                                 )}
                                 <button type="button" onClick={() => (selecting ? setSelected((x) => (x.includes(c.id) ? x.filter((y) => y !== c.id) : [...x, c.id])) : open(c.id))} className={cn('flex w-full items-center gap-3 px-3 text-left transition-colors hover:bg-[var(--chat-panel)]', selecting && 'pl-9', c.id === activeId && 'bg-[var(--chat-panel)]', c.sla?.overdue && 'shadow-[inset_3px_0_0_var(--destructive)]')} data-test="chat-item">
-                                    <Avatar name={c.name} phone={c.phone} className="size-12" />
+                                    <Avatar name={c.saved_name ?? c.name} phone={c.phone} photo={c.photo} className="size-12" />
                                     <span className="min-w-0 flex-1 border-b py-3 group-last/item:border-b-0">
                                         <span className="flex items-baseline justify-between gap-2">
                                             <span className={cn('flex min-w-0 items-center gap-1 truncate text-[15.5px] text-[var(--chat-ink)]', c.unread > 0 ? 'font-semibold' : 'font-normal')}>
-                                                <span className="truncate">{c.name || formatPhone(c.phone)}</span>
+                                                <span className="truncate">{shownName(c)}</span>
+                                                {c.business && <BusinessBadge />}
                                                 {c.starred && <Star className="size-3 shrink-0 fill-[var(--tile-amber)] text-[var(--tile-amber)]" aria-label={t('Starred')} />}
                                             </span>
                                             <span className={cn('shrink-0 text-xs', c.unread > 0 ? 'font-medium text-[var(--chat-unread)]' : 'text-[var(--chat-meta)]')}>{c.last_message_at ? clock(c.last_message_at) : ''}</span>
                                         </span>
+                                        {waAlias(c) && <span className="block truncate text-xs text-[var(--chat-meta)]" data-test="wa-name">~ {waAlias(c)}</span>}
                                         <span className="mt-0.5 flex items-center justify-between gap-2">
                                             <span className="flex min-w-0 items-center gap-1 text-sm text-[var(--chat-meta)]">
                                                 {c.last_direction === 'out' && c.last_status && <span className="shrink-0"><Ticks status={c.last_status} /></span>}
@@ -987,10 +1036,12 @@ function InboxPage(props: Props) {
                                 <ArrowLeft className="size-4" />
                             </Button>
                             <button type="button" onClick={() => setProfile((p) => !p)} className="flex min-w-0 flex-1 items-center gap-2.5 text-left" aria-label={t('Contact details')} data-test="chat-header-contact">
-                                <Avatar name={active.name} phone={active.phone} className="size-10" />
+                                <Avatar name={activeView.saved_name ?? active.name} phone={active.phone} photo={activeView.photo} className="size-10" />
                                 <span className="min-w-0">
                                     <span className="flex items-center gap-1.5 truncate font-medium text-[var(--chat-ink)]">
-                                        <span className="truncate">{active.name || formatPhone(active.phone)}</span>
+                                        <span className="truncate">{shownName(activeView)}</span>
+                                        {waAlias(activeView) && <span className="truncate text-xs font-normal text-[var(--chat-meta)]" data-test="wa-name">~ {waAlias(activeView)}</span>}
+                                        {activeView.business && <BusinessBadge />}
                                         {active.muted && <BellOff className="size-3.5 shrink-0 text-[var(--chat-meta)]" aria-label={t('Muted')} />}
                                     </span>
                                     {typingNow || presence ? (
@@ -1370,10 +1421,29 @@ function InboxPage(props: Props) {
                             <span className="font-medium">{t('Contact info')}</span>
                         </div>
                         <div className="flex flex-col items-center gap-1 text-center">
-                            <Avatar name={active.name} phone={active.phone} className="size-20 text-xl" />
-                            <span className="text-lg font-medium">{active.name || formatPhone(active.phone)}</span>
-                            <span className="text-sm text-muted-foreground">{formatPhone(active.phone)}</span>
+                            <button type="button" onClick={() => activeView.photo && setEnlarged(activeView.photo)} className={cn(!activeView.photo && 'cursor-default')} aria-label={t('Enlarge photo')}>
+                                <Avatar name={activeView.saved_name ?? active.name} phone={active.phone} photo={activeView.photo} className="size-28 text-2xl" />
+                            </button>
+                            <span className="flex items-center gap-1.5 text-lg font-medium">{shownName(activeView)}{activeView.business && <BusinessBadge />}</span>
+                            {waAlias(activeView) && <span className="text-sm text-muted-foreground" data-test="wa-name">~ {waAlias(activeView)}</span>}
+                            <span className="flex items-center gap-1.5 text-sm text-muted-foreground">{formatPhone(active.phone)}<NumberBadge n={active.number_badge} /></span>
+                            {active.contact?.wa_about && <span className="mt-1 text-sm whitespace-pre-line text-[var(--chat-ink)]" data-test="wa-about">{active.contact.wa_about}</span>}
+                            {active.contact?.first_messaged_at && <span className="text-xs text-muted-foreground">{t('First messaged you on :date', { date: new Intl.DateTimeFormat(intl, { dateStyle: 'medium' }).format(new Date(active.contact.first_messaged_at)) })}</span>}
                         </div>
+                        {active.contact?.wa_business_info && Object.keys(active.contact.wa_business_info).length > 0 && (
+                            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 rounded-lg border p-3 text-xs" data-test="business-details">
+                                {(['category', 'description', 'website', 'email', 'address'] as const).map((k) => {
+                                    const v = active.contact?.wa_business_info?.[k];
+                                    if (!v) return null;
+                                    const label = { category: t('Category'), description: t('About the business'), website: t('Website'), email: t('Email'), address: t('Address') }[k];
+
+                                    return [
+                                        <dt key={k + 'k'} className="text-muted-foreground">{label}</dt>,
+                                        <dd key={k} className="break-words">{k === 'website' && /^https?:\/\//i.test(v) ? <a href={v} target="_blank" rel="noopener noreferrer nofollow" className="underline">{v}</a> : v}</dd>,
+                                    ];
+                                })}
+                            </dl>
+                        )}
                         {active.contact?.opted_out && <Badge variant="destructive" className="w-fit">{t('Opted out')}</Badge>}
                         {active.other_chats.length > 0 && (
                             <div className="flex flex-wrap items-center gap-1 text-xs" data-test="also-chatting-on">
@@ -1400,6 +1470,12 @@ function InboxPage(props: Props) {
             <InteractiveComposer open={composing} onOpenChange={setComposing} onSend={sendInteractive} error={composeError} />
             <MediaPicker open={picking !== null} onOpenChange={(o) => !o && setPicking(null)} kinds={picking ?? ['image', 'video', 'audio', 'document']} onPick={setMedia} />
             <Lightbox items={gallery} index={viewer} onClose={() => setViewer(null)} onIndex={setViewer} />
+            <Dialog open={enlarged !== null} onOpenChange={(o) => !o && setEnlarged(null)}>
+                <DialogContent className="max-w-md p-2">
+                    <DialogTitle className="sr-only">{t('Profile photo')}</DialogTitle>
+                    {enlarged && <img src={enlarged} alt="" className="w-full rounded-md" />}
+                </DialogContent>
+            </Dialog>
             {forwarding && <ForwardDialog chats={list.filter((c) => c.id !== activeId)} busy={forwardBusy} error={forwardError} onClose={() => setForwarding(null)} onSubmit={forward} />}
             {info && <MessageInfoDialog m={info} onClose={() => setInfo(null)} format={fullTime} />}
             {locating && <LocationDialog onClose={() => setLocating(false)} onSubmit={(l) => { setLocating(false); send(undefined, { location: l }); }} />}

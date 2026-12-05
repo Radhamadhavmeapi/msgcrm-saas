@@ -292,6 +292,16 @@ class WhatsAppEngine
         return $this->call('GET', "/numbers/{$number->id}/profile");
     }
 
+    /**
+     * A contact's public WhatsApp identity as our number sees it (null where privacy hides it).
+     *
+     * @return array{photo_url: ?string, is_business: ?bool, business: ?array<string, ?string>, about: ?string}
+     */
+    public function contactInfo(WaNumber $number, string $phone, bool $profile = false): array
+    {
+        return $this->call('POST', "/numbers/{$number->id}/contact-info", ['phone' => $phone, 'photo' => true, 'business' => $profile, 'about' => $profile], 30);
+    }
+
     /** @param array<string, mixed> $changes name, about, photo{url,mime} */
     public function updateProfile(WaNumber $number, array $changes): void
     {

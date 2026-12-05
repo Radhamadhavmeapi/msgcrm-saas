@@ -50,5 +50,9 @@
     "numev.disconnected": "Disconnected",
     "numev.logged_out": "Logged out",
     "numev.paused": "Sending paused",
-    "numev.resumed": "Sending resumed"
+    "numev.resumed": "Sending resumed",
+    "Enlarge photo": "Enlarge photo",
+    "Profile photo": "Profile photo",
+    "About the business": "About the business",
+    "First messaged you on :date": "First messaged you on :date"
 }

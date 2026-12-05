@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Jobs\RunResolvedRules;
 use App\Models\Concerns\BelongsToWorkspace;
+use App\Support\Contacts\ContactIdentity;
 use App\Support\Crm\CrmSettings;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -80,6 +81,9 @@ class Conversation extends Model
             'id' => $this->id,
             'phone' => $this->phone,
             'name' => $this->contact?->name ?: $this->name,
+            // Identity: bold = saved name (else the number), "~ WhatsApp name" under it, cached photo, Business badge.
+            'saved_name' => $this->contact?->name,
+            ...ContactIdentity::card($this->contact, $this->name),
             'contact_id' => $this->contact_id,
             'number_id' => $this->wa_number_id,
             'number' => $this->number ? ($this->number->name ?: $this->number->phone) : null,

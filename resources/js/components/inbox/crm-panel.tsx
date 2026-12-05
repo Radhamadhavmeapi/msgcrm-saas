@@ -22,7 +22,9 @@ type Ref = { id: number; name: string; color: string };
 export type CrmContact = {
     id: number; name: string | null; phone: string; email: string | null; company: string | null; company_id: number | null; owner_id: number | null;
     tags: Ref[]; stage: Ref | null; custom_fields: Record<string, unknown>; source: string | null; score: number; heat: 'hot' | 'warm' | 'cold';
-    opted_out: boolean; created_at: string | null; conversations: number; deals: DealCard[]; tasks: TaskCard[]; notes: { id: number; body: string; user: string | null; created_at: string }[];
+    opted_out: boolean; created_at: string | null; conversations: number;
+    wa_name?: string | null; wa_about?: string | null; wa_business?: boolean; first_messaged_at?: string | null;
+    wa_business_info?: Partial<Record<'category' | 'description' | 'website' | 'email' | 'address', string>> | null; deals: DealCard[]; tasks: TaskCard[]; notes: { id: number; body: string; user: string | null; created_at: string }[];
 };
 export type CrmLookups = {
     stages: Ref[];

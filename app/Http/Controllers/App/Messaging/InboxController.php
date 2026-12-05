@@ -32,6 +32,7 @@ use App\Services\EngineException;
 use App\Services\WhatsAppEngine;
 use App\Support\Ai\Ai;
 use App\Support\Audit;
+use App\Support\Contacts\ContactIdentity;
 use App\Support\Crm\Assignment;
 use App\Support\Crm\ContactDeals;
 use App\Support\Crm\CrmSettings;
@@ -49,6 +50,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -750,6 +752,8 @@ class InboxController extends Controller
         $messages = $c->messages()->whereNull('hidden_at')->with(['media', 'sender:id,name'])->latest('id')->limit(50)->get()->reverse()->values();
         $contact = $c->contact;
 
+        ContactIdentity::queue($c, profile: true);
+
         return [
             ...$c->toCard(),
             'messages' => $messages->map(fn (Message $m) => Inbox::messageCard($m)),
@@ -767,12 +771,41 @@ class InboxController extends Controller
                 'owner_id' => $contact->owner_id, 'custom_fields' => (object) ($contact->custom_fields ?? []), 'source' => $contact->source,
                 'score' => (int) $contact->score, 'heat' => LeadScore::label((int) $contact->score, CrmSettings::get($c->workspace ?? $c->workspace()->first(), 'score')),
                 'opted_out' => $contact->opted_out_at !== null, 'created_at' => $contact->created_at?->toIso8601String(),
+                'wa_name' => $contact->wa_name ?: $c->name, 'wa_about' => $contact->wa_about, 'wa_business' => (bool) $contact->wa_business,
+                'wa_business_info' => $contact->wa_business ? ($contact->wa_business_info ?: (object) []) : null,
+                'first_messaged_at' => ($first = Message::where('contact_id', $contact->id)->where('direction', 'in')->min('created_at')) ? Carbon::parse($first)->toIso8601String() : null,
                 'conversations' => Conversation::where('contact_id', $contact->id)->count(),
                 'deals' => Deal::where('contact_id', $contact->id)->where(fn ($q) => $q->where('status', 'open')->orWhere('closed_at', '>=', now()->subDays(30)))->with(['stage', 'owner:id,name', 'tags'])->latest('id')->limit(5)->get()->map->toCard(),
                 'tasks' => $contact->tasks()->whereNull('done_at')->with('assignee:id,name')->orderBy('due_at')->limit(10)->get()->map(fn (ContactTask $t) => DealController::taskCard($t)),
                 'notes' => $contact->notes()->with('user:id,name')->latest()->limit(5)->get()->map(fn (ContactNote $n) => ['id' => $n->id, 'body' => $n->body, 'user' => $n->user?->name, 'created_at' => $n->created_at->toIso8601String()]),
             ] : null,
         ];
+    }
+
+    /**
+     * Identity for the chats the list shows: queues a (throttled) photo lookup for the ones that are due
+     * and returns what is known now. Never bulk: at most 40 chats per call, only existing chats.
+     */
+    public function identity(Request $request): JsonResponse
+    {
+        $ids = array_slice(array_map('intval', (array) $request->input('ids', [])), 0, 40);
+        $queued = 0;
+        $out = Conversation::with(['contact', 'number'])->whereKey($ids)->get()->map(function (Conversation $c) use (&$queued) {
+            $queued += (int) ContactIdentity::queue($c);
+
+            return ['id' => $c->id, 'saved_name' => $c->contact?->name, ...ContactIdentity::card($c->contact, $c->name)];
+        });
+
+        return response()->json(['chats' => $out->values(), 'queued' => $queued]);
+    }
+
+    /** The contact's cached WhatsApp photo (this workspace only). */
+    public function contactPhoto(int $contact): \Symfony\Component\HttpFoundation\Response
+    {
+        $c = Contact::findOrFail($contact);
+        abort_unless($c->wa_photo_path && Storage::disk('local')->exists($c->wa_photo_path), 404);
+
+        return Storage::disk('local')->response($c->wa_photo_path, null, ['Content-Type' => 'image/jpeg', 'Cache-Control' => 'private, max-age=604800']);
     }
 
     /** Open chats past their SLA (first response not given in time, or not resolved in time). */

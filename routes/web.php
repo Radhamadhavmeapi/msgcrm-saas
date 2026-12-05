@@ -301,6 +301,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('live-chat/{conversation}/typing', [InboxController::class, 'typing'])->whereNumber('conversation')->middleware('throttle:30,1')->name('inbox.typing');
         Route::patch('live-chat/{conversation}', [InboxController::class, 'update'])->whereNumber('conversation')->name('inbox.update');
         Route::post('live-chat/{conversation}/notes', [InboxController::class, 'note'])->whereNumber('conversation')->name('inbox.note');
+        Route::post('live-chat/identity', [InboxController::class, 'identity'])->middleware('throttle:60,1')->name('inbox.identity');
+        Route::get('live-chat/contacts/{contact}/photo', [InboxController::class, 'contactPhoto'])->whereNumber('contact')->name('inbox.contact-photo');
         Route::get('live-chat/contact/{contact}', [InboxController::class, 'forContact'])->whereNumber('contact')->name('inbox.contact');
         Route::post('live-chat/start/{contact}', [InboxController::class, 'start'])->whereNumber('contact')->name('inbox.start');
         Route::post('live-chat/labels', [InboxController::class, 'storeLabel'])->name('inbox.labels.store');

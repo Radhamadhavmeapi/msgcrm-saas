@@ -88,3 +88,21 @@ describe('replay protection', () => {
     });
 });
 
+
+describe('contact identity lookups', () => {
+    it('needs a connected number', async () => {
+        expect((await call('POST', '/numbers/77/contact-info', { phone: '919876543210' })).status).toBe(409);
+    });
+
+    it('spaces lookups for one number at least the gap apart, other numbers run freely', async () => {
+        const { throttled } = await import('../src/http.js');
+        const at: number[] = [];
+        const t0 = Date.now();
+        await Promise.all([throttled(901, async () => at.push(Date.now() - t0), 80), throttled(901, async () => at.push(Date.now() - t0), 80), throttled(902, async () => at.push(Date.now() - t0), 80)]);
+        const [a, c, b] = at;
+        expect(c).toBeLessThan(60); // number 902 did not wait
+        expect(b - a).toBeGreaterThanOrEqual(75);
+        await expect(throttled(903, async () => { throw new Error('x'); }, 10)).rejects.toThrow('x');
+        expect(await throttled(903, async () => 'ok', 10)).toBe('ok');
+    });
+});
