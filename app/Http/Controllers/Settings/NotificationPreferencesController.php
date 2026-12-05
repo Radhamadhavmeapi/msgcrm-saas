@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Settings;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
-use App\Support\Settings\Settings;
+use App\Support\Platform\PlatformWhatsApp;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -20,7 +20,7 @@ class NotificationPreferencesController extends Controller
         return Inertia::render('settings/notifications', [
             'kinds' => collect(User::NOTIFICATION_KINDS)->map(fn ($k) => ['key' => $k, 'email' => $u->wantsNotification($k, 'email'), 'whatsapp' => $u->wantsNotification($k, 'whatsapp')]),
             'phone' => $u->phone,
-            'whatsappAvailable' => (bool) Settings::get('billing.reminder_number_id'),
+            'whatsappAvailable' => PlatformWhatsApp::configured(),
         ]);
     }
 

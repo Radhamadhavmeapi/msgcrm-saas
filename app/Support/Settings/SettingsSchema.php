@@ -95,7 +95,6 @@ class SettingsSchema
             'billing.wallet_min_topup' => $f('payments', 'int', 100),
             'billing.addon_number_price' => $f('payments', 'int', 0),
             'billing.addon_messages_price' => $f('payments', 'int', 0),
-            'billing.reminder_number_id' => $f('payments', 'int'),
 
             // AI provider (optional; AI features are plan-gated)
             // Web Push (Live Chat notifications): VAPID key pair; public key is shared with browsers.
@@ -185,7 +184,8 @@ class SettingsSchema
             'alerts.extra_ssl_hosts' => $f('alerts', 'string', 'msgcrm.in'),
 
             // Admin alerts module (Admin → System → Admin alerts); recipients are in admin_alert_recipients.
-            'admin_alerts.sender_number_id' => $f('admin_alerts', 'int'),
+            'admin_alerts.sender_number_id' => $f('admin_alerts', 'int'),     // the Platform WhatsApp number: every platform WhatsApp message (PlatformWhatsApp)
+            'admin_alerts.fallback_number_id' => $f('admin_alerts', 'int'),   // used only while the main one is not connected
             'admin_alerts.mail_from_name' => $f('admin_alerts', 'string', 'MsgCRM Alerts'),
             'admin_alerts.mail_from_address' => $f('admin_alerts', 'string'),   // empty = the system address
             'admin_alerts.mail_reply_to' => $f('admin_alerts', 'string'),
@@ -197,7 +197,6 @@ class SettingsSchema
 
             // Follow-ups (Admin → Sales & growth → Follow-ups). Automation is off until switched on.
             'followups.automation' => $f('followups', 'bool', false),
-            'followups.sender_number_id' => $f('followups', 'int'),          // 0 = the Admin alerts sender
             'followups.mail_from_name' => $f('followups', 'string', 'MsgCRM'),
             'followups.mail_from_address' => $f('followups', 'string'),      // one of the Admin alerts From addresses; empty = system
             'followups.daily_cap' => $f('followups', 'int', 30),             // WhatsApp follow-ups a day (manual + automatic)

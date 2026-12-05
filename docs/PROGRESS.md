@@ -486,3 +486,16 @@ Five deploys, each through the gate plus post-deploy checks (health, number 3, l
 - **Live Chat UI** (b641a9f): chat list with ticks, pinned / muted, unread badges, chips (All, Unread, Mine, Unassigned, Starred, Overdue) + status / assignee, Chats / Views tabs; chat pane with own doodle wallpaper, bubble tails, team-only Bot / agent label, date separators, unread divider, search in chat, scroll-down button, infinite history; hover actions (reply, react, forward, copy, star, delete for me, info); picture grid + viewer, documents, voice notes (waveform, speed, recording), location / contact / link cards; composer attach menu, quick replies, internal-note toggle; Ctrl/Cmd+K, Esc; phone layout. All CRM features kept. Gate: `tests/e2e/livechat.mjs` (light/dark, 1440/390 px) on `artisan msgsaas:e2e-livechat` (dev-only fixture).
 - **Stickers** (d6f3fa0): received stickers at 160 px, library de-duplicated by hash; tray (Recent / Favourites / Library, tags); Make sticker (engine sharp: 512×512 WebP, transparency, ≤100 KB / ≤500 KB animated, pack = workspace name); library stickers go as stickers from quick replies, flows and templates.
 - Report: `~/reports/livechat-report.md` (screenshots in `~/reports/livechat-shots/`).
+
+## 2026-12-05 · Platform WhatsApp number (one sender + fallback)
+- Admin alerts → Senders: "WhatsApp sender" renamed **Platform WhatsApp number**, plus optional **Fallback number**
+  (used only while the main one is disconnected; else e-mail as before). One resolver, `PlatformWhatsApp`, now picks
+  the number for admin alerts, follow-ups (manual / bulk / automation), billing renewal + expiry notices and WhatsApp
+  notification copies. Removed: Follow-ups' own sender picker (`followups.sender_number_id`) and Admin → Settings →
+  Payments "WhatsApp number ID for renewal reminders" (`billing.reminder_number_id`). No OTP-by-WhatsApp exists.
+- Dropdown lists the numbers of workspaces owned by superadmin@msgcrm.in with status; disconnected can't be chosen.
+- Follow-ups page: "Sending from …" badge (warning colour when on the fallback).
+- Deliveries store sender + WhatsApp message id. Migration `2026_12_23_000100` sets main #5 (+91 75671 25202),
+  fallback #3 (+91 91523 46237).
+- Tests: tests/Feature/Admin/PlatformWhatsAppTest.php (6) + updated AdminAlerts / Followups / Notifications tests.
+

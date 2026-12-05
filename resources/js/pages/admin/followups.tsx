@@ -198,7 +198,6 @@ type Tracker = {
     revenue: number;
 };
 type Settings = {
-    sender_number_id: number | string | null;
     mail_from_name: string | null;
     mail_from_address: string | null;
     daily_cap: number | string | null;
@@ -237,11 +236,16 @@ type Props = {
         cap: number;
         queued: number;
         in_window: boolean;
-        sender: { id: number; phone: string | null; status: string } | null;
+        sender: {
+            id: number;
+            name: string | null;
+            phone: string | null;
+            label: string;
+            status: string;
+            is_fallback: boolean;
+        } | null;
     };
     settings: Settings;
-    numbers: { id: number; label: string; status: string }[];
-    alertsSenderId: number;
     pipelineWorkspace: { ready: boolean };
     fromChoices: string[];
     coupons: string[];
@@ -639,16 +643,24 @@ function Followups(props: Props) {
                             <div className="flex flex-wrap items-center gap-1.5">
                                 {queue.sender ? (
                                     <Badge
+                                        data-test="followups-sending-from"
                                         variant={
-                                            queue.sender.status === 'connected'
-                                                ? 'success'
-                                                : 'danger'
+                                            queue.sender.status !== 'connected'
+                                                ? 'danger'
+                                                : queue.sender.is_fallback
+                                                  ? 'warning'
+                                                  : 'success'
                                         }
                                     >
-                                        {queue.sender.phone ?? '—'} ·{' '}
-                                        {queue.sender.status === 'connected'
-                                            ? t('Connected')
-                                            : t('Not connected')}
+                                        {t('Sending from :n', {
+                                            n: queue.sender.label || '—',
+                                        })}
+                                        {queue.sender.is_fallback
+                                            ? ` · ${t('fallback')}`
+                                            : ''}
+                                        {queue.sender.status !== 'connected'
+                                            ? ` · ${t('Not connected')}`
+                                            : ''}
                                     </Badge>
                                 ) : (
                                     <Badge variant="danger">
@@ -2929,15 +2941,12 @@ function OfferCard({ offer, coupons }: Props) {
 
 function GeneralSettings({
     settings,
-    numbers,
-    alertsSenderId,
     fromChoices,
     coupons,
     queue,
 }: Props) {
     const { t } = useTrans();
     const form = useForm({
-        sender_number_id: String(num(settings.sender_number_id, 0)),
         mail_from_name: settings.mail_from_name ?? 'MsgCRM',
         mail_from_address: settings.mail_from_address || 'default',
         daily_cap: num(settings.daily_cap, queue.cap),
@@ -2949,12 +2958,10 @@ function GeneralSettings({
         winback_coupon: settings.winback_coupon || 'none',
     });
     const e = form.errors as Record<string, string | undefined>;
-    const alertsSender = numbers.find((n) => n.id === alertsSenderId);
     const submit = (ev: FormEvent) => {
         ev.preventDefault();
         form.transform((d) => ({
             ...d,
-            sender_number_id: Number(d.sender_number_id),
             mail_from_address:
                 d.mail_from_address === 'default' ? null : d.mail_from_address,
             winback_coupon:
@@ -2989,36 +2996,21 @@ function GeneralSettings({
             <div className="grid gap-5 md:grid-cols-2">
                 <Field
                     label={t('WhatsApp sender')}
-                    error={e.sender_number_id}
                     hint={t(
-                        'People reply to this number; replies show in its Live Chat and raise an Admin alert.',
+                        'Set in Admin → System → Admin alerts → Senders (Platform WhatsApp number). People reply to it; replies show in its Live Chat and raise an Admin alert.',
                     )}
                 >
-                    <Pick
-                        label={t('WhatsApp sender')}
-                        className="sm:w-full"
-                        value={form.data.sender_number_id}
-                        onChange={(v) => form.setData('sender_number_id', v)}
-                        items={[
-                            [
-                                '0',
-                                alertsSender
-                                    ? t('Same as Admin alerts sender (:n)', {
-                                          n: alertsSender.label,
-                                      })
-                                    : t('Same as Admin alerts sender'),
-                            ],
-                            ...numbers.map(
-                                (n) =>
-                                    [
-                                        String(n.id),
-                                        n.status === 'connected'
-                                            ? n.label
-                                            : `${n.label} · ${t('not connected')}`,
-                                    ] as [string, string],
-                            ),
-                        ]}
-                    />
+                    <p className="text-sm" data-test="followups-sender-setting">
+                        {queue.sender
+                            ? t('Sending from :n', { n: queue.sender.label })
+                            : t('No WhatsApp sender')}{' '}
+                        <Link
+                            href="/admin/admin-alerts"
+                            className="text-primary underline-offset-4 hover:underline"
+                        >
+                            {t('Change')}
+                        </Link>
+                    </p>
                 </Field>
                 <Field
                     label={t('Daily cap (WhatsApp)')}

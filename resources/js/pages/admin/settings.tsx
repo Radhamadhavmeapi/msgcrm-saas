@@ -383,7 +383,7 @@ function SettingsForm({ tab, sections, values, secretsSet, timezones, plans, loc
                             {text('billing.addon_number_price', t('Extra number price (₹/month, 0 = not sold)'), { type: 'number' })}
                             {text('billing.addon_messages_price', t('1,000 extra messages (₹/month, 0 = not sold)'), { type: 'number' })}
                         </div>
-                        {text('billing.reminder_number_id', t('WhatsApp number ID for renewal reminders'), { type: 'number', hint: t('Optional. A connected platform number; reminders go to the phone in the customer billing profile.') })}
+                        <p className="text-xs text-muted-foreground">{t('WhatsApp renewal reminders go from the Platform WhatsApp number (Admin → System → Admin alerts → Senders) to the phone in the customer billing profile.')}</p>
                     </Card>
                     <Card title={t('Manual payments')} icon={CreditCard} footer={save} onSubmit={submitFor('manual')}>
                         {toggle('payments.manual.enabled', t('Allow admins to record manual payments'))}

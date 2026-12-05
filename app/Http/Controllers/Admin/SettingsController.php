@@ -351,7 +351,6 @@ class SettingsController extends Controller
                 $k('billing.wallet_min_topup') => ['required', 'integer', 'min:1', 'max:100000'],
                 $k('billing.addon_number_price') => ['required', 'integer', 'min:0', 'max:100000'],
                 $k('billing.addon_messages_price') => ['required', 'integer', 'min:0', 'max:100000'],
-                $k('billing.reminder_number_id') => ['nullable', 'integer', Rule::exists('wa_numbers', 'id')],
             ],
             'push' => [
                 $k('push.vapid_public') => ['nullable', 'string', 'max:200', 'regex:/^[A-Za-z0-9_\-]+$/'],

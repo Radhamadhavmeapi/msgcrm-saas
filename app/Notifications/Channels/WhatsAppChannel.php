@@ -2,17 +2,16 @@
 
 namespace App\Notifications\Channels;
 
-use App\Models\WaNumber;
 use App\Services\WhatsAppEngine;
 use App\Support\Inbox\Inbox;
 use App\Support\Phone;
-use App\Support\Settings\Settings;
+use App\Support\Platform\PlatformWhatsApp;
 use Illuminate\Notifications\Notification;
 use Throwable;
 
 /**
- * Optional WhatsApp copy of a notification, sent from the platform notification number
- * (Admin → Settings → Payments → "WhatsApp number ID for reminders") to the user's own phone.
+ * Optional WhatsApp copy of a notification, sent from the Platform WhatsApp number
+ * (Admin → System → Admin alerts → Senders; its fallback while it is down) to the user's own phone.
  */
 class WhatsAppChannel
 {
@@ -20,13 +19,9 @@ class WhatsAppChannel
 
     public function send(object $notifiable, Notification $notification): void
     {
-        $id = Settings::get('billing.reminder_number_id');
         $to = Phone::normalize($notifiable->phone ?? null);
-        if (! $id || ! $to || ! method_exists($notification, 'toWhatsApp')) {
-            return;
-        }
-        $number = WaNumber::withoutGlobalScopes()->find($id);
-        if ($number?->status !== 'connected') {
+        $number = PlatformWhatsApp::active(); // the Platform WhatsApp number or its fallback; none = in-app/e-mail only
+        if (! $to || ! $number || ! method_exists($notification, 'toWhatsApp') || PlatformWhatsApp::isSenderPhone($to)) {
             return;
         }
         try {

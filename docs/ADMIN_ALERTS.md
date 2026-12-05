@@ -31,6 +31,21 @@ Super admins only; every change is in the audit log.
 | capacity | `Capacity::check` (80% / 100% of `whatsapp.max_live_sessions`) |
 | backup_failed, ssl, queue_failures, resources, platform_down, numbers_down, sender_disconnected | watchdog |
 
+## Platform WhatsApp number (one sender for the whole platform)
+
+`app/Support/Platform/PlatformWhatsApp.php`. Senders card: **Platform WhatsApp number** (`admin_alerts.sender_number_id`)
++ optional **Fallback number** (`admin_alerts.fallback_number_id`). Every platform-originated WhatsApp message goes
+through `PlatformWhatsApp::active()`: admin alerts, follow-ups (manual, bulk, automation), billing renewal / expiry
+notices (`billing:renewals`), WhatsApp copies of notifications (`WhatsAppChannel`, Settings → Notifications).
+The old per-feature numbers `followups.sender_number_id` and `billing.reminder_number_id` are gone.
+- Choices: numbers in workspaces **owned by superadmin@msgcrm.in** (name, number, status); disconnected ones
+  can't be picked. Customer workspaces' own campaigns / chats never use it.
+- Main not connected → fallback (if connected) → none: alerts go by e-mail, renewal/notification WhatsApp is
+  skipped (e-mail/in-app still go), follow-ups wait in the queue.
+- Neither sender can be an alert recipient or a follow-up target. Deliveries record `sender_number_id` and
+  `wa_message_id`; the test result shows both. Follow-ups page shows "Sending from …" (flags the fallback).
+- Live (2026-12-05): main = +91 75671 25202 (#5, MsgCRM Official), fallback = +91 91523 46237 (#3).
+
 ## WhatsApp rules (protect the sender number)
 
 - Only to numbers on the recipient list, never to the sender itself (checked in `AlertWhatsApp::sendTo`).

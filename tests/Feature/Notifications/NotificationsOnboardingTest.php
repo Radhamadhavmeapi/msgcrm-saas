@@ -43,7 +43,7 @@ test('WhatsApp copy goes from the platform notification number to the user phone
         return Http::response(['wa_message_id' => 'W'], 202);
     });
     $platform = app(CurrentWorkspace::class)->runAs($this->workspace, fn () => WaNumber::factory()->create(['workspace_id' => $this->workspace->id, 'status' => 'connected']));
-    Settings::set(['billing.reminder_number_id' => $platform->id]);
+    Settings::set(['admin_alerts.sender_number_id' => $platform->id]);
     $this->owner->forceFill(['notification_prefs' => ['import_finished' => ['email' => false, 'whatsapp' => true]]])->save();
 
     Notify::managers($this->workspace, 'import_finished', fn () => ['Import finished: list.csv', '10 added'], '/contacts/import', $this->owner->fresh());

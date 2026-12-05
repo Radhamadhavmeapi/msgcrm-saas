@@ -2,19 +2,18 @@
 
 namespace App\Console\Commands;
 
-use App\Models\WaNumber;
 use App\Models\Workspace;
 use App\Services\WhatsAppEngine;
 use App\Support\AdminAlerts\PlatformEvents;
 use App\Support\Billing\Billing;
 use App\Support\Inbox\Inbox;
 use App\Support\Phone;
-use App\Support\Settings\Settings;
+use App\Support\Platform\PlatformWhatsApp;
 use Illuminate\Console\Command;
 use Throwable;
 
 /**
- * Daily: renewal reminders 7/3/1 days before expiry (email, plus WhatsApp from the platform reminder
+ * Daily: renewal reminders 7/3/1 days before expiry (email, plus WhatsApp from the Platform WhatsApp
  * number when set), and a "sending paused" notice once the grace period is over. Each stage is sent once.
  */
 class BillingRenewals extends Command
@@ -65,13 +64,9 @@ class BillingRenewals extends Command
 
     private function whatsapp(WhatsAppEngine $engine, Workspace $ws, string $text): void
     {
-        $numberId = Settings::get('billing.reminder_number_id');
         $to = Phone::normalize($ws->billing_profile['phone'] ?? null);
-        if (! $numberId || ! $to) {
-            return;
-        }
-        $number = WaNumber::withoutGlobalScopes()->find($numberId);
-        if ($number?->status !== 'connected') {
+        $number = PlatformWhatsApp::active(); // the Platform WhatsApp number or its fallback; none = e-mail only
+        if (! $to || ! $number || PlatformWhatsApp::isSenderPhone($to)) {
             return;
         }
         try {

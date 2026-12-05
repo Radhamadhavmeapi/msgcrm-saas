@@ -29,7 +29,7 @@ class AdminAlertDelivery extends Model
 {
     use Prunable;
 
-    protected $fillable = ['event', 'channel', 'recipient', 'status', 'subject', 'body', 'payload', 'critical', 'attempts', 'error', 'bundle_id', 'send_after', 'sent_at'];
+    protected $fillable = ['event', 'channel', 'recipient', 'status', 'subject', 'body', 'payload', 'critical', 'attempts', 'error', 'bundle_id', 'send_after', 'sent_at', 'sender_number_id', 'wa_message_id'];
 
     protected function casts(): array
     {

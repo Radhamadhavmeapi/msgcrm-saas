@@ -14,6 +14,7 @@ use App\Support\Followups\FollowupSender;
 use App\Support\Followups\FollowupTracker;
 use App\Support\Followups\Offer;
 use App\Support\Followups\Stages;
+use App\Support\Platform\PlatformWhatsApp;
 use App\Support\Settings\Settings;
 use App\Support\Tenancy\CurrentWorkspace;
 use Illuminate\Http\JsonResponse;
@@ -67,11 +68,9 @@ class FollowupController extends Controller
             'rules' => Followups::rules(),
             'automation' => (bool) Settings::get('followups.automation'),
             'queue' => ['sent_today' => FollowupSender::sentToday(), 'cap' => (int) Settings::get('followups.daily_cap'), 'queued' => FollowupMessage::where('status', 'queued')->count(),
-                'in_window' => Followups::inWindow(), 'sender' => $sender ? ['id' => $sender->id, 'phone' => AdminAlerts::prettyPhone($sender->phone), 'status' => $sender->status] : null],
-            'settings' => collect(['sender_number_id', 'mail_from_name', 'mail_from_address', 'daily_cap', 'gap_min', 'gap_max', 'window_start', 'window_end', 'lead_optin', 'winback_coupon'])
+                'in_window' => Followups::inWindow(), 'sender' => $sender ? [...PlatformWhatsApp::describe($sender), 'is_fallback' => $sender->id === PlatformWhatsApp::fallbackId()] : null],
+            'settings' => collect(['mail_from_name', 'mail_from_address', 'daily_cap', 'gap_min', 'gap_max', 'window_start', 'window_end', 'lead_optin', 'winback_coupon'])
                 ->mapWithKeys(fn ($k) => [$k => Settings::get('followups.'.$k)]),
-            'numbers' => AdminAlertController::senderNumbers()->map(fn ($n) => ['id' => $n->id, 'label' => AdminAlerts::prettyPhone($n->phone).($n->name ? ' · '.$n->name : '').' ('.$n->workspace?->name.')', 'status' => $n->status])->values(),
-            'alertsSenderId' => (int) Settings::get('admin_alerts.sender_number_id'),
             // Bulk "Add to pipeline…" works on the lead contacts in the marketing workspace, so the admin must be in it.
             'pipelineWorkspace' => ['ready' => (int) Settings::get('marketing.workspace_id') > 0 && app(CurrentWorkspace::class)->id() === (int) Settings::get('marketing.workspace_id')],
             'fromChoices' => AdminAlerts::fromChoices(),
@@ -356,9 +355,7 @@ class FollowupController extends Controller
 
     public function saveSettings(Request $request): RedirectResponse
     {
-        $numbers = AdminAlertController::senderNumbers()->pluck('id')->all();
         $d = $request->validate([
-            'sender_number_id' => ['nullable', 'integer', Rule::in([0, ...$numbers])],
             'mail_from_name' => ['required', 'string', 'max:80'],
             'mail_from_address' => ['nullable', Rule::in(AdminAlerts::fromChoices())],
             'daily_cap' => ['required', 'integer', 'min:0', 'max:200'],
@@ -369,7 +366,7 @@ class FollowupController extends Controller
             'lead_optin' => ['required', 'in:consent,form'],
             'winback_coupon' => ['nullable', Rule::exists('coupons', 'code')->whereNull('reseller_id')],
         ]);
-        Settings::set(collect($d)->mapWithKeys(fn ($v, $k) => ['followups.'.$k => $v ?? ($k === 'sender_number_id' ? 0 : null)])->all(), $request->user());
+        Settings::set(collect($d)->mapWithKeys(fn ($v, $k) => ['followups.'.$k => $v])->all(), $request->user());
         Followups::refreshOptin();
 
         return back()->with('success', __('Follow-up settings saved.'));

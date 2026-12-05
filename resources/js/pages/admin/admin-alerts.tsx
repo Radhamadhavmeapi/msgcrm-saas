@@ -100,13 +100,28 @@ type TestResult = {
     channel: 'email' | 'whatsapp';
     ok: boolean;
     message: string;
-    results: { recipient: string; status: string; error: string | null }[];
+    results: {
+        recipient: string;
+        status: string;
+        error: string | null;
+        message_id?: string | null;
+        from?: string | null;
+    }[];
+};
+type PlatformNumber = {
+    id: number;
+    name: string | null;
+    phone: string | null;
+    label: string;
+    status: string;
 };
 type Props = {
     tab: 'setup' | 'events' | 'templates' | 'log';
     settings: Record<string, SettingValue>;
     numbers: WaNumber[];
     sender: { id: number; phone: string | null; status: string } | null;
+    fallback: PlatformNumber | null;
+    active: PlatformNumber | null;
     fromChoices: string[];
     from: { address: string; name: string; reply_to: string | null };
     recipients: Recipient[];
@@ -402,7 +417,68 @@ export default function AdminAlerts(props: Props) {
 
 /* ------------------------------------------------------------------ Setup: senders */
 
-function SendersCard({ settings, numbers, sender, fromChoices, stats }: Props) {
+function NumberSelect({
+    id,
+    value,
+    onChange,
+    numbers,
+    savedId,
+    noneLabel,
+}: {
+    id: string;
+    value: string;
+    onChange: (v: string) => void;
+    numbers: WaNumber[];
+    savedId: string;
+    noneLabel: string;
+}) {
+    const { t } = useLabels();
+
+    return (
+        <Select
+            value={value || '__none'}
+            onValueChange={(v) => onChange(v === '__none' ? '' : v)}
+        >
+            <SelectTrigger id={id}>
+                <SelectValue />
+            </SelectTrigger>
+            <SelectContent className="max-h-72">
+                <SelectItem value="__none">{noneLabel}</SelectItem>
+                {numbers.map((n) => (
+                    <SelectItem
+                        key={n.id}
+                        value={String(n.id)}
+                        // Disconnected numbers can't be picked (one already saved stays shown).
+                        disabled={
+                            n.status !== 'connected' && String(n.id) !== savedId
+                        }
+                    >
+                        {[
+                            n.name,
+                            n.phone ? `+${n.phone.replace(/^\+/, '')}` : null,
+                        ]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        {' — '}
+                        {n.status === 'connected'
+                            ? t('Connected')
+                            : t('Not connected')}
+                    </SelectItem>
+                ))}
+            </SelectContent>
+        </Select>
+    );
+}
+
+function SendersCard({
+    settings,
+    numbers,
+    sender,
+    fallback,
+    active,
+    fromChoices,
+    stats,
+}: Props) {
     const { t, fmt } = useLabels();
     const form = useForm({
         alerts: {
@@ -414,6 +490,9 @@ function SendersCard({ settings, numbers, sender, fromChoices, stats }: Props) {
         },
         admin_alerts: {
             sender_number_id: str(settings['admin_alerts.sender_number_id']),
+            fallback_number_id: str(
+                settings['admin_alerts.fallback_number_id'],
+            ),
             mail_from_name:
                 str(settings['admin_alerts.mail_from_name']) || 'MsgCRM Alerts',
             mail_from_address: str(settings['admin_alerts.mail_from_address']),
@@ -439,6 +518,9 @@ function SendersCard({ settings, numbers, sender, fromChoices, stats }: Props) {
                 ...d.admin_alerts,
                 sender_number_id: d.admin_alerts.sender_number_id
                     ? Number(d.admin_alerts.sender_number_id)
+                    : null,
+                fallback_number_id: d.admin_alerts.fallback_number_id
+                    ? Number(d.admin_alerts.fallback_number_id)
                     : null,
                 mail_from_address: d.admin_alerts.mail_from_address || null,
                 mail_reply_to: d.admin_alerts.mail_reply_to.trim() || null,
@@ -490,54 +572,71 @@ function SendersCard({ settings, numbers, sender, fromChoices, stats }: Props) {
             <InputError message={errors['alerts.enabled']} />
 
             <div className="grid gap-5 sm:grid-cols-2">
-                <Field
-                    label={t('WhatsApp sender')}
-                    htmlFor="aa-sender"
-                    error={errors['admin_alerts.sender_number_id']}
-                    hint={t(
-                        'A connected number from your own workspace. It cannot also be a recipient.',
-                    )}
-                >
-                    <Select
-                        value={aa.sender_number_id || '__none'}
-                        onValueChange={(v) =>
-                            set('sender_number_id', v === '__none' ? '' : v)
-                        }
+                <div className="grid content-start gap-5">
+                    <Field
+                        label={t('Platform WhatsApp number')}
+                        htmlFor="aa-sender"
+                        error={errors['admin_alerts.sender_number_id']}
+                        hint={t(
+                            "The one number every platform WhatsApp message goes from: admin alerts, follow-ups, renewal and payment notices, notification copies. Numbers from the master admin workspaces; customers' own chats and campaigns never use it.",
+                        )}
                     >
-                        <SelectTrigger id="aa-sender">
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent className="max-h-72">
-                            <SelectItem value="__none">{t('None')}</SelectItem>
-                            {numbers.map((n) => (
-                                <SelectItem
-                                    key={n.id}
-                                    value={String(n.id)}
-                                    disabled={
-                                        n.status !== 'connected' &&
-                                        String(n.id) !== aa.sender_number_id
-                                    }
-                                >
-                                    {[
-                                        n.name,
-                                        n.phone
-                                            ? `+${n.phone.replace(/^\+/, '')}`
-                                            : null,
-                                    ]
-                                        .filter(Boolean)
-                                        .join(' ')}
-                                    {n.workspace ? ` · ${n.workspace}` : ''}
-                                    {n.status !== 'connected'
-                                        ? ` ${t('(not connected)')}`
-                                        : ''}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                </Field>
+                        <NumberSelect
+                            id="aa-sender"
+                            value={aa.sender_number_id}
+                            onChange={(v) => set('sender_number_id', v)}
+                            numbers={numbers}
+                            savedId={str(
+                                settings['admin_alerts.sender_number_id'],
+                            )}
+                            noneLabel={t('None (platform WhatsApp off)')}
+                        />
+                    </Field>
+                    <Field
+                        label={t('Fallback number (optional)')}
+                        htmlFor="aa-fallback"
+                        error={errors['admin_alerts.fallback_number_id']}
+                        hint={t(
+                            'Used only while the Platform WhatsApp number is disconnected. Without it (or if it is down too), alerts go by e-mail.',
+                        )}
+                    >
+                        <NumberSelect
+                            id="aa-fallback"
+                            value={aa.fallback_number_id}
+                            onChange={(v) => set('fallback_number_id', v)}
+                            numbers={numbers.filter(
+                                (n) => String(n.id) !== aa.sender_number_id,
+                            )}
+                            savedId={str(
+                                settings['admin_alerts.fallback_number_id'],
+                            )}
+                            noneLabel={t('No fallback')}
+                        />
+                    </Field>
+                </div>
                 <div className="grid content-start gap-2">
                     <Label>{t('Sender status')}</Label>
-                    <div>{senderBadge}</div>
+                    <div className="flex flex-wrap gap-1.5">
+                        {senderBadge}
+                        {fallback && (
+                            <Badge
+                                variant={
+                                    fallback.status === 'connected'
+                                        ? 'muted'
+                                        : 'danger'
+                                }
+                            >
+                                {t('Fallback')}: {fallback.phone ?? ''}
+                            </Badge>
+                        )}
+                    </div>
+                    <p className="text-xs" data-test="platform-active-sender">
+                        {active
+                            ? t('Sending now from :n', { n: active.label })
+                            : sender
+                              ? t('No connected sender: alerts go by e-mail')
+                              : t('Platform WhatsApp is off')}
+                    </p>
                     <ul className="grid gap-0.5 text-xs text-muted-foreground">
                         <li>
                             {t('WhatsApp sent in the last hour: :n/:max', {
@@ -783,6 +882,18 @@ function RecipientsCard({ recipients, groups, testResult }: Props) {
                                     <li key={i}>
                                         {r.recipient} ·{' '}
                                         <StatusBadge status={r.status} />
+                                        {r.from && (
+                                            <span className="text-muted-foreground">
+                                                {' '}
+                                                · {t('from')} {r.from}
+                                            </span>
+                                        )}
+                                        {r.message_id && (
+                                            <span className="font-mono text-muted-foreground">
+                                                {' '}
+                                                · {r.message_id}
+                                            </span>
+                                        )}
                                         {r.error && (
                                             <span className="text-muted-foreground">
                                                 {' '}

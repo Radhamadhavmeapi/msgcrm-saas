@@ -54,7 +54,7 @@ submitting, you agree to be contacted about MsgCRM" (no tick box); the partner f
 Partner Agreement and is stripped from the payload. The intake now accepts an optional boolean `whatsapp_consent`.
 
 ## Sending (`FollowupSender`, every minute + right after a manual send)
-- WhatsApp through `DirectSender` on the follow-up number (setting, default = Admin alerts sender), so opt-outs, plan
+- WhatsApp through `DirectSender` from the Platform WhatsApp number (Admin alerts → Senders; its fallback while it is down), so opt-outs, plan
   limits and number caps apply and the chat shows in Live Chat (source `followup`).
 - One WhatsApp per run, random 60–90 s apart, daily cap 30 (manual + automatic + bulk), automatic and bulk only
   10:00–19:00 IST. E-mail: 20 per run, From = one of the Admin alerts addresses, name "MsgCRM".

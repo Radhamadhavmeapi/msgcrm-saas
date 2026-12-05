@@ -7,17 +7,16 @@ use App\Jobs\DeliverAdminAlert;
 use App\Jobs\ProcessAdminAlertWhatsApp;
 use App\Models\AdminAlertDelivery;
 use App\Models\AdminAlertRecipient;
-use App\Models\User;
 use App\Models\WaNumber;
 use App\Support\AdminAlerts\AdminAlerts;
 use App\Support\AdminAlerts\AlertEvents;
 use App\Support\AdminAlerts\AlertWhatsApp;
 use App\Support\Audit;
+use App\Support\Platform\PlatformWhatsApp;
 use App\Support\Settings\Settings;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -29,7 +28,7 @@ use Inertia\Response;
  */
 class AdminAlertController extends Controller
 {
-    public const SETTINGS = ['alerts.enabled', 'admin_alerts.sender_number_id', 'admin_alerts.mail_from_name', 'admin_alerts.mail_from_address', 'admin_alerts.mail_reply_to',
+    public const SETTINGS = ['alerts.enabled', 'admin_alerts.sender_number_id', 'admin_alerts.fallback_number_id', 'admin_alerts.mail_from_name', 'admin_alerts.mail_from_address', 'admin_alerts.mail_reply_to',
         'admin_alerts.quiet_enabled', 'admin_alerts.quiet_start', 'admin_alerts.quiet_end'];
 
     private const TEMPLATE_MAX = ['subject' => 250, 'email' => 2000, 'whatsapp' => 1000, 'inapp' => 300];
@@ -48,6 +47,8 @@ class AdminAlertController extends Controller
             'settings' => collect(self::SETTINGS)->mapWithKeys(fn ($k) => [$k => Settings::get($k)]),
             'numbers' => self::senderNumbers()->map(fn (WaNumber $n) => ['id' => $n->id, 'name' => $n->name, 'phone' => $n->phone, 'status' => $n->status, 'workspace' => $n->workspace?->name])->values(),
             'sender' => $sender ? ['id' => $sender->id, 'phone' => $sender->phone, 'status' => $sender->status] : null,
+            'fallback' => PlatformWhatsApp::describe(PlatformWhatsApp::fallback()),
+            'active' => PlatformWhatsApp::describe(PlatformWhatsApp::active()),
             'fromChoices' => AdminAlerts::fromChoices(),
             'from' => AdminAlerts::from(),
             'recipients' => AdminAlertRecipient::orderBy('channel')->orderBy('id')->get(['id', 'channel', 'address', 'label', 'enabled', 'groups']),
@@ -74,18 +75,10 @@ class AdminAlertController extends Controller
         ]);
     }
 
-    /** Numbers in the admins' own workspaces, the marketing workspace and the current sender's workspace that can send alerts. */
+    /** Platform WhatsApp number choices: the numbers in the master admin account's own workspaces. */
     public static function senderNumbers()
     {
-        $admins = User::where('is_super_admin', true)->pluck('id');
-        $workspaces = DB::table('workspace_user')->whereIn('user_id', $admins)->pluck('workspace_id')
-            ->merge(DB::table('workspaces')->whereIn('owner_id', $admins)->whereNull('reseller_id')->pluck('id'))
-            ->push((int) Settings::get('marketing.workspace_id'))
-            // The chosen sender's own workspace stays listed even when it isn't a super admin's (set up by the platform owner).
-            ->push((int) WaNumber::withoutGlobalScopes()->whereKey((int) Settings::get('admin_alerts.sender_number_id'))->value('workspace_id'))
-            ->filter()->unique();
-
-        return WaNumber::withoutGlobalScopes()->with('workspace:id,name')->whereNull('deleted_at')->whereIn('workspace_id', $workspaces)->orderBy('id')->get();
+        return PlatformWhatsApp::choices();
     }
 
     public function saveSenders(Request $request): RedirectResponse
@@ -93,6 +86,7 @@ class AdminAlertController extends Controller
         $data = $request->validate([
             'alerts.enabled' => ['required', 'boolean'],
             'admin_alerts.sender_number_id' => ['nullable', 'integer'],
+            'admin_alerts.fallback_number_id' => ['nullable', 'integer'],
             'admin_alerts.mail_from_name' => ['required', 'string', 'max:80', 'regex:/^[^<>"\r\n]+$/'],
             'admin_alerts.mail_from_address' => ['nullable', 'email', Rule::in(AdminAlerts::fromChoices())],
             'admin_alerts.mail_reply_to' => ['nullable', 'email:rfc', 'max:190'],
@@ -100,16 +94,29 @@ class AdminAlertController extends Controller
             'admin_alerts.quiet_start' => ['required', 'date_format:H:i'],
             'admin_alerts.quiet_end' => ['required', 'date_format:H:i'],
         ], ['admin_alerts.mail_from_address.in' => __('Choose an address the e-mail account may send as.')]);
-        $id = $data['admin_alerts']['sender_number_id'] ?? null;
-        if ($id) {
-            $n = self::senderNumbers()->firstWhere('id', (int) $id);
-            if (! $n || $n->status !== 'connected') {
-                throw ValidationException::withMessages(['admin_alerts.sender_number_id' => __('Choose a connected number from your own workspace.')]);
+        $main = (int) ($data['admin_alerts']['sender_number_id'] ?? 0);
+        $fallback = (int) ($data['admin_alerts']['fallback_number_id'] ?? 0);
+        if (! $main && $fallback) {
+            throw ValidationException::withMessages(['admin_alerts.fallback_number_id' => __('Choose the Platform WhatsApp number first.')]);
+        }
+        if ($main && $main === $fallback) {
+            throw ValidationException::withMessages(['admin_alerts.fallback_number_id' => __('The fallback must be a different number.')]);
+        }
+        foreach (['sender_number_id' => $main, 'fallback_number_id' => $fallback] as $field => $id) {
+            if (! $id) {
+                continue;
+            }
+            $n = self::senderNumbers()->firstWhere('id', $id);
+            // Disconnected numbers can't be picked; one already saved may stay while it is down.
+            if (! $n || ($n->status !== 'connected' && $id !== (int) Settings::get('admin_alerts.'.$field))) {
+                throw ValidationException::withMessages(['admin_alerts.'.$field => __('Choose a connected number from the master admin workspace.')]);
             }
             if (AdminAlertRecipient::where('channel', 'whatsapp')->where('address', preg_replace('/\D/', '', (string) $n->phone))->exists()) {
-                throw ValidationException::withMessages(['admin_alerts.sender_number_id' => __('This number is also a recipient. Remove it from the recipients first.')]);
+                throw ValidationException::withMessages(['admin_alerts.'.$field => __('This number is also a recipient. Remove it from the recipients first.')]);
             }
         }
+        $data['admin_alerts']['sender_number_id'] = $main ?: null;
+        $data['admin_alerts']['fallback_number_id'] = $fallback ?: null;
         $values = collect(Arr::dot($data))->only(self::SETTINGS)->all();
         $changed = Settings::set($values, $request->user());
         Audit::log('admin_alerts.senders_saved', null, ['keys' => $changed]);
@@ -169,8 +176,8 @@ class AdminAlertController extends Controller
             throw ValidationException::withMessages(['address' => __('Enter the number in international format with +, e.g. +919167696213.')]);
         }
         $digits = substr($clean, 1);
-        if (($s = AdminAlerts::sender()) && preg_replace('/\D/', '', (string) $s->phone) === $digits) {
-            throw ValidationException::withMessages(['address' => __('The WhatsApp sender cannot send alerts to itself.')]);
+        if (PlatformWhatsApp::isSenderPhone($digits)) {
+            throw ValidationException::withMessages(['address' => __('The Platform WhatsApp number (or its fallback) cannot send alerts to itself.')]);
         }
 
         return $digits;
@@ -255,7 +262,8 @@ class AdminAlertController extends Controller
             $wa->process(count($ids));
         }
         $rows = AdminAlertDelivery::whereIn('id', $ids)->get();
-        $results = $rows->map(fn (AdminAlertDelivery $d) => ['recipient' => $channel === 'whatsapp' ? '+'.$d->recipient : $d->recipient, 'status' => $d->status, 'error' => $d->error])->all();
+        $results = $rows->map(fn (AdminAlertDelivery $d) => ['recipient' => $channel === 'whatsapp' ? '+'.$d->recipient : $d->recipient, 'status' => $d->status, 'error' => $d->error, 'message_id' => $d->wa_message_id,
+            'from' => $d->sender_number_id ? PlatformWhatsApp::describe(WaNumber::withoutGlobalScopes()->find($d->sender_number_id))['phone'] ?? null : null])->all();
         $ok = $rows->every(fn ($d) => in_array($d->status, ['sent', 'bundled'], true));
         Audit::log('admin_alerts.test_sent', null, ['channel' => $channel, 'results' => collect($results)->map(fn ($r) => ['status' => $r['status']])->all()]);
 

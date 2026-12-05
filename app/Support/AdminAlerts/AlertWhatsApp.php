@@ -7,6 +7,7 @@ use App\Models\AdminAlertDelivery;
 use App\Models\AdminAlertRecipient;
 use App\Models\WaNumber;
 use App\Services\WhatsAppEngine;
+use App\Support\Platform\PlatformWhatsApp;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Sleep;
@@ -20,7 +21,8 @@ use Throwable;
  *  - more than 3 alerts for one recipient within 2 minutes go out as one combined message;
  *  - quiet hours: rows wait in the queue until send_after (critical events never wait);
  *  - only to numbers on the recipient list, never to the sender itself (enforced here, not only in the form);
- *  - sender not connected, or a message failing twice: that alert goes by e-mail instead and
+ *  - sent from the Platform WhatsApp number (its fallback while it is down, see PlatformWhatsApp);
+ *  - neither connected, or a message failing twice: that alert goes by e-mail instead and
  *    "Alert sender number disconnected" is raised (once an hour).
  */
 class AlertWhatsApp
@@ -63,12 +65,15 @@ class AlertWhatsApp
                 break;
             }
 
-            $sender = AdminAlerts::sender();
-            if ($sender?->status !== 'connected') {
+            // The Platform WhatsApp number, or its fallback while the main one is down; neither = e-mail.
+            $sender = PlatformWhatsApp::active();
+            if (! $sender) {
+                $main = PlatformWhatsApp::main();
+                $why = $main ? 'Platform WhatsApp number is '.$main->status.(PlatformWhatsApp::fallbackId() ? ' and the fallback number is not connected' : '') : 'No Platform WhatsApp number is set';
                 foreach ($due as $row) {
-                    $this->fallback($row, $sender ? 'Sender number is '.$sender->status : 'No WhatsApp sender number is set');
+                    $this->fallback($row, $why);
                 }
-                $this->senderDown($sender, $sender ? 'The number is '.$sender->status.'.' : 'No sender number is chosen.');
+                $this->senderDown($main, $why.'.');
                 break;
             }
 
@@ -86,7 +91,7 @@ class AlertWhatsApp
             $lead = $rows->first();
             $text = $bundle ? self::combine($rows) : (string) $lead->body;
             try {
-                $this->sendTo($sender, $recipient, $text);
+                $waId = $this->sendTo($sender, $recipient, $text);
             } catch (Throwable $e) {
                 foreach ($bundle ? $rows : [$lead] as $row) {
                     $this->failed($row, $e);
@@ -98,7 +103,8 @@ class AlertWhatsApp
                 continue;
             }
             Cache::put('admin-alerts:whatsapp:last', microtime(true), 60);
-            $lead->forceFill(['status' => 'sent', 'sent_at' => now(), 'attempts' => $lead->attempts + 1, 'error' => null, 'body' => $text])->save();
+            $lead->forceFill(['status' => 'sent', 'sent_at' => now(), 'attempts' => $lead->attempts + 1, 'error' => null, 'body' => $text,
+                'sender_number_id' => $sender->id, 'wa_message_id' => $waId])->save();
             if ($bundle) {
                 AdminAlertDelivery::whereIn('id', $rows->pluck('id')->except(0)->all())->update(['status' => 'bundled', 'bundle_id' => $lead->id, 'sent_at' => now()]);
             }
@@ -111,16 +117,17 @@ class AlertWhatsApp
     /**
      * The only way admin alerts reach WhatsApp. Refuses anything not on the recipient list.
      */
-    public function sendTo(WaNumber $sender, string $to, string $text): void
+    public function sendTo(WaNumber $sender, string $to, string $text): ?string
     {
         $to = preg_replace('/\D/', '', $to) ?? '';
-        if ($to === '' || $to === preg_replace('/\D/', '', (string) $sender->phone)) {
+        if ($to === '' || $to === preg_replace('/\D/', '', (string) $sender->phone) || PlatformWhatsApp::isSenderPhone($to)) {
             throw new RuntimeException('Refused: the sender cannot alert itself.');
         }
         if (! AdminAlertRecipient::where('channel', 'whatsapp')->where('enabled', true)->where('address', $to)->exists()) {
             throw new RuntimeException('Refused: '.$to.' is not an admin alert recipient.');
         }
-        $this->engine->send($sender, $to, ['type' => 'text', 'text' => AdminAlerts::whatsappText($text)], human: true);
+
+        return $this->engine->send($sender, $to, ['type' => 'text', 'text' => AdminAlerts::whatsappText($text)], human: true);
     }
 
     /** @param Collection<int, AdminAlertDelivery> $rows */

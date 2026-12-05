@@ -4,8 +4,8 @@ use App\Models\AdminAlertDelivery;
 use App\Models\AdminAlertRecipient;
 use App\Models\Campaign;
 use App\Models\Contact;
-use App\Models\Conversation;
 use App\Models\ContactImport;
+use App\Models\Conversation;
 use App\Models\Coupon;
 use App\Models\Flow;
 use App\Models\FollowupMessage;
@@ -43,7 +43,7 @@ beforeEach(function () {
     Http::preventStrayRequests();
     Http::fake(['engine.test/*' => fn () => Http::response(['wa_message_id' => 'X'.Str::random(8)], 202)]);
     $this->admin = User::factory()->create(['is_super_admin' => true]);
-    $hqOwner = User::factory()->withWorkspace('HQ')->create(['is_super_admin' => true]);
+    $hqOwner = User::factory()->withWorkspace('HQ')->create(['is_super_admin' => true, 'email' => 'superadmin@msgcrm.in']);
     $this->hq = $hqOwner->fresh()->currentWorkspace;
     $this->hq->forceFill(['plan_expires_at' => null])->save();
     $this->sender = app(CurrentWorkspace::class)->runAs($this->hq, fn () => WaNumber::factory()->create(['workspace_id' => $this->hq->id, 'status' => 'connected', 'phone' => '919152346237']));
@@ -302,7 +302,7 @@ test('the Follow-ups page renders every tab and saves rules and settings', funct
     expect(Followups::attention()['trials_ending'])->toBe(1);
 
     $this->actingAs($this->admin)->put('/admin/followups/rules', ['automation' => false, 'rules' => Followups::defaultRules()])->assertSessionHasNoErrors();
-    $this->actingAs($this->admin)->put('/admin/followups/settings', ['sender_number_id' => $this->sender->id, 'mail_from_name' => 'MsgCRM', 'mail_from_address' => null, 'daily_cap' => 25,
+    $this->actingAs($this->admin)->put('/admin/followups/settings', ['mail_from_name' => 'MsgCRM', 'mail_from_address' => null, 'daily_cap' => 25,
         'gap_min' => 60, 'gap_max' => 90, 'window_start' => '10:00', 'window_end' => '19:00', 'lead_optin' => 'consent', 'winback_coupon' => null])->assertSessionHasNoErrors();
     expect(Settings::get('followups.daily_cap'))->toBe(25);
 

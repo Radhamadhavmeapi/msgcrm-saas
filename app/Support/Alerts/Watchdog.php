@@ -161,7 +161,7 @@ class Watchdog
                 continue;
             }
             if ($isSender && ! $last) {
-                $out["number_down:{$n->id}"] = ['level' => 'critical', 'title' => '+'.$n->phone.' (alert sender) is '.$n->status, 'detail' => 'The admin alerts WhatsApp sender is not connected.'];
+                $out["number_down:{$n->id}"] = ['level' => 'critical', 'title' => '+'.$n->phone.' (Platform WhatsApp number) is '.$n->status, 'detail' => 'The Platform WhatsApp number is not connected; platform messages use the fallback number, or e-mail.'];
 
                 continue;
             }

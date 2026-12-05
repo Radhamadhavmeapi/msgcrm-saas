@@ -19,6 +19,7 @@ use App\Models\WaNumber;
 use App\Models\Workspace;
 use App\Support\AdminAlerts\AdminAlerts;
 use App\Support\Billing\Pricing;
+use App\Support\Platform\PlatformWhatsApp;
 use App\Support\Settings\Settings;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -41,16 +42,10 @@ class Followups
 
     // ---------------------------------------------------------------- settings
 
-    public static function senderId(): int
-    {
-        return (int) Settings::get('followups.sender_number_id') ?: (int) Settings::get('admin_alerts.sender_number_id');
-    }
-
+    /** The Platform WhatsApp number (its fallback while it is down; the main one, disconnected, when neither is up). */
     public static function sender(): ?WaNumber
     {
-        $id = self::senderId();
-
-        return $id ? WaNumber::withoutGlobalScopes()->whereNull('deleted_at')->find($id) : null;
+        return PlatformWhatsApp::active() ?? PlatformWhatsApp::main();
     }
 
     /** @return array{address: string, name: string, reply_to: ?string} the Admin alerts From addresses, with the follow-up name */
@@ -375,7 +370,7 @@ class Followups
         if ($channel === 'whatsapp' && ($p->optin === 'out' || (($ruleId || $bulk) && $p->optin !== 'in'))) {
             throw new InvalidArgumentException('This person has not opted in to WhatsApp.');
         }
-        if ($channel === 'whatsapp' && ($s = self::sender()) && preg_replace('/\D/', '', (string) $s->phone) === $to) {
+        if ($channel === 'whatsapp' && PlatformWhatsApp::isSenderPhone($to)) {
             throw new InvalidArgumentException('That is the sending number itself.');
         }
 
@@ -426,12 +421,12 @@ class Followups
         $p->messages()->where('status', 'queued')->where(fn ($q) => $q->whereNotNull('rule_id')->orWhere('bulk', true))->update(['status' => 'cancelled', 'error' => 'Stopped: '.$reason]);
     }
 
-    /** An incoming WhatsApp message on the follow-up sender: a reply to a follow-up stops automation and raises an admin alert. */
+    /** An incoming WhatsApp message on the Platform WhatsApp number (or its fallback): a reply to a follow-up stops automation and raises an admin alert. */
     public static function inbound(WaNumber $number, Message $m): void
     {
         try {
             // Runs for every incoming message on the platform: compare ids from the cached settings first.
-            if ($m->direction !== 'in' || $number->id !== self::senderId()) {
+            if ($m->direction !== 'in' || ! in_array($number->id, [PlatformWhatsApp::mainId(), PlatformWhatsApp::fallbackId()], true) || $number->id === 0) {
                 return;
             }
             $p = FollowupPerson::where('phone', $m->remote_phone)->whereNotNull('last_contacted_at')->first();

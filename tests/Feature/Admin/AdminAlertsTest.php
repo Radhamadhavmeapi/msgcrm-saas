@@ -35,7 +35,7 @@ beforeEach(function () {
     Http::preventStrayRequests();
     Http::fake(['engine.test/*' => Http::response(['wa_message_id' => 'X'], 202)]);
     $this->admin = User::factory()->create(['is_super_admin' => true]);
-    $this->owner = User::factory()->withWorkspace('HQ')->create();
+    $this->owner = User::factory()->withWorkspace('HQ')->create(['email' => 'superadmin@msgcrm.in']); // the master admin account owns the sender's workspace
     $this->hq = $this->owner->fresh()->currentWorkspace;
     $this->admin->workspaces()->attach($this->hq->id, ['role' => 'owner']);
     $this->sender = app(CurrentWorkspace::class)->runAs($this->hq, fn () => WaNumber::factory()->create(['workspace_id' => $this->hq->id, 'status' => 'connected', 'phone' => '919152346237']));
@@ -293,13 +293,11 @@ test('admin alert bell goes to super admins only', function () {
     Notification::assertNotSentTo($this->owner, AdminAlertNotification::class);
 });
 
-test('the current sender stays selectable even outside a super admin workspace', function () {
+test('only numbers in the master admin account\'s workspaces can be the sender', function () {
     $other = User::factory()->withWorkspace('Owner shop')->create();
     $ws = $other->fresh()->currentWorkspace;
     $n = app(CurrentWorkspace::class)->runAs($ws, fn () => WaNumber::factory()->create(['workspace_id' => $ws->id, 'status' => 'connected', 'phone' => '919000000009']));
-    expect(AdminAlertController::senderNumbers()->pluck('id'))->not->toContain($n->id);
-    Settings::set(['admin_alerts.sender_number_id' => $n->id]);
-    expect(AdminAlertController::senderNumbers()->pluck('id'))->toContain($n->id);
+    expect(AdminAlertController::senderNumbers()->pluck('id'))->not->toContain($n->id)->toContain($this->sender->id);
     $this->actingAs($this->admin)->put('/admin/admin-alerts/senders', ['alerts' => ['enabled' => true], 'admin_alerts' => ['sender_number_id' => $n->id, 'mail_from_name' => 'MsgCRM Alerts', 'quiet_enabled' => false, 'quiet_start' => '23:00', 'quiet_end' => '07:00']])
-        ->assertSessionHasNoErrors();
+        ->assertSessionHasErrors('admin_alerts.sender_number_id');
 });

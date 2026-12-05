@@ -9,6 +9,7 @@ use App\Models\AdminAlertRecipient;
 use App\Models\User;
 use App\Models\WaNumber;
 use App\Notifications\AdminAlertNotification;
+use App\Support\Platform\PlatformWhatsApp;
 use App\Support\Settings\Settings;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
@@ -130,7 +131,7 @@ class AdminAlerts
         }
 
         // No sender chosen at all = WhatsApp alerts are simply off (a chosen sender that is down falls back to e-mail).
-        if ($on['whatsapp'] && (int) Settings::get('admin_alerts.sender_number_id') > 0) {
+        if ($on['whatsapp'] && PlatformWhatsApp::configured()) {
             $text = self::whatsappText(self::render($tpl['whatsapp'], $vars));
             $hold = $critical ? null : self::quietUntil();
             foreach (self::recipients('whatsapp', $def['group']) as $r) {
@@ -206,9 +207,7 @@ class AdminAlerts
 
     public static function sender(): ?WaNumber
     {
-        $id = (int) Settings::get('admin_alerts.sender_number_id');
-
-        return $id ? WaNumber::withoutGlobalScopes()->whereNull('deleted_at')->find($id) : null;
+        return PlatformWhatsApp::main(); // the chosen Platform WhatsApp number (sending uses PlatformWhatsApp::active())
     }
 
     /** E-mail "From" choices: what the configured SMTP account may send as (the account itself and the system address). @return list<string> */
