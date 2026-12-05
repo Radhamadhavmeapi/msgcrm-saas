@@ -120,7 +120,8 @@ for (const role of ROLES) {
                     problems = [];
                     await first.click();
                     await page.waitForLoadState('networkidle').catch(() => undefined);
-                    await page.waitForTimeout(500);
+                    // Wait for the chat pane (the partial reload can take ~0.5 s); a fixed 500 ms wait was flaky.
+                    await page.waitForFunction(() => (document.querySelector('[aria-label="Chat"], [aria-label="चैट"]')?.textContent?.trim().length ?? 0) >= 5, null, { timeout: 10000 }).catch(() => undefined);
                     const chatText = await page.evaluate(() => document.querySelector('[aria-label="Chat"], [aria-label="चैट"]')?.textContent?.trim().length ?? 0).catch(() => 0);
                     if (chatText < 5) problems.push('chat did not open (blank)');
                     if (problems.length) failures.push({ role, theme, path: '/live-chat (open first chat)', problems: [...new Set(problems)] });
