@@ -107,3 +107,18 @@ test('no lookups through a disconnected number', function () {
     $this->actingAs($this->owner)->postJson('/live-chat/identity', ['ids' => [$c->id]])->assertOk()->assertJsonPath('queued', 0);
     expect($this->lookups)->toBe([]);
 });
+
+test('an auto-created contact shows the number in bold and "~ WhatsApp name"; once saved, the saved name is bold', function () {
+    ($this->event)(['wa_message_id' => 'I1', 'from' => '919811122233', 'push_name' => 'Ravi', 'body' => 'Hi', 'type' => 'text']);
+    $contact = ($this->ws)(fn () => Contact::where('phone', '919811122233')->first());
+    expect($contact->name)->toBe('Ravi')->and($contact->name_from_wa)->toBeTrue();
+    $this->actingAs($this->owner)->get('/live-chat')->assertInertia(fn (Assert $p) => $p
+        ->where('conversations.data.0.saved_name', null)->where('conversations.data.0.wa_name', 'Ravi'));
+
+    // A user saves a name: it sticks, later WhatsApp names never overwrite it.
+    ($this->ws)(fn () => $contact->fresh()->update(['name' => 'Ravi Supplier']));
+    ($this->event)(['wa_message_id' => 'I2', 'from' => '919811122233', 'push_name' => 'Ravi K', 'body' => 'Hello', 'type' => 'text']);
+    expect($contact->fresh())->name->toBe('Ravi Supplier')->name_from_wa->toBeFalse()->wa_name->toBe('Ravi K');
+    $this->actingAs($this->owner)->get('/live-chat')->assertInertia(fn (Assert $p) => $p
+        ->where('conversations.data.0.saved_name', 'Ravi Supplier')->where('conversations.data.0.wa_name', 'Ravi K'));
+});

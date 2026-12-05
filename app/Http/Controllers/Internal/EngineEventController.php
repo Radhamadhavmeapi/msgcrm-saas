@@ -297,7 +297,7 @@ class EngineEventController extends Controller
             return null;
         }
 
-        return Contact::create(['phone' => $phone, 'name' => $pushName ? mb_substr((string) $pushName, 0, 150) : null, 'source' => 'whatsapp']);
+        return Contact::create(['phone' => $phone, 'name' => $pushName ? mb_substr((string) $pushName, 0, 150) : null, 'name_from_wa' => (bool) $pushName, 'source' => 'whatsapp']);
     }
 
     private function messageStatus(WaNumber $number, array $p): void

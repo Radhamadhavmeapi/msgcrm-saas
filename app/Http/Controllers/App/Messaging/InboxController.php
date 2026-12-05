@@ -793,7 +793,7 @@ class InboxController extends Controller
         $out = Conversation::with(['contact', 'number'])->whereKey($ids)->get()->map(function (Conversation $c) use (&$queued) {
             $queued += (int) ContactIdentity::queue($c);
 
-            return ['id' => $c->id, 'saved_name' => $c->contact?->name, ...ContactIdentity::card($c->contact, $c->name)];
+            return ['id' => $c->id, 'saved_name' => $c->contact?->savedName(), ...ContactIdentity::card($c->contact, $c->name)];
         });
 
         return response()->json(['chats' => $out->values(), 'queued' => $queued]);

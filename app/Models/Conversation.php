@@ -82,7 +82,7 @@ class Conversation extends Model
             'phone' => $this->phone,
             'name' => $this->contact?->name ?: $this->name,
             // Identity: bold = saved name (else the number), "~ WhatsApp name" under it, cached photo, Business badge.
-            'saved_name' => $this->contact?->name,
+            'saved_name' => $this->contact?->savedName(),
             ...ContactIdentity::card($this->contact, $this->name),
             'contact_id' => $this->contact_id,
             'number_id' => $this->wa_number_id,

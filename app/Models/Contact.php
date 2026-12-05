@@ -20,6 +20,7 @@ use Illuminate\Support\Carbon;
  * @property array<string, mixed>|null $custom_fields
  * @property Carbon|null $opted_out_at
  * @property string|null $wa_name
+ * @property bool $name_from_wa
  * @property string|null $wa_photo_path
  * @property Carbon|null $wa_photo_checked_at
  * @property bool|null $wa_business
@@ -34,7 +35,7 @@ class Contact extends Model
     protected $fillable = [
         'workspace_id', 'phone', 'name', 'email', 'company', 'company_id', 'score', 'last_incoming_at', 'lifecycle_stage_id', 'owner_id', 'custom_fields', 'source',
         'opted_in_at', 'opt_in_source', 'opted_out_at', 'opt_out_source', 'on_whatsapp', 'wa_checked_at', 'last_message_at',
-        'wa_name', 'wa_name_updated_at', 'wa_photo_path', 'wa_photo_checked_at', 'wa_business', 'wa_business_info', 'wa_about', 'wa_profile_checked_at',
+        'name_from_wa', 'wa_name', 'wa_name_updated_at', 'wa_photo_path', 'wa_photo_checked_at', 'wa_business', 'wa_business_info', 'wa_about', 'wa_profile_checked_at',
     ];
 
     protected function casts(): array
@@ -52,6 +53,7 @@ class Contact extends Model
             'wa_name_updated_at' => 'datetime',
             'wa_photo_checked_at' => 'datetime',
             'wa_business' => 'boolean',
+            'name_from_wa' => 'boolean',
             'wa_business_info' => 'array',
             'wa_profile_checked_at' => 'datetime',
         ];
@@ -69,7 +71,17 @@ class Contact extends Model
                 $c->stage_auto = $c->autoStageChange;
             }
             $c->autoStageChange = false;
+            // Any name change that is not the auto-fill from WhatsApp makes it a saved name (never undone).
+            if ($c->isDirty('name') && ! $c->isDirty('name_from_wa')) {
+                $c->name_from_wa = false;
+            }
         });
+    }
+
+    /** The name a user saved (null while the name is only the auto-filled WhatsApp name). */
+    public function savedName(): ?string
+    {
+        return $this->name_from_wa ? null : $this->name;
     }
 
     public function tags(): BelongsToMany
