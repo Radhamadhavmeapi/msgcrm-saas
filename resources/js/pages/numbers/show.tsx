@@ -61,6 +61,7 @@ import { useNumbersLive } from '@/hooks/use-numbers-live';
 import { useTrans } from '@/hooks/use-trans';
 import { formatPhone } from '@/lib/phone';
 import { cn } from '@/lib/utils';
+import { NUMBER_DOT } from '@/components/inbox/number-badge';
 import type { Linking, WaNumberCard } from '@/types';
 
 type Msg = {
@@ -1062,7 +1063,7 @@ export default function NumberShow({ number: initial, linking: initialLinking, s
 
                     <div className="grid content-start gap-4">
                         {canManage && (
-                            <Section title={t('Settings')} icon={Gauge} description={t('Name and sending caps.')}>
+                            <Section title={t('Settings')} icon={Gauge} description={t('Name, Live Chat nickname and colour, sending caps.')}>
                                 <Form action={`/numbers/${number.id}`} method="patch" options={{ preserveScroll: true }} className="grid gap-4">
                                     {({ processing, errors }) => (
                                         <>
@@ -1071,6 +1072,23 @@ export default function NumberShow({ number: initial, linking: initialLinking, s
                                                 <Input id="name" name="name" defaultValue={number.name ?? ''} maxLength={100} />
                                                 <InputError message={errors.name} />
                                             </div>
+                                            <div className="grid gap-2">
+                                                <Label htmlFor="nickname">{t('Nickname in Live Chat')}</Label>
+                                                <Input id="nickname" name="nickname" defaultValue={number.nickname ?? number.name ?? ''} maxLength={40} placeholder={t('e.g. Sales')} />
+                                                <InputError message={errors.nickname} />
+                                            </div>
+                                            <fieldset className="grid gap-2">
+                                                <legend className="mb-2 text-sm font-medium">{t('Colour')}</legend>
+                                                <div className="flex flex-wrap gap-2" data-test="number-colours">
+                                                    {(number.colors ?? []).map((c) => (
+                                                        <label key={c} className="cursor-pointer" title={c}>
+                                                            <input type="radio" name="color" value={c} defaultChecked={number.color === c} className="peer sr-only" />
+                                                            <span className={cn('block size-7 rounded-full ring-offset-2 ring-offset-background peer-checked:ring-2 peer-checked:ring-foreground peer-focus-visible:ring-2', NUMBER_DOT[c])} />
+                                                        </label>
+                                                    ))}
+                                                </div>
+                                                <InputError message={errors.color} />
+                                            </fieldset>
                                             <div className="grid grid-cols-2 gap-3">
                                                 <div className="grid gap-2">
                                                     <Label htmlFor="hourly_cap">{t('Per hour')}</Label>

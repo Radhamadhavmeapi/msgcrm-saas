@@ -14,6 +14,8 @@ import { ContactCardDialog, ForwardDialog, LocationDialog, MessageInfoDialog } f
 import { Lightbox, MicButton, RecordingBar, useVoiceRecorder } from '@/components/inbox/chat-media';
 import type { CrmContact, CrmLookups } from '@/components/inbox/crm-panel';
 import { CrmPanel } from '@/components/inbox/crm-panel';
+import type { NumberBadgeData } from '@/components/inbox/number-badge';
+import { NUMBER_DOT, NumberBadge, numberTag } from '@/components/inbox/number-badge';
 import type { InteractivePayload } from '@/components/inbox/interactive-composer';
 import { InteractiveComposer } from '@/components/inbox/interactive-composer';
 import type { BubbleAction, ChatMessage } from '@/components/inbox/message-bubble';
@@ -47,6 +49,7 @@ type Conv = {
     contact_id: number | null;
     number_id: number;
     number: string | null;
+    number_badge: NumberBadgeData | null;
     status: 'open' | 'pending' | 'snoozed' | 'resolved';
     starred: boolean;
     snoozed_until: string | null;
@@ -70,15 +73,16 @@ type Active = Conv & {
     more: boolean;
     notes: { id: number; body: string; user: string | null; created_at: string }[];
     number_status: string | null;
+    other_chats: { id: number; status: string; unread: number; number_badge: NumberBadgeData | null }[];
     contact: CrmContact | null;
 };
 type Props = {
     conversations: { data: Conv[]; next_page_url: string | null };
     pinned?: Conv[];
-    filters: { view?: string; status?: string; number?: string; label?: string; q?: string; assignee?: string };
+    filters: { view?: string; status?: string; number?: string; numbers?: number[]; label?: string; q?: string; assignee?: string };
     counts: Record<string, number>;
     active: Active | null;
-    numbers: { id: number; name: string | null; phone: string | null; status: string }[];
+    numbers: (NumberBadgeData & { name: string | null; status: string; unread: number })[];
     labels: Label[];
     members: { id: number; name: string }[];
     quickReplies: { id: number; shortcut: string; title: string; body: string; media: MediaItem | null }[];
@@ -92,6 +96,35 @@ type Props = {
     crmSettings: { sla: { first_response_minutes: number; resolution_hours: number }; csat: { enabled: boolean }; round_robin: { enabled: boolean } };
     aiReady: boolean;
 } & Omit<CrmLookups, 'stages' | 'members'>;
+
+/** "All numbers" + each number (multi-select) with its unread chats; the choice is saved per user. */
+function NumberFilter({ numbers, picked, onChange }: { numbers: Props['numbers']; picked: number[]; onChange: (ids: number[]) => void }) {
+    const { t } = useTrans();
+    const label = picked.length === 0 ? t('All numbers') : picked.length === 1 ? (numbers.find((n) => n.id === picked[0])?.nickname ?? t('1 number')) : t(':n numbers', { n: picked.length });
+
+    return (
+        <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="sm" className="h-8 w-full min-w-0 justify-start truncate text-xs font-normal" aria-label={t('Number')} data-test="number-filter">
+                    <span className="truncate">{label}</span>
+                </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-60">
+                <DropdownMenuCheckboxItem checked={picked.length === 0} onSelect={(e) => e.preventDefault()} onCheckedChange={() => onChange([])}>
+                    {t('All numbers')}
+                </DropdownMenuCheckboxItem>
+                <DropdownMenuSeparator />
+                {numbers.map((n) => (
+                    <DropdownMenuCheckboxItem key={n.id} checked={picked.includes(n.id)} onSelect={(e) => e.preventDefault()} onCheckedChange={(on) => onChange(on ? [...picked, n.id] : picked.filter((x) => x !== n.id))} data-test="number-filter-item">
+                        <span className={cn('mr-1.5 size-2 shrink-0 rounded-full', NUMBER_DOT[n.color])} />
+                        <span className="min-w-0 flex-1 truncate">{numberTag(n)}</span>
+                        {n.unread > 0 && <span className="ml-2 rounded-full bg-[var(--chat-unread)] px-1.5 text-[10px] font-semibold text-white tabular dark:text-[#111b21]">{n.unread}</span>}
+                    </DropdownMenuCheckboxItem>
+                ))}
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
+}
 
 function useClock(locale: string) {
     return useCallback(
@@ -401,7 +434,9 @@ function InboxPage(props: Props) {
     };
 
     const visit = (next: Record<string, string | number | null | undefined>, only?: string[]) => {
-        const query = Object.fromEntries(Object.entries({ ...filters, c: activeId, ...next }).filter(([, v]) => v !== null && v !== undefined && v !== ''));
+        const { numbers: _saved, ...rest } = filters; // the number filter is saved per user; sent only when it changes
+        void _saved;
+        const query = Object.fromEntries(Object.entries({ ...rest, c: activeId, ...next }).filter(([, v]) => v !== null && v !== undefined && v !== ''));
         router.get('/live-chat', query as Record<string, string>, { preserveState: true, preserveScroll: true, replace: true, ...(only ? { only } : {}) });
     };
 
@@ -781,7 +816,7 @@ function InboxPage(props: Props) {
                                         );
                                     })}
                                 </div>
-                                <div className="grid grid-cols-2 gap-1.5" data-test="inbox-filters">
+                                <div className={cn('grid gap-1.5', numbers.length > 1 ? 'grid-cols-3' : 'grid-cols-2')} data-test="inbox-filters">
                                     <Select value={filters.status ?? 'open'} onValueChange={(v) => visit({ status: v === 'open' ? null : v, c: null }, ['conversations', 'pinned', 'filters'])}>
                                         <SelectTrigger className="h-8 w-full min-w-0 text-xs" aria-label={t('Status')}>
                                             <SelectValue />
@@ -804,6 +839,7 @@ function InboxPage(props: Props) {
                                             {members.map((m) => <SelectItem key={m.id} value={String(m.id)}>{m.name}</SelectItem>)}
                                         </SelectContent>
                                     </Select>
+                                    {numbers.length > 1 && <NumberFilter numbers={numbers} picked={filters.numbers ?? []} onChange={(ids) => visit({ numbers: ids.length ? ids.join(',') : 'all', c: null }, ['conversations', 'pinned', 'filters'])} />}
                                 </div>
                             </>
                         ) : (
@@ -893,8 +929,9 @@ function InboxPage(props: Props) {
                                                 {c.unread > 0 && <span className={cn('flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-semibold text-white', c.muted ? 'bg-[var(--chat-meta)]' : 'bg-[var(--chat-unread)] dark:text-[#111b21]')} data-test="unread-badge">{c.unread}</span>}
                                             </span>
                                         </span>
-                                        {(c.labels.length > 0 || c.assigned_to || c.sla || c.status === 'snoozed') && (
-                                            <span className="mt-1 flex items-center gap-1">
+                                        {(c.number_badge || c.labels.length > 0 || c.assigned_to || c.sla || c.status === 'snoozed') && (
+                                            <span className="mt-1 flex min-w-0 items-center gap-1">
+                                                <NumberBadge n={c.number_badge} />
                                                 <SlaBadge c={c} />
                                                 {c.status === 'snoozed' && c.snoozed_until && <span className="inline-flex items-center gap-0.5 text-[10px] text-muted-foreground"><AlarmClock className="size-3" />{clock(c.snoozed_until)}</span>}
                                                 {c.labels.slice(0, 2).map((l) => (
@@ -959,8 +996,9 @@ function InboxPage(props: Props) {
                                     {typingNow || presence ? (
                                         <PresenceLine presence={presence} />
                                     ) : (
-                                        <span className="block truncate text-xs text-[var(--chat-meta)]">
-                                            {formatPhone(active.phone)} · {t('via :number', { number: active.number ?? '' })}
+                                        <span className="flex min-w-0 items-center gap-1.5 truncate text-xs text-[var(--chat-meta)]">
+                                            <span className="truncate">{formatPhone(active.phone)}</span>
+                                            {active.number_badge ? <NumberBadge n={active.number_badge} via={t('via')} /> : <span>{t('via :number', { number: active.number ?? '' })}</span>}
                                         </span>
                                     )}
                                     <span className="flex flex-wrap items-center gap-x-1.5 text-[11px] text-[var(--chat-meta)]">
@@ -1243,6 +1281,11 @@ function InboxPage(props: Props) {
                                     </button>
                                 </div>
                                 {mode === 'reply' && <AiAssistMenu text={text} onResult={setText} onError={setError} />}
+                                {mode === 'reply' && active.number_badge && (
+                                    <span className="ml-auto truncate text-[11px] text-[var(--chat-meta)]" data-test="composer-sending-from">
+                                        {t('Sending from')} <NumberBadge n={active.number_badge} />
+                                    </span>
+                                )}
                                 {mode === 'reply' && props.aiReady && (
                                     <Button type="button" variant="ghost" size="icon" className="size-7 text-ai" onClick={suggest} disabled={suggesting} aria-label={t('Suggest a reply (AI)')} title={t('Suggest a reply (AI)')}>
                                         {suggesting ? <Loader2 className="size-4 animate-spin" /> : <WandSparkles className="size-4" />}
@@ -1332,6 +1375,17 @@ function InboxPage(props: Props) {
                             <span className="text-sm text-muted-foreground">{formatPhone(active.phone)}</span>
                         </div>
                         {active.contact?.opted_out && <Badge variant="destructive" className="w-fit">{t('Opted out')}</Badge>}
+                        {active.other_chats.length > 0 && (
+                            <div className="flex flex-wrap items-center gap-1 text-xs" data-test="also-chatting-on">
+                                <span className="text-muted-foreground">{t('Also chatting on:')}</span>
+                                {active.other_chats.map((o) => (
+                                    <button key={o.id} type="button" onClick={() => open(o.id)} className="inline-flex items-center gap-1 hover:opacity-80" title={t('Open that chat')}>
+                                        <NumberBadge n={o.number_badge} />
+                                        {o.unread > 0 && <span className="tabular text-[10px] font-semibold text-[var(--chat-unread)]">{o.unread}</span>}
+                                    </button>
+                                ))}
+                            </div>
+                        )}
                         {active.contact ? (
                             <CrmPanel contact={active.contact} lookups={{ stages, members, tags: props.tags, fields: props.fields, companies: props.companies, pipeline: props.pipeline }} />
                         ) : (

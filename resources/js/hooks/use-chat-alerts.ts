@@ -1,10 +1,11 @@
 import { usePage } from '@inertiajs/react';
 import { useEcho } from '@laravel/echo-react';
 import { useEffect, useRef, useState } from 'react';
+import { toast } from 'sonner';
 import type { ChatShared } from '@/lib/chat-alerts';
 import { hasPushSubscription, playSound, pushSupported, registerServiceWorker, setFaviconBadge, setTitleCount, subscribePush } from '@/lib/chat-alerts';
 
-type InboxEvent = { conversation: { id: number; name: string | null; phone: string; assigned_to: { id: number } | null; unread: number; status: string }; message: { direction: string; body: string | null } | null };
+type InboxEvent = { conversation: { id: number; name: string | null; phone: string; assigned_to: { id: number } | null; unread: number; status: string; number_badge?: { nickname: string; last4: string } | null }; message: { direction: string; body: string | null } | null };
 
 /**
  * App-wide Live Chat alerts (mounted once in the app layout): unread count in the tab title and
@@ -62,10 +63,18 @@ export function useChatAlerts() {
             const c = e.conversation;
             const wanted = chat.alerts.scope === 'all' || (chat.alerts.scope === 'assigned' && c.assigned_to?.id === chat.userId);
             if (!wanted) return;
-            if (chat.alerts.sound) playSound(chat.alerts.sound_name);
+            const who = c.name || `+${c.phone}`;
+            const nb = c.number_badge;
+            // "New message on Sales ·5202 from Rajesh": which of the workspace's numbers it came in on.
+            const title = nb ? `New message on ${nb.last4 ? `${nb.nickname} ·${nb.last4}` : nb.nickname} from ${who}` : who;
+            if (chat.alerts.sound) {
+                playSound(chat.alerts.sound_name);
+                const here = window.location.pathname === '/live-chat' && new URLSearchParams(window.location.search).get('c') === String(c.id);
+                if (!document.hidden && !here) toast(title, { description: e.message?.body ?? '', action: { label: 'Open', onClick: () => (window.location.href = `/live-chat?c=${c.id}`) } });
+            }
             if (document.hidden && !pushOn.current && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
                 void navigator.serviceWorker?.getRegistration('/').then((reg) =>
-                    reg?.showNotification(c.name || `+${c.phone}`, { body: e.message?.body ?? '', tag: `conv-${c.id}`, icon: '/icons/icon-192.png', data: { url: `/live-chat?c=${c.id}` } }),
+                    reg?.showNotification(title, { body: e.message?.body ?? '', tag: `conv-${c.id}`, icon: '/icons/icon-192.png', data: { url: `/live-chat?c=${c.id}` } }),
                 );
             }
         },

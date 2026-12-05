@@ -83,6 +83,7 @@ class Conversation extends Model
             'contact_id' => $this->contact_id,
             'number_id' => $this->wa_number_id,
             'number' => $this->number ? ($this->number->name ?: $this->number->phone) : null,
+            'number_badge' => $this->number?->badge(),
             'status' => $this->status,
             'assigned_to' => $this->assignee?->only(['id', 'name']),
             'unread' => $this->unread_count,

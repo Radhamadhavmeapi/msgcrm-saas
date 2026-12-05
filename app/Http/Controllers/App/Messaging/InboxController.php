@@ -33,6 +33,7 @@ use App\Services\WhatsAppEngine;
 use App\Support\Ai\Ai;
 use App\Support\Audit;
 use App\Support\Crm\Assignment;
+use App\Support\Crm\ContactDeals;
 use App\Support\Crm\CrmSettings;
 use App\Support\Crm\LeadScore;
 use App\Support\Inbox\Inbox;
@@ -65,6 +66,7 @@ class InboxController extends Controller
     public function index(Request $request, CurrentWorkspace $current): Response
     {
         $filters = $request->only(['view', 'status', 'number', 'label', 'q', 'assignee']);
+        $filters['numbers'] = $this->numberFilter($request, $current);
         $q = Conversation::query()->with(['contact', 'number', 'assignee', 'labels']);
         $this->filter($q, $filters, $request->user());
 
@@ -87,7 +89,7 @@ class InboxController extends Controller
                 'open' => Conversation::where('status', 'open')->count(),
             ],
             'active' => $active ? $this->thread($active) : null,
-            'numbers' => WaNumber::get(['id', 'name', 'phone', 'status'])->map->only(['id', 'name', 'phone', 'status']),
+            'numbers' => $this->numberChoices(),
             'labels' => ChatLabel::orderBy('name')->get(['id', 'name', 'color']),
             'members' => $current->get()->users()->orderBy('name')->get(['users.id', 'users.name'])->map->only(['id', 'name']),
             'quickReplies' => QuickReply::with('media')->orderBy('shortcut')->get()->map(fn (QuickReply $r) => ['id' => $r->id, 'shortcut' => $r->shortcut, 'title' => $r->title, 'body' => $r->body, 'media' => $r->media?->toCard()]),
@@ -105,6 +107,34 @@ class InboxController extends Controller
             'companies' => Company::orderBy('name')->limit(300)->get(['id', 'name']),
             'pipeline' => $this->pipelineFor($request, $current),
         ]);
+    }
+
+    /**
+     * Live Chat number filter (several numbers or all), remembered per user and workspace: ?numbers=3,5 saves it,
+     * ?numbers=all clears it, a plain visit uses the saved one. Numbers deleted since are dropped.
+     *
+     * @return list<int>
+     */
+    private function numberFilter(Request $request, CurrentWorkspace $current): array
+    {
+        $ws = (int) $current->id();
+        if ($request->has('numbers')) {
+            $raw = (string) $request->query('numbers');
+            $ids = $raw === 'all' ? [] : array_values(array_unique(array_filter(array_map('intval', explode(',', $raw)))));
+            ContactDeals::setPref($request->user(), $ws, 'inbox_numbers', $ids);
+        } else {
+            $ids = (array) ContactDeals::pref($request->user(), $ws, 'inbox_numbers', []);
+        }
+
+        return $ids === [] ? [] : WaNumber::whereIn('id', $ids)->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
+    }
+
+    /** Numbers for the filter and badges, with the number of unread chats on each. */
+    private function numberChoices(): array
+    {
+        $unread = Conversation::where('unread_count', '>', 0)->selectRaw('wa_number_id, count(*) as c')->groupBy('wa_number_id')->pluck('c', 'wa_number_id');
+
+        return WaNumber::orderBy('id')->get()->map(fn (WaNumber $n) => [...$n->badge(), 'name' => $n->name, 'status' => $n->status, 'unread' => (int) ($unread[$n->id] ?? 0)])->values()->all();
     }
 
     /** Default pipeline stages for "create deal / move stage" in the chat panel (when the plan and role allow). */
@@ -726,6 +756,11 @@ class InboxController extends Controller
             'more' => $c->messages()->whereNull('hidden_at')->count() > 50,
             'notes' => $c->notes()->with('user:id,name')->latest()->limit(50)->get()->map(fn (ConversationNote $n) => ['id' => $n->id, 'body' => $n->body, 'user' => $n->user?->name, 'created_at' => $n->created_at->toIso8601String()]),
             'number_status' => $c->number?->status,
+            // The same person on the workspace's other numbers ("Also chatting on").
+            'other_chats' => Conversation::with('number')->whereKeyNot($c->id)->where('wa_number_id', '!=', $c->wa_number_id)
+                ->where(fn ($w) => $w->where('phone', $c->phone)->when($c->contact_id, fn ($x) => $x->orWhere('contact_id', $c->contact_id)))
+                ->orderByDesc('last_message_at')->limit(10)->get()
+                ->map(fn (Conversation $o) => ['id' => $o->id, 'status' => $o->status, 'unread' => (int) $o->unread_count, 'number_badge' => $o->number?->badge()])->values(),
             'contact' => $contact ? [
                 'id' => $contact->id, 'name' => $contact->name, 'phone' => $contact->phone, 'email' => $contact->email, 'company' => $contact->company, 'company_id' => $contact->company_id,
                 'tags' => $contact->tags->map->only(['id', 'name', 'color']), 'stage' => $contact->stage?->only(['id', 'name', 'color']),
@@ -764,6 +799,7 @@ class InboxController extends Controller
         $q->where('status', $status);
         ! empty($f['assignee']) && ($f['assignee'] === 'none' ? $q->whereNull('assigned_to') : $q->where('assigned_to', (int) $f['assignee']));
         ! empty($f['number']) && $q->where('wa_number_id', (int) $f['number']);
+        ! empty($f['numbers']) && $q->whereIn('wa_number_id', $f['numbers']);
         ! empty($f['label']) && $q->whereIn('id', fn ($s) => $s->select('conversation_id')->from('chat_label_conversation')->where('chat_label_id', (int) $f['label']));
 
         if (($term = trim((string) ($f['q'] ?? ''))) !== '') {

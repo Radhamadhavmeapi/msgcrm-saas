@@ -35,7 +35,10 @@ class WaNumber extends Model
 
     public const STATUSES = ['pending', 'qr', 'pairing', 'connecting', 'connected', 'disconnected', 'logged_out'];
 
-    protected $fillable = ['workspace_id', 'connect_method', 'phone', 'name', 'avatar_path', 'status', 'last_error', 'connected_at', 'last_seen_at', 'hourly_cap', 'daily_cap', 'health_score', 'first_linked_at', 'sending_paused_at', 'wa_profile', 'interactive_text_until'];
+    /** Preset badge colours for Live Chat (keys; the UI maps them to its palette). */
+    public const COLORS = ['emerald', 'sky', 'violet', 'amber', 'rose', 'teal', 'orange', 'indigo'];
+
+    protected $fillable = ['workspace_id', 'connect_method', 'phone', 'name', 'nickname', 'color', 'avatar_path', 'status', 'last_error', 'connected_at', 'last_seen_at', 'hourly_cap', 'daily_cap', 'health_score', 'first_linked_at', 'sending_paused_at', 'wa_profile', 'interactive_text_until'];
 
     protected function casts(): array
     {
@@ -76,11 +79,49 @@ class WaNumber extends Model
     /**
      * @return array<string, mixed>
      */
+    protected static function booted(): void
+    {
+        // New numbers: a colour not yet used in the workspace (cycles when all 8 are taken).
+        static::creating(function (WaNumber $n) {
+            if (! $n->color && $n->workspace_id) {
+                $used = self::withoutGlobalScopes()->withTrashed()->where('workspace_id', $n->workspace_id)->pluck('color')->all();
+                $n->color = collect(self::COLORS)->first(fn ($c) => ! in_array($c, $used, true)) ?? self::COLORS[count($used) % count(self::COLORS)];
+            }
+        });
+    }
+
+    /** "Sales" (nickname, else name, else "Number"). */
+    public function nick(): string
+    {
+        return trim((string) ($this->nickname ?: $this->name)) ?: __('Number');
+    }
+
+    /** Last 4 digits of the number, or '' before it is linked. */
+    public function last4(): string
+    {
+        return substr((string) preg_replace('/\D/', '', (string) $this->phone), -4);
+    }
+
+    /** "Sales ·5202": how a number is named in Live Chat and its alerts. */
+    public function tag(): string
+    {
+        return trim($this->nick().($this->last4() !== '' ? ' ·'.$this->last4() : ''));
+    }
+
+    /** @return array{id: int, nickname: string, last4: string, color: string, phone: ?string} */
+    public function badge(): array
+    {
+        return ['id' => $this->id, 'nickname' => $this->nick(), 'last4' => $this->last4(), 'color' => in_array($this->color, self::COLORS, true) ? $this->color : self::COLORS[$this->id % count(self::COLORS)], 'phone' => $this->phone];
+    }
+
     public function toCard(): array
     {
         return [
             'id' => $this->id,
             'name' => $this->name,
+            'nickname' => $this->nickname,
+            'color' => $this->badge()['color'],
+            'colors' => self::COLORS,
             'phone' => $this->phone,
             'avatar_url' => $this->avatar_path ? '/storage/'.$this->avatar_path : null,
             'status' => $this->status,

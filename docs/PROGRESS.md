@@ -499,3 +499,13 @@ Five deploys, each through the gate plus post-deploy checks (health, number 3, l
   fallback #3 (+91 91523 46237).
 - Tests: tests/Feature/Admin/PlatformWhatsAppTest.php (6) + updated AdminAlerts / Followups / Notifications tests.
 
+
+## 2026-12-05 · Live Chat multi-number clarity
+- Numbers: `nickname` + `color` (8 presets, `WaNumber::COLORS`), editable on the number page. Backfill: nickname = name
+  (+91 75671 25202 = "Platform"), colours in id order per workspace; new numbers take an unused colour.
+- Live Chat: badge "<nickname> ·<last4>" on every row; header "via <nickname> (+91 …)"; composer "Sending from …";
+  number filter (multi-select, unread per number, saved per user in `users.crm_prefs.<ws>.inbox_numbers`, `?numbers=all`
+  clears); contact panel "Also chatting on" (same phone / contact on other numbers). Replies were already bound to the
+  chat's own number (`send` takes no number), now covered by a test.
+- Push / browser notification / new sound toast: "New message on Sales ·5202 from Rajesh". The bell has no per-message entries.
+- Tests: tests/Feature/Messaging/NumberClarityTest.php (5).

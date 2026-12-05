@@ -70,7 +70,7 @@ test('incoming messages push to members by their alert scope; never without Live
 
     expect($this->sender->sent)->toHaveCount(1)
         ->and($this->sender->sent[0]['users'])->toBe(collect([$this->owner->id, $all->id, $assignedMe->id])->sort()->values()->all())
-        ->and($this->sender->sent[0]['payload'])->toMatchArray(['title' => 'Asha', 'body' => 'Hi, is it available?', 'url' => '/live-chat?c='.$this->conv->id, 'tag' => 'conv-'.$this->conv->id]);
+        ->and($this->sender->sent[0]['payload'])->toMatchArray(['title' => 'New message on '.WaNumber::withoutGlobalScopes()->find($this->conv->wa_number_id)->tag().' from Asha', 'body' => 'Hi, is it available?', 'url' => '/live-chat?c='.$this->conv->id, 'tag' => 'conv-'.$this->conv->id]);
 });
 
 test('@mentions in internal notes push only to the mentioned members, never the author', function () {

@@ -5512,5 +5512,15 @@
     "Choose the Platform WhatsApp number first.": "पहले प्लेटफ़ॉर्म WhatsApp नंबर चुनें।",
     "The fallback must be a different number.": "फ़ॉलबैक नंबर अलग होना चाहिए।",
     "Choose a connected number from the master admin workspace.": "मास्टर एडमिन वर्कस्पेस से कोई कनेक्टेड नंबर चुनें।",
-    "The Platform WhatsApp number (or its fallback) cannot send alerts to itself.": "प्लेटफ़ॉर्म WhatsApp नंबर (या उसका फ़ॉलबैक) खुद को अलर्ट नहीं भेज सकता।"
+    "The Platform WhatsApp number (or its fallback) cannot send alerts to itself.": "प्लेटफ़ॉर्म WhatsApp नंबर (या उसका फ़ॉलबैक) खुद को अलर्ट नहीं भेज सकता।",
+    "1 number": "1 नंबर",
+    ":n numbers": ":n नंबर",
+    "via": "के ज़रिए",
+    "Sending from": "भेजा जा रहा है",
+    "Also chatting on:": "इन नंबरों पर भी चैट:",
+    "Open that chat": "वह चैट खोलें",
+    "Name, Live Chat nickname and colour, sending caps.": "नाम, Live Chat उपनाम और रंग, भेजने की सीमा।",
+    "Nickname in Live Chat": "Live Chat में उपनाम",
+    "e.g. Sales": "जैसे Sales",
+    "New message on :number from :name": ":number पर :name का नया संदेश"
 }

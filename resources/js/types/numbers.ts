@@ -3,6 +3,9 @@ export type NumberStatus = 'pending' | 'qr' | 'pairing' | 'connecting' | 'connec
 export type WaNumberCard = {
     id: number;
     name: string | null;
+    nickname?: string | null;
+    color?: string;
+    colors?: string[];
     phone: string | null;
     status: NumberStatus;
     connect_method: 'qr' | 'pairing_code';

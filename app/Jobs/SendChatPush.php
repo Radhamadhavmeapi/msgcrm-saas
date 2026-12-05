@@ -31,7 +31,7 @@ class SendChatPush implements ShouldQueue
         if (! WebPushSender::configured()) {
             return;
         }
-        $c = Conversation::withoutGlobalScopes()->with(['contact', 'workspace'])->find($this->conversationId);
+        $c = Conversation::withoutGlobalScopes()->with(['contact', 'workspace', 'number' => fn ($q) => $q->withoutGlobalScopes()])->find($this->conversationId);
         if (! $c || ! $c->workspace || ($this->kind === 'incoming' && $c->muted_until?->isFuture())) {
             return; // muted chat: no push for new messages (mentions still notify)
         }
@@ -49,7 +49,8 @@ class SendChatPush implements ShouldQueue
 
         $name = $c->contact?->name ?: $c->name ?: '+'.$c->phone;
         $sender->send(PushSubscription::whereIn('user_id', $users->pluck('id'))->get(), [
-            'title' => $this->kind === 'mention' ? __(':name mentioned you', ['name' => $name]) : $name,
+            'title' => $this->kind === 'mention' ? __(':name mentioned you', ['name' => $name])
+                : ($c->number ? __('New message on :number from :name', ['number' => $c->number->tag(), 'name' => $name]) : $name),
             'body' => mb_substr($this->preview, 0, 160),
             'url' => '/live-chat?c='.$c->id,
             'tag' => 'conv-'.$c->id,

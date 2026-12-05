@@ -22,6 +22,7 @@ use App\Support\Tenancy\CurrentWorkspace;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -162,6 +163,8 @@ class NumberController extends Controller
 
         $data = $request->validate([
             'name' => ['nullable', 'string', 'max:100'],
+            'nickname' => ['nullable', 'string', 'max:40'],
+            'color' => ['nullable', Rule::in(WaNumber::COLORS)],
             'hourly_cap' => ['nullable', 'integer', 'min:1', 'max:10000'],
             'daily_cap' => ['nullable', 'integer', 'min:1', 'max:100000'],
         ]);
