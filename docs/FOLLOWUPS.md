@@ -79,3 +79,44 @@ their own first templated stage (or one chosen template).
 ## Alerts
 `followup_reply` (all channels) and `followups_digest` (e-mail, daily 9:30 IST: who needs a follow-up today).
 The admin dashboard shows a "Needs attention" card (`Followups::attention()`).
+
+## Customer journey (Follow-ups → Journey, Dec 2026)
+Code: `app/Support/Followups/Journey.php` (steps, copy, conditions, triggers, scheduler, funnel), sent by
+`FollowupSender` (same Platform WhatsApp number + fallback, throttle and daily cap), e-mail `App\Mail\JourneyMail`
+(`mail/journey.blade.php`). Every step **on by default**; each has a switch, timing and editable WhatsApp / e-mail /
+button copy in English + Hinglish (Hinglish when the person's language is Hindi; empty = English), with preview.
+Overrides live in `followups.journey` (JSON). Kept apart from manual follow-ups: messages carry `journey_step`
+(`journey_key` = step or step:lead/payment id), never set "last contacted", the tracker or stage automation.
+
+| Step | Trigger | Timing (default) | Condition (re-checked when queued and right before sending) |
+|---|---|---|---|
+| J1 Welcome | sign-up (`Registered` → `StartJourney` job) | instant | direct sign-up |
+| J2 Demo thanks | qualified demo lead (`LeadIntake`) | instant | not signed up |
+| J3 Partner received | partner application | instant | – |
+| J4 One step left | sign-up | +120 min | number not connected, not paid |
+| J5 You're live | sign-up | +120 min | number connected |
+| J6 Tip of the day | sign-up | day +1, 10:00 IST | on trial, not paid |
+| J7 Trial ends today | trial end | that day, 11:00 IST | not paid, trial ends today |
+| J8 Limited offer | trial end | day +1, 11:00 IST | not paid, Current offer on (English copy = "Limited-time offer" template) |
+| J9 Thank you | approved platform plan payment (`Billing::approve`) | instant | – |
+| J10 Payment help | plan payment pending / failed (scheduler) | +30 min | still not paid, nothing in review; once per 3 days |
+
+- **No backfill:** `followups.journey_since` (set by migration `2026_12_27_000100` at deploy). Earlier sign-ups,
+  leads and payments never enter. Only direct people (Follow-ups' own rules): partner / reseller customers never do.
+- **WhatsApp:** only with consent (sign-up tick box "Send me setup help and updates on WhatsApp", pre-ticked; or the
+  usual opt-in). J9 / J10 also go to people who signed up before the tick box (consent unknown), unless they opted
+  out or unticked it. `09:00–20:00 IST` (`followups.journey_window_*`); at most one journey WhatsApp per person per
+  IST day, J1/J2/J3/J9 exempt but never more than two a day; waiting longer than 36 h cancels the WhatsApp.
+- **STOP / UNSUBSCRIBE** (the opt-out keywords) on the platform number → `journey_wa_off_at`, queued journey
+  WhatsApp cancelled; e-mail continues. **E-mail** always goes, branded (logo, one button, footer with
+  `billing.company_name` + `billing.address`, unsubscribe link `u/journey/{person}` signed; GET asks, POST unsubscribes),
+  From "MsgCRM Team" (`followups.journey_from_name`) on the current SMTP, Reply-To `followups.journey_reply_to`
+  (support@msgcrm.in).
+- **Logging:** each step's outcome in `followup_people.journey` (queued / skipped + why); messages in the person's
+  history (by "Journey Jn"), WhatsApp in Live Chat on the platform number (source followup). A reply to a journey
+  WhatsApp raises the `followup_reply` alert.
+- **Funnel** on the tab: sign-ups → welcomed → connected → paid (since the deploy), counts per step.
+- **Live check:** `php artisan msgsaas:journey-test you+journey@example.com --phone=91…` creates one test sign-up
+  (real sign-up alert + J1), then runs every step one minute apart (dates ignored; J3 and J5 by e-mail only, so at
+  most 8 WhatsApp); `--status` shows it, `--cleanup` deletes the user, workspace and log. Test mode is a flag on
+  that one person only.

@@ -101,9 +101,9 @@ test('the e-mail carries every field, the From name and an admin button; WhatsAp
 
     $wa = waSent();
     expect($wa)->toHaveCount(1)->and($wa[0]['to'])->toBe('919167696213')
-        ->and($wa[0]['text'])->toStartWith('New lead ✅ Sharma Clinic, Thane · Clinic · 2-5 staff · Ph +91 98765 43210 · from Meta ad "Biz - Never miss a customer"')
-        ->and(substr_count($wa[0]['text'], 'https://'))->toBe(1)
-        ->and($wa[0]['text'])->not->toContain('ravi@clinic.example');
+        ->and($wa[0]['text'])->toStartWith("✅ *New demo lead*\n*Business:* Sharma Clinic (Clinic)\n*Name:* Ravi Sharma\n*Phone:* +91 98765 43210\n*Email:* ravi@clinic.example")
+        ->toContain('*Qualification:* qualified')->toContain('*Source:* Meta ad "Biz - Never miss a customer"')
+        ->and(substr_count($wa[0]['text'], 'https://'))->toBe(1);
     expect($this->admin->notifications()->value('data')['title'] ?? null)->toBe('New lead: Sharma Clinic (Thane) – qualified');
 });
 
@@ -219,7 +219,7 @@ test('templates render with variables, tidy empty parts, can be edited and reset
         ->and(AdminAlerts::templates('lead_qualified')['email'])->toBe('{{name}} from {{business}} asked for a demo.'); // empty = default
     AdminAlerts::fire('lead_qualified', [...leadVars(), 'email' => 'x@y.example']);
     expect(AdminAlertDelivery::where('channel', 'email')->value('subject'))->toBe('Lead Sharma Clinic!')
-        ->and(waSent()[0]['text'])->toBe('WA Sharma Clinic [email hidden]');
+        ->and(waSent()[0]['text'])->toBe('WA Sharma Clinic x@y.example'); // lead / sign-up / payment alerts carry the e-mail by request (Dec 2026); others stay masked
 
     $this->actingAs($this->admin)->delete('/admin/admin-alerts/templates/lead_qualified')->assertRedirect();
     expect(AdminAlerts::templates('lead_qualified')['subject'])->toBe('New lead: {{business}} ({{city}}) – {{result}}')
@@ -232,7 +232,7 @@ test('the page is super admin only; senders are validated and audited; test send
     $this->actingAs($sub)->get('/admin/admin-alerts')->assertForbidden();
     $this->actingAs($this->owner)->get('/admin/admin-alerts')->assertForbidden();
     $this->actingAs($this->admin)->get('/admin/admin-alerts')->assertOk()
-        ->assertInertia(fn ($p) => $p->component('admin/admin-alerts')->where('sender.id', $this->sender->id)->has('events', 25)->has('recipients', 2));
+        ->assertInertia(fn ($p) => $p->component('admin/admin-alerts')->where('sender.id', $this->sender->id)->has('events', 26)->has('recipients', 2));
 
     $base = ['alerts' => ['enabled' => true], 'admin_alerts' => ['mail_from_name' => 'MsgCRM Alerts', 'mail_reply_to' => 'help@example.com', 'quiet_enabled' => true, 'quiet_start' => '23:00', 'quiet_end' => '07:00']];
     $other = app(CurrentWorkspace::class)->runAs($this->hq, fn () => WaNumber::factory()->create(['workspace_id' => $this->hq->id, 'status' => 'disconnected', 'phone' => '919000000002']));
@@ -269,8 +269,8 @@ test('sign-up alert: plan, partner ref, first touch and IP country; e-mail verif
     $user = User::where('email', 'asha@shop.example')->sole();
     $mail = AdminAlertDelivery::where('event', 'signup')->where('channel', 'email')->sole();
     expect($mail->subject)->toStartWith('New sign-up: Asha')
-        ->and($mail->body)->toContain('Referred by: Partner: Pixel Media (PXM4K2QR)')->toContain('First touch: utm: facebook / Diwali')->toContain('Country (IP): IN');
-    expect(waSent()[0]['text'])->toContain('New sign-up 🎉 Asha')->not->toContain('asha@shop.example');
+        ->and($mail->body)->toContain('Referred by: Partner: Pixel Media (PXM4K2QR)')->toContain('Source: Partner: Pixel Media (PXM4K2QR) · utm facebook / Diwali')->toContain('Country (IP): IN');
+    expect(waSent()[0]['text'])->toContain("🎉 *New sign-up*\n*Name:* Asha")->toContain('*Email:* asha@shop.example (verified: no)');
 
     event(new Verified($user));
     expect(AdminAlertDelivery::where('event', 'signup_milestone')->where('channel', 'email')->value('subject'))->toBe("E-mail verified: Asha (Asha's workspace)");

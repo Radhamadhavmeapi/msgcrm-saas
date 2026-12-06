@@ -3,6 +3,7 @@
 namespace App\Support\Followups;
 
 use App\Mail\FollowupMail;
+use App\Mail\JourneyMail;
 use App\Models\FollowupMessage;
 use App\Models\Message;
 use App\Models\Workspace;
@@ -21,6 +22,8 @@ use Illuminate\Support\Facades\Mail;
  *  - E-mail: up to 20 per run; automatic / bulk ones inside the window too.
  * Before sending it re-checks the person: done, snoozed, opted out, replied (automatic) or no longer in the stage,
  * and the template: an offer template is cancelled once the Current offer is off or expired (never an empty code).
+ * Customer journey messages (journey_step set, see Journey) re-check their step's condition and are re-rendered just
+ * before they go; their WhatsApp waits for 09:00–20:00 IST and the one-a-day rule, and their e-mail is the branded one.
  */
 class FollowupSender
 {
@@ -42,6 +45,7 @@ class FollowupSender
         }
         try {
             $auto = (bool) Settings::get('followups.automation') && Followups::inWindow() ? FollowupAutomation::run() : 0;
+            $auto += rescue(fn () => Journey::run(), 0);
 
             return ['whatsapp' => $this->whatsapp(), 'email' => $this->emails(), 'queued_auto' => $auto];
         } finally {
@@ -54,12 +58,44 @@ class FollowupSender
         return $m->rule_id !== null || $m->bulk;
     }
 
+    /** A journey message: null when it may go (its body re-rendered with today's values), otherwise why it was skipped. */
+    private function journeyBlocked(FollowupMessage $m): ?string
+    {
+        $p = $m->person;
+        if (! $p) {
+            return 'Person removed';
+        }
+        if ($m->channel === 'whatsapp' && ! Journey::whatsappAllowed($p, (string) $m->journey_step)) {
+            return $p->journey_wa_off_at ? 'They replied STOP' : 'No WhatsApp consent';
+        }
+        if ($m->channel === 'email' && $p->email_unsub_at) {
+            return 'Unsubscribed from e-mail';
+        }
+        if ($m->channel === 'whatsapp' && ! $p->journey_test && $m->created_at->lt(now()->subHours(36))) {
+            return 'Skipped: waited more than 36 h for the sending window';
+        }
+        if ($why = Journey::skipReason((string) $m->journey_step, $p, $m->journey_key)) {
+            return 'Skipped: '.$why;
+        }
+        try {
+            $r = Journey::render((string) $m->journey_step, $p, $m->journey_key);
+        } catch (\InvalidArgumentException $e) {
+            return mb_substr('Skipped: '.$e->getMessage(), 0, 300);
+        }
+        $m->forceFill($m->channel === 'whatsapp' ? ['body' => $r['whatsapp']] : ['body' => $r['email'], 'subject' => mb_substr($r['subject'], 0, 195)]);
+
+        return null;
+    }
+
     /** Null when it may go, otherwise why it was cancelled. */
     private function blocked(FollowupMessage $m): ?string
     {
         $p = $m->person;
         if (! $p) {
             return 'Person removed';
+        }
+        if ($m->journey_step) {
+            return $this->journeyBlocked($m);
         }
         if ($p->done_at) {
             return 'Marked done';
@@ -104,6 +140,9 @@ class FollowupSender
             if ($this->windowed($m) && ! Followups::inWindow()) {
                 continue; // waits for the window
             }
+            if ($m->journey_step && ! $m->person->journey_test && (! Journey::inWindow() || ! Journey::dayAllows($m->person, $m->journey_step))) {
+                continue; // journey: 09:00-20:00 IST, one a day (instant steps exempt, never more than two)
+            }
             if (self::sentToday() >= max(0, (int) Settings::get('followups.daily_cap'))) {
                 return 0; // daily cap: the rest waits for tomorrow
             }
@@ -119,7 +158,7 @@ class FollowupSender
             $ws = Workspace::withoutGlobalScopes()->find($sender->workspace_id);
             try {
                 $msg = $this->current->runAs($ws, fn () => $this->direct->send($sender, $m->to, ['type' => 'text', 'text' => $m->body], 'followup'));
-                $m->forceFill(['message_id' => $msg->id])->save();
+                $m->forceFill(['message_id' => $msg->id])->save(); // also saves a re-rendered journey body
                 Followups::markSent($m);
             } catch (SendRefused $e) {
                 $m->forceFill(['status' => 'failed', 'error' => mb_substr($e->getMessage(), 0, 300)])->save();
@@ -148,7 +187,7 @@ class FollowupSender
                 continue;
             }
             try {
-                Mail::to($m->to)->send(new FollowupMail((string) $m->subject, $m->body, $from));
+                Mail::to($m->to)->send($m->journey_step ? JourneyMail::for($m) : new FollowupMail((string) $m->subject, $m->body, $from));
                 Followups::markSent($m);
                 $sent++;
             } catch (\Throwable $e) {

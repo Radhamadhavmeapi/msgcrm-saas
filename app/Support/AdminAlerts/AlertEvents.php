@@ -30,27 +30,29 @@ class AlertEvents
             'sample' => ['icon' => '🔴 Critical', 'title' => 'Off-server backup failed', 'detail' => 'Upload to the bucket timed out.', 'link' => 'https://login.msgcrm.in/admin'],
         ];
         $leadSample = ['business' => 'Sharma Clinic', 'city' => 'Thane', 'name' => 'Ravi Sharma', 'business_type' => 'Clinic', 'team' => '2-5 staff', 'phone' => '+91 98765 43210',
-            'source' => 'Meta ad "Biz - Never miss a customer"', 'result' => 'qualified', 'plan' => 'Free White-label', 'clients' => '11-50 clients', 'link' => 'https://login.msgcrm.in/admin/marketing-leads?lead=42'];
+            'email' => 'ravi@example.com', 'customers' => '100-500', 'interests' => 'Campaigns, Chatbot', 'message' => 'Need reminders for patients', 'services' => 'Ads, Websites',
+            'website' => 'pixelmedia.in', 'reason' => '', 'source' => 'Meta ad "Biz - Never miss a customer" · utm meta / dec-biz', 'result' => 'Qualified', 'plan' => 'Free White-label',
+            'clients' => '11-50 clients', 'link' => 'https://login.msgcrm.in/admin/marketing-leads?lead=42'];
 
         return [
             'lead_qualified' => [
-                'label' => 'New qualified demo lead', 'group' => 'leads', 'channels' => self::ALL, 'defaults' => self::ALL,
-                'vars' => ['business', 'city', 'name', 'business_type', 'team', 'phone', 'source', 'result', 'link'],
+                'label' => 'New qualified demo lead', 'group' => 'leads', 'channels' => self::ALL, 'defaults' => self::ALL, 'full_details' => true,
+                'vars' => ['business', 'city', 'name', 'business_type', 'team', 'customers', 'interests', 'message', 'phone', 'email', 'source', 'result', 'reason', 'link'],
                 'templates' => [
                     'subject' => 'New lead: {{business}} ({{city}}) – {{result}}',
                     'email' => '{{name}} from {{business}} asked for a demo.',
-                    'whatsapp' => "New lead ✅ {{business}}, {{city}} · {{business_type}} · {{team}} · Ph {{phone}} · from {{source}}\n{{link}}",
+                    'whatsapp' => "✅ *New demo lead*\n*Business:* {{business}} ({{business_type}})\n*Name:* {{name}}\n*Phone:* {{phone}}\n*Email:* {{email}}\n*City:* {{city}}\n*Team size:* {{team}}\n*Customers/month:* {{customers}}\n*Interests:* {{interests}}\n*Message:* {{message}}\n*Qualification:* {{result}}{{reason}}\n*Source:* {{source}}\n{{link}}",
                     'inapp' => '{{name}} · {{business_type}} · {{city}} · {{source}}',
                 ],
                 'sample' => $leadSample,
             ],
             'partner_application' => [
-                'label' => 'New partner application', 'group' => 'leads', 'channels' => self::ALL, 'defaults' => self::ALL,
-                'vars' => ['business', 'city', 'name', 'plan', 'clients', 'phone', 'source', 'result', 'link'],
+                'label' => 'New partner application', 'group' => 'leads', 'channels' => self::ALL, 'defaults' => self::ALL, 'full_details' => true,
+                'vars' => ['business', 'city', 'name', 'business_type', 'team', 'plan', 'clients', 'services', 'website', 'phone', 'email', 'source', 'result', 'reason', 'link'],
                 'templates' => [
                     'subject' => 'New partner application: {{business}} ({{city}}) – {{result}}',
                     'email' => '{{name}} from {{business}} applied to the partner programme.',
-                    'whatsapp' => "New partner 🤝 {{business}}, {{city}} · {{plan}} · {{clients}} · Ph {{phone}} · from {{source}}\n{{link}}",
+                    'whatsapp' => "🤝 *New partner application*\n*Business:* {{business}} ({{business_type}})\n*Name:* {{name}}\n*Phone:* {{phone}}\n*Email:* {{email}}\n*City:* {{city}}\n*Team size:* {{team}}\n*Clients:* {{clients}}\n*Services:* {{services}}\n*Partner plan:* {{plan}}\n*Website:* {{website}}\n*Qualification:* {{result}}{{reason}}\n*Source:* {{source}}\n{{link}}",
                     'inapp' => '{{name}} · {{plan}} · {{city}}',
                 ],
                 'sample' => $leadSample,
@@ -74,16 +76,17 @@ class AlertEvents
                 'sample' => ['count' => '4', 'date' => '3 Dec 2026', 'link' => 'https://login.msgcrm.in/admin/marketing-leads?status=not_fit'],
             ],
             'signup' => [
-                'label' => 'New sign-up (account registered)', 'group' => 'signups', 'channels' => self::ALL, 'defaults' => self::ALL,
-                'vars' => ['name', 'email', 'phone', 'workspace', 'plan', 'ref', 'source', 'country', 'link'],
+                'label' => 'New sign-up (account registered)', 'group' => 'signups', 'channels' => self::ALL, 'defaults' => self::ALL, 'full_details' => true,
+                'vars' => ['name', 'email', 'verified', 'phone', 'wa_link', 'workspace', 'plan', 'trial_end', 'ref', 'source', 'country', 'time', 'link'],
                 'templates' => [
                     'subject' => 'New sign-up: {{name}} ({{workspace}})',
                     'email' => '{{name}} created an account.',
-                    'whatsapp' => "New sign-up 🎉 {{name}} · {{plan}} · {{ref}} · {{source}} · {{country}}\n{{link}}",
+                    'whatsapp' => "🎉 *New sign-up*\n*Name:* {{name}}\n*Phone:* {{phone}} {{wa_link}}\n*Email:* {{email}} (verified: {{verified}})\n*Workspace:* {{workspace}}\n*Plan:* {{plan}}\n*Trial ends:* {{trial_end}}\n*Source:* {{source}}\n*Country:* {{country}}\n*Signed up:* {{time}}\n{{link}}",
                     'inapp' => '{{email}} · {{plan}} · {{source}}',
                 ],
-                'sample' => ['name' => 'Ravi Sharma', 'email' => 'ravi@example.com', 'phone' => '+91 98765 43210', 'workspace' => "Ravi's workspace", 'plan' => 'Trial until 17 Dec',
-                    'ref' => 'Partner: Pixel Media (PXM4K2QR)', 'source' => 'Meta ad "Biz - Never miss a customer"', 'country' => 'IN', 'link' => 'https://login.msgcrm.in/admin/users/12'],
+                'sample' => ['name' => 'Ravi Sharma', 'email' => 'ravi@example.com', 'verified' => 'no', 'phone' => '+91 98765 43210', 'wa_link' => 'wa.me/919876543210', 'workspace' => "Ravi's workspace",
+                    'plan' => 'Premium (trial)', 'trial_end' => '8 Dec 2026, 3:45 PM', 'ref' => 'Partner: Pixel Media (PXM4K2QR)', 'source' => 'Meta ad "Biz - Never miss a customer"',
+                    'country' => 'India (+91)', 'time' => '6 Dec 2026, 3:45 PM IST', 'link' => 'https://login.msgcrm.in/admin/users/12'],
             ],
             'signup_milestone' => [
                 'label' => 'Sign-up e-mail verified / first number connected', 'group' => 'signups', 'channels' => self::ALL, 'defaults' => self::NO_WA,
@@ -91,17 +94,28 @@ class AlertEvents
                 'templates' => ['subject' => '{{milestone}}: {{name}} ({{workspace}})', 'email' => '{{name}} ({{email}}): {{milestone}}.', 'whatsapp' => "{{milestone}} ✅ {{name}} · {{workspace}}\n{{link}}", 'inapp' => '{{email}} · {{workspace}}'],
                 'sample' => ['milestone' => 'First number connected', 'name' => 'Ravi Sharma', 'email' => 'ravi@example.com', 'workspace' => "Ravi's workspace", 'link' => 'https://login.msgcrm.in/admin/workspaces/12'],
             ],
+            'trial_ended_digest' => [
+                'label' => 'Trials ended without payment (daily summary at 9:30 IST)', 'group' => 'signups', 'channels' => self::ALL, 'defaults' => ['email', 'whatsapp', 'inapp'], 'full_details' => true,
+                'vars' => ['count', 'date', 'list', 'link'],
+                'templates' => ['subject' => 'Trials ended without payment: {{count}} ({{date}})', 'email' => '{{count}} trials ended in the last 24 hours without a payment.',
+                    'whatsapp' => "⏰ *Trials ended without payment: {{count}}*\n{{list}}\n{{link}}", 'inapp' => '{{count}} trials ended without payment'],
+                'sample' => ['count' => '2', 'date' => '6 Dec 2026', 'list' => "• Ravi Sharma · +91 98765 43210 · Premium\n• Anita Rao · +91 99887 76655 · Starter", 'link' => 'https://login.msgcrm.in/admin/followups?stages[]=trial_ended'],
+            ],
             'payment_received' => [
-                'label' => 'First payment / new subscription', 'group' => 'billing', 'channels' => self::ALL, 'defaults' => self::ALL,
-                'vars' => ['kind', 'amount', 'what', 'workspace', 'method', 'link'],
-                'templates' => ['subject' => '{{kind}}: {{amount}} from {{workspace}}', 'email' => '{{workspace}} paid {{amount}} for {{what}} by {{method}}.', 'whatsapp' => "{{kind}} 💰 {{amount}} · {{workspace}} · {{what}}\n{{link}}", 'inapp' => '{{what}} · {{method}}'],
-                'sample' => ['kind' => 'First payment', 'amount' => '₹1,179', 'what' => 'Starter plan (yearly)', 'workspace' => 'Sharma Clinic', 'method' => 'Razorpay', 'link' => 'https://login.msgcrm.in/admin/payments'],
+                'label' => 'First payment / new subscription', 'group' => 'billing', 'channels' => self::ALL, 'defaults' => self::ALL, 'full_details' => true,
+                'vars' => ['kind', 'amount', 'what', 'workspace', 'customer', 'phone', 'email', 'method', 'invoice', 'link'],
+                'templates' => ['subject' => '{{kind}}: {{amount}} from {{workspace}}', 'email' => '{{workspace}} paid {{amount}} for {{what}} by {{method}}.',
+                    'whatsapp' => "💰 *{{kind}}*\n*Customer:* {{customer}}\n*Phone:* {{phone}}\n*Email:* {{email}}\n*Workspace:* {{workspace}}\n*Plan:* {{what}}\n*Amount:* {{amount}} (incl. GST)\n*Method:* {{method}}\n*Invoice:* {{invoice}}\n{{link}}", 'inapp' => '{{what}} · {{method}}'],
+                'sample' => ['kind' => 'First payment', 'amount' => '₹706.82', 'what' => 'Starter (monthly)', 'workspace' => 'Sharma Clinic', 'customer' => 'Ravi Sharma', 'phone' => '+91 98765 43210',
+                    'email' => 'ravi@example.com', 'method' => 'RAZORPAY', 'invoice' => 'INV-2026-0042', 'link' => 'https://login.msgcrm.in/admin/payments'],
             ],
             'payment_attention' => [
-                'label' => 'Payment failed / manual payment awaiting approval', 'group' => 'billing', 'channels' => self::ALL, 'defaults' => self::ALL,
-                'vars' => ['state', 'amount', 'what', 'workspace', 'method', 'reason', 'link'],
-                'templates' => ['subject' => '{{state}}: {{amount}} from {{workspace}}', 'email' => '{{state}}: {{amount}} for {{what}} ({{method}}). {{reason}}', 'whatsapp' => "{{state}} ⚠️ {{amount}} · {{workspace}} · {{method}}\n{{link}}", 'inapp' => '{{what}} · {{method}} · {{reason}}'],
-                'sample' => ['state' => 'Payment awaiting approval', 'amount' => '₹1,179', 'what' => 'Starter plan', 'workspace' => 'Sharma Clinic', 'method' => 'UPI', 'reason' => 'UTR 4123…', 'link' => 'https://login.msgcrm.in/admin/payments'],
+                'label' => 'Payment failed / manual payment awaiting approval', 'group' => 'billing', 'channels' => self::ALL, 'defaults' => self::ALL, 'full_details' => true,
+                'vars' => ['state', 'amount', 'what', 'workspace', 'customer', 'phone', 'email', 'method', 'invoice', 'reason', 'link'],
+                'templates' => ['subject' => '{{state}}: {{amount}} from {{workspace}}', 'email' => '{{state}}: {{amount}} for {{what}} ({{method}}). {{reason}}',
+                    'whatsapp' => "⚠️ *{{state}}*\n*Customer:* {{customer}}\n*Phone:* {{phone}}\n*Email:* {{email}}\n*Workspace:* {{workspace}}\n*Plan:* {{what}}\n*Amount:* {{amount}} (incl. GST)\n*Method:* {{method}}\n*Invoice:* {{invoice}}\n*Note:* {{reason}}\n{{link}}", 'inapp' => '{{what}} · {{method}} · {{reason}}'],
+                'sample' => ['state' => 'Payment awaiting approval', 'amount' => '₹706.82', 'what' => 'Starter (monthly)', 'workspace' => 'Sharma Clinic', 'customer' => 'Ravi Sharma', 'phone' => '+91 98765 43210',
+                    'email' => 'ravi@example.com', 'method' => 'UPI', 'invoice' => 'issued on approval', 'reason' => 'UTR 4123…', 'link' => 'https://login.msgcrm.in/admin/payments'],
             ],
             'subscription_ended' => [
                 'label' => 'Subscription expired / cancelled', 'group' => 'billing', 'channels' => self::ALL, 'defaults' => self::NO_WA,

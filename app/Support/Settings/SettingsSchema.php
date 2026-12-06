@@ -212,6 +212,13 @@ class SettingsSchema
             'followups.offer_text' => $f('followups', 'string'),             // {{offer_text}}, e.g. "20% off your first month"
             'followups.offer_coupon' => $f('followups', 'string'),           // {{coupon_code}}: a platform coupon code
             'followups.offer_ends_at' => $f('followups', 'string'),          // ISO time the offer ends; {{offer_ends}} shows its date ("31 Dec")
+            // Customer journey (Follow-ups → Journey): every step on by default; journey_since = deploy time (no backfill).
+            'followups.journey' => $f('followups', 'text'),                  // JSON overrides: step => enabled/timing/templates
+            'followups.journey_since' => $f('followups', 'string'),          // ISO time; earlier sign-ups, leads and payments never enter the journey
+            'followups.journey_window_start' => $f('followups', 'string', '09:00'), // IST: journey WhatsApp only inside this window
+            'followups.journey_window_end' => $f('followups', 'string', '20:00'),
+            'followups.journey_from_name' => $f('followups', 'string', 'MsgCRM Team'),
+            'followups.journey_reply_to' => $f('followups', 'string', 'support@msgcrm.in'),
 
             // Security
             'security.force_admin_2fa' => $f('security', 'bool', false),

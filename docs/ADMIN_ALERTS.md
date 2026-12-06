@@ -54,7 +54,8 @@ The old per-feature numbers `followups.sender_number_id` and `billing.reminder_n
 - Quiet hours (IST): WhatsApp waits (`send_after`), e-mail still goes. Critical events ignore quiet hours.
 - No sender chosen = WhatsApp alerts off. Sender not connected, or a message failing twice: the alert is e-mailed
   (to recipients who did not already get it) and "Alert sender number disconnected" is raised (at most once an hour).
-- Messages mask any e-mail address and carry one admin link.
+- Messages mask any e-mail address and carry one admin link, except the "full details" events (sign-up, lead,
+  partner application, payment received / attention, trials ended), which show the e-mail by the owner's request (Dec 2026).
 
 ## Settings
 
@@ -67,3 +68,15 @@ Delivery log: `admin_alert_deliveries`, pruned after 90 days (`model:prune`).
 ## Follow-up events (Dec 2026)
 - `followup_reply`: a lead/customer replied on WhatsApp to an admin follow-up (all channels on).
 - `followups_digest`: daily 9:30 IST e-mail of people who need a follow-up today. See docs/FOLLOWUPS.md.
+
+## Rich alerts (Dec 2026)
+- WhatsApp: multi-line, bold labels, empty lines dropped (`AdminAlerts::render` skips a bare `*Label:*`). E-mail: the
+  card with every field and "Open in admin".
+- `signup`: name, phone + wa.me, e-mail + verified, workspace, plan, trial end, source (partner ref code + name,
+  Meta ad / UTM, or direct), country from the phone code (`PlatformEvents::phoneCountry`) and IP, sign-up time (IST),
+  WhatsApp-updates tick.
+- `lead_qualified` / `partner_application`: every form field, qualification + reason, ad / UTM.
+- `payment_received` / `payment_attention`: customer, phone, e-mail, workspace, plan, amount incl. GST (+ breakdown),
+  method, invoice number.
+- `trial_ended_digest` (new): daily 9:30 IST (04:00 UTC), direct trials that ended in the last 24 h without a plan
+  payment: name, phone, plan. Default e-mail + WhatsApp + bell.

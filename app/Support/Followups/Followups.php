@@ -189,6 +189,7 @@ class Followups
             ...self::source($lead), 'signed_up_at' => $u->created_at, 'first_seen_at' => $lead?->created_at ?? $u->created_at,
             'trial_days_left' => $trialActive ? max(0, (int) ceil($now->diffInHours($expires) / 24)) : null,
             'paid_at' => $paidEver ? $paidRows->min('created_at') : null, 'had_demo' => $hadDemo,
+            'wa_consent' => $u->whatsapp_optin, 'locale' => $u->locale, // the sign-up form's WhatsApp tick (null = signed up before it existed)
         ]);
         $p->stages = array_values(array_filter([
             ! $u->email_verified_at ? 'email_unverified' : null,
@@ -245,8 +246,8 @@ class Followups
             $optin = match (true) {
                 in_array($p->optin_manual, ['in', 'out'], true) => $p->optin_manual,
                 ! $p->phone => 'email',
-                (bool) $c?->opted_out_at => 'out',
-                (bool) $c?->opted_in_at, isset($wrote[$p->phone]) => 'in',
+                (bool) $c?->opted_out_at, (bool) $p->journey_wa_off_at => 'out',
+                $p->wa_consent === true, (bool) $c?->opted_in_at, isset($wrote[$p->phone]) => 'in',
                 $lead && (! empty($lead->checks['whatsapp_consent']) || ($rule === 'form' && $lead->form === 'demo')) => 'in',
                 default => 'email',
             };
@@ -429,8 +430,15 @@ class Followups
             if ($m->direction !== 'in' || ! in_array($number->id, [PlatformWhatsApp::mainId(), PlatformWhatsApp::fallbackId()], true) || $number->id === 0) {
                 return;
             }
-            $p = FollowupPerson::where('phone', $m->remote_phone)->whereNotNull('last_contacted_at')->first();
-            if (! $p || ($p->replied_at && $p->replied_at->gte($p->last_contacted_at))) {
+            $keywords = array_filter(array_map(fn ($k) => mb_strtoupper(trim((string) $k)), (array) Settings::get('whatsapp.opt_out_keywords', ['STOP', 'UNSUBSCRIBE'])));
+            if ($m->remote_phone && in_array(mb_strtoupper(trim((string) $m->body)), $keywords, true)) {
+                Journey::stopWhatsApp((string) $m->remote_phone); // STOP / UNSUBSCRIBE: no more journey WhatsApp (e-mail continues)
+            }
+            // A reply to a follow-up, or to a customer-journey WhatsApp ("Reply here if you get stuck").
+            $p = FollowupPerson::where('phone', $m->remote_phone)->where(fn ($q) => $q->whereNotNull('last_contacted_at')
+                ->orWhereHas('messages', fn ($q) => $q->whereNotNull('journey_step')->where('channel', 'whatsapp')->whereNotNull('sent_at')))->first();
+            $lastOut = $p ? collect([$p->last_contacted_at, $p->messages()->whereNotNull('journey_step')->where('channel', 'whatsapp')->max('sent_at')])->filter()->map(fn ($t) => now()->parse($t))->max() : null;
+            if (! $p || ! $lastOut || ($p->replied_at && $p->replied_at->gte($lastOut))) {
                 return;
             }
             $p->forceFill(['replied_at' => now(), 'optin' => $p->optin_manual === 'out' ? 'out' : 'in'])->save();
@@ -495,6 +503,11 @@ class Followups
 
     public static function markSent(FollowupMessage $m): void
     {
+        if ($m->journey_step) { // journey messages are not follow-ups: no "last contacted", count or tracker credit
+            $m->forceFill(['status' => 'sent', 'sent_at' => now(), 'error' => null])->save();
+
+            return;
+        }
         DB::transaction(function () use ($m) {
             $m->forceFill(['status' => 'sent', 'sent_at' => now(), 'error' => null])->save();
             $p = $m->person;

@@ -2,6 +2,7 @@
 
 namespace App\Support\AdminAlerts;
 
+use App\Models\Invoice;
 use App\Models\MarketingLead;
 use App\Models\Payment;
 use App\Models\Reseller;
@@ -14,6 +15,7 @@ use App\Support\Admin\ClientInfo;
 use App\Support\Settings\Settings;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
+use libphonenumber\PhoneNumberUtil;
 
 /**
  * Builds the admin alerts for platform events (payments, sign-ups, tickets, abuse, the not-fit digest), so the
@@ -27,11 +29,30 @@ class PlatformEvents
         return '₹'.number_format((float) $v, 2);
     }
 
-    /** @return list<array{0: string, 1: mixed}> */
+    /** @return list<array{0: string, 1: mixed, 2?: string}> */
     private static function paymentFields(Payment $p, ?Workspace $ws): array
     {
-        return [['Workspace', $ws?->name], ['Owner', $ws?->owner ? $ws->owner->name.' <'.$ws->owner->email.'>' : null], ['Amount (incl. GST)', self::money($p->total)],
-            ['For', $p->describe()], ['Method', strtoupper((string) $p->method)], ['Reference', $p->reference], ['Payment', '#'.$p->id]];
+        $o = $ws?->owner;
+        $digits = preg_replace('/\D/', '', (string) $o?->phone);
+
+        return [['Customer', $o?->name], ['Phone', AdminAlerts::prettyPhone($o?->phone), $digits ? 'https://wa.me/'.$digits : null], ['Email', $o?->email, $o?->email ? 'mailto:'.$o->email : null],
+            ['Workspace', $ws?->name], ['Plan', $p->describe()], ['Amount (incl. GST)', self::money($p->total)],
+            ['Breakdown', 'Subtotal '.self::money($p->subtotal).((float) $p->discount > 0 ? ' − discount '.self::money($p->discount) : '').' + GST '.self::money($p->tax)],
+            ['Method', strtoupper((string) $p->method)], ['Invoice', self::invoiceNo($p)], ['Reference', $p->reference], ['Payment', '#'.$p->id]];
+    }
+
+    private static function invoiceNo(Payment $p): string
+    {
+        return (string) (Invoice::withoutGlobalScopes()->where('payment_id', $p->id)->value('number') ?? ($p->status === 'approved' ? '–' : 'issued on approval'));
+    }
+
+    /** @return array<string, mixed> the WhatsApp / subject variables shared by the payment alerts */
+    private static function paymentVars(Payment $p, ?Workspace $ws): array
+    {
+        $o = $ws?->owner;
+
+        return ['amount' => self::money($p->total), 'what' => $p->describe(), 'workspace' => $ws?->name, 'method' => strtoupper((string) $p->method),
+            'customer' => $o?->name, 'phone' => AdminAlerts::prettyPhone($o?->phone), 'email' => $o?->email, 'invoice' => self::invoiceNo($p)];
     }
 
     private static function platformCollected(Payment $p): bool
@@ -50,8 +71,7 @@ class PlatformEvents
             return;
         }
         $ws = Workspace::withoutGlobalScopes()->with('owner')->find($p->workspace_id);
-        AdminAlerts::fire('payment_received', ['kind' => $first ? 'First payment' : 'Subscription payment', 'amount' => self::money($p->total), 'what' => $p->describe(),
-            'workspace' => $ws?->name, 'method' => strtoupper((string) $p->method)], self::paymentFields($p, $ws), '/admin/payments');
+        AdminAlerts::fire('payment_received', ['kind' => $first ? 'First payment' : 'Subscription payment', ...self::paymentVars($p, $ws)], self::paymentFields($p, $ws), '/admin/payments');
     }
 
     /** UPI / bank proof submitted, Razorpay failure or amount mismatch. */
@@ -61,8 +81,7 @@ class PlatformEvents
             return;
         }
         $ws = Workspace::withoutGlobalScopes()->with('owner')->find($p->workspace_id);
-        AdminAlerts::fire('payment_attention', ['state' => $state, 'amount' => self::money($p->total), 'what' => $p->describe(), 'workspace' => $ws?->name,
-            'method' => strtoupper((string) $p->method), 'reason' => $reason], [...self::paymentFields($p, $ws), ['Status', $state], ['Note', $reason]], '/admin/payments');
+        AdminAlerts::fire('payment_attention', ['state' => $state, ...self::paymentVars($p, $ws), 'reason' => $reason], [...self::paymentFields($p, $ws), ['Status', $state], ['Note', $reason]], '/admin/payments');
     }
 
     public static function refund(Payment $p, User $by, string $reason): void
@@ -95,19 +114,69 @@ class PlatformEvents
         $touch = self::firstTouch();
         $lead = MarketingLead::where(fn ($q) => $q->where('email', mb_strtolower((string) $user->email))->when($user->phone, fn ($q) => $q->orWhere('phone', preg_replace('/\D/', '', (string) $user->phone))))
             ->where('created_at', '>=', now()->subDays(180))->latest('id')->first();
-        $source = $lead?->ad_name ? 'Meta ad "'.$lead->ad_name.'"' : ($touch['utm_source'] ?? null ? 'utm: '.$touch['utm_source'].(isset($touch['utm_campaign']) ? ' / '.$touch['utm_campaign'] : '') : ($lead ? 'marketing-site lead #'.$lead->id : ($touch['referrer'] ?? 'direct')));
+        $utm = collect([$touch['utm_source'] ?? $lead?->utm_source, $touch['utm_campaign'] ?? $lead?->utm_campaign])->filter()->implode(' / ');
+        $origin = $lead?->ad_name ? 'Meta ad "'.$lead->ad_name.'"'.($utm ? ' · utm '.$utm : '') : ($utm ? 'utm '.$utm : ($lead ? 'marketing-site lead #'.$lead->id : (($touch['referrer'] ?? null) ? 'referrer '.$touch['referrer'] : null)));
+        $source = implode(' · ', array_filter([$ref, $origin])) ?: 'direct'; // partner ref code + name, Meta ad / UTM, or direct
         $country = request() ? ClientInfo::location(request()) : null;
+        $phoneCountry = self::phoneCountry($user->phone);
+        $digits = preg_replace('/\D/', '', (string) $user->phone);
+        $tz = (string) (Settings::get('general.timezone') ?: 'Asia/Kolkata');
+        $trialEnd = $until?->setTimezone($tz)->format('j M Y, g:i A');
+        $time = ($user->created_at ?? now())->setTimezone($tz)->format('j M Y, g:i A').' IST';
+        $verified = $user->email_verified_at ? 'yes' : 'no';
 
         AdminAlerts::fire('signup', [
-            'name' => $user->name, 'email' => $user->email, 'phone' => AdminAlerts::prettyPhone($user->phone), 'workspace' => $ws?->name, 'plan' => $planText,
-            'ref' => $ref, 'source' => $source, 'country' => $country,
+            'name' => $user->name, 'email' => $user->email, 'verified' => $verified, 'phone' => AdminAlerts::prettyPhone($user->phone), 'wa_link' => $digits ? 'wa.me/'.$digits : null,
+            'workspace' => $ws?->name, 'plan' => $plan ? $plan.($until ? ' (trial)' : '') : 'No plan yet', 'trial_end' => $trialEnd,
+            'ref' => $ref, 'source' => $source, 'country' => $phoneCountry ?? $country, 'time' => $time,
         ], [
-            ['Name', $user->name], ['Email', $user->email, 'mailto:'.$user->email],
-            ['Phone', AdminAlerts::prettyPhone($user->phone), $user->phone ? 'https://wa.me/'.preg_replace('/\D/', '', (string) $user->phone) : null],
-            ['Workspace', $ws?->name], ['Plan', $planText], ['Reseller', $reseller?->name], ['Referred by', $ref],
-            ['First touch', $source], ['UTM campaign', $touch['utm_campaign'] ?? $lead?->utm_campaign], ['Landing page', $touch['landing'] ?? null],
-            ['Country (IP)', $country ?? 'unknown'], ['IP', request()?->ip()],
+            ['Name', $user->name], ['Phone', AdminAlerts::prettyPhone($user->phone) ?: 'not given', $digits ? 'https://wa.me/'.$digits : null],
+            ['Email', $user->email.' (verified: '.$verified.')', 'mailto:'.$user->email],
+            ['WhatsApp updates', $user->whatsapp_optin === null ? null : ($user->whatsapp_optin ? 'yes (ticked)' : 'no, e-mail only')],
+            ['Workspace', $ws?->name], ['Plan', $planText], ['Trial ends', $trialEnd], ['Reseller', $reseller?->name], ['Referred by', $ref],
+            ['Source', $source], ['UTM campaign', $touch['utm_campaign'] ?? $lead?->utm_campaign], ['Landing page', $touch['landing'] ?? null],
+            ['Country (phone)', $phoneCountry], ['Country (IP)', $country ?? 'unknown'], ['Signed up', $time], ['IP', request()?->ip()],
         ], '/admin/users/'.$user->id, ['tag' => 'signup-'.$user->id]);
+    }
+
+    /** "India (+91)" from a phone number's country code. */
+    public static function phoneCountry(?string $phone): ?string
+    {
+        $digits = preg_replace('/\D/', '', (string) $phone);
+        if (! $digits) {
+            return null;
+        }
+        try {
+            $util = PhoneNumberUtil::getInstance();
+            $n = $util->parse('+'.$digits, 'IN');
+            $region = $util->getRegionCodeForNumber($n);
+            $name = $region && class_exists(\Locale::class) ? \Locale::getDisplayRegion('-'.$region, 'en') : $region;
+
+            return trim(($name ?: 'Unknown').' (+'.$n->getCountryCode().')');
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    /** Daily 9:30 IST: direct trials that ended in the last 24 hours without a payment (name, phone, plan). */
+    public static function trialEndedDigest(): int
+    {
+        $ws = Workspace::withoutGlobalScopes()->with(['owner', 'plan'])->whereNull('reseller_id')->whereBetween('plan_expires_at', [now()->subDay(), now()])->get()
+            ->filter(fn (Workspace $w) => $w->owner && ! $w->owner->is_super_admin && ! $w->owner->referred_by_reseller_id && ! $w->owner->reseller_id
+                && ! Payment::withoutGlobalScopes()->where('workspace_id', $w->id)->where('status', 'approved')->where('purpose', 'plan')->where('total', '>', 0)->exists())
+            ->values();
+        if ($ws->isEmpty()) {
+            return 0;
+        }
+        $tz = (string) (Settings::get('general.timezone') ?: 'Asia/Kolkata');
+        $line = fn (Workspace $w) => [$w->owner->name, AdminAlerts::prettyPhone($w->owner->phone) ?: $w->owner->email, $w->plan?->name ?? 'Trial'];
+        AdminAlerts::fire('trial_ended_digest', [
+            'count' => (string) $ws->count(), 'date' => now()->setTimezone($tz)->format('j M Y'),
+            'list' => $ws->take(20)->map(fn ($w) => '• '.implode(' · ', array_filter($line($w))))->implode("\n").($ws->count() > 20 ? "\n…and ".($ws->count() - 20).' more' : ''),
+        ], $ws->map(fn (Workspace $w) => [Str::limit($w->owner->name.' ('.$w->name.')', 60), implode(' · ', array_filter([...$line($w), $w->owner->email, 'ended '.$w->plan_expires_at->setTimezone($tz)->format('j M, g:i A')])),
+            ''])->all(), '/admin/followups?stages[]=trial_ended');
+
+        return $ws->count();
     }
 
     /** @return array<string, string> utm_* / referrer / landing captured on the register page (first touch, 60 days) */

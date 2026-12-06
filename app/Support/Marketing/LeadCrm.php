@@ -84,13 +84,19 @@ class LeadCrm
         $partner = $lead->form === 'partner';
         $url = $partner ? '/admin/partners?tab=applications' : '/admin/marketing-leads?lead='.$lead->id;
         $type = Str::headline(str_replace('_', ' ', (string) $lead->business_type));
-        $source = $lead->ad_name ? 'Meta ad "'.$lead->ad_name.'"' : ($lead->utm_source ? 'utm: '.$lead->utm_source : 'website');
         $plan = $lead->partner_plan ? Str::headline(str_replace('-', ' ', $lead->partner_plan)) : null;
 
+        $utm = collect([$lead->utm_source, $lead->utm_campaign])->filter()->implode(' / ');
+        $source = ($lead->ad_name ? 'Meta ad "'.$lead->ad_name.'"' : ($utm ? 'website' : 'website (direct)')).($utm ? ' · utm '.$utm : '');
+        $reasons = collect((array) $lead->reasons)->map(fn ($r) => str_replace(['business_type:', 'keyword:'], ['business type: ', 'blocked word: '], (string) $r))->implode(', ');
+
         AdminAlerts::fire($partner ? 'partner_application' : 'lead_qualified', [
-            'business' => $lead->business_name, 'city' => $lead->city, 'name' => $lead->name, 'business_type' => $type,
-            'team' => $lead->team_size ? $lead->team_size.' staff' : null, 'phone' => AdminAlerts::prettyPhone($lead->phone),
+            'business' => $partner ? ($lead->agency_name ?: $lead->business_name) : $lead->business_name, 'city' => $lead->city, 'name' => $lead->name, 'business_type' => $type,
+            'team' => $lead->team_size ? $lead->team_size.' staff' : null, 'phone' => AdminAlerts::prettyPhone($lead->phone), 'email' => $lead->email,
+            'customers' => $lead->monthly_customers, 'interests' => implode(', ', (array) $lead->interests), 'message' => Str::limit((string) $lead->message, 300),
+            'services' => implode(', ', (array) $lead->services), 'website' => $lead->website,
             'source' => $source, 'result' => $lead->isQualified() ? 'qualified' : 'not a fit', 'plan' => $plan,
+            'reason' => $reasons ? ' ('.$reasons.')' : ($partner ? ' (partner applications are always qualified)' : ''),
             'clients' => $lead->clients_count ? $lead->clients_count.' clients' : null,
         ], self::fields($lead), $url, ['tag' => 'lead-'.$lead->id]);
     }

@@ -38,6 +38,7 @@ use App\Http\Controllers\App\ReportController;
 use App\Http\Controllers\App\SupportController;
 use App\Http\Controllers\ExportController;
 use App\Http\Controllers\InvitationController;
+use App\Http\Controllers\JourneyUnsubscribeController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\ManifestController;
 use App\Http\Controllers\NotificationController;
@@ -78,6 +79,10 @@ Route::get('c/{slug}', [PublicLinkController::class, 'redirect'])->where('slug',
 Route::get('w/{key}.js', [PublicLinkController::class, 'widget'])->where('key', '[a-z0-9]{20}')->middleware('throttle:300,1')->name('public.widget');
 Route::get('f/{slug}', [PublicLinkController::class, 'form'])->where('slug', '[a-z0-9-]{3,40}')->middleware('throttle:120,1')->name('public.form');
 Route::post('f/{slug}', [PublicLinkController::class, 'submit'])->where('slug', '[a-z0-9-]{3,40}')->middleware('throttle:10,1')->name('public.form.submit');
+
+// Customer-journey e-mail unsubscribe (signed link in every journey e-mail; GET asks, POST unsubscribes).
+Route::get('u/journey/{person}', [JourneyUnsubscribeController::class, 'show'])->whereNumber('person')->middleware(['signed', 'throttle:30,1'])->name('journey.unsubscribe');
+Route::post('u/journey/{person}', [JourneyUnsubscribeController::class, 'store'])->whereNumber('person')->middleware(['signed', 'throttle:30,1'])->name('journey.unsubscribe.store');
 
 // Engine media download: signed, expiring URL; no session (work order §4).
 Route::get('internal/media/{media}', [MediaController::class, 'engine'])->whereNumber('media')->middleware(['signed', 'throttle:120,1'])->name('media.engine');

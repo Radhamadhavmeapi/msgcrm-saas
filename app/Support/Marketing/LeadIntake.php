@@ -2,6 +2,7 @@
 
 namespace App\Support\Marketing;
 
+use App\Jobs\StartJourney;
 use App\Models\MarketingLead;
 use App\Models\PartnerPlan;
 use App\Support\Phone;
@@ -132,6 +133,7 @@ class LeadIntake
         if ($lead->isQualified()) {
             rescue(fn () => LeadCrm::push($lead));
             rescue(fn () => LeadCrm::alert($lead));
+            rescue(fn () => StartJourney::dispatch('lead', $lead->id)->afterCommit()); // customer journey J2 / J3
         }
 
         // Meta: "Lead" only for qualified leads (as the browser pixel does, same event_id so Meta de-duplicates);

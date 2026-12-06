@@ -509,3 +509,14 @@ Five deploys, each through the gate plus post-deploy checks (health, number 3, l
   chat's own number (`send` takes no number), now covered by a test.
 - Push / browser notification / new sound toast: "New message on Sales ·5202 from Rajesh". The bell has no per-message entries.
 - Tests: tests/Feature/Messaging/NumberClarityTest.php (5).
+
+## 2026-12-06 · Rich admin alerts + customer onboarding journey
+- **Journey** (Follow-ups → Journey, docs/FOLLOWUPS.md): J1–J10 on the Follow-ups engine, all on by default, per-step
+  switch / timing / English + Hinglish copy with preview, funnel. WhatsApp from the Platform number only with consent,
+  09:00–20:00 IST, one a day (instant steps exempt, max two); STOP turns it off; branded e-mail always, with
+  unsubscribe. No backfill (`followups.journey_since`).
+- **Sign-up form:** optional WhatsApp number + pre-ticked "Send me setup help and updates on WhatsApp"
+  (`users.phone`, `users.whatsapp_optin`). Before, the form asked for no phone at all.
+- **Admin alerts:** sign-up / lead / partner / payment alerts carry full details (docs/ADMIN_ALERTS.md); new
+  `trial_ended_digest` (9:30 IST).
+- Tests: tests/Feature/Admin/JourneyTest.php (9) + updated AdminAlertsTest. Live check: `msgsaas:journey-test`.

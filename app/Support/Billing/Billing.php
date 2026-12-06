@@ -2,6 +2,7 @@
 
 namespace App\Support\Billing;
 
+use App\Jobs\StartJourney;
 use App\Models\Coupon;
 use App\Models\Invoice;
 use App\Models\Payment;
@@ -75,6 +76,7 @@ class Billing
             rescue(fn () => LeadFunnel::onPayment($payment)); // Meta "Purchase" for marketing-site leads
             rescue(fn () => Referrals::onPaymentApproved($payment->fresh())); // referral commission (20% before GST, 12 months)
             PlatformEvents::paymentApproved($payment); // admin alert: first payment / subscription
+            rescue(fn () => StartJourney::dispatch('paid', $payment->id)->afterCommit()); // customer journey J9 (thank you)
             self::notify($ws, 'payment_approved', ['amount' => self::money($payment->total), 'plan' => $ws->plan?->name ?? $payment->describe(), 'expires_at' => $ws->plan_expires_at?->toFormattedDateString() ?? '—', 'workspace' => $ws->name]);
         }
 

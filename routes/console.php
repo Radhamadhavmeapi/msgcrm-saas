@@ -67,4 +67,5 @@ Schedule::call(fn () => Followups::sync())->name('followups:sync')->everyTenMinu
 Schedule::job(new ProcessFollowups)->name('followups:send')->everyMinute();
 Schedule::call(fn () => FollowupSender::refreshStatuses())->name('followups:statuses')->everyFiveMinutes()->withoutOverlapping();
 Schedule::call(fn () => Followups::digest())->name('followups:digest')->dailyAt('04:00')->withoutOverlapping();
+Schedule::call(fn () => PlatformEvents::trialEndedDigest())->name('admin-alerts:trial-ended-digest')->dailyAt('04:00')->withoutOverlapping(); // 9:30 IST
 Schedule::command('model:prune', ['--model' => [AdminAlertDelivery::class]])->dailyAt('02:50')->withoutOverlapping();

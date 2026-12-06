@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Jobs\StartJourney;
 use App\Listeners\AuditAuthEvents;
 use App\Services\WhatsAppEngine;
 use App\Support\AdminAlerts\PlatformEvents;
@@ -64,6 +65,8 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(Registered::class, fn ($e) => rescue(fn () => LeadFunnel::onSignup($e->user)));
         // Admin alerts: new sign-up (with IP country and first-touch source) and e-mail verified.
         Event::listen(Registered::class, fn ($e) => rescue(fn () => PlatformEvents::signup($e->user)));
+        // Customer journey: J1 welcome (Follow-ups → Journey), after the registration commits.
+        Event::listen(Registered::class, fn ($e) => rescue(fn () => StartJourney::dispatch('signup', $e->user->id)->afterCommit()));
         Event::listen(Verified::class, fn ($e) => rescue(fn () => PlatformEvents::emailVerified($e->user)));
 
         // Transactional emails use the editable templates.

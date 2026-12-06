@@ -91,7 +91,8 @@ class AlertWhatsApp
             $lead = $rows->first();
             $text = $bundle ? self::combine($rows) : (string) $lead->body;
             try {
-                $waId = $this->sendTo($sender, $recipient, $text);
+                $full = ($bundle ? $rows : collect([$lead]))->every(fn ($r) => ! empty(AlertEvents::all()[$r->event]['full_details'] ?? false));
+                $waId = $this->sendTo($sender, $recipient, $text, $full);
             } catch (Throwable $e) {
                 foreach ($bundle ? $rows : [$lead] as $row) {
                     $this->failed($row, $e);
@@ -117,7 +118,7 @@ class AlertWhatsApp
     /**
      * The only way admin alerts reach WhatsApp. Refuses anything not on the recipient list.
      */
-    public function sendTo(WaNumber $sender, string $to, string $text): ?string
+    public function sendTo(WaNumber $sender, string $to, string $text, bool $full = false): ?string
     {
         $to = preg_replace('/\D/', '', $to) ?? '';
         if ($to === '' || $to === preg_replace('/\D/', '', (string) $sender->phone) || PlatformWhatsApp::isSenderPhone($to)) {
@@ -127,7 +128,7 @@ class AlertWhatsApp
             throw new RuntimeException('Refused: '.$to.' is not an admin alert recipient.');
         }
 
-        return $this->engine->send($sender, $to, ['type' => 'text', 'text' => AdminAlerts::whatsappText($text)], human: true);
+        return $this->engine->send($sender, $to, ['type' => 'text', 'text' => AdminAlerts::whatsappText($text, $full)], human: true);
     }
 
     /** @param Collection<int, AdminAlertDelivery> $rows */

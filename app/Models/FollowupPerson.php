@@ -20,6 +20,8 @@ class FollowupPerson extends Model
             'signed_up_at' => 'datetime', 'first_seen_at' => 'datetime', 'last_contacted_at' => 'datetime', 'first_followup_at' => 'datetime',
             'snoozed_until' => 'datetime', 'done_at' => 'datetime', 'replied_at' => 'datetime', 'auto_stopped_at' => 'datetime',
             'paid_at' => 'datetime', 'synced_at' => 'datetime',
+            'wa_consent' => 'boolean', 'journey_started_at' => 'datetime', 'journey_wa_off_at' => 'datetime', 'email_unsub_at' => 'datetime',
+            'journey_test' => 'boolean', 'journey' => 'array',
         ];
     }
 

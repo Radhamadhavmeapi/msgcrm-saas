@@ -64,6 +64,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             'onboarding' => 'array',
             'chat_alerts' => 'array',
             'crm_prefs' => 'array',
+            'whatsapp_optin' => 'boolean',
         ];
     }
 

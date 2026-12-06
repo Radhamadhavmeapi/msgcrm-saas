@@ -10,6 +10,7 @@ use App\Models\Workspace;
 use App\Models\WorkspaceInvitation;
 use App\Support\Branding\Brand;
 use App\Support\Partners\Referrals;
+use App\Support\Phone;
 use App\Support\Settings\Settings;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -31,12 +32,21 @@ class CreateNewUser implements CreatesNewUsers
         Validator::make($input, [
             ...$this->profileRules(),
             'password' => $this->passwordRules(),
+            'phone' => ['nullable', 'string', 'max:30', function (string $attr, mixed $value, \Closure $fail) {
+                if (trim((string) $value) !== '' && ! Phone::normalize((string) $value)) {
+                    $fail(__('Enter a valid WhatsApp number, e.g. +91 98765 43210.'));
+                }
+            }],
+            'whatsapp_optin' => ['nullable'],
         ])->validate();
+        // "Send me setup help and updates on WhatsApp" (pre-ticked; unticked = e-mail only).
+        $phone = Phone::normalize((string) ($input['phone'] ?? ''));
+        $optin = filter_var($input['whatsapp_optin'] ?? false, FILTER_VALIDATE_BOOLEAN);
 
         // Signing up on a reseller domain makes you that reseller's customer.
         $reseller = app(Brand::class)->reseller;
 
-        return DB::transaction(function () use ($input, $reseller) {
+        return DB::transaction(function () use ($input, $reseller, $phone, $optin) {
             $user = User::create([
                 'name' => $input['name'],
                 'email' => $input['email'],
@@ -44,6 +54,8 @@ class CreateNewUser implements CreatesNewUsers
                 'locale' => app()->getLocale(),
             ]);
             $user->forceFill([
+                'phone' => $phone,
+                'whatsapp_optin' => $optin,
                 'reseller_id' => $reseller?->id,
                 // Verification can be switched off in Admin -> Settings -> Registration.
                 'email_verified_at' => Settings::get('registration.require_verification') ? null : now(),

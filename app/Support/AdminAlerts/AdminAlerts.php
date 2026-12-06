@@ -75,7 +75,14 @@ class AdminAlerts
             $parts = array_filter(array_map('trim', explode(' · ', $line)), fn ($p) => $p !== '' && ! preg_match('/^(Ph|from|·|,)$/u', $p));
             $line = implode(' · ', $parts);
             $line = preg_replace(['/\(\s*\)/u', '/\s+,/u', '/,\s*(?=·|$|–|-)/u', '/\s{2,}/u', '/\s+–\s*$/u', '/:\s*$/u'], ['', ',', ' ', ' ', '', ''], $line) ?? $line;
-            $lines[] = trim($line, ' ,');
+            $line = trim($line, ' ,');
+            if (preg_match('/^\*[^*]+:\*$/u', $line) || preg_match('/\(verified:\s*\)$/u', $line)) {
+                $line = preg_replace('/\s*\(verified:\s*\)$/u', '', $line) ?? $line; // "*Label:*" with no value: drop the line
+                if (preg_match('/^\*[^*]+:\*$/u', $line)) {
+                    continue;
+                }
+            }
+            $lines[] = $line;
         }
 
         return trim(preg_replace("/\n{3,}/", "\n\n", implode("\n", $lines)) ?? '');
@@ -132,7 +139,7 @@ class AdminAlerts
 
         // No sender chosen at all = WhatsApp alerts are simply off (a chosen sender that is down falls back to e-mail).
         if ($on['whatsapp'] && PlatformWhatsApp::configured()) {
-            $text = self::whatsappText(self::render($tpl['whatsapp'], $vars));
+            $text = self::whatsappText(self::render($tpl['whatsapp'], $vars), ! empty($def['full_details']));
             $hold = $critical ? null : self::quietUntil();
             foreach (self::recipients('whatsapp', $def['group']) as $r) {
                 AdminAlertDelivery::create(['event' => $event, 'channel' => 'whatsapp', 'recipient' => $r->address, 'status' => 'queued', 'subject' => $subject,
@@ -172,10 +179,14 @@ class AdminAlerts
             ->filter(fn (AdminAlertRecipient $r) => $group === null || $r->wants($group))->values();
     }
 
-    /** WhatsApp alerts never carry other people's e-mail addresses: they are masked in code, whatever the template says. */
-    public static function whatsappText(string $text): string
+    /**
+     * WhatsApp alerts mask other people's e-mail addresses in code, whatever the template says, except the
+     * "full details" events (sign-ups, leads, partner applications, payments, trials ended), which the owner asked to
+     * carry the e-mail too; they only ever go to the team's own alert numbers.
+     */
+    public static function whatsappText(string $text, bool $full = false): string
     {
-        return Str::limit(preg_replace('/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i', '[email hidden]', $text) ?? $text, 1000, '…');
+        return Str::limit($full ? $text : (preg_replace('/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i', '[email hidden]', $text) ?? $text), $full ? 1500 : 1000, '…');
     }
 
     /**

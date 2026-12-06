@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Mail\JourneyMail;
 use App\Models\Contact;
 use App\Models\Coupon;
 use App\Models\FollowupMessage;
@@ -12,6 +13,7 @@ use App\Support\Audit;
 use App\Support\Followups\Followups;
 use App\Support\Followups\FollowupSender;
 use App\Support\Followups\FollowupTracker;
+use App\Support\Followups\Journey;
 use App\Support\Followups\Offer;
 use App\Support\Followups\Stages;
 use App\Support\Platform\PlatformWhatsApp;
@@ -28,10 +30,10 @@ use Inertia\Inertia;
 use Inertia\Response;
 use InvalidArgumentException;
 
-/** Admin → Sales & growth → Follow-ups: People, Templates, Automation, Tracker, Settings. */
+/** Admin → Sales & growth → Follow-ups: People, Journey, Templates, Automation, Tracker, Settings. */
 class FollowupController extends Controller
 {
-    private const TABS = ['people', 'templates', 'automation', 'tracker', 'settings'];
+    private const TABS = ['people', 'journey', 'templates', 'automation', 'tracker', 'settings'];
 
     public function index(Request $request): Response
     {
@@ -76,8 +78,81 @@ class FollowupController extends Controller
             'fromChoices' => AdminAlerts::fromChoices(),
             'coupons' => Coupon::whereNull('reseller_id')->where('is_active', true)->orderBy('code')->pluck('code'),
             'tracker' => $tab === 'tracker' ? FollowupTracker::build($request->query('from'), $request->query('to'), (string) $request->query('source', 'all')) : null,
+            'journey' => $tab === 'journey' ? $this->journey() : null,
             'person' => $request->filled('person') ? $this->row(FollowupPerson::find((int) $request->query('person')) ?? abort(404), collect(), $templates) : null,
         ]);
+    }
+
+    /** Journey tab: steps (with sample values in English and Hinglish for the previews), funnel, window. @return array<string, mixed> */
+    private function journey(): array
+    {
+        $sample = new FollowupPerson(['name' => 'Ravi Sharma', 'business' => 'Sharma Clinic', 'email' => 'ravi@example.com', 'kind' => 'user']);
+        $sampleHi = (clone $sample)->forceFill(['locale' => 'hi']);
+        $recent = FollowupMessage::whereNotNull('journey_step')->with('person:id,name,email,phone,journey_test')->latest('id')->limit(30)->get()
+            ->map(fn (FollowupMessage $m) => [...$m->only(['id', 'channel', 'journey_step', 'status', 'error', 'to']), 'name' => $m->person?->name, 'test' => (bool) $m->person?->journey_test,
+                'person_id' => $m->followup_person_id, 'created_at' => $m->created_at?->toIso8601String(), 'sent_at' => $m->sent_at?->toIso8601String()]);
+
+        return [
+            'steps' => array_values(Journey::config()),
+            'defaults' => Journey::defaultTemplates(),
+            'vars' => Journey::VARS,
+            'sample' => Journey::vars($sample, 'J8', true),
+            'sampleHi' => Journey::vars($sampleHi, 'J8', true),
+            'funnel' => Journey::funnel(),
+            'window' => [Settings::get('followups.journey_window_start') ?: '09:00', Settings::get('followups.journey_window_end') ?: '20:00'],
+            'mail' => JourneyMail::sender(),
+            'offer_problem' => Offer::problem(),
+            'recent' => $recent,
+        ];
+    }
+
+    public function saveJourneyStep(Request $request, string $step): RedirectResponse
+    {
+        abort_unless(isset(Journey::steps()[$step]), 404);
+        $mode = Journey::steps()[$step]['timing']['mode'];
+        $d = $request->validate([
+            'enabled' => ['required', 'boolean'],
+            'timing.minutes' => [Rule::requiredIf($mode === 'after'), 'nullable', 'integer', 'min:1', 'max:10080'],
+            'timing.days' => [Rule::requiredIf($mode === 'at'), 'nullable', 'integer', 'min:0', 'max:14'],
+            'timing.time' => [Rule::requiredIf($mode === 'at'), 'nullable', 'date_format:H:i'],
+            'templates' => ['sometimes', 'array'],
+            'templates.whatsapp' => ['sometimes', 'required', 'string', 'max:1500'], 'templates.whatsapp_hi' => ['sometimes', 'nullable', 'string', 'max:1500'],
+            'templates.subject' => ['sometimes', 'required', 'string', 'max:190'], 'templates.subject_hi' => ['sometimes', 'nullable', 'string', 'max:190'],
+            'templates.email' => ['sometimes', 'required', 'string', 'max:4000'], 'templates.email_hi' => ['sometimes', 'nullable', 'string', 'max:4000'],
+            'templates.button' => ['sometimes', 'required', 'string', 'max:60'], 'templates.button_hi' => ['sometimes', 'nullable', 'string', 'max:60'],
+        ]);
+        $over = json_decode((string) Settings::get('followups.journey'), true) ?: [];
+        $cur = (array) ($over[$step] ?? []);
+        $cur['enabled'] = (bool) $d['enabled'];
+        $timing = array_filter(['minutes' => $d['timing']['minutes'] ?? null, 'days' => $d['timing']['days'] ?? null, 'time' => $d['timing']['time'] ?? null], fn ($v) => $v !== null);
+        if ($mode !== 'instant' && $timing) {
+            $cur['timing'] = $timing;
+        }
+        if (isset($d['templates'])) {
+            $defaults = Journey::defaultTemplates()[$step];
+            $changed = array_filter(array_map(fn ($v) => (string) $v, $d['templates']), fn ($v, $k) => trim($v) !== trim((string) ($defaults[$k] ?? '')), ARRAY_FILTER_USE_BOTH);
+            unset($cur['templates']);
+            if ($changed) {
+                $cur['templates'] = $changed; // only the fields that differ from the built-in copy
+            }
+        }
+        $over[$step] = $cur;
+        Settings::set(['followups.journey' => json_encode($over)]);
+        Audit::log('followups.journey_saved', null, ['step' => $step, 'enabled' => $cur['enabled']]);
+
+        return back()->with('success', __('Journey step saved.'));
+    }
+
+    public function resetJourneyStep(string $step): RedirectResponse
+    {
+        abort_unless(isset(Journey::steps()[$step]), 404);
+        $over = json_decode((string) Settings::get('followups.journey'), true) ?: [];
+        $enabled = $over[$step]['enabled'] ?? true;
+        $over[$step] = ['enabled' => $enabled]; // keeps the on/off switch, resets timing and copy
+        Settings::set(['followups.journey' => json_encode($over)]);
+        Audit::log('followups.journey_reset', null, ['step' => $step]);
+
+        return back()->with('success', __('Journey step reset to default.'));
     }
 
     /** @return array<string, mixed> */
@@ -187,7 +262,7 @@ class FollowupController extends Controller
     {
         return response()->json(['messages' => $person->messages()->with('sender:id,name')->latest('id')->limit(100)->get()
             ->map(fn (FollowupMessage $m) => [...$m->only(['id', 'channel', 'stage', 'rule_id', 'bulk', 'subject', 'body', 'to', 'status', 'error']),
-                'by' => $m->rule_id ? 'Automation' : ($m->sender?->name ?? null), 'created_at' => $m->created_at?->toIso8601String(), 'sent_at' => $m->sent_at?->toIso8601String()])]);
+                'by' => $m->journey_step ? 'Journey '.$m->journey_step : ($m->rule_id ? 'Automation' : ($m->sender?->name ?? null)), 'created_at' => $m->created_at?->toIso8601String(), 'sent_at' => $m->sent_at?->toIso8601String()])]);
     }
 
     public function preview(Request $request, FollowupPerson $person): JsonResponse
