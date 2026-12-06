@@ -230,7 +230,7 @@ test('funnel: the lead signs up (CompleteRegistration) and pays (Purchase in INR
     $this->postJson(LEADS, leadForm(), SITE)->assertOk();
     auth()->logout();
 
-    $this->post('/register', ['name' => 'Asha Patel', 'email' => 'Asha@PatelSweets.example', 'password' => 'password-123', 'password_confirmation' => 'password-123']);
+    $this->post('/register', ['phone' => '9876543210', 'name' => 'Asha Patel', 'email' => 'Asha@PatelSweets.example', 'password' => 'password-123', 'password_confirmation' => 'password-123']);
     $user = User::where('email', 'asha@patelsweets.example')->firstOrFail();
     $lead = MarketingLead::sole();
     expect($lead->user_id)->toBe($user->id)->and($lead->signed_up_at)->not->toBeNull();

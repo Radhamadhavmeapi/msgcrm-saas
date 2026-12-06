@@ -20,10 +20,10 @@ test('one IP is limited across many accounts', function () {
 
 test('sign up is throttled per IP', function () {
     foreach (range(1, 10) as $i) {
-        $this->post(route('register.store'), ['name' => 'x', 'email' => 'bad']);
+        $this->post(route('register.store'), ['phone' => '9876543210', 'name' => 'x', 'email' => 'bad']);
     }
 
-    $this->post(route('register.store'), [
+    $this->post(route('register.store'), ['phone' => '9876543210', 
         'name' => 'Test',
         'email' => 'ok@example.com',
         'password' => 'password',

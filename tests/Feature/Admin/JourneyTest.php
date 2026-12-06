@@ -275,7 +275,7 @@ test('the sign-up alert carries phone, e-mail, source, trial end and country; Wh
     $wa = AdminAlertDelivery::where('event', 'signup')->where('channel', 'whatsapp')->firstOrFail();
     $mail = AdminAlertDelivery::where('event', 'signup')->where('channel', 'email')->firstOrFail();
     expect($wa->body)->toContain('*Phone:* +91 98765 00002 wa.me/919876500002')->toContain('*Email:* asha@example.com (verified: no)')
-        ->toContain('*Source:* direct')->toContain('*Trial ends:*')->toContain('*Country:* India (+91)')->toContain('/admin/users/'.$u->id)
+        ->toContain('*Source:* Direct')->toContain('*Trial ends:*')->toContain('*Country:* India (+91)')->toContain('/admin/users/'.$u->id)
         ->and(AdminAlerts::whatsappText($wa->body, true))->toContain('asha@example.com')
         ->and(AdminAlerts::whatsappText('Lead from a@b.example'))->toBe('Lead from [email hidden]')
         ->and(collect($mail->payload['fields'])->pluck(0)->all())->toContain('Phone', 'Email', 'Source', 'Trial ends', 'Country (phone)', 'Signed up');
@@ -303,4 +303,27 @@ test('the Journey tab shows every step and the funnel; a step can be switched of
     expect($j6['enabled'])->toBeFalse()->and($j6['timing']['time'])->toBe('10:30')->and($j6['templates']['whatsapp'])->toBe('Tip for {{name}}: {{flow_guide}}')->and($j6['custom'])->toBeTrue();
     $this->actingAs($admin)->delete('/admin/followups/journey/J6')->assertRedirect();
     expect(Journey::config()['J6'])->enabled->toBeFalse()->custom->toBeFalse()->and(Journey::config()['J6']['timing']['time'])->toBe('10:00');
+});
+
+test('fixes: no keycap emoji in journey WhatsApp, the WhatsApp number is required at sign-up, test leads never become the sign-up source', function () {
+    foreach (Journey::defaultTemplates() as $t) {
+        expect($t['whatsapp'].$t['whatsapp_hi'])->not->toContain('️⃣');
+    }
+    expect(Journey::defaultTemplates()['J1']['whatsapp'])->toContain("1. Connect your WhatsApp by QR\n2. Import your contacts\n3. Send your first campaign");
+
+    $this->post(route('register.store'), ['name' => 'No Phone', 'email' => 'nophone@example.com', 'phone' => '+91 ', 'password' => 'password', 'password_confirmation' => 'password'])
+        ->assertSessionHasErrors('phone');
+    $this->post(route('register.store'), ['name' => 'Ten Digits', 'email' => 'ten@example.com', 'phone' => '98765 00111', 'password' => 'password', 'password_confirmation' => 'password'])
+        ->assertSessionHasNoErrors();
+    expect(User::where('email', 'ten@example.com')->value('phone'))->toBe('919876500111');
+    auth()->logout();
+
+    // An "endpoint-check" lead with the same phone, and an old real one: neither is the source → Direct.
+    MarketingLead::create(['form' => 'demo', 'status' => 'qualified', 'name' => 'Owner', 'business_name' => 'X', 'email' => 'o@example.com', 'phone' => '919876500222',
+        'business_type' => 'clinic', 'is_test' => false, 'ad_name' => 'endpoint-check', 'utm_source' => 'test', 'utm_campaign' => 'endpoint-check']);
+    MarketingLead::create(['form' => 'demo', 'status' => 'qualified', 'name' => 'Owner', 'business_name' => 'X', 'email' => 'o2@example.com', 'phone' => '919876500222',
+        'business_type' => 'clinic', 'is_test' => false, 'ad_name' => 'Real ad'])->forceFill(['created_at' => now()->subDays(40)])->save();
+    $u = User::factory()->withWorkspace()->create(['name' => 'Src', 'phone' => '919876500222']);
+    PlatformEvents::signup($u);
+    expect(AdminAlertDelivery::where('event', 'signup')->where('channel', 'email')->latest('id')->value('body'))->toContain('Source: Direct');
 });

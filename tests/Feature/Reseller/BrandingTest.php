@@ -62,7 +62,7 @@ test('a suspended reseller domain is unavailable', function () {
 });
 
 test('signing up on a reseller domain makes you that reseller\'s customer', function () {
-    $this->post('http://app.acme-reseller.com/register', [
+    $this->post('http://app.acme-reseller.com/register', ['phone' => '9876543210', 
         'name' => 'Customer', 'email' => 'cust@example.com',
         'password' => 'password', 'password_confirmation' => 'password',
     ])->assertRedirect();
@@ -75,7 +75,7 @@ test('signing up on a reseller domain makes you that reseller\'s customer', func
 test('sign-up on a reseller domain respects the reseller workspace limit', function () {
     $this->reseller->update(['max_workspaces' => 0]);
 
-    $this->post('http://app.acme-reseller.com/register', [
+    $this->post('http://app.acme-reseller.com/register', ['phone' => '9876543210', 
         'name' => 'Customer', 'email' => 'late@example.com',
         'password' => 'password', 'password_confirmation' => 'password',
     ])->assertSessionHasErrors('email');

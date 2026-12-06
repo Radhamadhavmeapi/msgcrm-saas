@@ -265,7 +265,7 @@ test('sign-up alert: plan, partner ref, first touch and IP country; e-mail verif
     $r->forceFill(['referral_code' => 'PXM4K2QR'])->save();
     $this->withCookie('first_touch', json_encode(['utm_source' => 'facebook', 'utm_campaign' => 'Diwali']))
         ->withHeader('CF-IPCountry', 'IN')
-        ->post('/register', ['name' => 'Asha', 'email' => 'asha@shop.example', 'password' => 'password-123', 'password_confirmation' => 'password-123', 'ref' => 'PXM4K2QR']);
+        ->post('/register', ['phone' => '9876543210', 'name' => 'Asha', 'email' => 'asha@shop.example', 'password' => 'password-123', 'password_confirmation' => 'password-123', 'ref' => 'PXM4K2QR']);
     $user = User::where('email', 'asha@shop.example')->sole();
     $mail = AdminAlertDelivery::where('event', 'signup')->where('channel', 'email')->sole();
     expect($mail->subject)->toStartWith('New sign-up: Asha')

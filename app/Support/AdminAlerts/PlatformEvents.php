@@ -112,11 +112,16 @@ class PlatformEvents
         $reseller = $ws?->reseller_id ? Reseller::find($ws->reseller_id) : null;
 
         $touch = self::firstTouch();
+        if (self::looksLikeTest($touch['utm_source'] ?? null, $touch['utm_campaign'] ?? null, $touch['utm_content'] ?? null)) {
+            $touch = []; // a test link (utm "test", "endpoint-check", …) is not a source
+        }
+        // Only a real lead from the last 30 days: never test leads, leads from test commands or with test UTM / ad values.
         $lead = MarketingLead::where(fn ($q) => $q->where('email', mb_strtolower((string) $user->email))->when($user->phone, fn ($q) => $q->orWhere('phone', preg_replace('/\D/', '', (string) $user->phone))))
-            ->where('created_at', '>=', now()->subDays(180))->latest('id')->first();
+            ->where('created_at', '>=', now()->subDays(30))->where('is_test', false)->latest('id')->get()
+            ->first(fn (MarketingLead $l) => ! str_starts_with(mb_strtoupper(trim((string) $l->name)), 'TEST') && ! self::looksLikeTest($l->utm_source, $l->utm_campaign, $l->ad_name, $l->utm_content ?? null));
         $utm = collect([$touch['utm_source'] ?? $lead?->utm_source, $touch['utm_campaign'] ?? $lead?->utm_campaign])->filter()->implode(' / ');
         $origin = $lead?->ad_name ? 'Meta ad "'.$lead->ad_name.'"'.($utm ? ' · utm '.$utm : '') : ($utm ? 'utm '.$utm : ($lead ? 'marketing-site lead #'.$lead->id : (($touch['referrer'] ?? null) ? 'referrer '.$touch['referrer'] : null)));
-        $source = implode(' · ', array_filter([$ref, $origin])) ?: 'direct'; // partner ref code + name, Meta ad / UTM, or direct
+        $source = implode(' · ', array_filter([$ref, $origin])) ?: 'Direct'; // partner ref code + name, Meta ad / UTM, or Direct
         $country = request() ? ClientInfo::location(request()) : null;
         $phoneCountry = self::phoneCountry($user->phone);
         $digits = preg_replace('/\D/', '', (string) $user->phone);
@@ -137,6 +142,18 @@ class PlatformEvents
             ['Source', $source], ['UTM campaign', $touch['utm_campaign'] ?? $lead?->utm_campaign], ['Landing page', $touch['landing'] ?? null],
             ['Country (phone)', $phoneCountry], ['Country (IP)', $country ?? 'unknown'], ['Signed up', $time], ['IP', request()?->ip()],
         ], '/admin/users/'.$user->id, ['tag' => 'signup-'.$user->id]);
+    }
+
+    /** UTM / ad values used by tests and endpoint checks ("test", "endpoint-check", "smoke", "e2e", …). */
+    public static function looksLikeTest(?string ...$values): bool
+    {
+        foreach ($values as $v) {
+            if ($v !== null && preg_match('/\b(test|testing|endpoint[-_ ]?check|smoke|e2e|qa|dummy)\b/i', $v)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** "India (+91)" from a phone number's country code. */

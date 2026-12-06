@@ -37,7 +37,7 @@ test('an invited new user signs up and joins with the given role', function () {
     $this->post('/logout');
     $this->get($path)->assertInertia(fn (Assert $page) => $page->where('state', 'guest')->where('workspace', 'Acme'));
 
-    $this->post(route('register.store'), [
+    $this->post(route('register.store'), ['phone' => '9876543210', 
         'name' => 'New Hire', 'email' => 'newhire@example.com',
         'password' => 'password', 'password_confirmation' => 'password',
     ]);
@@ -106,7 +106,7 @@ test('members cannot be invited twice and revoked invitations stop working', fun
 
 test('signing up without an invitation creates a personal workspace', function () {
     $this->post('/logout');
-    $this->post(route('register.store'), [
+    $this->post(route('register.store'), ['phone' => '9876543210', 
         'name' => 'Solo', 'email' => 'solo@example.com',
         'password' => 'password', 'password_confirmation' => 'password',
     ]);

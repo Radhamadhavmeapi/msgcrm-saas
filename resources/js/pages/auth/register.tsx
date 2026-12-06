@@ -1,14 +1,14 @@
-import { Form, Head } from "@inertiajs/react";
-import InputError from "@/components/input-error";
-import PasswordInput from "@/components/password-input";
-import TextLink from "@/components/text-link";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Spinner } from "@/components/ui/spinner";
-import { login } from "@/routes";
-import { store } from "@/routes/register";
-import { useTrans } from "@/hooks/use-trans";
+import { Form, Head } from '@inertiajs/react';
+import InputError from '@/components/input-error';
+import PasswordInput from '@/components/password-input';
+import TextLink from '@/components/text-link';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Spinner } from '@/components/ui/spinner';
+import { login } from '@/routes';
+import { store } from '@/routes/register';
+import { useTrans } from '@/hooks/use-trans';
 
 type Props = {
     passwordRules: string;
@@ -19,10 +19,10 @@ export default function Register({ passwordRules, referral }: Props) {
     const { t } = useTrans();
     return (
         <>
-            <Head title={t("Register")} />
+            <Head title={t('Register')} />
             <Form
                 {...store.form()}
-                resetOnSuccess={["password", "password_confirmation"]}
+                resetOnSuccess={['password', 'password_confirmation']}
                 disableWhileProcessing
                 className="flex flex-col gap-6"
             >
@@ -34,7 +34,7 @@ export default function Register({ passwordRules, referral }: Props) {
                         )}
                         <div className="grid gap-6">
                             <div className="grid gap-2">
-                                <Label htmlFor="name">{t("Name")}</Label>
+                                <Label htmlFor="name">{t('Name')}</Label>
                                 <Input
                                     id="name"
                                     type="text"
@@ -43,7 +43,7 @@ export default function Register({ passwordRules, referral }: Props) {
                                     tabIndex={1}
                                     autoComplete="name"
                                     name="name"
-                                    placeholder={t("Full name")}
+                                    placeholder={t('Full name')}
                                 />
                                 <InputError
                                     message={errors.name}
@@ -53,7 +53,7 @@ export default function Register({ passwordRules, referral }: Props) {
 
                             <div className="grid gap-2">
                                 <Label htmlFor="email">
-                                    {t("Email address")}
+                                    {t('Email address')}
                                 </Label>
                                 <Input
                                     id="email"
@@ -69,14 +69,13 @@ export default function Register({ passwordRules, referral }: Props) {
 
                             <div className="grid gap-2">
                                 <Label htmlFor="phone">
-                                    {t("WhatsApp number")}{" "}
-                                    <span className="font-normal text-muted-foreground">
-                                        ({t("optional")})
-                                    </span>
+                                    {t('WhatsApp number')}
                                 </Label>
                                 <Input
                                     id="phone"
                                     type="tel"
+                                    required
+                                    defaultValue="+91 "
                                     tabIndex={2}
                                     autoComplete="tel"
                                     name="phone"
@@ -94,7 +93,7 @@ export default function Register({ passwordRules, referral }: Props) {
                                     />
                                     <span>
                                         {t(
-                                            "Send me setup help and updates on WhatsApp",
+                                            'Send me setup help and updates on WhatsApp',
                                         )}
                                     </span>
                                 </label>
@@ -102,7 +101,7 @@ export default function Register({ passwordRules, referral }: Props) {
 
                             <div className="grid gap-2">
                                 <Label htmlFor="password">
-                                    {t("Password")}
+                                    {t('Password')}
                                 </Label>
                                 <PasswordInput
                                     id="password"
@@ -110,7 +109,7 @@ export default function Register({ passwordRules, referral }: Props) {
                                     tabIndex={3}
                                     autoComplete="new-password"
                                     name="password"
-                                    placeholder={t("Password")}
+                                    placeholder={t('Password')}
                                     passwordrules={passwordRules}
                                 />
                                 <InputError message={errors.password} />
@@ -118,7 +117,7 @@ export default function Register({ passwordRules, referral }: Props) {
 
                             <div className="grid gap-2">
                                 <Label htmlFor="password_confirmation">
-                                    {t("Confirm password")}
+                                    {t('Confirm password')}
                                 </Label>
                                 <PasswordInput
                                     id="password_confirmation"
@@ -126,7 +125,7 @@ export default function Register({ passwordRules, referral }: Props) {
                                     tabIndex={4}
                                     autoComplete="new-password"
                                     name="password_confirmation"
-                                    placeholder={t("Confirm password")}
+                                    placeholder={t('Confirm password')}
                                     passwordrules={passwordRules}
                                 />
                                 <InputError
@@ -141,14 +140,14 @@ export default function Register({ passwordRules, referral }: Props) {
                                 data-test="register-user-button"
                             >
                                 {processing && <Spinner />}
-                                {t("Create account")}
+                                {t('Create account')}
                             </Button>
                         </div>
 
                         <div className="text-center text-sm text-muted-foreground">
-                            {t("Already have an account?")}{" "}
+                            {t('Already have an account?')}{' '}
                             <TextLink href={login()} tabIndex={6}>
-                                {t("Log in")}
+                                {t('Log in')}
                             </TextLink>
                         </div>
                     </>
@@ -159,6 +158,6 @@ export default function Register({ passwordRules, referral }: Props) {
 }
 
 Register.layout = {
-    title: "Create an account",
-    description: "Enter your details below to create your account",
+    title: 'Create an account',
+    description: 'Enter your details below to create your account',
 };

@@ -132,10 +132,10 @@ test('templates are editable, used for real emails, previewable and escape varia
 test('registration can be closed and verification switched off', function () {
     Settings::set(['registration.enabled' => false]);
     $this->get('/register')->assertRedirect('/login');
-    $this->post('/register', ['name' => 'A', 'email' => 'a@example.com', 'password' => 'password', 'password_confirmation' => 'password'])->assertForbidden();
+    $this->post('/register', ['phone' => '9876543210', 'name' => 'A', 'email' => 'a@example.com', 'password' => 'password', 'password_confirmation' => 'password'])->assertForbidden();
 
     Settings::set(['registration.enabled' => true, 'registration.require_verification' => false, 'registration.trial_days' => 14]);
-    $this->post('/register', ['name' => 'B', 'email' => 'b@example.com', 'password' => 'password', 'password_confirmation' => 'password']);
+    $this->post('/register', ['phone' => '9876543210', 'name' => 'B', 'email' => 'b@example.com', 'password' => 'password', 'password_confirmation' => 'password']);
     $user = User::where('email', 'b@example.com')->first();
     expect($user->hasVerifiedEmail())->toBeTrue()
         ->and($user->currentWorkspace->plan_expires_at?->isFuture())->toBeTrue();

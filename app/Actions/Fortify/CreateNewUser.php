@@ -32,8 +32,8 @@ class CreateNewUser implements CreatesNewUsers
         Validator::make($input, [
             ...$this->profileRules(),
             'password' => $this->passwordRules(),
-            'phone' => ['nullable', 'string', 'max:30', function (string $attr, mixed $value, \Closure $fail) {
-                if (trim((string) $value) !== '' && ! Phone::normalize((string) $value)) {
+            'phone' => ['required', 'string', 'max:30', function (string $attr, mixed $value, \Closure $fail) {
+                if (! Phone::normalize((string) $value)) { // 10 digits = +91 (India) by default
                     $fail(__('Enter a valid WhatsApp number, e.g. +91 98765 43210.'));
                 }
             }],

@@ -207,7 +207,7 @@ test('partner pays its charges through the normal checkout; approval marks them 
 
 test('referral: attribution at sign-up (locked), 20% before GST for 12 months, reversed on refund, none for partner-billed customers', function () {
     $r = partner('referral');
-    $this->post('/register', ['name' => 'Asha', 'email' => 'asha@shop.example', 'password' => 'password-123', 'password_confirmation' => 'password-123', 'ref' => strtolower($r->referral_code)]);
+    $this->post('/register', ['phone' => '9876543210', 'name' => 'Asha', 'email' => 'asha@shop.example', 'password' => 'password-123', 'password_confirmation' => 'password-123', 'ref' => strtolower($r->referral_code)]);
     $u = User::where('email', 'asha@shop.example')->firstOrFail();
     expect($u->referred_by_reseller_id)->toBe($r->id);
     expect(Referrals::attribute($u, partner('reseller')->referral_code))->toBeFalse(); // locked

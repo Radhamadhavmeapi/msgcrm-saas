@@ -28,7 +28,7 @@ test('logins, failed logins and logouts are audited', function () {
 });
 
 test('sign-up, password change and 2FA are audited', function () {
-    $this->post('/register', ['name' => 'A', 'email' => 'a@example.com', 'password' => 'password', 'password_confirmation' => 'password']);
+    $this->post('/register', ['phone' => '9876543210', 'name' => 'A', 'email' => 'a@example.com', 'password' => 'password', 'password_confirmation' => 'password']);
     $user = User::where('email', 'a@example.com')->first();
     $user->markEmailAsVerified();
 
