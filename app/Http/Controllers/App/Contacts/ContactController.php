@@ -51,6 +51,7 @@ use Inertia\Response;
 use OpenSpout\Common\Entity\Row;
 use OpenSpout\Writer\XLSX\Writer;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use App\Support\Time;
 
 /**
  * Contacts CRM. Everything is loaded through the workspace scope by id (no route-model binding),
@@ -503,7 +504,7 @@ class ContactController extends Controller
                 'phone' => '+'.$c->phone, 'stage' => $c->stage?->name, 'owner' => $c->owner?->name, 'tags' => $c->tags->pluck('name')->join('; '),
                 'status' => $c->opted_out_at ? 'opted_out' : 'subscribed', 'on_whatsapp' => $c->on_whatsapp === null ? '' : ($c->on_whatsapp ? 'yes' : 'no'),
                 'heat' => LeadScore::label((int) $c->score, $rules), 'open_deals' => (int) $c->open_deals,
-                'last_message_at', 'last_incoming_at', 'created_at' => $c->{$col}?->toDateTimeString(),
+                'last_message_at', 'last_incoming_at', 'created_at' => Time::export($c->{$col}),
                 default => $c->{$col},
             }, $columns);
             foreach ($customs as $f) {

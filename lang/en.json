@@ -54,5 +54,8 @@
     "Enlarge photo": "Enlarge photo",
     "Profile photo": "Profile photo",
     "About the business": "About the business",
-    "First messaged you on :date": "First messaged you on :date"
+    "First messaged you on :date": "First messaged you on :date",
+    "status.waiting_qr": "Waiting for QR scan",
+    "QR code expired – press Connect to get a new one.": "QR code expired – press Connect to get a new one.",
+    "How to scan the QR code": "How to scan the QR code"
 }

@@ -21,6 +21,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use App\Support\Time;
 
 /**
  * Admin → System → Admin alerts (super admins only): senders, recipients, the event matrix, templates,
@@ -247,7 +248,7 @@ class AdminAlertController extends Controller
         if ($recipients->isEmpty()) {
             return back()->with('alertTest', ['channel' => $channel, 'ok' => false, 'results' => [], 'message' => __('No enabled :channel recipients.', ['channel' => $channel === 'email' ? 'e-mail' : 'WhatsApp'])]);
         }
-        $when = now()->setTimezone((string) (Settings::get('general.timezone') ?: 'Asia/Kolkata'))->format('d M Y H:i T');
+        $when = Time::admin(now());
         $ids = [];
         foreach ($recipients as $r) {
             $d = AdminAlertDelivery::create(['event' => 'test', 'channel' => $channel, 'recipient' => $r->address, 'status' => 'queued', 'critical' => true,

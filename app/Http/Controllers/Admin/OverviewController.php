@@ -27,6 +27,7 @@ use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 use Laravel\Horizon\Contracts\MasterSupervisorRepository;
+use App\Support\Time;
 
 /**
  * The admin command centre: KPIs with sparklines and change vs the previous period, revenue and
@@ -160,7 +161,7 @@ class OverviewController extends Controller
             $overdue > 0 ? ['level' => 'warning', 'text' => trans_choice(':count support ticket is past its SLA.|:count support tickets are past their SLA.', $overdue, ['count' => $overdue]), 'href' => '/admin/tickets?view=overdue'] : null,
             $disk && $disk['free'] / $disk['total'] < 0.1 ? ['level' => 'danger', 'text' => __('Low disk space: :gb GB free.', ['gb' => round($disk['free'] / 1024 ** 3, 1)]), 'href' => '/admin/system'] : null,
             $metrics && ($metrics['mem_pct'] ?? 0) >= 90 ? ['level' => 'warning', 'text' => __('Memory use is high (:pct%).', ['pct' => $metrics['mem_pct']]), 'href' => '/admin/system'] : null,
-            $remoteStale && $request->user()->is_super_admin ? ['level' => 'danger', 'text' => $remoteOk ? __('No successful off-server backup since :when.', ['when' => $remoteOk->diffForHumans()]) : __('No successful off-server backup yet.'), 'action' => __('Open backups'), 'href' => '/admin/backups'] : null,
+            $remoteStale && $request->user()->is_super_admin ? ['level' => 'danger', 'text' => $remoteOk ? __('No successful off-server backup since :when.', ['when' => Time::admin($remoteOk, true)]) : __('No successful off-server backup yet.'), 'action' => __('Open backups'), 'href' => '/admin/backups'] : null,
             ! RemoteBackup::configured() && $request->user()->is_super_admin ? ['level' => 'warning', 'text' => __('Off-server backups are not set up yet.'), 'action' => __('Set up'), 'href' => '/admin/backups'] : null,
             $request->user()->two_factor_confirmed_at === null ? ['level' => 'warning', 'text' => __('Your admin account has no two-factor authentication.'), 'action' => __('Enable 2FA'), 'href' => '/settings/security?setup=2fa#two-factor'] : null,
         ]));

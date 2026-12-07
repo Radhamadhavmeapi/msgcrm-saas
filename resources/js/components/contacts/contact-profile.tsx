@@ -34,6 +34,7 @@ import { formatPhone } from '@/lib/phone';
 import { cn } from '@/lib/utils';
 import type { CurrentWorkspace } from '@/types';
 import type { ContactLookups, ContactRow } from '@/types/contacts';
+import { formatDateTime } from '@/lib/time';
 
 type Contact = ContactRow & {
     custom_fields: Record<string, unknown>;
@@ -185,7 +186,7 @@ function NoteBody({ body }: { body: string }) {
 /** Everything that happened with this contact, newest first: messages, notes, tasks, deal events. Notes added on a deal carry its name. */
 export function ContactTimeline({ entries }: { entries: TimelineEntry[] }) {
     const { t, locale } = useTrans();
-    const fmt = (iso: string) => new Intl.DateTimeFormat(locale === 'hi' ? 'hi-IN' : 'en-IN', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
+    const fmt = (iso: string) => formatDateTime(iso);
     if (entries.length === 0) {
         return <p className="text-sm text-muted-foreground">{t('Nothing yet.')}</p>;
     }

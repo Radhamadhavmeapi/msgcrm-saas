@@ -6,6 +6,7 @@ use App\Http\Controllers\App\Crm\PipelineController;
 use App\Models\Deal;
 use App\Models\Pipeline;
 use App\Models\User;
+use App\Support\Time;
 use Illuminate\Database\Eloquent\Builder;
 
 /** Deals of a pipeline with the list filters. Params: pipeline_id, filters, user_id. */
@@ -43,7 +44,7 @@ class DealsExport extends Exporter
         foreach ($this->query()->with(['contact', 'owner', 'stage', 'tags', 'company'])->orderBy('id')->lazyById(500) as $d) {
             yield [$d->id, $d->title, (float) $d->value, $d->currency, $d->stage?->name, $d->status, $d->effectiveProbability(), $d->weightedValue(), $d->expected_close_on?->toDateString(),
                 $d->owner?->name, $d->contact?->name, $d->contact ? '+'.$d->contact->phone : '', $d->company?->name, $d->source, $d->tags->pluck('name')->join('; '), $d->close_reason,
-                $d->created_at?->toDateTimeString(), $d->closed_at?->toDateTimeString()];
+                Time::export($d->created_at), Time::export($d->closed_at)];
         }
     }
 }

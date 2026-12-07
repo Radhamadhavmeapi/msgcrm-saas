@@ -49,6 +49,7 @@ const FORBIDDEN = 403;
 const BAD_SESSION = 500;
 const RESTART_REQUIRED = 515;
 const REPLACED = 440;
+const TIMED_OUT = 408;
 /** Consecutive 500 closes (no successful open between them) before the session counts as bad. */
 const BAD_SESSION_LIMIT = 3;
 
@@ -365,11 +366,19 @@ export class Session {
                 return;
             }
 
-            await this.onClose(code);
+            await this.onClose(code, registered);
         }
     }
 
-    private async onClose(code: number): Promise<void> {
+    private async onClose(code: number, registered = true): Promise<void> {
+        if (code === TIMED_OUT && !registered) {
+            // Never linked: WhatsApp ran out of QR codes / the pairing code expired (nobody scanned).
+            // Reconnecting would only show new codes nobody looks at, so stop and let the customer press Connect.
+            this.giveUp(this.method === 'pairing_code' ? 'pairing_timeout' : 'qr_timeout');
+
+            return;
+        }
+
         if (code === LOGGED_OUT) {
             // Unlinked from the phone (or we logged out): keep the auth state, archived.
             await this.archive('logged_out');

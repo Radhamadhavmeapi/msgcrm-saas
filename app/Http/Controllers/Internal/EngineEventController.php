@@ -95,7 +95,7 @@ class EngineEventController extends Controller
         if (isset($extra['qr']) || isset($extra['pairing_code'])) {
             $ttl = max(5, (int) ($extra['expires_in'] ?? 20));
             Cache::put(self::linkingKey($number->id), [...$extra, 'expires_at' => now()->addSeconds($ttl)->toIso8601String()], $ttl);
-        } elseif (in_array($status, ['connected', 'disconnected', 'logged_out'], true)) {
+        } elseif (in_array($status, ['connected', 'disconnected', 'logged_out', 'waiting_qr'], true)) {
             Cache::forget(self::linkingKey($number->id));
             Webhooks::dispatch($number->workspace_id, 'number.status', ['number_id' => $number->id, 'phone' => $number->phone, 'status' => $status]);
         }
@@ -178,8 +178,19 @@ class EngineEventController extends Controller
     {
         $gaveUp = (bool) ($p['gave_up'] ?? false);
         $reason = mb_substr((string) ($p['reason'] ?? 'unknown'), 0, 100);
+        $neverLinked = ! $number->first_linked_at;
+
+        // A number that was never linked has not "disconnected": nobody scanned the QR / pairing code yet.
+        if ($neverLinked && $gaveUp && in_array($reason, ['qr_timeout', 'pairing_timeout'], true)) {
+            $this->status($number, 'waiting_qr', [], ['last_error' => $reason]);
+
+            return;
+        }
 
         $this->status($number, $gaveUp ? 'disconnected' : 'connecting', [], ['last_error' => $reason]);
+        if ($neverLinked) {
+            return; // no drop history, audit or "disconnected" e-mails for a number that never worked
+        }
         WaNumberEvent::record($number, $gaveUp ? 'disconnected' : 'reconnecting', $reason);
 
         if ($gaveUp && ! in_array($reason, ['qr_timeout', 'pairing_timeout', 'admin_disconnect'], true)) {

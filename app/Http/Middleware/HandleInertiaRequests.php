@@ -59,6 +59,8 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $user,
             ],
+            // Zone for every time on screen: IST in the admin panel, else the workspace's own (IST when unset).
+            'tz' => fn () => $request->is('admin', 'admin/*') ? \App\Support\Time::ADMIN_TZ : \App\Support\Time::zone(),
             'workspace' => fn () => $this->workspace($request),
             'workspaces' => fn () => $user
                 ? $user->workspaces()->orderBy('name')->get()

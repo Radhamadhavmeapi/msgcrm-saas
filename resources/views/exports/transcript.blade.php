@@ -22,5 +22,5 @@
   <div class="text">{{ $text }}</div>
 </div>
 @endforeach
-<p class="muted" style="margin-top:14px;font-size:8.5px">{{ __('Exported on :date', ['date' => now()->format('d M Y, H:i')]) }}</p>
+<p class="muted" style="margin-top:14px;font-size:8.5px">{{ __('Exported on :date', ['date' => \App\Support\Time::full(now())]) }}</p>
 </body></html>

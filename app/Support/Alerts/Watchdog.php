@@ -2,6 +2,7 @@
 
 namespace App\Support\Alerts;
 
+use App\Models\PlatformAlert;
 use App\Models\RemoteBackupRun;
 use App\Models\WaNumber;
 use App\Models\WaNumberEvent;
@@ -9,7 +10,9 @@ use App\Services\WhatsAppEngine;
 use App\Support\Admin\Backups;
 use App\Support\Backups\RemoteBackup;
 use App\Support\Branding\SslChecker;
+use App\Support\AdminAlerts\AdminAlerts;
 use App\Support\Settings\Settings;
+use App\Support\Time;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -152,27 +155,46 @@ class Watchdog
     {
         $minutes = max(1, (int) Settings::get('alerts.number_down_minutes'));
         $out = [];
+        // An open incident stays open while the number is still down, even through a fresh drop (one incident, not many).
+        $open = PlatformAlert::where('status', 'active')->where('key', 'like', 'number_down:%')->pluck('key')->flip();
         $down = WaNumber::withoutGlobalScopes()->whereNull('deleted_at')->whereIn('status', ['disconnected', 'connecting', 'logged_out'])->with('workspace:id,name')->get();
         foreach ($down as $n) {
             $last = WaNumberEvent::withoutGlobalScopes()->where('wa_number_id', $n->id)->whereNotIn('type', ['paused', 'resumed'])->latest('id')->first();
             // The admin-alerts sender matters however it went down (even a logout on the phone).
             $isSender = $n->id === (int) Settings::get('admin_alerts.sender_number_id');
+            // Never linked = nobody scanned the QR yet: not an outage (see numbers:unscanned-alert).
+            if (! $isSender && ! $n->first_linked_at) {
+                continue;
+            }
             if (! $isSender && (! $last || ! in_array($last->type, WaNumberEvent::DOWN, true) || in_array($last->reason, self::INTENTIONAL, true))) {
                 continue;
             }
             if ($isSender && ! $last) {
-                $out["number_down:{$n->id}"] = ['level' => 'critical', 'title' => '+'.$n->phone.' (Platform WhatsApp number) is '.$n->status, 'detail' => 'The Platform WhatsApp number is not connected; platform messages use the fallback number, or e-mail.'];
+                $out["number_down:{$n->id}"] = ['level' => 'critical', 'title' => self::numberLabel($n).' (Platform WhatsApp number) is '.$n->status, 'detail' => 'The Platform WhatsApp number is not connected; platform messages use the fallback number, or e-mail.'];
 
                 continue;
             }
-            if ($last->created_at->gt(now()->subMinutes($minutes))) {
+            if ($last->created_at->gt(now()->subMinutes($minutes)) && ! isset($open["number_down:{$n->id}"])) {
                 continue;
             }
-            $label = trim(($n->name ?: 'Number').' +'.$n->phone);
-            $out["number_down:{$n->id}"] = ['level' => 'warning', 'title' => "{$label} disconnected", 'detail' => sprintf('Workspace "%s": down since %s (%s). Reason: %s.', $n->workspace?->name ?? '#'.$n->workspace_id, $last->created_at->toDayDateTimeString(), $last->created_at->diffForHumans(), $last->reason ?: 'unknown')];
+            $out["number_down:{$n->id}"] = ['level' => 'warning', 'title' => self::numberLabel($n).' disconnected', 'detail' => sprintf('Workspace "%s": down since %s. Reason: %s.', $n->workspace?->name ?? '#'.$n->workspace_id, Time::admin($last->created_at, true), $last->reason ?: 'unknown')];
         }
 
         return $out;
+    }
+
+    /** "SJX_MEDIA (+91 75671 25202)"; the name alone or the number alone when one is missing. */
+    public static function numberLabel(WaNumber $n): string
+    {
+        $phone = AdminAlerts::prettyPhone($n->phone);
+        $name = trim((string) $n->name);
+
+        return match (true) {
+            $name !== '' && $phone !== '' => "{$name} ({$phone})",
+            $name !== '' => "{$name} (no number yet)",
+            $phone !== '' => $phone,
+            default => 'Number #'.$n->id,
+        };
     }
 
     public function backups(): array
@@ -181,7 +203,7 @@ class Watchdog
         // Local nightly backup (scripts/backup.sh); the scan is cached by the scheduler.
         $local = Backups::cached()['items'][0]['at'] ?? null;
         if ($local && Carbon::parse($local)->lt(now()->subHours(26))) {
-            $out['backup_local'] = ['level' => 'warning', 'title' => 'No local backup in 26 hours', 'detail' => 'Newest local backup: '.Carbon::parse($local)->toDayDateTimeString().'. Check ~/logs/backup.log.'];
+            $out['backup_local'] = ['level' => 'warning', 'title' => 'No local backup in 26 hours', 'detail' => 'Newest local backup: '.Time::admin(Carbon::parse($local)).'. Check ~/logs/backup.log.'];
         }
         if (RemoteBackup::configured()) {
             $ok = RemoteBackupRun::lastSuccess()?->finished_at;
@@ -191,7 +213,7 @@ class Watchdog
                 $out['backup_remote_failed'] = ['level' => 'critical', 'title' => 'Off-server backup failed', 'detail' => mb_substr((string) $lastRun->error, 0, 400)];
             }
             if (($ok && $ok->lt(now()->subHours(26))) || (! $ok && $configuredLongAgo)) {
-                $out['backup_remote_stale'] = ['level' => 'critical', 'title' => 'No successful off-server backup in 26 hours', 'detail' => $ok ? 'Last success: '.$ok->toDayDateTimeString().'.' : 'No remote backup has succeeded yet.'];
+                $out['backup_remote_stale'] = ['level' => 'critical', 'title' => 'No successful off-server backup in 26 hours', 'detail' => $ok ? 'Last success: '.Time::admin($ok).'.' : 'No remote backup has succeeded yet.'];
             }
         }
 
@@ -217,7 +239,7 @@ class Watchdog
                 $out["ssl:{$host}"] = ['level' => 'critical', 'title' => "SSL problem on {$host}", 'detail' => $r['error']];
             } elseif ($r['until'] && Carbon::parse($r['until'])->lt(now()->addDays($days))) {
                 $left = (int) round(now()->diffInDays(Carbon::parse($r['until']), true));
-                $out["ssl:{$host}"] = ['level' => $left <= 3 ? 'critical' : 'warning', 'title' => "SSL certificate for {$host} expires in {$left} days", 'detail' => 'Valid until '.Carbon::parse($r['until'])->toDayDateTimeString().'. Check certbot / aaPanel renewal.'];
+                $out["ssl:{$host}"] = ['level' => $left <= 3 ? 'critical' : 'warning', 'title' => "SSL certificate for {$host} expires in {$left} days", 'detail' => 'Valid until '.Time::admin(Carbon::parse($r['until'])).'. Check certbot / aaPanel renewal.'];
             }
         }
 

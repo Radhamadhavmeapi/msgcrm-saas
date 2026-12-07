@@ -44,6 +44,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useTrans } from '@/hooks/use-trans';
 import { formatPhone } from '@/lib/phone';
 import { cn } from '@/lib/utils';
+import { formatDateTime } from '@/lib/time';
 
 type Item = { id?: number; product_id: number | null; name: string; quantity: number; unit_price: number; discount_pct: number; tax_rate: number; total?: number };
 type Deal = DealCard & {
@@ -108,7 +109,7 @@ export function DealProfile({ data: p, contactData, variant = 'page' }: { data: 
     const [quote, setQuote] = useState(false);
     const [items, setItems] = useState<Item[]>(d.items);
     const note = useForm({ body: '' });
-    const fmt = (iso: string) => new Intl.DateTimeFormat(locale === 'hi' ? 'hi-IN' : 'en-IN', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
+    const fmt = (iso: string) => formatDateTime(iso);
     const itemsDirty = JSON.stringify(items) !== JSON.stringify(d.items);
     const line = (i: Item) => {
         const net = i.quantity * i.unit_price * (1 - i.discount_pct / 100);

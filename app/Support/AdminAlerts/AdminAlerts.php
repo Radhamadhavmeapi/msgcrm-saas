@@ -16,6 +16,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Throwable;
+use App\Support\Time;
 
 /**
  * Admin alerts (Admin → System → Admin alerts): one place that tells the platform admins about leads, sign-ups,
@@ -197,7 +198,7 @@ class AdminAlerts
         if (! Settings::get('admin_alerts.quiet_enabled')) {
             return null;
         }
-        $tz = (string) (Settings::get('general.timezone') ?: 'Asia/Kolkata');
+        $tz = Time::ADMIN_TZ;
         $now = ($now ?? now())->copy()->setTimezone($tz);
         [$sh, $sm] = array_map('intval', explode(':', (string) Settings::get('admin_alerts.quiet_start') ?: '23:00') + [1 => 0]);
         [$eh, $em] = array_map('intval', explode(':', (string) Settings::get('admin_alerts.quiet_end') ?: '07:00') + [1 => 0]);

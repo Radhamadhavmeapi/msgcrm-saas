@@ -19,6 +19,7 @@ use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
+use App\Support\Time;
 
 /**
  * Customer journey (Admin → Follow-ups → Journey): ten automatic onboarding steps on top of the Follow-ups engine
@@ -375,6 +376,7 @@ class Journey
         $first = trim((string) Str::of((string) $p->name)->before(' ')) ?: ($hi ? 'ji' : 'there');
         $f = $sample ? ['ws' => null, 'paid' => false, 'connected' => false, 'trial_end' => now()->addDay()->toImmutable(), 'on_trial' => true] : ($p->kind === 'user' ? self::facts($p) : ['ws' => null, 'paid' => false, 'connected' => false, 'trial_end' => null, 'on_trial' => false]);
         $ws = $f['ws'];
+        $tz = Time::valid($ws?->timezone) ? $ws->timezone : $tz; // the customer's own zone when set
         $end = $f['trial_end'];
         $pay = self::payment($key) ?? ($sample ? null : ($ws ? Payment::withoutGlobalScopes()->where('workspace_id', $ws->id)->where('status', 'approved')->latest('id')->first() : null));
         $invoice = $pay ? Invoice::withoutGlobalScopes()->where('payment_id', $pay->id)->first() : null;
@@ -391,7 +393,7 @@ class Journey
 
         return [
             'name' => $first, 'email' => (string) $p->email, 'business' => $p->business ?: $first,
-            'trial_end' => $endDay ? $endDay->format('j M Y, g:i A') : '–', 'trial_days' => (string) max(1, (int) Settings::get('registration.trial_days')),
+            'trial_end' => $endDay ? Time::full($endDay, $tz) : '–', 'trial_days' => (string) max(1, (int) Settings::get('registration.trial_days')),
             'trial_ends_text' => $endsText,
             'login_link' => $app.'/login', 'signup_link' => $app.'/register', 'docs_link' => $app.'/docs',
             'connect_link' => $app.'/docs/connect-qr', 'import_link' => $app.'/docs/import-contacts', 'campaign_guide' => $app.'/docs/campaigns',

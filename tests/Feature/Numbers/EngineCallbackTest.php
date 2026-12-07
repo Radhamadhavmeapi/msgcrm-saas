@@ -6,6 +6,7 @@ use App\Http\Controllers\Internal\EngineEventController;
 use App\Models\Message;
 use App\Models\User;
 use App\Models\WaNumber;
+use App\Models\WaNumberEvent;
 use App\Notifications\NumberDisconnectedNotification;
 use App\Support\Engine\Signature;
 use App\Support\Tenancy\CurrentWorkspace;
@@ -106,6 +107,7 @@ test('giving up notifies owners and admins, not agents', function () {
     $agent = User::factory()->create();
     $admin = User::factory()->create();
     $this->workspace->users()->attach([$agent->id => ['role' => WorkspaceRole::Agent->value], $admin->id => ['role' => WorkspaceRole::Admin->value]]);
+    $this->number->forceFill(['first_linked_at' => now()->subDay()])->save();
 
     engineEvent($this, 'disconnected', ['will_retry' => true, 'attempt' => 1, 'reason' => 'closed_428'])->assertOk();
     expect($this->number->fresh()->status)->toBe('connecting');
@@ -117,10 +119,17 @@ test('giving up notifies owners and admins, not agents', function () {
     Notification::assertNotSentTo($agent, NumberDisconnectedNotification::class);
 });
 
-test('an expired QR does not alert anyone', function () {
+test('an expired QR does not alert anyone; a never-linked number is "Waiting for QR scan", not disconnected', function () {
     Notification::fake();
     engineEvent($this, 'disconnected', ['gave_up' => true, 'reason' => 'qr_timeout'])->assertOk();
     Notification::assertNothingSent();
+    expect($this->number->fresh())->status->toBe('waiting_qr')->last_error->toBe('qr_timeout')
+        ->and(WaNumberEvent::withoutGlobalScopes()->where('wa_number_id', $this->number->id)->count())->toBe(0);
+
+    // Never linked: even a real give-up records no drop and e-mails nobody.
+    engineEvent($this, 'disconnected', ['gave_up' => true, 'reason' => 'max_retries'])->assertOk();
+    Notification::assertNothingSent();
+    expect(WaNumberEvent::withoutGlobalScopes()->where('wa_number_id', $this->number->id)->count())->toBe(0);
 });
 
 test('logged_out marks the number', function () {

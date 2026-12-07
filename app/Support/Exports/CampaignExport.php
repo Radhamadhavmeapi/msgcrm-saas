@@ -4,6 +4,7 @@ namespace App\Support\Exports;
 
 use App\Models\Campaign;
 use App\Models\CampaignRecipient;
+use App\Support\Time;
 
 /** Campaign recipients with delivery status, plus a summary sheet (XLSX). Params: campaign_id. */
 class CampaignExport extends Exporter
@@ -37,7 +38,7 @@ class CampaignExport extends Exporter
     {
         foreach (CampaignRecipient::where('campaign_id', $this->campaign()->id)->with(['contact:id,name', 'number:id,name,phone'])->lazyById(1000) as $r) {
             yield ['+'.$r->phone, $r->contact?->name, $r->variant, $r->status, $r->error, $r->number?->name ?: $r->number?->phone,
-                $r->sent_at?->toDateTimeString(), $r->delivered_at?->toDateTimeString(), $r->read_at?->toDateTimeString(), $r->replied_at?->toDateTimeString()];
+                Time::export($r->sent_at), Time::export($r->delivered_at), Time::export($r->read_at), Time::export($r->replied_at)];
         }
     }
 

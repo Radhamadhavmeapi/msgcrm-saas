@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use RuntimeException;
+use App\Support\Time;
 
 /**
  * Partner programme on top of the existing reseller system (docs/PARTNERS.md).
@@ -157,7 +158,7 @@ class Partners
         } else {
             $end = self::anchor($r, $from);
             $list = self::prorate(self::price($plan, $tier), $from, $end);
-            $desc = __(':tier customer account until :date', ['tier' => ucfirst($tier), 'date' => $end->toFormattedDateString()]);
+            $desc = __(':tier customer account until :date', ['tier' => ucfirst($tier), 'date' => Time::date($end)]);
         }
         $pct = $list > 0 ? self::discountFor(self::livePaidCount($r)) : 0;
 
@@ -210,7 +211,7 @@ class Partners
             : self::prorate(self::price($plan, 'premium') - self::price($plan, 'starter'), now(), $until);
         $pct = self::discountFor(self::livePaidCount($r));
         $charge = PartnerCharge::create(['reseller_id' => $r->id, 'workspace_id' => $ws->id, 'kind' => 'tier_upgrade', 'tier' => 'premium',
-            'description' => __('Upgrade to Premium until :date · :name', ['date' => $until->toFormattedDateString(), 'name' => $ws->name]),
+            'description' => __('Upgrade to Premium until :date · :name', ['date' => Time::date($until), 'name' => $ws->name]),
             'period_start' => now(), 'period_end' => $until, 'list_amount' => $list, 'discount_pct' => $pct, 'amount' => round($list * (100 - $pct) / 100, 2), 'status' => 'pending', 'due_at' => now()]);
         $ws->forceFill(['partner_tier' => 'premium'])->save();
 

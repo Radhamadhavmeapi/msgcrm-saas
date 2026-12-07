@@ -27,6 +27,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
+use App\Support\Time;
 
 /**
  * Admin → Sales & growth → Follow-ups. Keeps one followup_people row per direct MsgCRM person:
@@ -494,7 +495,7 @@ class Followups
             ['Trials ending in 2 days', $a['trials_ending']], ['Never connected WhatsApp', $a['not_connected']], ['Trial ended, no plan', $a['trial_ended']],
             ['Payment pending / failed', $a['payment_pending']], ['Renewal due', $a['renewal_due']], ['New leads not contacted', $a['leads_uncontacted']],
             ...$due->take(25)->map(fn (FollowupPerson $p) => [Str::limit(($p->name ?: $p->email).($p->business ? ' · '.$p->business : ''), 60),
-                collect($p->stageKeys())->map(fn ($s) => $labels[$s]['label'] ?? $s)->implode(', ').' · '.($p->last_contacted_at ? 'last contacted '.$p->last_contacted_at->diffForHumans() : 'never contacted')])->all(),
+                collect($p->stageKeys())->map(fn ($s) => $labels[$s]['label'] ?? $s)->implode(', ').' · '.($p->last_contacted_at ? 'last contacted '.Time::admin($p->last_contacted_at, true) : 'never contacted')])->all(),
         ];
         AdminAlerts::fire('followups_digest', ['count' => (string) $due->count(), 'date' => now()->setTimezone(self::tz())->format('j M Y')], $fields, '/admin/followups');
 

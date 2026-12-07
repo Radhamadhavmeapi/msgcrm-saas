@@ -1,4 +1,4 @@
-export type NumberStatus = 'pending' | 'qr' | 'pairing' | 'connecting' | 'connected' | 'disconnected' | 'logged_out';
+export type NumberStatus = 'pending' | 'qr' | 'pairing' | 'connecting' | 'connected' | 'disconnected' | 'logged_out' | 'waiting_qr';
 
 export type WaNumberCard = {
     id: number;

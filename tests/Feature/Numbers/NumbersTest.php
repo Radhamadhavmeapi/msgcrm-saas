@@ -152,7 +152,7 @@ test('stale linking attempts expire so the UI offers to link again', function ()
 
     $this->artisan('numbers:expire-linking')->assertSuccessful();
 
-    expect($stale->fresh())->status->toBe('disconnected')->last_error->toBe('qr_timeout')
+    expect($stale->fresh())->status->toBe('waiting_qr')->last_error->toBe('qr_timeout') // never linked: still waiting for its first scan
         ->and($fresh->fresh()->status)->toBe('pairing')
         ->and($live->fresh()->status)->toBe('connected');
 });

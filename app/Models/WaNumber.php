@@ -33,7 +33,7 @@ class WaNumber extends Model
     /** @use HasFactory<WaNumberFactory> */
     use BelongsToWorkspace, HasFactory, SoftDeletes;
 
-    public const STATUSES = ['pending', 'qr', 'pairing', 'connecting', 'connected', 'disconnected', 'logged_out'];
+    public const STATUSES = ['pending', 'qr', 'pairing', 'connecting', 'connected', 'disconnected', 'logged_out', 'waiting_qr'];
 
     /** Preset badge colours for Live Chat (keys; the UI maps them to its palette). */
     public const COLORS = ['emerald', 'sky', 'violet', 'amber', 'rose', 'teal', 'orange', 'indigo'];
@@ -45,7 +45,7 @@ class WaNumber extends Model
         return [
             'connected_at' => 'datetime',
             'last_seen_at' => 'datetime',
-            'first_linked_at' => 'datetime',
+            'first_linked_at' => 'datetime', 'unscanned_alerted_at' => 'datetime',
             'sending_paused_at' => 'datetime',
             'interactive_text_until' => 'datetime',
             'wa_profile' => 'array',

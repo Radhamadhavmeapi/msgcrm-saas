@@ -16,6 +16,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useTrans } from '@/hooks/use-trans';
 import { formatBytes } from '@/lib/template';
+import { formatDateTime } from '@/lib/time';
 
 type Backup = { id: string; label: string; stamp: string; at: string; db_bytes: number; total_bytes: number };
 
@@ -25,7 +26,7 @@ export default function Backups({ backups, scannedAt, running, schedule, remote 
     const [downloading, setDownloading] = useState<Backup | null>(null);
     const form = useForm({ id: '', password: '' });
     const last = backups[0];
-    const fmt = (iso: string) => new Intl.DateTimeFormat(locale === 'hi' ? 'hi-IN' : 'en-IN', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
+    const fmt = (iso: string) => formatDateTime(iso);
     const label: Record<string, string> = { nightly: t('Nightly'), predeploy: t('Before deploy'), manual: t('Manual') };
 
     return (

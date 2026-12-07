@@ -24,6 +24,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { DetailList } from '@/components/ui/detail-list';
 import { useAsk } from '@/components/admin/confirm-dialog';
 import { useTrans } from '@/hooks/use-trans';
+import { formatDateTime } from '@/lib/time';
 
 type User = {
     id: number;
@@ -319,7 +320,7 @@ export default function AdminUserShow({ user, workspaces, activity, plans, admin
     const superAdmin = usePage<{ access: { superAdmin: boolean } }>().props.access.superAdmin;
     const { t, locale } = useTrans();
     const confirm = useConfirm();
-    const fmt = (iso: string | null) => (iso ? new Intl.DateTimeFormat(locale === 'hi' ? 'hi-IN' : 'en-IN', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso)) : '—');
+    const fmt = (iso: string | null) => (iso ? formatDateTime(iso) : '—');
     const post = (path: string, data: Record<string, unknown> = {}) => router.post(`/admin/users/${user.id}/${path}`, data as never, { preserveScroll: true });
     const ask = async (o: Parameters<typeof confirm>[0], fn: (reason: string) => void) => {
         const r = await confirm(o);

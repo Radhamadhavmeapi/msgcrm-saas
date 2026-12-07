@@ -40,6 +40,7 @@ import { firstError, postJson } from '@/lib/http';
 import { formatPhone } from '@/lib/phone';
 import { cn } from '@/lib/utils';
 import type { CurrentWorkspace } from '@/types';
+import { formatDateTime } from '@/lib/time';
 
 type Label = { id: number; name: string; color: string };
 type Conv = {
@@ -271,7 +272,7 @@ function InboxPage(props: Props) {
     const clock = useClock(locale);
     const intl = locale === 'hi' ? 'hi-IN' : 'en-IN';
     const timeOf = useCallback((iso: string) => new Intl.DateTimeFormat(intl, { timeStyle: 'short' }).format(new Date(iso)), [intl]);
-    const fullTime = useCallback((iso: string) => new Intl.DateTimeFormat(intl, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso)), [intl]);
+    const fullTime = useCallback((iso: string) => formatDateTime(iso), [intl]);
 
     const [list, setList] = useState<Conv[]>(() => merge(props.pinned ?? [], conversations.data).sort(byPinThenTime));
     const [tab, setTab] = useState<'chats' | 'views'>('chats');

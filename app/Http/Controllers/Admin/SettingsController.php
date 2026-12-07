@@ -33,6 +33,7 @@ use Inertia\Response;
 use Minishlink\WebPush\VAPID;
 use Symfony\Component\HttpFoundation\IpUtils;
 use Throwable;
+use App\Support\Time;
 
 /**
  * Admin -> Settings (tabbed). Values live in the settings table; secrets are encrypted and never
@@ -255,7 +256,7 @@ class SettingsController extends Controller
 
         $sample = ['name' => 'Ravi Kumar', 'email' => 'ravi@example.com', 'workspace' => 'Sharma Traders', 'inviter' => 'Anita', 'role' => __('role.agent'),
             'number' => '+91 98765 43210', 'reason' => 'max_retries', 'amount' => '₹999', 'method' => 'UPI', 'reference' => 'UTR123456', 'plan' => 'Growth',
-            'expires_at' => now()->addMonth()->toFormattedDateString(), 'days_left' => 3, 'expires_minutes' => 60, 'expires_days' => 7, 'action_url' => url('/dashboard')];
+            'expires_at' => Time::full(now()->addMonth()), 'days_left' => 3, 'expires_minutes' => 60, 'expires_days' => 7, 'action_url' => url('/dashboard')];
 
         $message = MailTemplates::message($data['name'], $sample, ['subject' => $data['subject'], 'body' => $data['body'], 'action' => $data['action'] ?? null]);
 

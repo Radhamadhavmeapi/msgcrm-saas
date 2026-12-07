@@ -8,6 +8,19 @@ import AuthLayout from '@/layouts/auth-layout';
 import ResellerLayout from '@/layouts/reseller-layout';
 import SettingsLayout from '@/layouts/settings/layout';
 import { configureEcho } from '@laravel/echo-react';
+import { router } from '@inertiajs/react';
+import { installTimeZoneDefault, setDisplayTimeZone } from '@/lib/time';
+
+// Times show in IST (admin) or the workspace's zone, never the browser's: see lib/time.ts.
+installTimeZoneDefault();
+try {
+    const el = document.getElementById('app');
+    const raw = el?.dataset.page ?? document.querySelector('script[data-page]')?.textContent;
+    if (raw) setDisplayTimeZone((JSON.parse(raw) as { props?: { tz?: string } }).props?.tz);
+} catch {
+    // keep IST
+}
+router.on('navigate', (e) => setDisplayTimeZone((e.detail.page.props as { tz?: string }).tz));
 
 configureEcho({
     broadcaster: 'reverb',

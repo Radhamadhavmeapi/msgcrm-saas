@@ -5,6 +5,7 @@ namespace App\Support\Alerts;
 use App\Models\PlatformAlert;
 use App\Support\AdminAlerts\AdminAlerts;
 use App\Support\Settings\Settings;
+use App\Support\Time;
 
 /**
  * Turns watchdog results into admin notifications, de-duplicated by key:
@@ -17,6 +18,21 @@ use App\Support\Settings\Settings;
  */
 class AlertDispatcher
 {
+    /** Customer numbers: one reminder an hour at most while the incident lasts. */
+    public const NUMBER_REMIND_MINUTES = 60;
+
+    /** Customer numbers: connected this long before "back online" is sent (and the incident closes). */
+    public const NUMBER_STABLE_MINUTES = 5;
+
+    public static function remindMinutes(string $key): int
+    {
+        if (str_starts_with($key, 'number_down:')) {
+            return self::NUMBER_REMIND_MINUTES;
+        }
+
+        return max(0, (int) Settings::get('alerts.remind_hours')) * 60;
+    }
+
     /** @var list<array{event: string, alert: PlatformAlert}> */
     public array $sent = [];
 
@@ -38,8 +54,8 @@ class AlertDispatcher
             if ($a->status === 'pending' && (! $confirmTwice || $a->checks >= 2)) {
                 $a->forceFill(['status' => 'active', 'notified_at' => now()])->save();
                 $this->notify('alert', $a);
-            } elseif ($a->status === 'active' && ($hours = (int) Settings::get('alerts.remind_hours')) > 0
-                && ($a->reminded_at ?? $a->notified_at)?->lt(now()->subHours($hours))) {
+            } elseif ($a->status === 'active' && ($minutes = self::remindMinutes($key)) > 0
+                && ($a->reminded_at ?? $a->notified_at)?->lt(now()->subMinutes($minutes))) {
                 $a->forceFill(['reminded_at' => now()])->save();
                 $this->notify('reminder', $a);
             }
@@ -54,6 +70,10 @@ class AlertDispatcher
 
                 continue;
             }
+            // A number must stay up for 5 minutes before it is "back online": repeat drops are one incident.
+            if (str_starts_with($key, 'number_down:') && $a->last_seen_at?->gt(now()->subMinutes(self::NUMBER_STABLE_MINUTES))) {
+                continue;
+            }
             $a->forceFill(['status' => 'resolved', 'resolved_at' => now()])->save();
             $this->notify('resolved', $a);
         }
@@ -63,14 +83,14 @@ class AlertDispatcher
     {
         $this->sent[] = ['event' => $event, 'alert' => $a];
         [$subject, $text] = self::message($event, $a);
-        $icon = trim(explode(':', $subject, 2)[0]);
+        [$icon, $title] = array_map('trim', explode(':', $subject, 2) + [1 => $a->title]);
         $alertEvent = self::eventFor($a->key);
         $detail = $event === 'resolved' ? explode("\n", $text)[0] : (string) $a->detail;
-        $vars = ['icon' => $icon, 'title' => $a->title, 'detail' => $detail];
+        $vars = ['icon' => $icon, 'title' => $title, 'detail' => $detail];
         if ($alertEvent === 'sender_disconnected') {
             $vars = ['number' => $event === 'resolved' ? $a->title.' (back online ✅)' : $a->title, 'detail' => $detail];
         }
-        AdminAlerts::fire($alertEvent, $vars, [['Status', $icon], ['Problem', $a->title], ['Detail', $detail], ['First seen', $a->first_seen_at?->setTimezone((string) (Settings::get('general.timezone') ?: 'Asia/Kolkata'))->format('d M Y H:i T')]],
+        AdminAlerts::fire($alertEvent, $vars, [['Status', $icon], ['Problem', $a->title], ['Detail', $detail], ['First seen', Time::admin($a->first_seen_at, true)]],
             '/admin/system', ['tag' => 'alert-'.substr(md5($a->key), 0, 10)]);
     }
 
@@ -102,10 +122,13 @@ class AlertDispatcher
             default => $a->level === 'critical' ? '🔴 Critical' : '🟠 Warning',
         };
         $subject = "{$icon}: {$a->title}";
-        $tz = (string) (Settings::get('general.timezone') ?: 'Asia/Kolkata');
+        $number = str_starts_with($a->key, 'number_down:');
+        if ($number && $event === 'resolved') {
+            $subject = '✅ Back online: '.preg_replace('/ disconnected$/', '', $a->title);
+        }
         $lines = [
-            $event === 'resolved' ? "Back to normal at {$a->resolved_at?->setTimezone($tz)->format('d M H:i')} (down for {$a->first_seen_at->diffForHumans($a->resolved_at, true)})." : (string) $a->detail,
-            'First seen: '.$a->first_seen_at->setTimezone($tz)->format('d M Y H:i T'),
+            $event === 'resolved' ? ($number ? 'Back online' : 'Back to normal').' at '.Time::admin($a->resolved_at)." (down for {$a->first_seen_at->diffForHumans($a->resolved_at, true)})." : (string) $a->detail,
+            'First seen: '.Time::admin($a->first_seen_at, true),
             "Server: {$app} · Admin: https://".config('msgsaas.platform_host').'/admin',
         ];
 

@@ -11,6 +11,7 @@ use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
 use Inertia\Response;
 use Laravel\Fortify\Features;
+use App\Support\Time;
 
 class SecurityController extends Controller
 {
@@ -32,8 +33,8 @@ class SecurityController extends Controller
                         'id' => $passkey->id,
                         'name' => $passkey->name,
                         'authenticator' => $passkey->authenticator,
-                        'created_at_diff' => $passkey->created_at->diffForHumans(),
-                        'last_used_at_diff' => $passkey->last_used_at?->diffForHumans(),
+                        'created_at_diff' => Time::withAgo($passkey->created_at),
+                        'last_used_at_diff' => Time::withAgo($passkey->last_used_at),
                     ])
                     ->values()
                     ->all()

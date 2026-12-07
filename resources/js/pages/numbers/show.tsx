@@ -1,4 +1,5 @@
 import { Form, Head, Link, router, usePage } from '@inertiajs/react';
+import { QrExpiredBanner } from '@/components/numbers/qr-expired-banner';
 import type { InteractiveData } from '@/components/inbox/interactive-card';
 import { InteractiveCard, sentAsText } from '@/components/inbox/interactive-card';
 import {
@@ -360,7 +361,7 @@ export default function NumberShow({ number: initial, linking: initialLinking, s
     const initialList = useMemo(() => [initial], [initial]);
     const { numbers, linking } = useNumbersLive(workspaceId, initialList, initialLinking);
     const number = numbers.find((n) => n.id === initial.id) ?? initial;
-    const [relink, setRelink] = useState(!!initialLinking);
+    const [relink, setRelink] = useState(!!initialLinking || (typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('relink')));
     const [logsOpen, setLogsOpen] = useState(false);
     const [showTable, setShowTable] = useState(false);
     const linkingNow = linking[number.id] ?? null;
@@ -691,6 +692,8 @@ export default function NumberShow({ number: initial, linking: initialLinking, s
                         </>
                     }
                 />
+
+                {number.status === 'waiting_qr' && <QrExpiredBanner onConnect={canManage ? () => setRelink(true) : undefined} />}
 
                 {risks.length > 0 && (
                     <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">

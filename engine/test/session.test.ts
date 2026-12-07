@@ -48,6 +48,29 @@ describe('Session lifecycle (Baileys mocked)', () => {
         expect(sockets[0]!.ended).toBe(1);
     });
 
+    it('a never-linked number that times out (408) stops as qr_timeout instead of reconnecting', async () => {
+        const { manager, sockets, events } = setup(false);
+        await manager.connect(20, 'qr', null);
+        sockets[0]!.emit('connection.update', { qr: 'QR-1' });
+        sockets[0]!.emit('connection.update', closeWith(408));
+        await tick();
+        await vi.advanceTimersByTimeAsync(600000);
+
+        expect(sockets).toHaveLength(1);
+        expect(events.at(-1)).toMatchObject({ event: 'disconnected', data: { gave_up: true, reason: 'qr_timeout' } });
+        expect(events.some((e) => e.data?.will_retry)).toBe(false);
+    });
+
+    it('a linked number that times out (408) still reconnects', async () => {
+        const { manager, sockets } = setup(true);
+        await manager.connect(21, 'qr', null);
+        sockets[0]!.emit('connection.update', closeWith(408));
+        await tick();
+        await vi.advanceTimersByTimeAsync(5000);
+
+        expect(sockets).toHaveLength(2);
+    });
+
     it('requests a pairing code once for the given phone, without sending QR', async () => {
         const { manager, sockets, events } = setup();
         await manager.connect(11, 'pairing_code', '919876543210');

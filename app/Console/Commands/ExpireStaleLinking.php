@@ -28,7 +28,8 @@ class ExpireStaleLinking extends Command
             ->where('updated_at', '<', $cutoff)
             ->each(function (WaNumber $number) use (&$count) {
                 $number->forceFill([
-                    'status' => 'disconnected',
+                    // Never linked: it is still waiting for its first scan, not "disconnected".
+                    'status' => $number->first_linked_at ? 'disconnected' : 'waiting_qr',
                     'last_error' => $number->status === 'pairing' ? 'pairing_timeout' : 'qr_timeout',
                 ])->save();
                 broadcast(new NumberUpdated($number));

@@ -80,3 +80,15 @@ Delivery log: `admin_alert_deliveries`, pruned after 90 days (`model:prune`).
   method, invoice number.
 - `trial_ended_digest` (new): daily 9:30 IST (04:00 UTC), direct trials that ended in the last 24 h without a plan
   payment: name, phone, plan. Default e-mail + WhatsApp + bell.
+
+## Times, numbers and incidents (Dec 2026)
+- **Times:** the DB stores UTC; everything people see goes through `App\Support\Time`: admin alerts / admin panel
+  always IST, customer screens / e-mails / exports in the workspace's zone (IST when unset). Format
+  "7 Dec 2026, 11:16 PM IST"; relative time only after it ("… IST (14 min ago)"). Browser: `resources/js/lib/time.ts`
+  defaults every `Intl.DateTimeFormat` / `toLocale*String` to the shared `tz` prop; `formatDateTime()` gives the format.
+- **Never-linked numbers** (no `first_linked_at`): an expired QR / pairing code (engine 408 → `qr_timeout`) sets status
+  `waiting_qr` ("Waiting for QR scan"), no retries, no drop events, no "disconnected" alerts or e-mails. Instead
+  `numbers:unscanned-alert` (every 5 min) sends `qr_not_scanned` once per number after 30 min (name, phone, e-mail, workspace).
+- **numbers_down** is one incident per number: "down" only after 5 min (`alerts.number_down_minutes`, default 5), a
+  reminder at most every 60 min, "✅ Back online" once the number has stayed up 5 min (a drop in between keeps the incident open).
+  Title: "SJX_MEDIA (+91 75671 25202) disconnected".

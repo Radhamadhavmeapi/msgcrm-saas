@@ -165,6 +165,17 @@ class AlertEvents
                 'templates' => ['subject' => '{{title}}', 'email' => '{{detail}}', 'whatsapp' => "{{title}}\n{{link}}", 'inapp' => '{{detail}}'],
                 'sample' => ['title' => 'WhatsApp capacity at 80%: 16/20 live sessions', 'detail' => 'Plan more memory or raise the limit before it is full.', 'link' => 'https://login.msgcrm.in/admin/partners?tab=capacity'],
             ],
+            'qr_not_scanned' => [
+                'label' => 'New number added but QR not scanned (30 min)', 'group' => 'signups', 'channels' => self::ALL, 'defaults' => self::ALL, 'full_details' => true,
+                'vars' => ['name', 'phone', 'wa_link', 'email', 'workspace', 'number', 'added', 'link'],
+                'templates' => [
+                    'subject' => 'New number added but QR not scanned: {{name}} ({{workspace}})',
+                    'email' => '{{name}} added a WhatsApp number {{added}} and has not scanned the QR code yet. Help them on WhatsApp.',
+                    'whatsapp' => "📵 *New number added but QR not scanned*\n*Name:* {{name}}\n*Phone:* {{phone}} {{wa_link}}\n*Email:* {{email}}\n*Workspace:* {{workspace}}\n*Number:* {{number}}\n*Added:* {{added}}\n{{link}}",
+                    'inapp' => '{{name}} · {{workspace}} · added {{added}}',
+                ],
+                'sample' => ['name' => 'Ravi Sharma', 'phone' => '+91 98765 43210', 'wa_link' => 'wa.me/919876543210', 'email' => 'ravi@example.com', 'workspace' => 'Sharma Clinic', 'number' => 'Clinic WhatsApp', 'added' => '7 Dec 2026, 11:13 PM IST (32 min ago)', 'link' => 'https://login.msgcrm.in/admin/workspaces/12'],
+            ],
             'sender_disconnected' => [
                 'label' => 'Alert sender number disconnected', 'group' => 'system', 'channels' => self::NO_WA, 'defaults' => self::NO_WA, 'critical' => true, 'locked' => ['email'],
                 'vars' => ['number', 'detail', 'link'],

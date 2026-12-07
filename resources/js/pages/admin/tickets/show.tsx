@@ -7,6 +7,7 @@ import type { Canned, Ticket, TicketMessage } from '@/components/support/ticket-
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useTrans } from '@/hooks/use-trans';
+import { formatDateTime } from '@/lib/time';
 
 type Props = { ticket: Ticket & { plan: string | null }; messages: TicketMessage[]; staff: { id: number; name: string }[]; canned: Canned[]; others: { id: number; ref: string; subject: string; status: string }[]; categories: string[]; priorities: string[]; statuses: string[] };
 
@@ -14,7 +15,7 @@ export default function AdminTicket(p: Props) {
     const { t, locale } = useTrans();
     const tk = p.ticket;
     const patch = (data: Record<string, unknown>) => router.patch(`/admin/tickets/${tk.id}`, data as never, { preserveScroll: true });
-    const fmt = (iso: string | null) => (iso ? new Intl.DateTimeFormat(locale === 'hi' ? 'hi-IN' : 'en-IN', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso)) : '—');
+    const fmt = (iso: string | null) => (iso ? formatDateTime(iso) : '—');
 
     return (
         <>

@@ -9,6 +9,7 @@ import { Meter } from '@/components/ui/meter';
 import { Stagger, StaggerItem } from '@/components/ui/motion';
 import { useAsk } from '@/components/admin/confirm-dialog';
 import { useTrans } from '@/hooks/use-trans';
+import { formatDateTime } from '@/lib/time';
 
 type Props = {
     horizon: { status: string; masters: number };
@@ -174,7 +175,7 @@ export default function AdminSystem({ horizon, queues, failedJobs, failedList, e
                                 </table>
                                 {interactive.text_mode_numbers.map((n) => (
                                     <p key={n.id} className="mt-1 text-xs text-muted-foreground">
-                                        {t(':number uses text menus until :until (native refused 3 times in a row).', { number: n.phone ? `+${n.phone}` : `#${n.id}`, until: new Date(n.until).toLocaleString() })}
+                                        {t(':number uses text menus until :until (native refused 3 times in a row).', { number: n.phone ? `+${n.phone}` : `#${n.id}`, until: formatDateTime(n.until) })}
                                     </p>
                                 ))}
                             </Tile>

@@ -22,6 +22,7 @@ use App\Support\Partners\Referrals;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Throwable;
+use App\Support\Time;
 
 /** Creates payments from quotes, approves/rejects them, applies the purchase and issues GST invoices. */
 class Billing
@@ -77,7 +78,7 @@ class Billing
             rescue(fn () => Referrals::onPaymentApproved($payment->fresh())); // referral commission (20% before GST, 12 months)
             PlatformEvents::paymentApproved($payment); // admin alert: first payment / subscription
             rescue(fn () => StartJourney::dispatch('paid', $payment->id)->afterCommit()); // customer journey J9 (thank you)
-            self::notify($ws, 'payment_approved', ['amount' => self::money($payment->total), 'plan' => $ws->plan?->name ?? $payment->describe(), 'expires_at' => $ws->plan_expires_at?->toFormattedDateString() ?? '—', 'workspace' => $ws->name]);
+            self::notify($ws, 'payment_approved', ['amount' => self::money($payment->total), 'plan' => $ws->plan?->name ?? $payment->describe(), 'expires_at' => Time::full($ws->plan_expires_at, Time::zone($ws)) ?? '—', 'workspace' => $ws->name]);
         }
 
         return $payment;

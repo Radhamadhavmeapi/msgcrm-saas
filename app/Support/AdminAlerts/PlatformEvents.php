@@ -16,6 +16,7 @@ use App\Support\Settings\Settings;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use libphonenumber\PhoneNumberUtil;
+use App\Support\Time;
 
 /**
  * Builds the admin alerts for platform events (payments, sign-ups, tickets, abuse, the not-fit digest), so the
@@ -97,7 +98,7 @@ class PlatformEvents
             return; // the reseller's customer: their business
         }
         AdminAlerts::fire('subscription_ended', ['state' => 'Plan expired', 'plan' => $plan, 'workspace' => $ws->name],
-            [['Workspace', $ws->name], ['Owner', $ws->owner?->email], ['Plan', $plan], ['Expired', $ws->plan_expires_at?->toFormattedDateString()]], '/admin/workspaces/'.$ws->id);
+            [['Workspace', $ws->name], ['Owner', $ws->owner?->email], ['Plan', $plan], ['Expired', Time::admin($ws->plan_expires_at)]], '/admin/workspaces/'.$ws->id);
     }
 
     /** New account. Runs inside the registration request, so the request carries the IP country and first-touch cookie. */
@@ -106,7 +107,7 @@ class PlatformEvents
         $ws = $user->currentWorkspace ?? $user->workspaces()->first();
         $plan = $ws?->plan?->name;
         $until = $ws?->plan_expires_at; // a new account's plan with an end date is its trial
-        $planText = $until ? ($plan ?: 'Trial').' (trial until '.$until->toFormattedDateString().')' : ($plan ?: 'No plan yet');
+        $planText = $until ? ($plan ?: 'Trial').' (trial until '.Time::date($until, Time::ADMIN_TZ).')' : ($plan ?: 'No plan yet');
         $partner = $user->referred_by_reseller_id ? Reseller::find($user->referred_by_reseller_id) : null;
         $ref = $partner ? 'Partner: '.$partner->name.($partner->referral_code ? ' ('.$partner->referral_code.')' : '') : null;
         $reseller = $ws?->reseller_id ? Reseller::find($ws->reseller_id) : null;
@@ -125,9 +126,9 @@ class PlatformEvents
         $country = request() ? ClientInfo::location(request()) : null;
         $phoneCountry = self::phoneCountry($user->phone);
         $digits = preg_replace('/\D/', '', (string) $user->phone);
-        $tz = (string) (Settings::get('general.timezone') ?: 'Asia/Kolkata');
-        $trialEnd = $until?->setTimezone($tz)->format('j M Y, g:i A');
-        $time = ($user->created_at ?? now())->setTimezone($tz)->format('j M Y, g:i A').' IST';
+        $tz = Time::ADMIN_TZ;
+        $trialEnd = Time::admin($until);
+        $time = Time::admin($user->created_at ?? now());
         $verified = $user->email_verified_at ? 'yes' : 'no';
 
         AdminAlerts::fire('signup', [
@@ -185,12 +186,12 @@ class PlatformEvents
         if ($ws->isEmpty()) {
             return 0;
         }
-        $tz = (string) (Settings::get('general.timezone') ?: 'Asia/Kolkata');
+        $tz = Time::ADMIN_TZ;
         $line = fn (Workspace $w) => [$w->owner->name, AdminAlerts::prettyPhone($w->owner->phone) ?: $w->owner->email, $w->plan?->name ?? 'Trial'];
         AdminAlerts::fire('trial_ended_digest', [
             'count' => (string) $ws->count(), 'date' => now()->setTimezone($tz)->format('j M Y'),
             'list' => $ws->take(20)->map(fn ($w) => '• '.implode(' · ', array_filter($line($w))))->implode("\n").($ws->count() > 20 ? "\n…and ".($ws->count() - 20).' more' : ''),
-        ], $ws->map(fn (Workspace $w) => [Str::limit($w->owner->name.' ('.$w->name.')', 60), implode(' · ', array_filter([...$line($w), $w->owner->email, 'ended '.$w->plan_expires_at->setTimezone($tz)->format('j M, g:i A')])),
+        ], $ws->map(fn (Workspace $w) => [Str::limit($w->owner->name.' ('.$w->name.')', 60), implode(' · ', array_filter([...$line($w), $w->owner->email, 'ended '.Time::admin($w->plan_expires_at)])),
             ''])->all(), '/admin/followups?stages[]=trial_ended');
 
         return $ws->count();
@@ -209,7 +210,7 @@ class PlatformEvents
     {
         $ws = $user->currentWorkspace ?? $user->workspaces()->first();
         AdminAlerts::fire('signup_milestone', ['milestone' => 'E-mail verified', 'name' => $user->name, 'email' => $user->email, 'workspace' => $ws?->name],
-            [['Name', $user->name], ['Email', $user->email], ['Workspace', $ws?->name], ['Signed up', $user->created_at?->diffForHumans()]], '/admin/users/'.$user->id);
+            [['Name', $user->name], ['Email', $user->email], ['Workspace', $ws?->name], ['Signed up', Time::admin($user->created_at, true)]], '/admin/users/'.$user->id);
     }
 
     /** The workspace's first number ever connected. */
@@ -220,7 +221,7 @@ class PlatformEvents
             return;
         }
         AdminAlerts::fire('signup_milestone', ['milestone' => 'First number connected', 'name' => $ws->owner?->name, 'email' => $ws->owner?->email, 'workspace' => $ws->name],
-            [['Workspace', $ws->name], ['Owner', $ws->owner?->email], ['Number', AdminAlerts::prettyPhone($number->phone)], ['Signed up', $ws->created_at?->diffForHumans()]], '/admin/workspaces/'.$ws->id);
+            [['Workspace', $ws->name], ['Owner', $ws->owner?->email], ['Number', AdminAlerts::prettyPhone($number->phone)], ['Signed up', Time::admin($ws->created_at, true)]], '/admin/workspaces/'.$ws->id);
     }
 
     public static function ticket(SupportTicket $t, User $by, string $body): void
@@ -263,7 +264,7 @@ class PlatformEvents
             Str::limit($l->business_name.($l->city ? ', '.$l->city : ''), 60),
             trim($l->name.' · '.Str::headline(str_replace('_', ' ', (string) $l->business_type)).' · '.collect((array) $l->reasons)->map(fn ($r) => str_replace(['business_type:', 'keyword:'], ['type: ', 'word: '], (string) $r))->implode(', ').($l->ad_name ? ' · ad: '.$l->ad_name : '')),
         ])->all();
-        $tz = (string) (Settings::get('general.timezone') ?: 'Asia/Kolkata');
+        $tz = Time::ADMIN_TZ;
         AdminAlerts::fire('lead_not_fit_digest', ['count' => (string) $leads->count(), 'date' => now()->setTimezone($tz)->format('j M Y')], $fields, '/admin/marketing-leads?status=not_fit');
 
         return $leads->count();

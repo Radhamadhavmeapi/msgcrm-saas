@@ -8,6 +8,8 @@ import { ProgressRing } from '@/components/ui/progress-ring';
 import { useClipboard } from '@/hooks/use-clipboard';
 import { useTrans } from '@/hooks/use-trans';
 import { formatPhone } from '@/lib/phone';
+import { QrExpiredBanner } from '@/components/numbers/qr-expired-banner';
+import { formatDateTime } from '@/lib/time';
 import { cn } from '@/lib/utils';
 import type { WaNumberCard } from '@/types';
 
@@ -26,13 +28,15 @@ export function relativeTime(iso: string | null, locale: string): string | null 
         ['minute', 60],
     ];
 
+    // Relative time is never shown on its own: always after the full time ("7 Dec 2026, 11:16 PM IST (14 min ago)").
+    const full = formatDateTime(iso);
     for (const [unit, sec] of units) {
         if (Math.abs(diff) >= sec) {
-            return rtf.format(Math.round(diff / sec), unit);
+            return `${full} (${rtf.format(Math.round(diff / sec), unit)})`;
         }
     }
 
-    return rtf.format(0, 'second');
+    return `${full} (${rtf.format(0, 'second')})`;
 }
 
 export function NumberCard({ number, canManage = false }: { number: WaNumberCard; canManage?: boolean }) {
@@ -126,6 +130,7 @@ export function NumberCard({ number, canManage = false }: { number: WaNumberCard
                     </DropdownMenu>
                 </div>
             </div>
+            {number.status === 'waiting_qr' && <QrExpiredBanner href={canManage ? `/numbers/${number.id}?relink=1` : undefined} />}
             {(number.uptime_7d !== undefined || number.daily_cap) && (
                 <div className="grid gap-2 text-xs">
                     <div className="flex items-center justify-between gap-2 text-muted-foreground">

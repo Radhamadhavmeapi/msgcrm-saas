@@ -29,6 +29,7 @@ use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use InvalidArgumentException;
+use App\Support\Time;
 
 /** Admin → Sales & growth → Follow-ups: People, Journey, Templates, Automation, Tracker, Settings. */
 class FollowupController extends Controller
@@ -288,7 +289,7 @@ class FollowupController extends Controller
         ]);
         if (empty($d['again']) && ($prev = Followups::recentlySent($person, $key))) {
             throw ValidationException::withMessages(['again' => __('This template already went to them :when (:status). Tick "Send again anyway" to send it once more.', [
-                'when' => $prev->created_at->diffForHumans(), 'status' => $prev->status])]);
+                'when' => Time::admin($prev->created_at, true), 'status' => $prev->status])]);
         }
         if ($d['channel'] === 'whatsapp' && $person->optin === 'email') {
             if (empty($d['agreed'])) {

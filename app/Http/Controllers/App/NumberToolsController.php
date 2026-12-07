@@ -28,6 +28,7 @@ use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
+use App\Support\Time;
 
 /** Profile manager, Status scheduler, block list, health details, chat export and warm-up. */
 class NumberToolsController extends Controller
@@ -156,7 +157,7 @@ class NumberToolsController extends Controller
             $safe = fn ($v) => SpreadsheetSafe::cell($v);
             $q->chunkById(2000, function ($rows) use ($out, $safe) {
                 foreach ($rows as $m) {
-                    fputcsv($out, array_map($safe, [$m->created_at?->toDateTimeString(), $m->direction, '+'.$m->remote_phone, $m->remote_name, $m->type, $m->body, $m->status, $m->source]), escape: '');
+                    fputcsv($out, array_map($safe, [Time::export($m->created_at), $m->direction, '+'.$m->remote_phone, $m->remote_name, $m->type, $m->body, $m->status, $m->source]), escape: '');
                 }
             });
             fclose($out);

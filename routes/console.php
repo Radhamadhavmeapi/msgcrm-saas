@@ -21,6 +21,7 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Schedule::command('numbers:expire-linking')->everyMinute()->withoutOverlapping();
+Schedule::command('numbers:unscanned-alert')->everyFiveMinutes()->withoutOverlapping();
 Schedule::command('campaigns:watchdog')->everyMinute()->withoutOverlapping();
 Schedule::command('automation:run')->everyMinute()->withoutOverlapping();
 Schedule::command('crm:tick')->everyMinute()->withoutOverlapping();

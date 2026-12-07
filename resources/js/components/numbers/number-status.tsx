@@ -11,6 +11,7 @@ const variant: Record<NumberStatus, 'success' | 'warning' | 'danger' | 'muted' |
     pending: 'muted',
     disconnected: 'danger',
     logged_out: 'muted',
+    waiting_qr: 'warning',
 };
 
 export function NumberStatusBadge({ status }: { status: NumberStatus }) {

@@ -3,7 +3,10 @@
 namespace App\Support\Exports;
 
 use App\Models\Conversation;
+use App\Support\Billing\InvoicePdf;
 use App\Support\Branding\Brand;
+use App\Support\Tenancy\CurrentWorkspace;
+use App\Support\Time;
 use Dompdf\Dompdf;
 use Dompdf\Options;
 
@@ -48,7 +51,7 @@ class TranscriptExport extends Exporter
     public function rows(): iterable
     {
         $c = $this->conversation();
-        $tz = app(\App\Support\Tenancy\CurrentWorkspace::class)->get()?->timezone ?? 'Asia/Kolkata';
+        $tz = app(CurrentWorkspace::class)->get()?->timezone ?? 'Asia/Kolkata';
         $them = $c->contact?->name ?: $c->name ?: '+'.$c->phone;
         foreach ($c->messages()->with(['sender:id,name', 'media'])->orderBy('id')->lazyById(1000) as $m) {
             $who = $m->direction === 'in' ? $them : ($m->sent_by ? ($m->sender?->name ?? __('Team')) : ($m->source === 'flow' || $m->source === 'ai' ? __('Bot') : __('Team')));
@@ -56,7 +59,7 @@ class TranscriptExport extends Exporter
             if ($m->type !== 'text') {
                 $text = '['.$m->type.($m->media?->name ? ': '.$m->media->name : '').']'.($text !== '' ? ' '.$text : '');
             }
-            yield [($m->sent_at ?? $m->created_at)?->setTimezone($tz)->format('d M Y, H:i') ?? '', $who, (string) $m->type, $text, (string) $m->direction];
+            yield [Time::full($m->sent_at ?? $m->created_at, $tz) ?? '', $who, (string) $m->type, $text, (string) $m->direction];
         }
     }
 
@@ -81,7 +84,7 @@ class TranscriptExport extends Exporter
         $options->set('isRemoteEnabled', false);
         $options->set('defaultFont', 'DejaVu Sans');
         $pdf = new Dompdf($options);
-        $pdf->loadHtml(view('exports.transcript', ['title' => $title, 'c' => $c, 'rows' => $rows, 'appName' => $brand->appName, 'logo' => $brand->isPlatform() ? \App\Support\Billing\InvoicePdf::platformLogo() : null])->render());
+        $pdf->loadHtml(view('exports.transcript', ['title' => $title, 'c' => $c, 'rows' => $rows, 'appName' => $brand->appName, 'logo' => $brand->isPlatform() ? InvoicePdf::platformLogo() : null])->render());
         $pdf->setPaper('A4');
         $pdf->render();
         file_put_contents($path, (string) $pdf->output());

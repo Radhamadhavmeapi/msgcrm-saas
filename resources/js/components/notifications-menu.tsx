@@ -7,6 +7,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTr
 import { Skeleton } from '@/components/ui/skeleton';
 import { useTrans } from '@/hooks/use-trans';
 import { cn } from '@/lib/utils';
+import { formatDateTime } from '@/lib/time';
 
 type Item = { id: string; title: string; body: string; url: string | null; read: boolean; created_at: string | null };
 
@@ -26,7 +27,7 @@ export function NotificationsMenu() {
     };
 
     const fmt = (iso: string | null) =>
-        iso ? new Intl.DateTimeFormat(locale === 'hi' ? 'hi-IN' : 'en-IN', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso)) : '';
+        iso ? formatDateTime(iso) : '';
 
     return (
         <Sheet

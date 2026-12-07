@@ -18,6 +18,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useTrans } from '@/hooks/use-trans';
 import { cn } from '@/lib/utils';
 import type { Paginated } from '@/types';
+import { formatDateTime } from '@/lib/time';
 
 type Filters = Partial<Record<'status' | 'form' | 'ad' | 'business_type' | 'from' | 'to' | 'search', string>>;
 type Lead = { id: number; form: string; status: 'qualified' | 'not_fit'; reasons: string[] | null; name: string; business_name: string; email: string; phone: string; business_type: string; city: string | null; ad_name: string | null; contact_id: number | null; deal_id: number | null; workspace_id: number | null; created_at: string; signed_up: boolean; paid: boolean };
@@ -122,7 +123,7 @@ function MarketingLeads({ filters, tab, kpis, leads, ads, options, events, capi,
                         <Table head={[t('Received'), t('Lead'), t('Business type'), t('Ad'), t('Status'), t('Funnel')]}>
                             {leads.data.map((l) => (
                                 <tr key={l.id} className="cursor-pointer border-t hover:bg-accent/40" onClick={() => go({ lead: String(l.id) })}>
-                                    <td className="px-3 py-2 whitespace-nowrap text-muted-foreground">{new Date(l.created_at).toLocaleString()}</td>
+                                    <td className="px-3 py-2 whitespace-nowrap text-muted-foreground">{formatDateTime(l.created_at)}</td>
                                     <td className="px-3 py-2">
                                         <p className="font-medium">{l.business_name}</p>
                                         <p className="text-xs text-muted-foreground">{l.name} · {l.phone} · {l.email}{l.city ? ` · ${l.city}` : ''}</p>
@@ -198,7 +199,7 @@ function Events({ events, onOpenLead }: { events: Event[]; onOpenLead?: (id: num
         <Table head={[t('Time'), t('Event'), t('Status'), t('Details'), '']}>
             {events.map((e) => (
                 <tr key={e.id} className="border-t align-top">
-                    <td className="px-3 py-2 whitespace-nowrap text-muted-foreground">{new Date(e.created_at).toLocaleString()}</td>
+                    <td className="px-3 py-2 whitespace-nowrap text-muted-foreground">{formatDateTime(e.created_at)}</td>
                     <td className="px-3 py-2"><p className="font-medium">{e.event_name}</p><p className="font-mono text-xs text-muted-foreground">{e.event_id}</p>{e.marketing_lead_id && onOpenLead && <button type="button" className="text-xs text-brand hover:underline" onClick={() => onOpenLead(e.marketing_lead_id!)}>{t('Lead #:id', { id: e.marketing_lead_id })}</button>}</td>
                     <td className={cn('px-3 py-2 font-medium', tone[e.status])}>{t(e.status)}{e.test_event_code && <Badge variant="outline" className="ml-1">{t('test')}</Badge>}</td>
                     <td className="max-w-72 px-3 py-2 text-xs text-muted-foreground">{[e.http_status && `HTTP ${e.http_status}`, e.events_received != null && t(':n received', { n: e.events_received }), e.attempts > 1 && t(':n tries', { n: e.attempts }), e.error].filter(Boolean).join(' · ')}</td>
@@ -226,7 +227,7 @@ function LeadDetail({ d, contactLink }: { d: Detail; contactLink: { href: string
     const rows: [string, unknown][] = [
         [t('Status'), d.status === 'qualified' ? t('Qualified') : `${t('Not a fit')}: ${((d.reasons as string[] | null) ?? []).join(', ')}`],
         [t('Form'), d.form === 'partner' ? t('Partner') : t('Demo')],
-        [t('Received'), new Date(String(d.created_at)).toLocaleString()],
+        [t('Received'), formatDateTime(String(d.created_at))],
         ['fbc / fbp', [d.fbc, d.fbp].filter(Boolean).join(' · ')], [t('Event ID'), d.event_id],
         [t('IP'), d.ip], [t('Spam checks'), JSON.stringify(d.checks ?? {})],
         [t('CRM'), d.contact_id ? t('Contact #:c, deal #:d (workspace #:w)', { c: String(d.contact_id), d: String(d.deal_id ?? '—'), w: String(d.workspace_id ?? '—') }) : '—'],

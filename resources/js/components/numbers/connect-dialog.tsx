@@ -80,7 +80,7 @@ export function ConnectDialog({
     const [method, setMethod] = useState<Method>(linking?.number.connect_method ?? 'qr');
     const form = useForm({ name: '', phone: '', method: 'qr' as Method });
     const status = linking?.number.status;
-    const waiting = !!linking && !['connected', 'disconnected', 'logged_out'].includes(status ?? '');
+    const waiting = !!linking && !['connected', 'disconnected', 'logged_out', 'waiting_qr'].includes(status ?? '');
 
     // Fallback while waiting for the first code: re-read server props (cached QR / status).
     useEffect(() => {
@@ -156,10 +156,10 @@ export function ConnectDialog({
                     </div>
                 ) : (
                     <form onSubmit={submit} className="grid gap-5">
-                        {linking && (status === 'disconnected' || status === 'logged_out') && (
+                        {linking && (status === 'disconnected' || status === 'logged_out' || status === 'waiting_qr') && (
                             <p className="rounded-xl border border-[color-mix(in_oklab,var(--warning)_40%,transparent)] bg-[color-mix(in_oklab,var(--warning)_10%,transparent)] p-3 text-sm">
                                 {linking.number.last_error === 'qr_timeout' || linking.number.last_error === 'pairing_timeout'
-                                    ? t('The code expired before the phone was linked. Try again.')
+                                    ? t('QR code expired – press Connect to get a new one.')
                                     : t('Linking did not finish. Try again.')}
                             </p>
                         )}

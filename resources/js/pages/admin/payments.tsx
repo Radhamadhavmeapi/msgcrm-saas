@@ -19,6 +19,7 @@ import { useTrans } from '@/hooks/use-trans';
 import { cn } from '@/lib/utils';
 import { useAsk } from '@/components/admin/confirm-dialog';
 import type { Paginated } from '@/types';
+import { formatDateTime } from '@/lib/time';
 
 const meta = {
     razorpay: { label: 'Razorpay', icon: CreditCard },
@@ -201,7 +202,7 @@ export default function AdminPayments(p: Props) {
                                         {x.workspace} · {x.label}
                                     </p>
                                     <p className="text-xs text-muted-foreground">
-                                        #{x.id} · {new Date(x.created_at).toLocaleString('en-IN')} · <span className="uppercase">{x.method}</span>
+                                        #{x.id} · {formatDateTime(x.created_at)} · <span className="uppercase">{x.method}</span>
                                         {x.reference && (
                                             <>
                                                 {' '}

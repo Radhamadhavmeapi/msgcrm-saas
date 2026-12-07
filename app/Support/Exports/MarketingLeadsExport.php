@@ -5,6 +5,7 @@ namespace App\Support\Exports;
 use App\Models\User;
 use App\Support\Marketing\LeadFilters;
 use App\Support\Permissions\AdminPermissions;
+use App\Support\Time;
 
 /** Admin → Marketing leads → Export (current filters). */
 class MarketingLeadsExport extends Exporter
@@ -39,10 +40,10 @@ class MarketingLeadsExport extends Exporter
     public function rows(): iterable
     {
         foreach (LeadFilters::query($this->params)->lazyByIdDesc(1000) as $l) {
-            yield [$l->id, $l->created_at?->toDateTimeString(), $l->form, $l->status, implode(', ', (array) $l->reasons), $l->name, $l->business_name, $l->email, '+'.$l->phone,
+            yield [$l->id, Time::export($l->created_at, Time::ADMIN_TZ), $l->form, $l->status, implode(', ', (array) $l->reasons), $l->name, $l->business_name, $l->email, '+'.$l->phone,
                 $l->business_type, $l->team_size, $l->monthly_customers, $l->city, implode(', ', (array) $l->interests), $l->message, $l->website, $l->clients_count,
                 implode(', ', (array) $l->services), $l->ad_name, $l->utm_source, $l->utm_medium, $l->utm_campaign, $l->utm_content, $l->utm_term, $l->page_url,
-                $l->signed_up_at?->toDateTimeString(), $l->paid_at?->toDateTimeString(), $l->paid_amount, $l->contact_id, $l->deal_id];
+                Time::export($l->signed_up_at, Time::ADMIN_TZ), Time::export($l->paid_at, Time::ADMIN_TZ), $l->paid_amount, $l->contact_id, $l->deal_id];
         }
     }
 }

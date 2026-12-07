@@ -7,6 +7,7 @@ import { Switch } from '@/components/ui/switch';
 import { ExperimentalBadge } from '@/components/inbox/interactive-composer';
 import { useTrans } from '@/hooks/use-trans';
 import { cn } from '@/lib/utils';
+import { formatDateTime } from '@/lib/time';
 
 type Settings = { typing_auto: boolean; typing_agents: boolean; read_receipts: boolean; interactive: 'auto' | 'text' | 'native' };
 type Props = { settings: Settings; canUpdate: boolean; textMenus: { id: number; name: string; until: string }[] };
@@ -67,7 +68,7 @@ export default function WhatsAppSettings({ settings, canUpdate, textMenus }: Pro
                     </div>
                     {textMenus.map((n) => (
                         <p key={n.id} className="text-xs text-muted-foreground">
-                            {t(':number uses text menus until :until (native refused 3 times in a row).', { number: n.name, until: new Date(n.until).toLocaleString() })}
+                            {t(':number uses text menus until :until (native refused 3 times in a row).', { number: n.name, until: formatDateTime(n.until) })}
                         </p>
                     ))}
                 </div>

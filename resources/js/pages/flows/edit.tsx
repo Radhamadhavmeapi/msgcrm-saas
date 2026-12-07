@@ -22,6 +22,7 @@ import { useFillHeight } from '@/hooks/use-fill-height';
 import { useTrans } from '@/hooks/use-trans';
 import { postJson, xsrfToken } from '@/lib/http';
 import { cn } from '@/lib/utils';
+import { formatDateTime } from '@/lib/time';
 
 type Ref = { id: number; name: string };
 type FlowProps = {
@@ -613,7 +614,7 @@ function Builder(p: FlowProps) {
                                         <DropdownMenuLabel className="text-xs text-muted-foreground">{t('Load a published version')}</DropdownMenuLabel>
                                         {p.versions.map((v) => (
                                             <DropdownMenuItem key={v.id} onSelect={() => confirm(t('Replace the draft with version :v?', { v: v.version })) && router.post(`/flows/${p.flow.id}/versions/${v.id}`, {}, { onSuccess: () => window.location.reload() })}>
-                                                v{v.version} · {new Date(v.created_at).toLocaleString()}
+                                                v{v.version} · {formatDateTime(v.created_at)}
                                             </DropdownMenuItem>
                                         ))}
                                     </DropdownMenuContent>

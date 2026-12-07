@@ -19,6 +19,7 @@ import { useTrans } from '@/hooks/use-trans';
 import { cn } from '@/lib/utils';
 import { useAsk } from '@/components/admin/confirm-dialog';
 import type { Paginated } from '@/types';
+import { formatDateTime } from '@/lib/time';
 
 type Row = { id: number; workspace: string; label: string; total: string; method: string; status: string; reference: string | null; notes: string | null; reject_reason: string | null; created_at: string; has_proof: boolean; invoice: { id: number; number: string } | null };
 type Settings = {
@@ -256,7 +257,7 @@ export default function ResellerPayments(p: Props) {
                                         {x.workspace} · {x.label}
                                     </p>
                                     <p className="text-xs text-muted-foreground">
-                                        #{x.id} · {new Date(x.created_at).toLocaleString('en-IN')} · <span className="uppercase">{x.method}</span>
+                                        #{x.id} · {formatDateTime(x.created_at)} · <span className="uppercase">{x.method}</span>
                                         {x.reference && ` · ${t('Ref')} ${x.reference}`}
                                     </p>
                                     {x.reject_reason && <p className="text-xs text-destructive-foreground">{x.reject_reason}</p>}

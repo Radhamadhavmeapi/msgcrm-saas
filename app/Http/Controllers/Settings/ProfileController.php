@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Inertia\Inertia;
 use Inertia\Response;
+use App\Support\Time;
 
 class ProfileController extends Controller
 {
@@ -54,7 +55,7 @@ class ProfileController extends Controller
             // Tell the old address, so a hijacked session can't quietly take over the account.
             $name = (string) (Settings::get('general.platform_name') ?: config('app.name'));
             rescue(fn () => Mail::raw(
-                __("The email address of your :app account was changed from :old to :new on :when.\n\nIf you did not do this, reset your password and contact support right away.", ['app' => $name, 'old' => $oldEmail, 'new' => $request->user()->email, 'when' => now()->toDayDateTimeString()]),
+                __("The email address of your :app account was changed from :old to :new on :when.\n\nIf you did not do this, reset your password and contact support right away.", ['app' => $name, 'old' => $oldEmail, 'new' => $request->user()->email, 'when' => Time::full(now())]),
                 fn ($m) => $m->to($oldEmail)->subject(__('Your :app email address was changed', ['app' => $name])),
             ), null, true);
         }

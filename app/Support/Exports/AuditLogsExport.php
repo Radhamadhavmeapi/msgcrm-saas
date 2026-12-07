@@ -5,6 +5,7 @@ namespace App\Support\Exports;
 use App\Models\AuditLog;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
+use App\Support\Time;
 
 /** Platform audit log (admin). Params: action prefix, search (actor email or IP), from, to. */
 class AuditLogsExport extends Exporter
@@ -49,7 +50,7 @@ class AuditLogsExport extends Exporter
     public function rows(): iterable
     {
         foreach ($this->query()->with(['actor:id,name,email', 'impersonator:id,name,email'])->lazyByIdDesc(1000) as $l) {
-            yield [$l->id, $l->created_at?->toDateTimeString(), $l->action, $l->actor?->name, $l->actor?->email, $l->impersonator?->email, $l->workspace_id,
+            yield [$l->id, Time::export($l->created_at, Time::ADMIN_TZ), $l->action, $l->actor?->name, $l->actor?->email, $l->impersonator?->email, $l->workspace_id,
                 $l->subject_type ? class_basename($l->subject_type).'#'.$l->subject_id : '', json_encode($l->metadata ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $l->ip, mb_substr((string) $l->user_agent, 0, 200)];
         }
     }

@@ -179,7 +179,7 @@ class SettingsSchema
             'alerts.failed_jobs_spike' => $f('alerts', 'int', 11),   // "more than 10 failed jobs in 15 minutes"
             'alerts.disk_pct' => $f('alerts', 'int', 90),
             'alerts.memory_pct' => $f('alerts', 'int', 90),
-            'alerts.number_down_minutes' => $f('alerts', 'int', 10),
+            'alerts.number_down_minutes' => $f('alerts', 'int', 5),
             'alerts.ssl_days' => $f('alerts', 'int', 7),
             'alerts.extra_ssl_hosts' => $f('alerts', 'string', 'msgcrm.in'),
 

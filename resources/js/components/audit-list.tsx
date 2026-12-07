@@ -1,4 +1,5 @@
 import { useTrans } from '@/hooks/use-trans';
+import { formatDateTime } from '@/lib/time';
 
 export type AuditEntry = {
     id: number;
@@ -15,7 +16,7 @@ export type AuditEntry = {
 export function AuditList({ entries, showMeta = false }: { entries: AuditEntry[]; showMeta?: boolean }) {
     const { t, locale } = useTrans();
     const fmt = (iso: string | null) =>
-        iso ? new Intl.DateTimeFormat(locale === 'hi' ? 'hi-IN' : 'en-IN', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso)) : '';
+        iso ? formatDateTime(iso) : '';
 
     if (entries.length === 0) {
         return <p className="py-6 text-center text-sm text-muted-foreground">{t('No activity yet.')}</p>;

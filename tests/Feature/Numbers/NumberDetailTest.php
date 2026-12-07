@@ -47,13 +47,16 @@ function numWs($test, callable $fn)
 }
 
 test('engine callbacks record connection events, collapsing repeated reconnect attempts', function () {
+    // Before the first link nothing is recorded (it never worked, so it cannot "drop").
+    signedEngineEvent($this, 'disconnected', ['will_retry' => true, 'attempt' => 1, 'reason' => 'closed_408'])->assertOk();
+    signedEngineEvent($this, 'connected', ['phone' => '919000000001', 'name' => 'Shop'])->assertOk();
     signedEngineEvent($this, 'disconnected', ['will_retry' => true, 'attempt' => 1, 'reason' => 'connection_lost'])->assertOk();
     signedEngineEvent($this, 'disconnected', ['will_retry' => true, 'attempt' => 2, 'reason' => 'connection_lost'])->assertOk();
     signedEngineEvent($this, 'connected', ['phone' => '919000000001'])->assertOk();
     signedEngineEvent($this, 'disconnected', ['gave_up' => true, 'reason' => 'max_retries'])->assertOk();
 
     $types = WaNumberEvent::withoutGlobalScopes()->where('wa_number_id', $this->number->id)->orderBy('id')->pluck('type')->all();
-    expect($types)->toBe(['reconnecting', 'connected', 'disconnected']);
+    expect($types)->toBe(['connected', 'reconnecting', 'connected', 'disconnected']);
     expect($this->number->fresh()->first_linked_at)->not->toBeNull();
 });
 

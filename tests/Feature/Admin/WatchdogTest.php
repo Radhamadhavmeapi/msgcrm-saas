@@ -14,6 +14,7 @@ use App\Support\Settings\Settings;
 use App\Support\Tenancy\CurrentWorkspace;
 use Illuminate\Http\Client\Request;
 use Illuminate\Mail\Events\MessageSending;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
@@ -119,7 +120,7 @@ test('RAM check: over the limit only', function () {
 });
 
 test('number check: only real drops older than the limit, not deliberate logouts or fresh drops', function () {
-    $mk = fn (array $a) => app(CurrentWorkspace::class)->runAs($this->workspace, fn () => WaNumber::factory()->create(['workspace_id' => $this->workspace->id, ...$a]));
+    $mk = fn (array $a) => app(CurrentWorkspace::class)->runAs($this->workspace, fn () => WaNumber::factory()->create(['workspace_id' => $this->workspace->id, 'first_linked_at' => now()->subDays(3), ...$a]));
     $dropped = $mk(['status' => 'disconnected', 'phone' => '919000000011', 'name' => 'Sales']);
     $fresh = $mk(['status' => 'connecting', 'phone' => '919000000012']);
     $loggedOut = $mk(['status' => 'logged_out', 'phone' => '919000000013']);
@@ -187,4 +188,102 @@ test('/health reports ok or 503 without details', function () {
 
     Cache::forget('health:checks');
     $this->get('/health')->assertStatus(503)->assertJsonPath('checks.engine', 'fail');
+});
+
+test('number alerts: IST times, "Name (+91 …) disconnected", nothing for never-linked numbers', function () {
+    Sleep::fake();
+    $this->travelTo(Carbon::parse('2026-12-07 18:20:00', 'UTC'));
+    $sender = app(CurrentWorkspace::class)->runAs($this->workspace, fn () => WaNumber::factory()->create(['workspace_id' => $this->workspace->id, 'status' => 'connected', 'phone' => '919000000001', 'first_linked_at' => now()->subDay()]));
+    Http::fake(['engine.test/*' => Http::response(['wa_message_id' => 'X'], 202)]);
+    AdminAlertRecipient::query()->delete();
+    AdminAlertRecipient::create(['channel' => 'email', 'address' => 'ops@example.com']);
+    AdminAlertRecipient::create(['channel' => 'whatsapp', 'address' => '919876543210']);
+    Settings::set(['admin_alerts.sender_number_id' => $sender->id, 'admin_alerts.matrix' => json_encode(['numbers_down' => ['email' => true, 'whatsapp' => true, 'inapp' => false, 'push' => false]])]);
+    $mk = fn (array $a) => app(CurrentWorkspace::class)->runAs($this->workspace, fn () => WaNumber::factory()->create(['workspace_id' => $this->workspace->id, ...$a]));
+    $n = $mk(['name' => 'SJX_MEDIA', 'phone' => '917567125202', 'status' => 'disconnected', 'first_linked_at' => now()->subDays(2)]);
+    $never = $mk(['name' => 'New', 'phone' => null, 'status' => 'disconnected', 'first_linked_at' => null]);
+    foreach ([$n, $never] as $x) {
+        WaNumberEvent::withoutGlobalScopes()->create(['workspace_id' => $x->workspace_id, 'wa_number_id' => $x->id, 'type' => 'disconnected', 'reason' => 'max_retries', 'created_at' => '2026-12-07 17:46:00']);
+    }
+
+    $problems = app(Watchdog::class)->numbers();
+    expect(array_keys($problems))->toBe(["number_down:{$n->id}"])
+        ->and($problems["number_down:{$n->id}"]['title'])->toBe('SJX_MEDIA (+91 75671 25202) disconnected');
+    dispatcher()->apply($problems);
+
+    $mail = AdminAlertDelivery::where('event', 'numbers_down')->where('channel', 'email')->sole();
+    $wa = AdminAlertDelivery::where('event', 'numbers_down')->where('channel', 'whatsapp')->sole();
+    expect($mail->subject)->toBe('🟠 Warning: SJX_MEDIA (+91 75671 25202) disconnected');
+    foreach ([$mail->body, $wa->body] as $body) {
+        expect($body)->toContain('down since 7 Dec 2026, 11:16 PM IST (34 minutes ago)')->not->toContain('5:46 PM');
+    }
+});
+
+test('a flapping number is one incident: one "down", hourly reminders at most, one "back online" after 5 stable minutes', function () {
+    $n = app(CurrentWorkspace::class)->runAs($this->workspace, fn () => WaNumber::factory()->create(['workspace_id' => $this->workspace->id, 'name' => 'Shop', 'phone' => '919000000021', 'status' => 'disconnected', 'first_linked_at' => now()->subDays(2)]));
+    $drop = fn () => WaNumberEvent::withoutGlobalScopes()->create(['workspace_id' => $n->workspace_id, 'wa_number_id' => $n->id, 'type' => 'disconnected', 'reason' => 'max_retries', 'created_at' => now()]);
+    $up = function () use ($n) {
+        $n->forceFill(['status' => 'connected'])->save();
+        WaNumberEvent::withoutGlobalScopes()->create(['workspace_id' => $n->workspace_id, 'wa_number_id' => $n->id, 'type' => 'connected', 'created_at' => now()]);
+    };
+    $down = function () use ($n, $drop) {
+        $n->forceFill(['status' => 'disconnected'])->save();
+        $drop();
+    };
+    $tick = fn () => dispatcher()->apply(app(Watchdog::class)->numbers());
+
+    $drop();
+    $this->travel(3)->minutes();
+    $tick();
+    expect($this->mails)->toBe([]); // not yet 5 minutes down
+    $this->travel(3)->minutes();
+    $tick();
+    expect($this->mails)->toBe(['🟠 Warning: Shop (+91 90000 00021) disconnected']);
+
+    // Back for 2 minutes, then down again: same incident, no "back online", no second "down".
+    $up();
+    $this->travel(1)->minutes();
+    $tick();
+    $this->travel(1)->minutes();
+    $tick();
+    $down();
+    $this->travel(1)->minutes();
+    $tick();
+    expect($this->mails)->toHaveCount(1)->and(PlatformAlert::count())->toBe(1);
+
+    $this->travel(30)->minutes();
+    $tick();
+    expect($this->mails)->toHaveCount(1);
+    $this->travel(31)->minutes();
+    $tick();
+    $tick();
+    expect($this->mails)->toHaveCount(2)->and($this->mails[1])->toStartWith('🟠 Still failing');
+
+    $up();
+    $this->travel(1)->minutes();
+    $tick();
+    $this->travel(3)->minutes();
+    $tick();
+    expect($this->mails)->toHaveCount(2);
+    $this->travel(3)->minutes();
+    $tick();
+    expect($this->mails)->toHaveCount(3)->and($this->mails[2])->toBe('✅ Back online: Shop (+91 90000 00021)');
+});
+
+test('a number added but not scanned for 30 minutes alerts the admin once, with the customer\'s details', function () {
+    $this->owner->forceFill(['phone' => '919812345678'])->save();
+    $n = app(CurrentWorkspace::class)->runAs($this->workspace, fn () => WaNumber::factory()->create(['workspace_id' => $this->workspace->id, 'name' => 'Front desk', 'status' => 'waiting_qr', 'created_at' => now()->subMinutes(20)]));
+
+    $this->artisan('numbers:unscanned-alert')->assertSuccessful();
+    expect(AdminAlertDelivery::where('event', 'qr_not_scanned')->count())->toBe(0);
+
+    $this->travel(11)->minutes();
+    $this->artisan('numbers:unscanned-alert')->assertSuccessful();
+    $this->artisan('numbers:unscanned-alert')->assertSuccessful();
+    $mail = AdminAlertDelivery::where('event', 'qr_not_scanned')->where('channel', 'email')->get();
+    expect($mail)->toHaveCount(1)
+        ->and($mail[0]->subject)->toBe('New number added but QR not scanned: '.$this->owner->name.' (Alerts Co)')
+        ->and($mail[0]->body)->toContain('+91 98123 45678')->toContain($this->owner->email)->toContain('Alerts Co')->toContain(' IST')
+        ->and($n->fresh()->unscanned_alerted_at)->not->toBeNull()
+        ->and(app(Watchdog::class)->numbers())->toBe([]);
 });

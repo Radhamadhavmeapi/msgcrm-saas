@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useTrans } from '@/hooks/use-trans';
+import { formatDateTime } from '@/lib/time';
 
 type Row = { slug: string; section: string; title: string; title_hi: string | null; minutes: number; level: string; edited: boolean; edited_hi: boolean; hidden: boolean; yes: number; no: number; comments: number };
 type Comment = { id: number; slug: string; locale: string; helpful: boolean; comment: string; source: string; at: string };
@@ -76,7 +77,7 @@ export default function HelpCentreAdmin({ sections, articles, comments, totals, 
                     <ul className="grid gap-2">
                         {comments.map((c) => (
                             <li key={c.id} className="rounded-xl border bg-card p-3 text-sm">
-                                <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">{c.helpful ? <ThumbsUp className="size-3.5 text-emerald-600" /> : <ThumbsDown className="size-3.5 text-rose-600" />}<Link href={`/admin/help-centre/${c.slug}`} className="font-medium text-foreground hover:underline">{titles[c.slug] ?? c.slug}</Link> · {c.locale.toUpperCase()} · {c.source === 'app' ? t('In-app') : t('Public')} · {new Date(c.at).toLocaleString()}</p>
+                                <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">{c.helpful ? <ThumbsUp className="size-3.5 text-emerald-600" /> : <ThumbsDown className="size-3.5 text-rose-600" />}<Link href={`/admin/help-centre/${c.slug}`} className="font-medium text-foreground hover:underline">{titles[c.slug] ?? c.slug}</Link> · {c.locale.toUpperCase()} · {c.source === 'app' ? t('In-app') : t('Public')} · {formatDateTime(c.at)}</p>
                                 <p className="mt-1 whitespace-pre-wrap">{c.comment}</p>
                             </li>
                         ))}
