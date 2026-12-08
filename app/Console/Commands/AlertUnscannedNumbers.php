@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\WaNumber;
 use App\Support\AdminAlerts\AdminAlerts;
+use App\Support\Alerts\Watchdog;
 use App\Support\Time;
 use Illuminate\Console\Command;
 
@@ -36,11 +37,11 @@ class AlertUnscannedNumbers extends Command
                 AdminAlerts::fire('qr_not_scanned', [
                     'name' => $owner?->name ?? '—', 'phone' => $phone ?: 'not given', 'wa_link' => $digits ? 'wa.me/'.$digits : null,
                     'email' => $owner?->email ?? '—', 'workspace' => $n->workspace?->name ?? '#'.$n->workspace_id,
-                    'number' => $n->name ?: 'Number #'.$n->id, 'added' => $added,
+                    'number' => Watchdog::numberLabel($n), 'added' => $added,
                 ], [
                     ['Name', $owner?->name], ['Phone', $phone ?: 'not given', $digits ? 'https://wa.me/'.$digits : null],
                     ['Email', $owner?->email, $owner?->email ? 'mailto:'.$owner->email : null], ['Workspace', $n->workspace?->name],
-                    ['Number', $n->name ?: 'Number #'.$n->id], ['Added', $added],
+                    ['Number', Watchdog::numberLabel($n)], ['Added', $added],
                 ], '/admin/workspaces/'.$n->workspace_id, ['tag' => 'qr-not-scanned-'.$n->id]);
                 $count++;
             });

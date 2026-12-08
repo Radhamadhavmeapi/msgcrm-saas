@@ -5563,5 +5563,6 @@
     "trial end": "ट्रायल खत्म",
     "status.waiting_qr": "QR स्कैन का इंतज़ार",
     "QR code expired – press Connect to get a new one.": "QR कोड की समय-सीमा खत्म हो गई – नया कोड पाने के लिए Connect दबाएँ।",
-    "How to scan the QR code": "QR कोड कैसे स्कैन करें"
+    "How to scan the QR code": "QR कोड कैसे स्कैन करें",
+    "Not linked yet": "अभी लिंक नहीं हुआ"
 }

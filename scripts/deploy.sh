@@ -124,10 +124,11 @@ MSGSAAS_PHP="$PHP" pm2 startOrReload deploy/ecosystem.config.cjs --update-env >/
 pm2 save --force >/dev/null
 
 log "Health check"
-for i in 1 2 3 4 5 6; do
+# The engine restores sessions on boot: allow up to 60 s (every 5 s) before calling it a failure.
+for i in $(seq 1 13); do
     curl -fsS -o /dev/null --max-time 5 http://127.0.0.1:8090/health && break
-    [ "$i" = 6 ] && fail "engine health check failed (pm2 logs msgsaas-engine)"
-    sleep 2
+    [ "$i" = 13 ] && fail "engine health check failed after 60 s (pm2 logs msgsaas-engine)"
+    sleep 5
 done
 HOST=$(grep -E '^PLATFORM_HOST=' .env | cut -d= -f2-)
 URL="${HEALTH_URL:-https://$HOST/up}"

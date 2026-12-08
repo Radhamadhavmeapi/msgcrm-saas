@@ -8,9 +8,9 @@ use App\Models\WaNumber;
 use App\Models\WaNumberEvent;
 use App\Services\WhatsAppEngine;
 use App\Support\Admin\Backups;
+use App\Support\AdminAlerts\AdminAlerts;
 use App\Support\Backups\RemoteBackup;
 use App\Support\Branding\SslChecker;
-use App\Support\AdminAlerts\AdminAlerts;
 use App\Support\Settings\Settings;
 use App\Support\Time;
 use Illuminate\Support\Carbon;
@@ -183,18 +183,16 @@ class Watchdog
         return $out;
     }
 
-    /** "SJX_MEDIA (+91 75671 25202)"; the name alone or the number alone when one is missing. */
+    /**
+     * "Shop (+91 90000 00021)": only this number's own linked phone, never the platform sender or any
+     * other number. Never linked: "Shop (not linked yet)".
+     */
     public static function numberLabel(WaNumber $n): string
     {
-        $phone = AdminAlerts::prettyPhone($n->phone);
-        $name = trim((string) $n->name);
+        $phone = $n->first_linked_at ? AdminAlerts::prettyPhone($n->phone) : '';
+        $name = trim((string) $n->name) ?: 'Number #'.$n->id;
 
-        return match (true) {
-            $name !== '' && $phone !== '' => "{$name} ({$phone})",
-            $name !== '' => "{$name} (no number yet)",
-            $phone !== '' => $phone,
-            default => 'Number #'.$n->id,
-        };
+        return $phone !== '' ? "{$name} ({$phone})" : "{$name} (not linked yet)";
     }
 
     public function backups(): array

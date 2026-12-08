@@ -64,7 +64,7 @@ export function NumberCard({ number, canManage = false }: { number: WaNumberCard
                 <Link href={`/numbers/${number.id}`} className="min-w-0 flex-1 after:absolute after:inset-0">
                     <p className="truncate font-semibold">{number.name || t('New number')}</p>
                     <p className="truncate text-sm text-muted-foreground tabular">
-                        {number.phone ? formatPhone(number.phone) : t(number.connect_method === 'qr' ? 'Linked by QR code' : 'Linked by pairing code')}
+                        {number.phone ? formatPhone(number.phone) : number.status !== 'connected' ? t('Not linked yet') : t(number.connect_method === 'qr' ? 'Linked by QR code' : 'Linked by pairing code')}
                     </p>
                     <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                         <NumberStatusBadge status={number.status} />

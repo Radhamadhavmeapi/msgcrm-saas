@@ -193,14 +193,14 @@ test('/health reports ok or 503 without details', function () {
 test('number alerts: IST times, "Name (+91 …) disconnected", nothing for never-linked numbers', function () {
     Sleep::fake();
     $this->travelTo(Carbon::parse('2026-12-07 18:20:00', 'UTC'));
-    $sender = app(CurrentWorkspace::class)->runAs($this->workspace, fn () => WaNumber::factory()->create(['workspace_id' => $this->workspace->id, 'status' => 'connected', 'phone' => '919000000001', 'first_linked_at' => now()->subDay()]));
+    $sender = app(CurrentWorkspace::class)->runAs($this->workspace, fn () => WaNumber::factory()->create(['workspace_id' => $this->workspace->id, 'status' => 'connected', 'phone' => '917567125202', 'first_linked_at' => now()->subDay()]));
     Http::fake(['engine.test/*' => Http::response(['wa_message_id' => 'X'], 202)]);
     AdminAlertRecipient::query()->delete();
     AdminAlertRecipient::create(['channel' => 'email', 'address' => 'ops@example.com']);
     AdminAlertRecipient::create(['channel' => 'whatsapp', 'address' => '919876543210']);
     Settings::set(['admin_alerts.sender_number_id' => $sender->id, 'admin_alerts.matrix' => json_encode(['numbers_down' => ['email' => true, 'whatsapp' => true, 'inapp' => false, 'push' => false]])]);
     $mk = fn (array $a) => app(CurrentWorkspace::class)->runAs($this->workspace, fn () => WaNumber::factory()->create(['workspace_id' => $this->workspace->id, ...$a]));
-    $n = $mk(['name' => 'SJX_MEDIA', 'phone' => '917567125202', 'status' => 'disconnected', 'first_linked_at' => now()->subDays(2)]);
+    $n = $mk(['name' => 'SJX_MEDIA', 'phone' => '919575593755', 'status' => 'disconnected', 'first_linked_at' => now()->subDays(2)]);
     $never = $mk(['name' => 'New', 'phone' => null, 'status' => 'disconnected', 'first_linked_at' => null]);
     foreach ([$n, $never] as $x) {
         WaNumberEvent::withoutGlobalScopes()->create(['workspace_id' => $x->workspace_id, 'wa_number_id' => $x->id, 'type' => 'disconnected', 'reason' => 'max_retries', 'created_at' => '2026-12-07 17:46:00']);
@@ -208,14 +208,15 @@ test('number alerts: IST times, "Name (+91 …) disconnected", nothing for never
 
     $problems = app(Watchdog::class)->numbers();
     expect(array_keys($problems))->toBe(["number_down:{$n->id}"])
-        ->and($problems["number_down:{$n->id}"]['title'])->toBe('SJX_MEDIA (+91 75671 25202) disconnected');
+        ->and($problems["number_down:{$n->id}"]['title'])->toBe('SJX_MEDIA (+91 95755 93755) disconnected');
     dispatcher()->apply($problems);
 
     $mail = AdminAlertDelivery::where('event', 'numbers_down')->where('channel', 'email')->sole();
     $wa = AdminAlertDelivery::where('event', 'numbers_down')->where('channel', 'whatsapp')->sole();
-    expect($mail->subject)->toBe('🟠 Warning: SJX_MEDIA (+91 75671 25202) disconnected');
+    expect($mail->subject)->toBe('🟠 Warning: SJX_MEDIA (+91 95755 93755) disconnected');
     foreach ([$mail->body, $wa->body] as $body) {
-        expect($body)->toContain('down since 7 Dec 2026, 11:16 PM IST (34 minutes ago)')->not->toContain('5:46 PM');
+        expect($body)->toContain('down since 7 Dec 2026, 11:16 PM IST (34 minutes ago)')->not->toContain('5:46 PM')
+            ->not->toContain('75671 25202'); // the platform sender's phone never stands in for the number's own
     }
 });
 
@@ -272,7 +273,7 @@ test('a flapping number is one incident: one "down", hourly reminders at most, o
 
 test('a number added but not scanned for 30 minutes alerts the admin once, with the customer\'s details', function () {
     $this->owner->forceFill(['phone' => '919812345678'])->save();
-    $n = app(CurrentWorkspace::class)->runAs($this->workspace, fn () => WaNumber::factory()->create(['workspace_id' => $this->workspace->id, 'name' => 'Front desk', 'status' => 'waiting_qr', 'created_at' => now()->subMinutes(20)]));
+    $n = app(CurrentWorkspace::class)->runAs($this->workspace, fn () => WaNumber::factory()->create(['workspace_id' => $this->workspace->id, 'name' => 'Front desk', 'phone' => null, 'status' => 'waiting_qr', 'created_at' => now()->subMinutes(20)]));
 
     $this->artisan('numbers:unscanned-alert')->assertSuccessful();
     expect(AdminAlertDelivery::where('event', 'qr_not_scanned')->count())->toBe(0);
@@ -283,7 +284,19 @@ test('a number added but not scanned for 30 minutes alerts the admin once, with 
     $mail = AdminAlertDelivery::where('event', 'qr_not_scanned')->where('channel', 'email')->get();
     expect($mail)->toHaveCount(1)
         ->and($mail[0]->subject)->toBe('New number added but QR not scanned: '.$this->owner->name.' (Alerts Co)')
-        ->and($mail[0]->body)->toContain('+91 98123 45678')->toContain($this->owner->email)->toContain('Alerts Co')->toContain(' IST')
+        ->and($mail[0]->body)->toContain('+91 98123 45678')->toContain($this->owner->email)->toContain('Alerts Co')->toContain(' IST')->toContain('Front desk (not linked yet)')
         ->and($n->fresh()->unscanned_alerted_at)->not->toBeNull()
         ->and(app(Watchdog::class)->numbers())->toBe([]);
+});
+
+test('the number label uses only that number\'s own linked phone, never the platform sender\'s', function () {
+    $mk = fn (array $a) => app(CurrentWorkspace::class)->runAs($this->workspace, fn () => WaNumber::factory()->create(['workspace_id' => $this->workspace->id, ...$a]));
+    $platform = $mk(['name' => 'MsgCRM Official', 'phone' => '917567125202', 'status' => 'connected', 'first_linked_at' => now()->subDay()]);
+    Settings::set(['admin_alerts.sender_number_id' => $platform->id]);
+
+    expect(Watchdog::numberLabel($mk(['name' => 'SJX_MEDIA', 'phone' => null, 'first_linked_at' => null])))->toBe('SJX_MEDIA (not linked yet)')
+        // A stray phone on a never-linked number is not shown either.
+        ->and(Watchdog::numberLabel($mk(['name' => 'SJX_MEDIA', 'phone' => '917567125202', 'first_linked_at' => null])))->toBe('SJX_MEDIA (not linked yet)')
+        ->and(Watchdog::numberLabel($mk(['name' => 'SJX_MEDIA', 'phone' => '919575593755', 'first_linked_at' => now()])))->toBe('SJX_MEDIA (+91 95755 93755)')
+        ->and(Watchdog::numberLabel($mk(['name' => null, 'phone' => null, 'first_linked_at' => null])))->toEndWith('(not linked yet)');
 });
