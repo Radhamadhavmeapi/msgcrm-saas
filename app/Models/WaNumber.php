@@ -45,7 +45,7 @@ class WaNumber extends Model
         return [
             'connected_at' => 'datetime',
             'last_seen_at' => 'datetime',
-            'first_linked_at' => 'datetime', 'unscanned_alerted_at' => 'datetime',
+            'first_linked_at' => 'datetime', 'unscanned_alerted_at' => 'datetime', 'down_alerted_at' => 'datetime',
             'sending_paused_at' => 'datetime', 'safety_paused_at' => 'datetime', 'safety_since' => 'datetime', 'safety_settings' => 'array',
             'interactive_text_until' => 'datetime',
             'wa_profile' => 'array',
@@ -119,6 +119,13 @@ class WaNumber extends Model
     {
         return self::withoutGlobalScopes()->where('workspace_id', $workspaceId)->whereNull('deleted_at')
             ->where(fn ($q) => $q->whereNotNull('first_linked_at')->orWhere('status', 'connected'))->count();
+    }
+
+    /** Linked numbers of the current workspace that are logged out / down now: the in-app banner on Dashboard and Numbers. */
+    public static function downBanner(): array
+    {
+        return self::query()->whereNotNull('first_linked_at')->whereIn('status', ['logged_out', 'disconnected'])->get(['id', 'name', 'phone', 'status', 'updated_at'])
+            ->map(fn (self $n) => ['id' => $n->id, 'name' => $n->name, 'phone' => $n->phone, 'status' => $n->status, 'since' => $n->updated_at?->toIso8601String()])->all();
     }
 
     public function toCard(): array

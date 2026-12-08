@@ -4,6 +4,7 @@ namespace App\Support\Alerts;
 
 use App\Models\PlatformAlert;
 use App\Support\AdminAlerts\AdminAlerts;
+use App\Support\Platform\PlatformWhatsApp;
 use App\Support\Settings\Settings;
 use App\Support\Time;
 
@@ -81,6 +82,10 @@ class AlertDispatcher
 
     public function notify(string $event, PlatformAlert $a): void
     {
+        // Customer numbers: listed in the Command centre only; the owner gets their own alert (NumberDownAlert).
+        if (self::customerNumber($a->key)) {
+            return;
+        }
         $this->sent[] = ['event' => $event, 'alert' => $a];
         [$subject, $text] = self::message($event, $a);
         [$icon, $title] = array_map('trim', explode(':', $subject, 2) + [1 => $a->title]);
@@ -94,11 +99,17 @@ class AlertDispatcher
             '/admin/system', ['tag' => 'alert-'.substr(md5($a->key), 0, 10)]);
     }
 
+    /** A "number_down:<id>" incident of a customer number (not the Platform sender or its fallback). */
+    public static function customerNumber(string $key): bool
+    {
+        return str_starts_with($key, 'number_down:') && ! in_array((int) substr($key, 12), array_filter([PlatformWhatsApp::mainId(), PlatformWhatsApp::fallbackId()]), true);
+    }
+
     /** Which Admin alerts event a watchdog problem belongs to. */
     public static function eventFor(string $key): string
     {
         $prefix = strtok($key, ':');
-        if ($prefix === 'number_down' && (int) substr($key, 12) === (int) Settings::get('admin_alerts.sender_number_id')) {
+        if ($prefix === 'number_down' && in_array((int) substr($key, 12), array_filter([PlatformWhatsApp::mainId(), PlatformWhatsApp::fallbackId()]), true)) {
             return 'sender_disconnected';
         }
 
@@ -107,7 +118,7 @@ class AlertDispatcher
             'ssl' => 'ssl',
             'failed_jobs' => 'queue_failures',
             'disk', 'memory' => 'resources',
-            'number_down' => 'numbers_down',
+            'number_down', 'numbers_mass_drop' => 'numbers_down',
             default => 'platform_down', // site_down, engine_down, queue_stuck, test
         };
     }

@@ -208,16 +208,19 @@ test('number alerts: IST times, "Name (+91 …) disconnected", nothing for never
 
     $problems = app(Watchdog::class)->numbers();
     expect(array_keys($problems))->toBe(["number_down:{$n->id}"])
-        ->and($problems["number_down:{$n->id}"]['title'])->toBe('SJX_MEDIA (+91 95755 93755) disconnected');
+        ->and($problems["number_down:{$n->id}"]['title'])->toBe('SJX_MEDIA (+91 95755 93755) disconnected')
+        ->and($problems["number_down:{$n->id}"]['detail'])->toContain('down since 7 Dec 2026, 11:16 PM IST');
     dispatcher()->apply($problems);
 
-    $mail = AdminAlertDelivery::where('event', 'numbers_down')->where('channel', 'email')->sole();
-    $wa = AdminAlertDelivery::where('event', 'numbers_down')->where('channel', 'whatsapp')->sole();
-    expect($mail->subject)->toBe('🟠 Warning: SJX_MEDIA (+91 95755 93755) disconnected');
-    foreach ([$mail->body, $wa->body] as $body) {
-        expect($body)->toContain('down since 7 Dec 2026, 11:16 PM IST (34 minutes ago)')->not->toContain('5:46 PM')
-            ->not->toContain('75671 25202'); // the platform sender's phone never stands in for the number's own
-    }
+    // A customer number: listed in the Command centre only, no admin WhatsApp / e-mail (the owner gets their own alert).
+    expect(PlatformAlert::where('key', "number_down:{$n->id}")->value('status'))->toBe('active')
+        ->and(AdminAlertDelivery::count())->toBe(0)->and($this->mails)->toBe([]);
+
+    // The Platform sender going down does alert the admin.
+    $sender->forceFill(['status' => 'logged_out'])->save();
+    WaNumberEvent::withoutGlobalScopes()->create(['workspace_id' => $sender->workspace_id, 'wa_number_id' => $sender->id, 'type' => 'logged_out', 'reason' => 'logged_out', 'created_at' => now()->subMinutes(20)]);
+    dispatcher()->apply(app(Watchdog::class)->numbers());
+    expect(AdminAlertDelivery::where('event', 'sender_disconnected')->count())->toBeGreaterThan(0)->and(AdminAlertDelivery::where('event', 'numbers_down')->count())->toBe(0);
 });
 
 test('a flapping number is one incident: one "down", hourly reminders at most, one "back online" after 5 stable minutes', function () {
@@ -234,41 +237,37 @@ test('a flapping number is one incident: one "down", hourly reminders at most, o
     $tick = fn () => dispatcher()->apply(app(Watchdog::class)->numbers());
 
     $drop();
-    $this->travel(3)->minutes();
+    $this->travel(6)->minutes();
     $tick();
-    expect($this->mails)->toBe([]); // not yet 5 minutes down
-    $this->travel(3)->minutes();
-    $tick();
-    expect($this->mails)->toBe(['🟠 Warning: Shop (+91 90000 00021) disconnected']);
-
-    // Back for 2 minutes, then down again: same incident, no "back online", no second "down".
+    // Back for 2 minutes, then down again: still one incident.
     $up();
-    $this->travel(1)->minutes();
-    $tick();
-    $this->travel(1)->minutes();
+    $this->travel(2)->minutes();
     $tick();
     $down();
     $this->travel(1)->minutes();
     $tick();
-    expect($this->mails)->toHaveCount(1)->and(PlatformAlert::count())->toBe(1);
-
-    $this->travel(30)->minutes();
+    expect(PlatformAlert::count())->toBe(1)->and(PlatformAlert::sole()->status)->toBe('active');
+    $this->travel(61)->minutes();
     $tick();
-    expect($this->mails)->toHaveCount(1);
-    $this->travel(31)->minutes();
-    $tick();
-    $tick();
-    expect($this->mails)->toHaveCount(2)->and($this->mails[1])->toStartWith('🟠 Still failing');
-
     $up();
-    $this->travel(1)->minutes();
+    $this->travel(6)->minutes();
     $tick();
-    $this->travel(3)->minutes();
     $tick();
-    expect($this->mails)->toHaveCount(2);
-    $this->travel(3)->minutes();
-    $tick();
-    expect($this->mails)->toHaveCount(3)->and($this->mails[2])->toBe('✅ Back online: Shop (+91 90000 00021)');
+    // Customer numbers never message the admin: down, reminders and "back online" stay in the Command centre.
+    expect(PlatformAlert::sole()->status)->toBe('resolved')->and($this->mails)->toBe([])->and(AdminAlertDelivery::count())->toBe(0);
+});
+
+test('5+ numbers dropping within 10 minutes is a server-side alert for the admin', function () {
+    $mk = fn () => app(CurrentWorkspace::class)->runAs($this->workspace, fn () => WaNumber::factory()->create(['workspace_id' => $this->workspace->id, 'status' => 'connecting', 'first_linked_at' => now()->subDays(2)]));
+    foreach (range(1, 4) as $i) {
+        $x = $mk();
+        WaNumberEvent::withoutGlobalScopes()->create(['workspace_id' => $x->workspace_id, 'wa_number_id' => $x->id, 'type' => 'reconnecting', 'reason' => 'closed_428', 'created_at' => now()->subMinutes($i)]);
+    }
+    expect(app(Watchdog::class)->massDrop())->toBe([]);
+    $x = $mk();
+    WaNumberEvent::withoutGlobalScopes()->create(['workspace_id' => $x->workspace_id, 'wa_number_id' => $x->id, 'type' => 'disconnected', 'reason' => 'max_retries', 'created_at' => now()]);
+    $p = app(Watchdog::class)->massDrop();
+    expect(array_keys($p))->toBe(['numbers_mass_drop'])->and(AlertDispatcher::eventFor('numbers_mass_drop'))->toBe('numbers_down');
 });
 
 test('a number added but not scanned for 30 minutes alerts the admin once, with the customer\'s details', function () {

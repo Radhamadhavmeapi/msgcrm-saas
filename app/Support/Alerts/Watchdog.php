@@ -31,7 +31,7 @@ use Throwable;
 class Watchdog
 {
     /** Reasons that end a connection on purpose (not an outage). */
-    private const INTENTIONAL = ['qr_timeout', 'pairing_timeout', 'admin_disconnect', 'user_logout'];
+    public const INTENTIONAL = ['qr_timeout', 'pairing_timeout', 'admin_disconnect', 'user_logout'];
 
     /** Checks needing two failing runs in a row before anyone is told (avoid alerting on a blip). */
     public const CONFIRM_TWICE = ['site_down', 'engine_down', 'queue_stuck', 'memory'];
@@ -42,7 +42,7 @@ class Watchdog
     public function run(): array
     {
         $problems = [];
-        foreach (['sites', 'engine', 'queue', 'failedJobs', 'disk', 'memory', 'numbers', 'backups', 'ssl'] as $check) {
+        foreach (['sites', 'engine', 'queue', 'failedJobs', 'disk', 'memory', 'numbers', 'massDrop', 'backups', 'ssl'] as $check) {
             try {
                 $problems += $this->{$check}();
             } catch (Throwable $e) {
@@ -181,6 +181,15 @@ class Watchdog
         }
 
         return $out;
+    }
+
+    /** 5+ different numbers dropping within 10 minutes: a server-side problem, not the customers' phones. */
+    public function massDrop(): array
+    {
+        $ids = WaNumberEvent::withoutGlobalScopes()->whereIn('type', WaNumberEvent::DOWN)->where('created_at', '>=', now()->subMinutes(10))
+            ->where(fn ($q) => $q->whereNull('reason')->orWhereNotIn('reason', self::INTENTIONAL))->distinct()->pluck('wa_number_id');
+
+        return $ids->count() >= 5 ? ['numbers_mass_drop' => ['level' => 'critical', 'title' => $ids->count().' WhatsApp numbers dropped within 10 minutes', 'detail' => 'Many numbers at once usually means a server or engine problem, not the customers\' phones.']] : [];
     }
 
     /**

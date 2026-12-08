@@ -1,13 +1,11 @@
 <?php
 
-use App\Enums\WorkspaceRole;
 use App\Events\NumberUpdated;
 use App\Http\Controllers\Internal\EngineEventController;
 use App\Models\Message;
 use App\Models\User;
 use App\Models\WaNumber;
 use App\Models\WaNumberEvent;
-use App\Notifications\NumberDisconnectedNotification;
 use App\Support\Engine\Signature;
 use App\Support\Tenancy\CurrentWorkspace;
 use Illuminate\Support\Facades\Cache;
@@ -102,21 +100,14 @@ test('message status only moves forward', function () {
     expect($m->fresh())->status->toBe('read')->read_at->not->toBeNull()->delivered_at->not->toBeNull();
 });
 
-test('giving up notifies owners and admins, not agents', function () {
+test('a drop or give-up sends nothing at once: the owner hears once, later, from numbers:down-alert', function () {
     Notification::fake();
-    $agent = User::factory()->create();
-    $admin = User::factory()->create();
-    $this->workspace->users()->attach([$agent->id => ['role' => WorkspaceRole::Agent->value], $admin->id => ['role' => WorkspaceRole::Admin->value]]);
     $this->number->forceFill(['first_linked_at' => now()->subDay()])->save();
-
     engineEvent($this, 'disconnected', ['will_retry' => true, 'attempt' => 1, 'reason' => 'closed_428'])->assertOk();
     expect($this->number->fresh()->status)->toBe('connecting');
-    Notification::assertNothingSent();
-
     engineEvent($this, 'disconnected', ['will_retry' => false, 'gave_up' => true, 'reason' => 'max_retries'])->assertOk();
     expect($this->number->fresh())->status->toBe('disconnected')->last_error->toBe('max_retries');
-    Notification::assertSentTo([$this->owner, $admin], NumberDisconnectedNotification::class);
-    Notification::assertNotSentTo($agent, NumberDisconnectedNotification::class);
+    Notification::assertNothingSent();
 });
 
 test('an expired QR does not alert anyone; a never-linked number is "Waiting for QR scan", not disconnected', function () {

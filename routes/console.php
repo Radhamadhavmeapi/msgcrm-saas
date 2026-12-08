@@ -23,6 +23,7 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Schedule::command('numbers:expire-linking')->everyMinute()->withoutOverlapping();
+Schedule::command('numbers:down-alert')->everyMinute()->withoutOverlapping();
 Schedule::command('numbers:unscanned-alert')->everyFiveMinutes()->withoutOverlapping();
 Schedule::command('numbers:prune-unlinked')->everyFifteenMinutes()->withoutOverlapping();
 Schedule::call(fn () => Tickets::autoClose())->name('support:auto-close')->hourly()->withoutOverlapping();

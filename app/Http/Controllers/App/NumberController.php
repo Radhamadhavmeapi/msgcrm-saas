@@ -55,6 +55,7 @@ class NumberController extends Controller
             'canAdd' => $limit === null || WaNumber::countsTowardsLimit($workspace->id) < $limit,
             'canManage' => $request->user()->can('update', $workspace),
             'workspaceId' => $workspace->id,
+            'downNumbers' => WaNumber::downBanner(),
         ]);
     }
 

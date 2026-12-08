@@ -5755,5 +5755,8 @@
     "Continues automatically at :time.": ":time पर अपने आप जारी होगा।",
     "Continues when the number is connected again.": "नंबर फिर से कनेक्ट होने पर जारी होगा।",
     "Continues after you renew or upgrade.": "रिन्यू या अपग्रेड के बाद जारी होगा।",
-    "Press Resume to continue.": "जारी रखने के लिए Resume दबाएँ।"
+    "Press Resume to continue.": "जारी रखने के लिए Resume दबाएँ।",
+    "Campaigns and automations on this number are paused. Open Connect and scan again to keep using it.": "इस नंबर के कैंपेन और ऑटोमेशन रुके हुए हैं। इसे इस्तेमाल करते रहने के लिए Connect खोलें और फिर से स्कैन करें।",
+    "Your WhatsApp number :name has been logged out.": "आपका WhatsApp नंबर :name लॉग आउट हो गया है।",
+    "Your WhatsApp number :name is disconnected.": "आपका WhatsApp नंबर :name डिस्कनेक्ट है।"
 }

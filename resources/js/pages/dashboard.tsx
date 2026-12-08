@@ -1,3 +1,4 @@
+import { NumbersDownBanner, type DownNumber } from '@/components/numbers/numbers-down-banner';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     ArrowRight,
@@ -65,7 +66,7 @@ function greeting(t: (k: string) => string): string {
     return h < 12 ? t('Good morning') : h < 17 ? t('Good afternoon') : t('Good evening');
 }
 
-export default function Dashboard({ kpis, series, numbers, campaigns, checklist, tourDone }: Props) {
+export default function Dashboard({ kpis, series, numbers, campaigns, checklist, tourDone, downNumbers }: Props & { downNumbers?: DownNumber[] }) {
     const { t, locale } = useTrans();
     const { auth, workspace } = usePage().props;
     const nf = new Intl.NumberFormat(locale === 'hi' ? 'hi-IN' : 'en-IN');
@@ -80,6 +81,7 @@ export default function Dashboard({ kpis, series, numbers, campaigns, checklist,
             <Head title={t('Dashboard')} />
             {!tourDone && <ProductTour />}
             <PageBody>
+                <NumbersDownBanner numbers={downNumbers} />
                 <PageHeader
                     eyebrow={workspace?.name}
                     title={

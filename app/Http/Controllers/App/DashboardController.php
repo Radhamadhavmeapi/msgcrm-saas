@@ -33,6 +33,7 @@ class DashboardController extends Controller
                 ['key' => 'auto_reply', 'done' => KeywordRule::exists() || NumberAutomation::exists(), 'href' => '/automation'],
                 ['key' => 'invite_team', 'done' => $workspace->users()->count() > 1, 'href' => '/settings/members'],
             ],
+            'downNumbers' => WaNumber::downBanner(),
             'tourDone' => (bool) ($request->user()->onboarding['tour_done'] ?? false),
         ]);
     }

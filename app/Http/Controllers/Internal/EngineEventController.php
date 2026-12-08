@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Internal;
 
-use App\Enums\WorkspaceRole;
 use App\Events\ChatPresence;
 use App\Events\NumberUpdated;
 use App\Http\Controllers\Controller;
@@ -15,7 +14,6 @@ use App\Models\Media;
 use App\Models\Message;
 use App\Models\WaNumber;
 use App\Models\WaNumberEvent;
-use App\Notifications\NumberDisconnectedNotification;
 use App\Services\Campaigns\CampaignRunner;
 use App\Support\AdminAlerts\PlatformEvents;
 use App\Support\Audit;
@@ -37,7 +35,6 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Throwable;
@@ -194,12 +191,8 @@ class EngineEventController extends Controller
         WaNumberEvent::record($number, $gaveUp ? 'disconnected' : 'reconnecting', $reason);
 
         if ($gaveUp && ! in_array($reason, ['qr_timeout', 'pairing_timeout', 'admin_disconnect'], true)) {
+            // The owner hears about it once, after 30 minutes still down (numbers:down-alert): short drops stay quiet.
             Audit::log('number.disconnected', $number, ['reason' => $reason], actor: null, workspaceId: $number->workspace_id);
-
-            $admins = $number->workspace->users()
-                ->wherePivotIn('role', [WorkspaceRole::Owner->value, WorkspaceRole::Admin->value])
-                ->get();
-            Notification::send($admins, new NumberDisconnectedNotification($number, $reason));
         }
     }
 

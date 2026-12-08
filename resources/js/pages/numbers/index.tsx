@@ -1,3 +1,4 @@
+import { NumbersDownBanner, type DownNumber } from '@/components/numbers/numbers-down-banner';
 import { Head, router } from '@inertiajs/react';
 import { HeartPulse, Plus, ShieldCheck, Smartphone, Timer } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -20,7 +21,7 @@ type Props = {
     workspaceId: number;
 };
 
-export default function Numbers({ numbers: initial, linking: initialLinking, limit, canAdd, canManage, workspaceId }: Props) {
+export default function Numbers({ numbers: initial, linking: initialLinking, limit, canAdd, canManage, workspaceId, downNumbers }: Props & { downNumbers?: DownNumber[] }) {
     const { t } = useTrans();
     const { numbers, linking } = useNumbersLive(workspaceId, initial, initialLinking);
     const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : new URLSearchParams();
@@ -49,6 +50,7 @@ export default function Numbers({ numbers: initial, linking: initialLinking, lim
         <>
             <Head title={t('Numbers')} />
             <PageBody>
+                <NumbersDownBanner numbers={downNumbers} />
                 <PageHeader
                     icon={Smartphone}
                     tone="emerald"
