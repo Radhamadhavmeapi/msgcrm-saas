@@ -35,4 +35,9 @@ return [
         ],
     ],
 
+    // Android app: CI uploads built APKs as drafts with this bearer token (Admin → Android App).
+    'app_release' => [
+        'token' => env('APP_RELEASE_TOKEN', ''),
+    ],
+
 ];

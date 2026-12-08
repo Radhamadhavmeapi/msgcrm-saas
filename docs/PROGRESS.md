@@ -570,3 +570,19 @@ All checks use only the workspace's own data (`Support\Safety\Safety`, toggles i
 - **Platform version** "v2026.12.08 · <commit>" (`Support\PlatformVersion`, from .git, cached per commit) in the footer and
   Settings → About (also shows the Android app version from `X-App-Version`).
 - Screenshots + checks: `node tests/e2e/mobile.mjs ~/reports/mobile` (390×844: no sideways scrolling, console errors).
+
+## 2026-12-08 · Android app shell + in-app updates
+- **android-app/**: Capacitor 9 project. App id `in.msgcrm.app` (Java namespace `com.msgcrm.app`, because `in` is a Java
+  keyword), name "MsgCRM", loads https://login.msgcrm.in. Brand icon/splash (#16BF8B / #0A1F1A, from public/brand), offline
+  page (`www/offline.html` via `server.errorPath`), other hosts (wa.me, browser links) open outside the app, file/camera
+  inputs, WebView downloads to Downloads, `ApkUpdaterPlugin` (download → SHA-256 check → Android installer;
+  REQUEST_INSTALL_PACKAGES). User-Agent ends in `MsgCRMApp/<name>+<code>`.
+- **Web side** (`components/native-app.tsx`, only inside the app): X-App-Version on fetch/XHR, back button (close popup →
+  back → minimise), pull-to-refresh, update check on launch + resume (optional [Update]/[Later], below minimum = blocking).
+- **Backend:** `app_releases` + users.app_version_* (tracked in TrackSession), Admin → Android App (upload, notes,
+  optional/required, minimum, publish/unpublish, users per version, users on old versions), `GET /api/app/latest`,
+  public download page `/app` (+ `/app/download/<code>.apk`), CI upload `POST /api/app/releases` (bearer
+  APP_RELEASE_TOKEN, drafts only, never overwrites a published release).
+- **Build:** `.github/workflows/android.yml` on tag `android-v1.2.3` (code 10203) → signed APK artifact + draft upload.
+  Release keystore: /home/msgsaas/secure/msgcrm-release.p12 (PKCS12, alias msgcrm), passwords in
+  /home/msgsaas/secure/android-signing.env (root only). Not built on this server (no JDK/SDK, RAM).

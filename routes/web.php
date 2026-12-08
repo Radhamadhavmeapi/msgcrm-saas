@@ -36,6 +36,7 @@ use App\Http\Controllers\App\NumberController;
 use App\Http\Controllers\App\NumberToolsController;
 use App\Http\Controllers\App\ReportController;
 use App\Http\Controllers\App\SupportController;
+use App\Http\Controllers\AppDownloadController;
 use App\Http\Controllers\BannerController;
 use App\Http\Controllers\ExportController;
 use App\Http\Controllers\InvitationController;
@@ -75,6 +76,9 @@ Route::get('docs/api', [PublicDocsController::class, 'api'])->name('docs.api');
 Route::get('docs/search', [PublicDocsController::class, 'search'])->middleware('throttle:60,1')->name('docs.search');
 Route::post('docs/feedback', [PublicDocsController::class, 'feedback'])->middleware('throttle:20,1')->name('docs.feedback');
 Route::get('docs/{article}', [PublicDocsController::class, 'article'])->where('article', '[a-z0-9-]{2,60}')->name('docs.article');
+// Android app: download page + APK (public).
+Route::get('app', [AppDownloadController::class, 'page'])->name('app.download');
+Route::get('app/download/{code?}', [AppDownloadController::class, 'apk'])->where('code', '[0-9]{1,10}(\.apk)?')->middleware('throttle:30,1')->name('app.apk');
 Route::get('sitemap.xml', [PublicDocsController::class, 'sitemap'])->name('sitemap');
 Route::get('robots.txt', [PublicDocsController::class, 'robots'])->name('robots');
 

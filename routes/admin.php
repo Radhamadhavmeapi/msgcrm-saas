@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\AbuseController;
 use App\Http\Controllers\Admin\AdminAlertController;
 use App\Http\Controllers\Admin\AnnouncementController;
+use App\Http\Controllers\Admin\AppReleaseController;
 use App\Http\Controllers\Admin\AuditLogController;
 use App\Http\Controllers\Admin\BackupController;
 use App\Http\Controllers\Admin\CouponController;
@@ -203,6 +204,15 @@ Route::middleware(['auth', 'verified', 'super-admin', 'not-impersonating', 'admi
     Route::delete('admin-alerts/templates/{alertEvent}', [AdminAlertController::class, 'resetTemplate'])->where('alertEvent', '[a-z_]+')->name('admin-alerts.templates.reset');
     Route::post('admin-alerts/test/{channel}', [AdminAlertController::class, 'test'])->whereIn('channel', ['email', 'whatsapp'])->middleware('throttle:6,1,admin-alerts-test')->name('admin-alerts.test');
     Route::post('admin-alerts/deliveries/{delivery}/retry', [AdminAlertController::class, 'retry'])->whereNumber('delivery')->middleware('throttle:30,1')->name('admin-alerts.retry');
+
+    // Android App (super admins only).
+    Route::get('app-releases', [AppReleaseController::class, 'index'])->name('app-releases.index');
+    Route::post('app-releases', [AppReleaseController::class, 'store'])->name('app-releases.store');
+    Route::put('app-releases/{release}', [AppReleaseController::class, 'update'])->whereNumber('release')->name('app-releases.update');
+    Route::post('app-releases/{release}/publish', [AppReleaseController::class, 'publish'])->whereNumber('release')->name('app-releases.publish');
+    Route::post('app-releases/{release}/unpublish', [AppReleaseController::class, 'unpublish'])->whereNumber('release')->name('app-releases.unpublish');
+    Route::delete('app-releases/{release}', [AppReleaseController::class, 'destroy'])->whereNumber('release')->name('app-releases.destroy');
+    Route::get('app-releases/{release}/apk', [AppReleaseController::class, 'apk'])->whereNumber('release')->name('app-releases.apk');
 
     Route::get('backups', [BackupController::class, 'index'])->name('backups.index');
     Route::post('backups/run', [BackupController::class, 'run'])->middleware('throttle:3,10,admin-backup-run')->name('backups.run');

@@ -1,0 +1,22 @@
+{
+    "name": "msgcrm-android",
+    "private": true,
+    "version": "1.0.0",
+    "description": "MsgCRM Android app: a Capacitor shell that loads https://login.msgcrm.in",
+    "scripts": {
+        "sync": "cap sync android",
+        "assets": "capacitor-assets generate --android --iconBackgroundColor '#16BF8B' --iconBackgroundColorDark '#0A1F1A' --splashBackgroundColor '#0A1F1A' --splashBackgroundColorDark '#0A1F1A'"
+    },
+    "dependencies": {
+        "@capacitor/android": "^9.1.1",
+        "@capacitor/app": "^9.0.2",
+        "@capacitor/core": "^9.1.1",
+        "@capacitor/splash-screen": "^9.0.2",
+        "@capacitor/status-bar": "^9.0.2"
+    },
+    "devDependencies": {
+        "@capacitor/assets": "^4.0.0",
+        "@capacitor/cli": "^9.1.1",
+        "typescript": "^5.6.0"
+    }
+}

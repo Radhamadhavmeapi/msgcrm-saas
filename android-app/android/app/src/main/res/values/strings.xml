@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">MsgCRM</string>
+    <string name="title_activity_main">MsgCRM</string>
+    <string name="package_name">in.msgcrm.app</string>
+    <string name="custom_url_scheme">in.msgcrm.app</string>
+</resources>

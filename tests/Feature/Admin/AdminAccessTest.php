@@ -40,6 +40,7 @@ test('non-admins get 403 on every admin route', function () {
         'person' => FollowupPerson::create(['kind' => 'lead', 'name' => 'x'])->id,
         'action' => 'snooze',
         'channel' => 'email',
+        'release' => \App\Models\AppRelease::create(['version_code' => 1, 'version_name' => '0.0.1'])->id,
     ];
 
     $checked = 0;

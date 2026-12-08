@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Models\UserSession;
 use App\Support\Admin\ClientInfo;
+use App\Support\AppVersion;
 use App\Support\Audit;
 use Closure;
 use Illuminate\Http\Request;
@@ -23,6 +24,8 @@ class TrackSession
         if (! $user || ! $request->hasSession() || $request->session()->has(Audit::IMPERSONATOR_SESSION_KEY)) {
             return $next($request);
         }
+
+        AppVersion::track($request);
 
         $id = $request->session()->getId();
         if (Cache::has("session-revoked:{$id}")) {

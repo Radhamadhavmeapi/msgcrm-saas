@@ -23,6 +23,11 @@ export default function About({ platform, appVersion }: Props) {
                         <dd className="font-medium tabular-nums">{appVersion ? `${appVersion.name} (${appVersion.code})` : t('Web browser')}</dd>
                     </div>
                 </dl>
+                {!appVersion && (
+                    <a href="/app" className="inline-flex min-h-11 items-center text-sm font-medium text-brand hover:underline" data-test="get-android-app">
+                        {t('Get the Android app')} →
+                    </a>
+                )}
             </div>
         </>
     );

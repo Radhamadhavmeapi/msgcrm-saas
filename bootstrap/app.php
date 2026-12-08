@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AppDownloadController;
 use App\Http\Middleware\AdminSecurity;
 use App\Http\Middleware\Api\RequireScope;
 use App\Http\Middleware\EnsureNotImpersonating;
@@ -49,6 +50,11 @@ return Application::configure(basePath: dirname(__DIR__))
             Route::group([], base_path('routes/internal.php'));
             // Marketing site endpoints (POST /api/public/leads): own CORS allowlist, no session.
             Route::prefix('api/public')->middleware('api')->group(base_path('routes/public-api.php'));
+            // Android app: update check (public) and CI upload of a built APK as a draft (bearer token).
+            Route::prefix('api/app')->middleware('api')->group(function () {
+                Route::get('latest', [AppDownloadController::class, 'latest'])->middleware('throttle:120,1')->name('app.latest');
+                Route::post('releases', [AppDownloadController::class, 'upload'])->middleware('throttle:10,1')->name('app.releases.upload');
+            });
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {

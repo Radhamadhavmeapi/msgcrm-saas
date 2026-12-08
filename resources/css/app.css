@@ -580,6 +580,9 @@
 
 /* Phones: tables become cards (labels from the header, see hooks/use-mobile-table-cards.ts). */
 @media (max-width: 639px) {
+    table.tbl-cards {
+        min-width: 0 !important;
+    }
     table.tbl-cards,
     table.tbl-cards > tbody,
     table.tbl-cards > tbody > tr {
