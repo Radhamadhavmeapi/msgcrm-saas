@@ -5850,5 +5850,10 @@
     "Same photo as :name": ":name जैसी ही फ़ोटो",
     ":old → :new": ":old → :new",
     "Profile photo changed": "प्रोफ़ाइल फ़ोटो बदली",
-    "Safety settings saved.": "सुरक्षा सेटिंग्स सहेजी गईं।"
+    "Safety settings saved.": "सुरक्षा सेटिंग्स सहेजी गईं।",
+    "Versions, useful when you contact support.": "संस्करण, सपोर्ट से संपर्क करते समय काम के।",
+    "Platform version": "प्लेटफ़ॉर्म संस्करण",
+    "App version": "ऐप संस्करण",
+    "Web browser": "वेब ब्राउज़र",
+    "Main": "मुख्य"
 }

@@ -15,6 +15,7 @@ use App\Support\Branding\Brand;
 use App\Support\Panels\Panels;
 use App\Support\Permissions\AdminPermissions;
 use App\Support\Permissions\WorkspacePermissions;
+use App\Support\PlatformVersion;
 use App\Support\Push\ChatAlerts;
 use App\Support\Push\WebPushSender;
 use App\Support\Settings\Settings;
@@ -70,6 +71,7 @@ class HandleInertiaRequests extends Middleware
             // Zone for every time on screen: IST in the admin panel, else the workspace's own (IST when unset).
             'tz' => fn () => $request->is('admin', 'admin/*') ? Time::ADMIN_TZ : Time::zone(),
             'workspace' => fn () => $this->workspace($request),
+            'platform' => fn () => PlatformVersion::get(),
             'workspaces' => fn () => $user
                 ? $user->workspaces()->orderBy('name')->get()
                     ->map(fn ($w) => ['id' => $w->id, 'name' => $w->name, 'role' => $w->pivot->role])

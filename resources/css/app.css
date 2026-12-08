@@ -577,3 +577,57 @@
     content-visibility: auto;
     contain-intrinsic-size: auto 72px;
 }
+
+/* Phones: tables become cards (labels from the header, see hooks/use-mobile-table-cards.ts). */
+@media (max-width: 639px) {
+    table.tbl-cards,
+    table.tbl-cards > tbody,
+    table.tbl-cards > tbody > tr {
+        display: block;
+        width: 100%;
+    }
+    table.tbl-cards > thead {
+        display: none;
+    }
+    table.tbl-cards > tbody > tr {
+        margin: 0 0 0.5rem;
+        padding: 0.5rem 0.75rem;
+        border: 1px solid var(--border);
+        border-radius: 0.75rem;
+        background: var(--card);
+    }
+    table.tbl-cards > tbody > tr > td:not(.hidden) {
+        display: block;
+        min-height: 2rem;
+        width: 100%;
+        max-width: none;
+        padding: 0.25rem 0;
+        border: 0;
+        text-align: right;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+    table.tbl-cards > tbody > tr > td[data-label]:not([data-label=''])::before {
+        content: attr(data-label);
+        float: left;
+        max-width: 45%;
+        padding-right: 0.75rem;
+        text-align: left;
+        font-size: 0.75rem;
+        font-weight: 500;
+        color: var(--muted-foreground);
+    }
+    table.tbl-cards > tbody > tr > td > :is(div, span, a, button, p) {
+        margin-left: auto;
+    }
+    table.tbl-cards > tbody > tr > td::after {
+        content: '';
+        display: block;
+        clear: both;
+    }
+    /* Buttons and links in tables stay thumb-sized. */
+    table.tbl-cards button,
+    table.tbl-cards a[role='button'] {
+        min-height: 2.75rem;
+    }
+}

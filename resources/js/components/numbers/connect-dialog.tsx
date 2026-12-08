@@ -18,6 +18,8 @@ import type { Linking } from '@/types';
 
 type Method = 'qr' | 'pairing_code';
 
+const isPhone = () => typeof window !== 'undefined' && (window.matchMedia?.('(max-width: 767px)').matches || /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent));
+
 function Steps({ items }: { items: string[] }) {
     return (
         <ol className="grid gap-2 text-sm">
@@ -77,7 +79,8 @@ export function ConnectDialog({
     relinkId?: number;
 }) {
     const { t } = useTrans();
-    const [method, setMethod] = useState<Method>(linking?.number.connect_method ?? 'qr');
+    // On a phone the camera cannot scan its own screen: pairing code first, QR stays an option.
+    const [method, setMethod] = useState<Method>(linking?.number.connect_method ?? (isPhone() ? 'pairing_code' : 'qr'));
     const form = useForm({ name: '', phone: '', method: 'qr' as Method });
     const status = linking?.number.status;
     const waiting = !!linking && !['connected', 'disconnected', 'logged_out', 'waiting_qr'].includes(status ?? '');

@@ -813,7 +813,7 @@ function InboxPage(props: Props) {
     return (
         <>
             <Head title={t('Live Chat')} />
-            <div ref={fill.ref} style={fill.style} className="relative flex h-[calc(100svh-4rem)] min-h-0 overflow-hidden border-t">
+            <div ref={fill.ref} style={fill.style} className={cn("relative flex h-[calc(100svh-4rem)] min-h-0 overflow-hidden border-t", !active && "max-md:pb-14")}>
                 {/* Chat list */}
                 <aside className={cn('flex w-full min-w-0 shrink-0 flex-col border-r bg-card md:w-[320px] xl:w-[340px] 2xl:w-[380px]', active && 'hidden md:flex')} aria-label={t('Conversations')} data-test="inbox-list">
                     {/* minmax(0,1fr): the header may never grow wider than the pane. */}

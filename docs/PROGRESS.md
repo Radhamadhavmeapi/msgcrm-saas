@@ -559,3 +559,14 @@ All checks use only the workspace's own data (`Support\Safety\Safety`, toggles i
   `errors.sensitive` until confirmed (`confirm_sensitive`); the composer asks "You are sending payment/OTP details – confirm
   this is the right customer."
 - Tests: tests/Feature/Safety/AntiFraudTest.php (4).
+
+## 2026-12-08 · Mobile UI (Android phase 1, 390 px)
+- **Bottom tab bar** on phones (< md): Chats, Contacts, Campaigns, Numbers, More (opens the full menu); tabs follow the
+  member's role; hidden while a chat is open (`components/mobile-tab-bar.tsx`).
+- **Live Chat:** list → full-screen chat (app header, banners and footer hidden while `?c=` is open) → back.
+- **Tables → cards** on phones for every table in `<main>` (labels from the header, `hooks/use-mobile-table-cards.ts` +
+  `.tbl-cards` CSS; opt out with `data-keep-table`). **Dialogs** full-screen and right-hand **drawers** full-width on phones.
+- **Connect number** defaults to the pairing code on phones (QR still one tap away).
+- **Platform version** "v2026.12.08 · <commit>" (`Support\PlatformVersion`, from .git, cached per commit) in the footer and
+  Settings → About (also shows the Android app version from `X-App-Version`).
+- Screenshots + checks: `node tests/e2e/mobile.mjs ~/reports/mobile` (390×844: no sideways scrolling, console errors).
