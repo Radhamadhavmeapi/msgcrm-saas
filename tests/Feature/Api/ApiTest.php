@@ -5,6 +5,7 @@ use App\Jobs\CampaignTick;
 use App\Models\ApiKey;
 use App\Models\Campaign;
 use App\Models\Contact;
+use App\Models\Message;
 use App\Models\Plan;
 use App\Models\User;
 use App\Models\WaNumber;
@@ -162,10 +163,14 @@ test('API sends follow the workspace\'s sending safety: sending hours and safety
     $this->travelTo(Carbon::parse('2026-12-08 16:00:00', 'UTC')); // 21:30 IST
     $send = fn () => ($this->api)()->postJson('/api/v1/messages', ['number_id' => $this->number->id, 'to' => '9800000001', 'type' => 'text', 'text' => 'Hi']);
     $send()->assertStatus(422)->assertJsonPath('error.code', 'outside_sending_hours');
+    // Someone who wrote in the last 24 h (a reply, order update, OTP) is never held by sending hours.
+    ($this->ws)(fn () => Message::create(['wa_number_id' => $this->number->id, 'direction' => 'in', 'type' => 'text', 'body' => 'Where is my order?', 'remote_phone' => '919800000001', 'status' => 'received', 'source' => 'whatsapp', 'wa_message_id' => 'IN-OTP']));
+    $send()->assertCreated();
+    ($this->api)()->postJson('/api/v1/messages', ['number_id' => $this->number->id, 'to' => '9800000077', 'type' => 'text', 'text' => 'Hi'])->assertStatus(422)->assertJsonPath('error.code', 'outside_sending_hours');
 
     $this->travelTo(Carbon::parse('2026-12-09 05:00:00', 'UTC')); // 10:30 IST
     $this->number->forceFill(['safety_paused_at' => now(), 'safety_reason' => 'failed_rate'])->save();
-    $send()->assertStatus(422)->assertJsonPath('error.code', 'number_paused_for_safety');
+    $send()->assertStatus(422)->assertJsonPath('error.code', 'number_paused');
     $this->number->forceFill(['safety_paused_at' => null])->save();
     $send()->assertCreated();
 });

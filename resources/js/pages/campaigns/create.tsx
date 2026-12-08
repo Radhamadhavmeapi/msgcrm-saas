@@ -46,6 +46,7 @@ import { AlertTriangle } from "lucide-react";
 
 type Num = {
     id: number;
+    platform?: boolean;
     name: string | null;
     phone: string | null;
     status: string;
@@ -188,6 +189,30 @@ function Choice({
     );
 }
 
+type Breakdown = { selected?: number; opted_out: number; not_on_whatsapp?: number; will_receive?: number; total: number } | null;
+
+/** "4 selected · 1 opted out · 1 not on WhatsApp · 2 will receive"; each count opens its list. */
+function AudienceBreakdown({ estimate, open, setOpen }: { estimate: Breakdown; open: string | null; setOpen: (k: "opted_out" | "not_on_whatsapp" | "will_receive" | null) => void }) {
+    const { t } = useTrans();
+    if (!estimate) {
+        return <p className="text-sm text-muted-foreground">…</p>;
+    }
+    const part = (k: "opted_out" | "not_on_whatsapp" | "will_receive", n: number, label: string) => (
+        <button type="button" className={cn("tabular underline-offset-2 hover:underline", open === k && "font-semibold text-brand")} onClick={() => setOpen(open === k ? null : k)} disabled={n === 0}>
+            {label.replace(":n", n.toLocaleString())}
+        </button>
+    );
+
+    return (
+        <p className="flex flex-wrap items-center gap-x-1.5 text-sm" data-test="audience-breakdown">
+            <span className="tabular">{t(":n selected", { n: (estimate.selected ?? estimate.total).toLocaleString() })}</span>·
+            {part("opted_out", estimate.opted_out, t(":n opted out", { n: ":n" }))}·
+            {part("not_on_whatsapp", estimate.not_on_whatsapp ?? 0, t(":n not on WhatsApp", { n: ":n" }))}·
+            <span className="font-semibold">{part("will_receive", estimate.will_receive ?? estimate.total, t(":n will receive", { n: ":n" }))}</span>
+        </p>
+    );
+}
+
 export default function CampaignCreate({
     numbers,
     templates,
@@ -207,7 +232,13 @@ export default function CampaignCreate({
         total: number;
         opted_out: number;
         never_chatted?: number;
+        selected?: number;
+        not_on_whatsapp?: number;
+        will_receive?: number;
+        invalid?: number;
+        lists?: Record<"opted_out" | "not_on_whatsapp" | "will_receive", { phone: string; name: string | null }[]>;
     } | null>(null);
+    const [listOpen, setListOpen] = useState<"opted_out" | "not_on_whatsapp" | "will_receive" | null>(null);
     const s = source ?? {};
     const variants =
         (s.variants as
@@ -547,7 +578,15 @@ export default function CampaignCreate({
                                         )}
                                     />
                                 </div>
-                                {d.audience.type === "segment" && (
+                                {d.audience.type === "segment" && segments.length === 0 && (
+                                    <p className="text-sm text-muted-foreground" data-test="no-segments">
+                                        {t("No segments yet –")}{" "}
+                                        <Link href="/contacts/segments" className="font-medium text-brand underline-offset-2 hover:underline">
+                                            {t("create one")}
+                                        </Link>
+                                    </p>
+                                )}
+                                {d.audience.type === "segment" && segments.length > 0 && (
                                     <Select
                                         value={d.audience.segment_id}
                                         onValueChange={(v) =>
@@ -651,23 +690,19 @@ export default function CampaignCreate({
                                     aria-live="polite"
                                 >
                                     <ShieldCheck className="size-5 text-brand" />
-                                    <p className="text-sm">
-                                        <span className="font-semibold tabular">
-                                            {recipients.toLocaleString()}
-                                        </span>{" "}
-                                        {t("people will receive this.")}{" "}
-                                        {estimate && estimate.opted_out > 0 && (
-                                            <span className="text-muted-foreground">
-                                                {t(
-                                                    ":count opted-out contacts are left out.",
-                                                    {
-                                                        count: estimate.opted_out,
-                                                    },
-                                                )}
-                                            </span>
-                                        )}
-                                    </p>
+                                    <AudienceBreakdown estimate={estimate} open={listOpen} setOpen={setListOpen} />
                                 </div>
+                                {estimate?.lists && listOpen && (
+                                    <ul className="max-h-48 overflow-y-auto rounded-xl border bg-surface/40 p-3 text-xs tabular" data-test="audience-list">
+                                        {estimate.lists[listOpen].length === 0 && <li className="text-muted-foreground">{t("Nobody here.")}</li>}
+                                        {estimate.lists[listOpen].map((r) => (
+                                            <li key={r.phone}>
+                                                {formatPhone(r.phone)}
+                                                {r.name && <span className="text-muted-foreground"> · {r.name}</span>}
+                                            </li>
+                                        ))}
+                                    </ul>
+                                )}
                                 <InputError message={errors.audience} />
                             </section>
                         )}
@@ -1193,6 +1228,11 @@ export default function CampaignCreate({
                                                     <span className={cn("mt-0.5 block text-xs", n.safety.daily_limit > n.safety.recommended_today ? "font-medium text-warning" : "text-muted-foreground")}>
                                                         {t("Recommended today: :x · Your setting: :y", { x: n.safety.recommended_today, y: n.safety.daily_limit })}
                                                         {n.safety.daily_limit > n.safety.recommended_today && ` — ${t("above the recommendation: a higher chance of a ban.")}`}
+                                                    </span>
+                                                )}
+                                                {n.platform && on && (
+                                                    <span className="mt-0.5 block text-xs font-medium text-warning" data-test="platform-number-warning">
+                                                        {t("This is your platform number for customer onboarding and alerts. Use another number for campaigns.")}
                                                     </span>
                                                 )}
                                             </span>

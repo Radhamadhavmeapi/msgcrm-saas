@@ -20,7 +20,7 @@ use App\Support\Contacts\ContactFilter;
 use App\Support\Messaging\VariableCheck;
 use App\Support\NumberHealth;
 use App\Support\Numbers\NumberSafety;
-use App\Support\Phone;
+use App\Support\Platform\PlatformWhatsApp;
 use App\Support\Tenancy\CurrentWorkspace;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -68,7 +68,7 @@ class CampaignController extends Controller
         $source = $request->integer('from') ? Campaign::find($request->integer('from')) : null;
 
         return Inertia::render('campaigns/create', [
-            'numbers' => WaNumber::orderByRaw("status = 'connected' desc")->get()->map(fn (WaNumber $n) => ['id' => $n->id, 'name' => $n->name, 'phone' => $n->phone, 'status' => $n->status, 'hourly_cap' => $n->hourly_cap, 'daily_cap' => $n->daily_cap, 'safety' => NumberSafety::health($n)]),
+            'numbers' => WaNumber::orderByRaw("status = 'connected' desc")->get()->map(fn (WaNumber $n) => ['id' => $n->id, 'name' => $n->name, 'phone' => $n->phone, 'status' => $n->status, 'hourly_cap' => $n->hourly_cap, 'daily_cap' => $n->daily_cap, 'safety' => NumberSafety::health($n), 'platform' => in_array($n->id, [PlatformWhatsApp::mainId(), PlatformWhatsApp::fallbackId()], true)]),
             'business' => $current->get()->name,
             'pacing' => (function () use ($current) {
                 $e = [...NumberSafety::recommended(), ...NumberSafety::workspaceOverrides($current->get())];
@@ -114,19 +114,16 @@ class CampaignController extends Controller
             default => null,
         };
 
+        $b = AudienceBuilder::breakdown($spec);
         if ($spec['type'] === 'paste') {
-            $phones = array_unique(array_filter(array_map(fn ($p) => Phone::normalize($p), preg_split('/[\r\n,;\t]+/', (string) ($spec['phones'][0] ?? '')) ?: [])));
-            $out = $phones ? Contact::whereIn('phone', $phones)->whereNotNull('opted_out_at')->count() : 0;
-
-            $chatted = $ids && $phones ? count(AudienceBuilder::lastNumbers($ids, array_values($phones))) : 0;
-
-            return response()->json(['total' => count($phones), 'opted_out' => $out, 'never_chatted' => max(0, count($phones) - $out - $chatted)]);
+            $phones = array_column($b['lists']['will_receive'], 'phone');
+            $chatted = $ids && $phones ? count(AudienceBuilder::lastNumbers($ids, $phones)) : 0;
+        } else {
+            $chatted = $q && $ids ? (clone $q)->whereNull('opted_out_at')->where(fn ($w) => $w->whereNull('on_whatsapp')->orWhere('on_whatsapp', true))->whereExists(fn ($m) => $m->from('messages')->whereColumn('messages.remote_phone', 'contacts.phone')->whereIn('messages.wa_number_id', $ids))->count() : 0;
         }
 
-        $total = $q ? (clone $q)->whereNull('opted_out_at')->count() : 0;
-        $chatted = $q && $ids ? (clone $q)->whereNull('opted_out_at')->whereExists(fn ($m) => $m->from('messages')->whereColumn('messages.remote_phone', 'contacts.phone')->whereIn('messages.wa_number_id', $ids))->count() : 0;
-
-        return response()->json(['total' => $total, 'opted_out' => $q ? (clone $q)->whereNotNull('opted_out_at')->count() : 0, 'never_chatted' => $total - $chatted]);
+        // total = who will receive it; the breakdown explains the rest.
+        return response()->json([...$b, 'total' => $b['will_receive'], 'never_chatted' => max(0, $b['will_receive'] - $chatted)]);
     }
 
     public function store(Request $request, CurrentWorkspace $current, AudienceBuilder $audience, CampaignLifecycle $lifecycle): RedirectResponse
@@ -142,6 +139,11 @@ class CampaignController extends Controller
             'kind' => ['required', Rule::in(['bulk', 'drip'])],
             'audience' => ['required', 'array'],
             'audience.type' => ['required', Rule::in(['all', 'segment', 'tags', 'paste'])],
+            // Without these, validated() drops them and the launch saw an empty audience (8 Dec 2026).
+            'audience.phones' => ['nullable', 'string', 'max:500000'],
+            'audience.segment_id' => ['nullable', 'integer'],
+            'audience.tags' => ['nullable', 'array'],
+            'audience.tags.*' => ['integer'],
             'template_id' => ['nullable', 'required_without:text', 'integer'],
             'text' => ['nullable', 'required_without:template_id', 'string', 'max:4096'],
             'variant_template_id' => ['nullable', 'integer'],
@@ -223,7 +225,7 @@ class CampaignController extends Controller
             $campaign->recipients()->delete();
             $campaign->steps()->delete();
             $campaign->forceDelete();
-            throw ValidationException::withMessages(['audience' => __('This audience has nobody to message (empty or everyone opted out).')]);
+            throw ValidationException::withMessages(['audience' => __('Nobody to message: :summary.', ['summary' => AudienceBuilder::summary(AudienceBuilder::breakdown($spec))])]);
         }
 
         $lifecycle->start($campaign);

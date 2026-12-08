@@ -104,12 +104,14 @@ class ApiController extends Controller
             'poll' => ['type' => 'poll', 'poll' => validator($data['poll'] ?? [], ['name' => 'required|string|max:255', 'options' => 'required|array|min:2|max:12', 'options.*' => 'string|max:100', 'selectable' => 'nullable|integer|min:0'])->validate() + ['selectable' => 1]],
         };
 
-        // API sends follow the workspace's sending safety (safety pause, daily limit, sending hours).
+        // Single API sends follow the owner's sending-safety settings (Settings -> WhatsApp -> Sending safety).
+        // A send to someone who wrote in the last 24 h (a reply, order update, OTP) is never held by sending hours.
         $e = NumberSafety::effective($number);
+        $recent = fn () => Message::where('remote_phone', $to)->where('direction', 'in')->where('created_at', '>=', now()->subDay())->exists();
         $refuse = match (true) {
-            $number->safety_paused_at !== null => ['number_paused_for_safety', NumberSafety::reasonText($number->safety_reason)],
+            $number->safety_paused_at !== null => ['number_paused', 'This number is paused for safety: '.NumberSafety::reasonText($number->safety_reason).' Resume it on the number\'s page.'],
             NumberSafety::remainingToday($number) <= 0 => ['daily_limit_reached', 'This number reached its daily sending limit (Settings → WhatsApp → Sending safety).'],
-            CampaignRunner::waitFor($e['window_start'], $e['window_end'], Time::zone($number->workspace)) !== null => ['outside_sending_hours', "Outside the workspace's sending hours ({$e['window_start']}–{$e['window_end']})."],
+            CampaignRunner::waitFor($e['window_start'], $e['window_end'], Time::zone($number->workspace)) !== null && ! $recent() => ['outside_sending_hours', "Outside your sending hours ({$e['window_start']}–{$e['window_end']}, set in Settings → WhatsApp → Sending safety). Messages to someone who wrote in the last 24 hours are always allowed."],
             default => null,
         };
         if ($refuse) {

@@ -5727,5 +5727,14 @@
     "Payment deleted. Its invoice was cancelled with a credit note.": "भुगतान हटाया गया। उसका इनवॉइस क्रेडिट नोट से रद्द हुआ।",
     "A wallet top-up amount cannot be changed here. Adjust the wallet instead.": "वॉलेट टॉप-अप की राशि यहाँ नहीं बदल सकते। वॉलेट में बदलाव करें।",
     "A wallet top-up cannot be deleted here. Adjust the wallet instead.": "वॉलेट टॉप-अप यहाँ नहीं हटा सकते। वॉलेट में बदलाव करें।",
-    "Cancels invoice :n": "इनवॉइस :n रद्द करता है"
+    "Cancels invoice :n": "इनवॉइस :n रद्द करता है",
+    ":n opted out": ":n ने ऑप्ट-आउट किया",
+    ":n not on WhatsApp": ":n WhatsApp पर नहीं",
+    ":n will receive": ":n को मिलेगा",
+    "No segments yet –": "अभी कोई सेगमेंट नहीं –",
+    "create one": "एक बनाएँ",
+    "Nobody here.": "यहाँ कोई नहीं।",
+    "This is your platform number for customer onboarding and alerts. Use another number for campaigns.": "यह आपका प्लेटफ़ॉर्म नंबर है, ग्राहक ऑनबोर्डिंग और अलर्ट के लिए। कैंपेन के लिए दूसरा नंबर इस्तेमाल करें।",
+    ":s selected · :o opted out · :w not on WhatsApp · :r will receive": ":s चुने गए · :o ऑप्ट-आउट · :w WhatsApp पर नहीं · :r को मिलेगा",
+    "Nobody to message: :summary.": "मैसेज करने के लिए कोई नहीं: :summary।"
 }

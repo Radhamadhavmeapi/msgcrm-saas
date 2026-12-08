@@ -40,7 +40,8 @@ class AudienceBuilder
 
         $rows = [];
         $invalid = 0;
-        $push = function (?int $contactId, string $phone, bool $optedOut) use (&$rows, $campaign, $pick) {
+        // Skipped: opted out, or confirmed not on WhatsApp. Everyone else is messaged.
+        $push = function (?int $contactId, string $phone, ?string $skip) use (&$rows, $campaign, $pick) {
             $rows[$phone] ??= [
                 'campaign_id' => $campaign->id,
                 'workspace_id' => $campaign->workspace_id,
@@ -48,8 +49,8 @@ class AudienceBuilder
                 'phone' => $phone,
                 'variant' => $pick(),
                 'wa_number_id' => null,
-                'status' => $optedOut ? 'skipped' : 'pending',
-                'error' => $optedOut ? 'opted_out' : null,
+                'status' => $skip ? 'skipped' : 'pending',
+                'error' => $skip,
                 'created_at' => now(),
                 'updated_at' => now(),
             ];
@@ -65,10 +66,10 @@ class AudienceBuilder
             $query = ($query ?? Contact::query())->whereIn('contacts.id', array_map('intval', (array) $spec['contact_ids']));
         }
 
-        $query?->select(['contacts.id', 'contacts.phone', 'contacts.opted_out_at'])->orderBy('contacts.id')
+        $query?->select(['contacts.id', 'contacts.phone', 'contacts.opted_out_at', 'contacts.on_whatsapp'])->orderBy('contacts.id')
             ->chunk(2000, function ($chunk) use ($push) {
                 foreach ($chunk as $c) {
-                    $push($c->id, $c->phone, $c->opted_out_at !== null);
+                    $push($c->id, $c->phone, self::skipReason($c));
                 }
             });
 
@@ -76,7 +77,7 @@ class AudienceBuilder
         if ($pasted) {
             $known = [];
             foreach (array_chunk(array_unique(array_filter(array_map(fn ($p) => Phone::normalize($p), $pasted))), 1000) as $chunk) {
-                Contact::whereIn('phone', $chunk)->get(['id', 'phone', 'opted_out_at'])->each(function ($c) use (&$known) {
+                Contact::whereIn('phone', $chunk)->get(['id', 'phone', 'opted_out_at', 'on_whatsapp'])->each(function ($c) use (&$known) {
                     $known[$c->phone] = $c;
                 });
             }
@@ -87,8 +88,9 @@ class AudienceBuilder
 
                     continue;
                 }
-                $c = $known[$phone] ?? null;
-                $push($c?->id, $phone, $c?->opted_out_at !== null);
+                // New pasted numbers become contacts (subscribed; the launch consent tick covers them).
+                $c = $known[$phone] ??= Contact::create(['phone' => $phone, 'source' => 'campaign paste', 'opted_in_at' => now(), 'opt_in_source' => 'campaign consent']);
+                $push($c->id, $phone, self::skipReason($c));
             }
         }
 
@@ -103,6 +105,72 @@ class AudienceBuilder
         $campaign->forceFill(['total' => (count($rows) - $skipped) * $steps + $skipped, 'skipped' => $skipped])->save();
 
         return ['total' => count($rows), 'skipped' => $skipped, 'invalid' => $invalid, 'never_chatted' => $neverChatted];
+    }
+
+    public static function skipReason(object $c): ?string
+    {
+        return match (true) {
+            $c->opted_out_at !== null => 'opted_out',
+            $c->on_whatsapp === false || $c->on_whatsapp === 0 => 'not_on_whatsapp',
+            default => null,
+        };
+    }
+
+    /**
+     * Who an audience reaches, before launching: selected, opted out, not on WhatsApp, will receive (with short lists).
+     *
+     * @param  array<string, mixed>  $spec  from CampaignController::audienceSpec
+     * @return array{selected: int, opted_out: int, not_on_whatsapp: int, will_receive: int, invalid: int, lists: array<string, list<array{phone: string, name: ?string}>>}
+     */
+    public static function breakdown(array $spec, int $listMax = 200): array
+    {
+        $out = ['selected' => 0, 'opted_out' => 0, 'not_on_whatsapp' => 0, 'will_receive' => 0, 'invalid' => 0, 'lists' => ['opted_out' => [], 'not_on_whatsapp' => [], 'will_receive' => []]];
+        $add = function (string $phone, ?string $name, ?string $skip) use (&$out, $listMax) {
+            $key = $skip ?? 'will_receive';
+            $out['selected']++;
+            $out[$key]++;
+            if (count($out['lists'][$key]) < $listMax) {
+                $out['lists'][$key][] = ['phone' => $phone, 'name' => $name];
+            }
+        };
+        if (($spec['type'] ?? null) === 'paste') {
+            $raw = array_filter(preg_split('/[\r\n,;\t]+/', (string) ($spec['phones'][0] ?? '')) ?: [], fn ($p) => trim($p) !== '');
+            $phones = [];
+            foreach ($raw as $p) {
+                ($n = Phone::normalize($p)) ? $phones[$n] = true : $out['invalid']++;
+            }
+            $known = [];
+            foreach (array_chunk(array_keys($phones), 1000) as $chunk) {
+                Contact::whereIn('phone', $chunk)->get(['phone', 'name', 'opted_out_at', 'on_whatsapp'])->each(function ($c) use (&$known) {
+                    $known[$c->phone] = $c;
+                });
+            }
+            foreach (array_keys($phones) as $phone) {
+                $c = $known[$phone] ?? null;
+                $add((string) $phone, $c?->name, $c ? self::skipReason($c) : null);
+            }
+
+            return $out;
+        }
+        $q = match ($spec['type'] ?? 'all') {
+            'segment' => isset($spec['segment_id']) ? Segment::find($spec['segment_id'])?->contactsQuery() : null,
+            'tags' => ContactFilter::apply(Contact::query(), ['tags' => $spec['filters']['tags'] ?? []]),
+            default => Contact::query(),
+        };
+        $q?->select(['contacts.id', 'contacts.phone', 'contacts.name', 'contacts.opted_out_at', 'contacts.on_whatsapp'])->orderBy('contacts.id')
+            ->chunk(2000, function ($chunk) use ($add) {
+                foreach ($chunk as $c) {
+                    $add($c->phone, $c->name, self::skipReason($c));
+                }
+            });
+
+        return $out;
+    }
+
+    /** "4 selected · 1 opted out · 1 not on WhatsApp · 2 will receive" */
+    public static function summary(array $b): string
+    {
+        return __(':s selected · :o opted out · :w not on WhatsApp · :r will receive', ['s' => $b['selected'], 'o' => $b['opted_out'], 'w' => $b['not_on_whatsapp'], 'r' => $b['will_receive']]);
     }
 
     /**

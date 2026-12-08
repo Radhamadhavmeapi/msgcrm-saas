@@ -407,3 +407,21 @@ test('pipeline stage "send WhatsApp message" fills deal variables', function () 
     $result = ($this->ws)(fn () => StageAutomations::sendMessage($deal, 'Hi {{first_name}}, {{deal_title}} is {{deal_value}}', $this->number->id));
     expect($result)->toBe('sent message')->and($this->sent[0]['text'])->toBe('Hi Asha, Wedding order is ₹12,500');
 });
+
+test('pasted numbers launch: saved as contacts, opted-out / not-on-WhatsApp skipped, breakdown explains the rest', function () {
+    ($this->ws)(fn () => Contact::create(['phone' => '919800000014', 'on_whatsapp' => false]));
+    $phones = "9800000011\n9800000012\n9800000003\n9800000014"; // 2 new, 1 opted out (fixture), 1 not on WhatsApp
+
+    $b = $this->actingAs($this->owner)->postJson('/campaigns/estimate', ['type' => 'paste', 'phones' => $phones, 'number_ids' => [$this->number->id]])->assertOk();
+    expect($b->json())->toMatchArray(['selected' => 4, 'opted_out' => 1, 'not_on_whatsapp' => 1, 'will_receive' => 2, 'total' => 2])
+        ->and($b->json('lists.not_on_whatsapp.0.phone'))->toBe('919800000014');
+
+    launch($this, ['audience' => ['type' => 'paste', 'phones' => $phones]])->assertSessionHasNoErrors()->assertRedirect();
+    $c = Campaign::withoutGlobalScopes()->latest('id')->first();
+    expect($c->recipients()->where('status', 'pending')->count())->toBe(2)
+        ->and($c->recipients()->where('status', 'skipped')->pluck('error')->sort()->values()->all())->toBe(['not_on_whatsapp', 'opted_out'])
+        ->and(($this->ws)(fn () => Contact::where('phone', '919800000011')->value('source')))->toBe('campaign paste');
+
+    launch($this, ['audience' => ['type' => 'paste', 'phones' => "9800000003\n9800000014"]])
+        ->assertSessionHasErrors(['audience' => 'Nobody to message: 2 selected · 1 opted out · 1 not on WhatsApp · 0 will receive.']);
+});
