@@ -14,7 +14,7 @@ import { ContactCardDialog, ForwardDialog, LocationDialog, MessageInfoDialog } f
 import { Lightbox, MicButton, RecordingBar, useVoiceRecorder } from '@/components/inbox/chat-media';
 import type { CrmContact, CrmLookups } from '@/components/inbox/crm-panel';
 import { CrmPanel } from '@/components/inbox/crm-panel';
-import { IdentityHistory, KnownBadge, NameMismatch, RiskBanner, SuspiciousFlag } from '@/components/inbox/safety-hints';
+import { IdentityHistory, KnownBadge, NameMismatch, RiskBanner, SuspiciousFlag, useSensitiveConfirm } from '@/components/inbox/safety-hints';
 import type { SafetyInfo } from '@/components/inbox/safety-hints';
 import type { NumberBadgeData } from '@/components/inbox/number-badge';
 import { NUMBER_DOT, NumberBadge, numberTag } from '@/components/inbox/number-badge';
@@ -292,6 +292,7 @@ function InboxPage(props: Props) {
     const [composeError, setComposeError] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [sending, setSending] = useState(false);
+    const [askSensitive, sensitiveDialog] = useSensitiveConfirm();
     // Contact / CRM panel: the agent's last choice; by default open only where the chat still has room beside it.
     const [profile, setProfileState] = useState(() => {
         if (typeof window === 'undefined') return true;
@@ -587,15 +588,16 @@ function InboxPage(props: Props) {
 
         setSending(true);
         const body = extra ? { ...extra, reply_to: replyTo?.id ?? null } : { text: template ? null : text, media_id: template ? null : media?.id, template_id: template ?? null, reply_to: replyTo?.id ?? null };
-        let res = await postJson<{ message: ChatMessage; sensitive?: string }>(`/live-chat/${active.id}/messages`, body);
-        // Settings → Safety: payment / OTP details need a confirmation first.
+        let res = await postJson<{ message: ChatMessage; sensitive?: string; can_snooze?: boolean }>(`/live-chat/${active.id}/messages`, body);
+        // Settings → Safety: payment / OTP details need a confirmation first (Owner/Admin may snooze it for 30 days).
         if (res.status === 422 && res.data.sensitive) {
-            if (!window.confirm(t('You are sending payment/OTP details – confirm this is the right customer.'))) {
+            const answer = await askSensitive(!!res.data.can_snooze);
+            if (!answer.ok) {
                 setSending(false);
 
                 return;
             }
-            res = await postJson<{ message: ChatMessage; sensitive?: string }>(`/live-chat/${active.id}/messages`, { ...body, confirm_sensitive: true });
+            res = await postJson<{ message: ChatMessage; sensitive?: string; can_snooze?: boolean }>(`/live-chat/${active.id}/messages`, { ...body, confirm_sensitive: true, dont_ask_30d: answer.snooze });
         }
         setSending(false);
 
@@ -813,6 +815,7 @@ function InboxPage(props: Props) {
     return (
         <>
             <Head title={t('Live Chat')} />
+            {sensitiveDialog}
             <div ref={fill.ref} style={fill.style} className={cn("relative flex h-[calc(100svh-4rem)] min-h-0 overflow-hidden border-t", !active && "max-md:pb-14")}>
                 {/* Chat list */}
                 <aside className={cn('flex w-full min-w-0 shrink-0 flex-col border-r bg-card md:w-[320px] xl:w-[340px] 2xl:w-[380px]', active && 'hidden md:flex')} aria-label={t('Conversations')} data-test="inbox-list">

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\App\Messaging;
 
+use App\Enums\WorkspaceRole;
 use App\Http\Controllers\App\Crm\DealController;
 use App\Http\Controllers\App\Crm\PipelineController;
 use App\Http\Controllers\Controller;
@@ -51,6 +52,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -194,10 +196,20 @@ class InboxController extends Controller
             'interactive.kind' => ['required_with:interactive', Rule::in(Interactive::TYPES)],
             'interactive.body' => ['required_with:interactive', 'string', 'max:1024'],
             'confirm_sensitive' => ['nullable', 'boolean'],
+            'dont_ask_30d' => ['nullable', 'boolean'],
         ]);
         // Settings → Safety: payment / OTP details need a confirmation first ("is this the right customer?").
-        if (! $request->boolean('confirm_sensitive') && Safety::on($current->get(), 'agent_prompt') && ($kind = Safety::sensitiveOutgoing($data['text'] ?? null))) {
-            return response()->json(['message' => __('You are sending payment/OTP details – confirm this is the right customer.'), 'errors' => ['sensitive' => [__('You are sending payment/OTP details – confirm this is the right customer.')]], 'sensitive' => $kind], 422);
+        // Owner/Admin may tick "Don't ask again for 30 days"; Agents (and everyone else) always confirm.
+        $ws = $current->get();
+        $role = $request->user()->roleIn($ws);
+        $canSnooze = in_array($role, [WorkspaceRole::Owner, WorkspaceRole::Admin], true);
+        $pivot = fn () => DB::table('workspace_user')->where('workspace_id', $ws->id)->where('user_id', $request->user()->id);
+        if ($canSnooze && $request->boolean('confirm_sensitive') && $request->boolean('dont_ask_30d')) {
+            $pivot()->update(['sensitive_confirm_until' => now()->addDays(30)]);
+        }
+        $snoozed = $canSnooze && ($until = $pivot()->value('sensitive_confirm_until')) && now()->lt($until);
+        if (! $request->boolean('confirm_sensitive') && ! $snoozed && Safety::on($ws, 'agent_prompt') && ($kind = Safety::sensitiveOutgoing($data['text'] ?? null))) {
+            return response()->json(['message' => __('You are sending payment/OTP details – confirm this is the right customer.'), 'errors' => ['sensitive' => [__('You are sending payment/OTP details – confirm this is the right customer.')]], 'sensitive' => $kind, 'can_snooze' => $canSnooze], 422);
         }
         $interactive = null;
         if (! empty($data['interactive'])) {

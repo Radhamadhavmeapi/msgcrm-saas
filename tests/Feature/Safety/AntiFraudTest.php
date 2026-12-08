@@ -5,9 +5,9 @@ use App\Models\ContactIdentityChange;
 use App\Models\Conversation;
 use App\Models\User;
 use App\Models\WaNumber;
+use App\Support\Engine\Signature;
 use App\Support\Safety\Safety;
 use App\Support\Tenancy\CurrentWorkspace;
-use App\Support\Engine\Signature;
 use Illuminate\Support\Facades\Http;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -76,6 +76,26 @@ test('sending bank / UPI / OTP / card details asks for confirmation first', func
     $this->actingAs($this->owner)->postJson("/live-chat/{$c->id}/messages", ['text' => 'Your OTP is 482913', 'confirm_sensitive' => true])->assertSuccessful();
     $this->actingAs($this->owner)->postJson("/live-chat/{$c->id}/messages", ['text' => 'Order 12345 ships tomorrow'])->assertSuccessful();
     expect($this->sent)->toBe(2);
+});
+
+test('Owner/Admin can skip the payment/OTP confirm for 30 days; Agents always confirm', function () {
+    $c = ($this->in)(fn () => Conversation::create(['wa_number_id' => $this->number->id, 'phone' => '919811100005', 'status' => 'open', 'last_message_at' => now()]));
+    $agent = User::factory()->create();
+    $this->ws->users()->attach($agent->id, ['role' => 'agent']);
+    $agent->forceFill(['current_workspace_id' => $this->ws->id])->save();
+    legacyAgentPermissions($this->ws);
+
+    $this->actingAs($this->owner)->postJson("/live-chat/{$c->id}/messages", ['text' => 'Your OTP is 482913'])->assertStatus(422)->assertJsonPath('can_snooze', true);
+    $this->actingAs($this->owner)->postJson("/live-chat/{$c->id}/messages", ['text' => 'Your OTP is 482913', 'confirm_sensitive' => true, 'dont_ask_30d' => true])->assertSuccessful();
+    $this->actingAs($this->owner)->postJson("/live-chat/{$c->id}/messages", ['text' => 'Pay to shop@okicici'])->assertSuccessful();
+
+    // The agent's tick is ignored: still asked every time.
+    $this->actingAs($agent)->postJson("/live-chat/{$c->id}/messages", ['text' => 'Your OTP is 482913'])->assertStatus(422)->assertJsonPath('can_snooze', false);
+    $this->actingAs($agent)->postJson("/live-chat/{$c->id}/messages", ['text' => 'Your OTP is 482913', 'confirm_sensitive' => true, 'dont_ask_30d' => true])->assertSuccessful();
+    $this->actingAs($agent)->postJson("/live-chat/{$c->id}/messages", ['text' => 'Your OTP is 482913'])->assertStatus(422);
+
+    $this->travel(31)->days();
+    $this->actingAs($this->owner)->postJson("/live-chat/{$c->id}/messages", ['text' => 'Your OTP is 482913'])->assertStatus(422);
 });
 
 test('a first chat from a country code never seen before is flagged; blocked numbers too', function () {

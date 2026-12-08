@@ -50,8 +50,8 @@ export function PageHeader({
                 <dl className={cn('mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border bg-border', stats.length === 1 ? 'grid-cols-1' : stats.length === 2 ? 'sm:grid-cols-2' : stats.length === 3 ? 'grid-cols-3' : 'sm:grid-cols-4')}>
                     {stats.map((s) => (
                         <div key={s.label} className="min-w-0 bg-card/85 px-4 py-3 backdrop-blur-sm">
-                            <dt className="truncate text-xs text-muted-foreground">{s.label}</dt>
-                            <dd className="mt-0.5 truncate text-xl font-semibold tabular" title={typeof s.value === 'string' ? s.value : undefined}>{s.value}</dd>
+                            <dt className="text-xs text-muted-foreground max-sm:leading-snug sm:truncate">{s.label}</dt>
+                            <dd className="mt-0.5 text-xl font-semibold tabular max-sm:text-base max-sm:leading-snug max-sm:break-words sm:truncate" title={typeof s.value === 'string' ? s.value : undefined}>{s.value}</dd>
                             {s.hint && <dd className="truncate text-[11px] text-muted-foreground">{s.hint}</dd>}
                         </div>
                     ))}

@@ -5913,5 +5913,7 @@
     "Update now": "अभी अपडेट करें",
     "Update": "अपडेट करें",
     "The download failed. Check your internet and try again.": "डाउनलोड विफल रहा। अपना इंटरनेट जाँचें और फिर से कोशिश करें।",
-    "Get the Android app": "Android ऐप पाएँ"
+    "Get the Android app": "Android ऐप पाएँ",
+    "Check before sending": "भेजने से पहले जाँचें",
+    "Don't ask again for 30 days": "30 दिन तक फिर न पूछें"
 }

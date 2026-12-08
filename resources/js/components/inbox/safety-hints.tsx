@@ -1,4 +1,9 @@
 import { AlertTriangle, BadgeCheck, Flag, History, ShieldAlert } from 'lucide-react';
+import { useCallback, useState } from 'react';
+import type { ReactNode } from 'react';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useTrans } from '@/hooks/use-trans';
 import { cn } from '@/lib/utils';
 
@@ -105,4 +110,46 @@ export function IdentityHistory({ safety }: { safety?: SafetyInfo | null }) {
             )}
         </div>
     );
+}
+
+type SensitiveAnswer = { ok: boolean; snooze: boolean };
+
+/**
+ * "You are sending payment/OTP details" confirm. Owner/Admin also get "Don't ask again for 30 days" (canSnooze);
+ * Agents always confirm. Returns [ask, dialog element].
+ */
+export function useSensitiveConfirm(): [(canSnooze: boolean) => Promise<SensitiveAnswer>, ReactNode] {
+    const { t } = useTrans();
+    const [state, setState] = useState<{ canSnooze: boolean; resolve: (a: SensitiveAnswer) => void } | null>(null);
+    const [snooze, setSnooze] = useState(false);
+    const ask = useCallback((canSnooze: boolean) => new Promise<SensitiveAnswer>((resolve) => {
+        setSnooze(false);
+        setState({ canSnooze, resolve });
+    }), []);
+    const done = (a: SensitiveAnswer) => {
+        state?.resolve(a);
+        setState(null);
+    };
+    const dialog = (
+        <Dialog open={!!state} onOpenChange={(o) => !o && done({ ok: false, snooze: false })}>
+            <DialogContent data-test="sensitive-confirm">
+                <DialogHeader>
+                    <DialogTitle className="flex items-center gap-2"><ShieldAlert className="size-5 text-amber-600" />{t('Check before sending')}</DialogTitle>
+                    <DialogDescription>{t('You are sending payment/OTP details – confirm this is the right customer.')}</DialogDescription>
+                </DialogHeader>
+                {state?.canSnooze && (
+                    <label className="flex min-h-11 items-center gap-3 text-sm">
+                        <Checkbox checked={snooze} onCheckedChange={(v) => setSnooze(v === true)} data-test="sensitive-snooze" />
+                        {t("Don't ask again for 30 days")}
+                    </label>
+                )}
+                <DialogFooter className="gap-2">
+                    <Button variant="outline" className="min-h-11" onClick={() => done({ ok: false, snooze: false })}>{t('Cancel')}</Button>
+                    <Button className="min-h-11" onClick={() => done({ ok: true, snooze: !!state?.canSnooze && snooze })} data-test="sensitive-send">{t('Send')}</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+
+    return [ask, dialog];
 }
