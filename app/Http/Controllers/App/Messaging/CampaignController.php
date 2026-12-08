@@ -15,6 +15,7 @@ use App\Models\Tag;
 use App\Models\WaNumber;
 use App\Services\Campaigns\AudienceBuilder;
 use App\Services\Campaigns\CampaignLifecycle;
+use App\Services\Campaigns\CampaignRunner;
 use App\Support\Audit;
 use App\Support\Contacts\ContactFilter;
 use App\Support\Messaging\VariableCheck;
@@ -269,6 +270,7 @@ class CampaignController extends Controller
                 'variants' => collect($c->variants ?? [])->map(fn ($v) => [...$v, 'template' => $templates[$v['template_id']]->name ?? '—']),
                 'steps' => $c->steps()->get()->map(fn (CampaignStep $s) => ['position' => $s->position, 'delay_minutes' => $s->delay_minutes, 'template' => $s->template_id ? ($templates[$s->template_id]->name ?? '—') : mb_strimwidth((string) $s->text, 0, 60, '…')]),
                 'numbers' => $numberNames->only($c->number_ids ?? [])->map(fn (WaNumber $n) => ['id' => $n->id, 'name' => $n->name, 'phone' => $n->phone, 'status' => $n->status, 'safety' => NumberSafety::health($n, NumberHealth::for(collect([$n]))[$n->id]['health'] ?? null)])->values(),
+                'hold' => CampaignRunner::hold($c),
                 'safety_pause' => in_array($c->status_reason, ['number_safety', 'number_disconnected'], true) ? NumberSafety::reasonText(
                     $c->status_reason === 'number_safety' ? ($numberNames->only($c->number_ids ?? [])->first(fn (WaNumber $n) => $n->safety_paused_at)?->safety_reason ?? 'number_safety') : 'number_disconnected'
                 ) : null,

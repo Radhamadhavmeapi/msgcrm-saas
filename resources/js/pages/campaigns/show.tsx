@@ -56,6 +56,7 @@ type Detail = CampaignCard & {
         safety?: NumberSafety;
     }[];
     safety_pause: string | null;
+    hold?: { reason: string; resume_at: string | null; action: string | null } | null;
     creator: string | null;
 };
 type Recipient = {
@@ -98,6 +99,41 @@ type Props = {
 
 const pct = (a: number, b: number) =>
     b ? `${Math.round((a / b) * 100)}%` : "—";
+
+/** Why the campaign is not sending right now and when it continues: never a silent "Pending". */
+function HoldBanner({ hold }: { hold: { reason: string; resume_at: string | null; action: string | null } }) {
+    const { t, locale } = useTrans();
+    const when = hold.resume_at ? new Date(hold.resume_at).toLocaleString(locale === "hi" ? "hi-IN" : "en-IN", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : null;
+    const text: Record<string, string> = {
+        outside_window: t("Outside your sending hours."),
+        daily_limit: t("Your daily limit is reached on every number in this campaign."),
+        batch_pause: t("Short break between batches (pacing)."),
+        waiting_for_number: t("No number in this campaign is connected."),
+        throttled: t("Sending is slowed down by the platform for this hour."),
+        scheduled: t("Scheduled."),
+        number_safety: t("Paused by auto-pause (Safety Shield)."),
+        number_disconnected: t("A number in this campaign disconnected."),
+        plan_limit: t("Monthly message limit reached."),
+        plan_expired: t("Plan expired."),
+        sending_suspended: t("Sending is suspended for this workspace."),
+        paused_by_user: t("Paused by you."),
+    };
+    const next =
+        when
+            ? t("Continues automatically at :time.", { time: when })
+            : hold.action === "reconnect"
+              ? t("Continues when the number is connected again.")
+              : hold.action === "billing"
+                ? t("Continues after you renew or upgrade.")
+                : t("Press Resume to continue.");
+
+    return (
+        <p className="flex items-start gap-2 rounded-xl border border-[color-mix(in_oklab,var(--warning)_45%,transparent)] bg-[color-mix(in_oklab,var(--warning)_10%,transparent)] px-4 py-3 text-sm" role="status" data-test="campaign-hold">
+            <span className="font-medium">{text[hold.reason] ?? hold.reason}</span>
+            <span>{next}</span>
+        </p>
+    );
+}
 
 export default function CampaignShow({
     campaign,
@@ -324,6 +360,7 @@ export default function CampaignShow({
                     </div>
                 </section>
 
+                {campaign.hold && !(c.status === "paused" && campaign.safety_pause) && <HoldBanner hold={campaign.hold} />}
                 {c.status === "paused" && campaign.safety_pause && (
                     <SafetyPausedBanner
                         reason={`${campaign.safety_pause} ${t("Its messages stay on their own numbers; nothing is moved to the others.")}`}

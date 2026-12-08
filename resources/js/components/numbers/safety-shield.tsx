@@ -1,4 +1,4 @@
-import { router } from "@inertiajs/react";
+import { Link, router } from "@inertiajs/react";
 import { PlayCircle, ShieldAlert } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -23,7 +23,7 @@ export type NumberSafety = {
     rates: { failed: number; not_on_whatsapp: number; opted_out: number };
     sample: number;
     day: number;
-    daily_limit: number;
+    daily_limit: number | null;
     sent_today: number;
     recommended_today?: number;
     next_step?: { limit: number; date: string } | null;
@@ -32,13 +32,30 @@ export type NumberSafety = {
 };
 
 /** "Recommended today: 20/day, grows to 50 on 11 Dec" + the owner's own setting when different. */
-export function SafetyRecommendation({ safety, className }: { safety?: NumberSafety | null; className?: string }) {
+export function SafetyRecommendation({ safety, className, href }: { safety?: NumberSafety | null; className?: string; href?: string }) {
     const { t } = useTrans();
     if (!safety || safety.recommended_today == null) {
         return null;
     }
     const grows = safety.next_step ? t(', grows to :n on :date', { n: safety.next_step.limit, date: new Date(safety.next_step.date + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) }) : '';
-    const over = safety.daily_limit > safety.recommended_today;
+    const over = safety.daily_limit != null && safety.daily_limit > safety.recommended_today;
+    if (safety.daily_limit == null) {
+        // No limit is the default: show the recommendation and a way to turn a limit on.
+        return (
+            <p className={cn('text-xs text-muted-foreground', className)} data-test="safety-recommendation">
+                {t('Recommended for this number today: :n/day', { n: safety.recommended_today })}
+                {grows} –{' '}
+                {href ? (
+                    <Link href={href} className="font-medium text-brand underline-offset-2 hover:underline">
+                        {t('turn on limit')}
+                    </Link>
+                ) : (
+                    <span className="font-medium text-brand">{t('turn on limit')}</span>
+                )}
+                {safety.auto_pause === false && <span className="ml-1 font-medium text-destructive">· {t('auto-pause off')}</span>}
+            </p>
+        );
+    }
 
     return (
         <p className={cn('text-xs text-muted-foreground', className)}>
@@ -89,11 +106,13 @@ export function SafetyLevel({
             {withLimit && (
                 <span className="text-muted-foreground tabular">
                     ·{" "}
-                    {t("day :day · :sent/:limit today", {
-                        day: safety.day,
-                        sent: safety.sent_today,
-                        limit: safety.daily_limit,
-                    })}
+                    {safety.daily_limit == null
+                        ? t("day :day · :sent sent today · no limit", { day: safety.day, sent: safety.sent_today })
+                        : t("day :day · :sent/:limit today", {
+                              day: safety.day,
+                              sent: safety.sent_today,
+                              limit: safety.daily_limit,
+                          })}
                 </span>
             )}
         </span>

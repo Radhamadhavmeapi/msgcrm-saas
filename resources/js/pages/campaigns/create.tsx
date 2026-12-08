@@ -336,9 +336,11 @@ export default function CampaignCreate({
     const perHour =
         numbersChosen.length * Math.floor(3600 / Math.max(1, avgGap));
     const etaHours = perHour ? recipients / perHour : 0;
-    const leftToday = numbersChosen.reduce(
+    // Only customer-set limits hold anything back; no limit is the default.
+    const limited = numbersChosen.filter((n) => n.safety.daily_limit != null);
+    const leftToday = limited.reduce(
         (sum, n) =>
-            sum + Math.max(0, n.safety.daily_limit - n.safety.sent_today),
+            sum + Math.max(0, (n.safety.daily_limit ?? 0) - n.safety.sent_today),
         0,
     );
     const neverPct =
@@ -1225,9 +1227,9 @@ export default function CampaignCreate({
                                                     className="mt-1"
                                                 />
                                                 {n.safety.recommended_today != null && (
-                                                    <span className={cn("mt-0.5 block text-xs", n.safety.daily_limit > n.safety.recommended_today ? "font-medium text-warning" : "text-muted-foreground")}>
-                                                        {t("Recommended today: :x · Your setting: :y", { x: n.safety.recommended_today, y: n.safety.daily_limit })}
-                                                        {n.safety.daily_limit > n.safety.recommended_today && ` — ${t("above the recommendation: a higher chance of a ban.")}`}
+                                                    <span className={cn("mt-0.5 block text-xs", n.safety.daily_limit != null && n.safety.daily_limit > n.safety.recommended_today ? "font-medium text-warning" : "text-muted-foreground")}>
+                                                        {t("Recommended today: :x · Your setting: :y", { x: n.safety.recommended_today, y: n.safety.daily_limit ?? t("No limit") })}
+                                                        {n.safety.daily_limit != null && n.safety.daily_limit > n.safety.recommended_today && ` — ${t("above the recommendation: a higher chance of a ban.")}`}
                                                     </span>
                                                 )}
                                                 {n.platform && on && (
@@ -1441,12 +1443,14 @@ export default function CampaignCreate({
                                         },
                                     )}
                                 </p>
-                                <p className="text-xs text-muted-foreground">
-                                    {t(
-                                        "Daily limits: these numbers can send :n more today; the rest continues the next day.",
-                                        { n: leftToday.toLocaleString() },
-                                    )}
-                                </p>
+                                {limited.length > 0 && limited.length === numbersChosen.length && (
+                                    <p className="text-xs text-muted-foreground">
+                                        {t(
+                                            "Daily limits: these numbers can send :n more today; the rest continues the next day.",
+                                            { n: leftToday.toLocaleString() },
+                                        )}
+                                    </p>
+                                )}
                             </section>
                         )}
 

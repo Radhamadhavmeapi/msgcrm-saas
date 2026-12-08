@@ -93,7 +93,8 @@ class SendingSafetyController extends Controller
             throw ValidationException::withMessages(['risk_ack' => __('Tick "I understand the risk" to save settings riskier than recommended.')]);
         }
         // Keep only what differs from what applies anyway; the rest follows the recommendation.
-        $values = array_filter($values, fn ($v, $k) => $v !== null && $v !== '' && (string) (is_bool($v) ? (int) $v : $v) !== (string) (is_bool($base[$k] ?? null) ? (int) $base[$k] : ($base[$k] ?? '')), ARRAY_FILTER_USE_BOTH);
+        // A daily limit is kept whenever the customer turns one on (even at the recommended value): no limit is the default.
+        $values = array_filter($values, fn ($v, $k) => $v !== null && $v !== '' && ($k === 'daily_limit' || (string) (is_bool($v) ? (int) $v : $v) !== (string) (is_bool($base[$k] ?? null) ? (int) $base[$k] : ($base[$k] ?? ''))), ARRAY_FILTER_USE_BOTH);
 
         return [$values, $risk];
     }

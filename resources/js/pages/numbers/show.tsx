@@ -897,7 +897,7 @@ export default function NumberShow({
                     </div>
                 )}
                 {number.status !== "waiting_qr" && (
-                    <details className="rounded-xl border bg-card/60 px-4 py-3 text-sm" data-test="number-sending-safety">
+                    <details id="sending-safety" open={typeof window !== "undefined" && window.location.hash === "#sending-safety"} className="rounded-xl border bg-card/60 px-4 py-3 text-sm" data-test="number-sending-safety">
                         <summary className="cursor-pointer font-medium">
                             {t("Sending safety for this number")}{" "}
                             <span className="font-normal text-muted-foreground">

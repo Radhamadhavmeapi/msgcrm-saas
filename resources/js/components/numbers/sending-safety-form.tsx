@@ -63,7 +63,26 @@ export function SendingSafetyForm({ url, recommended, values, canUpdate, onReset
     return (
         <div className="grid gap-4" data-test="sending-safety">
             <div className="grid gap-4 sm:grid-cols-2">
-                {field('daily_limit', t('Daily limit per number'), t('Empty = recommended warm-up (grows over 2 weeks). MsgCRM recommends :n today.', { n: recDaily }), t('Recommended'))}
+                <div className="grid gap-1.5" data-test="daily-limit">
+                    <div className="flex items-center justify-between gap-2">
+                        <Label htmlFor="ss-daily_limit">{t('Daily limit per number')}</Label>
+                        <Switch
+                            checked={v.daily_limit != null}
+                            disabled={!canUpdate}
+                            onCheckedChange={(on) => setV((x) => ({ ...x, daily_limit: on ? recDaily || 20 : null }))}
+                            aria-label={t('Daily limit per number')}
+                        />
+                    </div>
+                    {v.daily_limit != null ? (
+                        <Input id="ss-daily_limit" type="number" min={1} value={v.daily_limit} disabled={!canUpdate} onChange={num('daily_limit')} />
+                    ) : (
+                        <p className="rounded-lg border border-[color-mix(in_oklab,var(--warning)_45%,transparent)] bg-[color-mix(in_oklab,var(--warning)_10%,transparent)] px-3 py-2 text-xs">
+                            {t('No limit. Sending many messages from a new number raises the chance of a ban.')}
+                        </p>
+                    )}
+                    <p className="text-xs text-muted-foreground">{t('Recommended for this number today: :n/day', { n: recDaily })}{v.daily_limit == null && ` – ${t('turn on limit')}`}</p>
+                    <InputError message={errors.daily_limit} />
+                </div>
                 <div className="grid grid-cols-2 gap-2">
                     {field('gap_min', t('Gap from (s)'))}
                     {field('gap_max', t('Gap to (s)'))}
@@ -126,7 +145,7 @@ export function SendingSafetyForm({ url, recommended, values, canUpdate, onReset
                         {saving && <Spinner />}
                         {t('Save sending safety')}
                     </Button>
-                    <Button type="button" variant="ghost" onClick={() => (setV({ ...recommended, daily_limit: null }), setAck(false))}>
+                    <Button type="button" variant="ghost" onClick={() => (setV({ ...recommended }), setAck(false))}>
                         {t('Use recommended')}
                     </Button>
                     {onReset && (

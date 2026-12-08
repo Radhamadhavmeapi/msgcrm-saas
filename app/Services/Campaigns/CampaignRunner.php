@@ -107,6 +107,7 @@ class CampaignRunner
 
         $waits = [];
         $limited = 0;
+        $windowed = 0;
         foreach ($numbers as $number) {
             $readyAt = (int) Cache::get(self::numberKey($number->id), 0);
             if ($readyAt > now()->getTimestamp()) {
@@ -118,6 +119,7 @@ class CampaignRunner
             $own = NumberSafety::numberOverrides($number);
             if (isset($own['window_start'], $own['window_end']) && ($w = self::waitFor($own['window_start'], $own['window_end'], Time::zone($c->workspace))) !== null) {
                 $waits[] = $w;
+                $windowed++;
 
                 continue;
             }
@@ -164,7 +166,11 @@ class CampaignRunner
                 return $seconds;
             }
         }
-        $this->reason($c, $limited > 0 && $limited === $numbers->count() ? 'daily_limit' : null);
+        $this->reason($c, match (true) {
+            $limited > 0 && $limited === $numbers->count() => 'daily_limit',
+            $windowed > 0 && $limited + $windowed === $numbers->count() => 'outside_window',
+            default => null,
+        });
 
         $this->broadcast($c);
 
@@ -394,6 +400,53 @@ class CampaignRunner
         }
 
         return [$start, $end, $tz];
+    }
+
+    /**
+     * Why a campaign is held and when it continues, for the campaign page banner (null = sending normally).
+     *
+     * @return array{reason: string, resume_at: ?string, action: ?string}|null
+     */
+    public static function hold(Campaign $c): ?array
+    {
+        if (! in_array($c->status, ['running', 'scheduled', 'paused'], true)) {
+            return null;
+        }
+        if ($c->status === 'scheduled') {
+            return ['reason' => 'scheduled', 'resume_at' => $c->scheduled_at?->toIso8601String(), 'action' => null];
+        }
+        if ($c->status === 'paused') {
+            return ['reason' => $c->status_reason ?? 'paused_by_user', 'resume_at' => null, 'action' => match ($c->status_reason) {
+                'number_safety' => 'resume', 'number_disconnected' => 'reconnect', 'plan_limit', 'plan_expired' => 'billing', default => 'resume',
+            }];
+        }
+        if ($c->paused_until?->isFuture()) {
+            return ['reason' => 'batch_pause', 'resume_at' => $c->paused_until->toIso8601String(), 'action' => null];
+        }
+        $at = fn (?int $s) => $s !== null ? now()->addSeconds($s)->toIso8601String() : null;
+
+        return match ($c->status_reason) {
+            'outside_window' => ['reason' => 'outside_window', 'resume_at' => $at(self::nextWindowWait($c)), 'action' => null],
+            'daily_limit' => ['reason' => 'daily_limit', 'resume_at' => $at(self::nextWindowWait($c, tomorrow: true)), 'action' => null],
+            'waiting_for_number' => ['reason' => 'waiting_for_number', 'resume_at' => null, 'action' => 'reconnect'],
+            'throttled' => ['reason' => 'throttled', 'resume_at' => now()->addHour()->startOfHour()->toIso8601String(), 'action' => null],
+            default => null,
+        };
+    }
+
+    /** Seconds until sending can start: the window's next opening (from tomorrow for a daily limit). */
+    private static function nextWindowWait(Campaign $c, bool $tomorrow = false): ?int
+    {
+        [$start, $end, $tz] = self::window($c);
+        if (! $tomorrow) {
+            return self::waitFor($start, $end, $tz);
+        }
+        $next = CarbonImmutable::now($tz)->addDay()->startOfDay();
+        if ($start && $end && $start !== $end) {
+            $next = $next->setTimeFromTimeString($start);
+        }
+
+        return (int) now()->diffInSeconds($next);
     }
 
     /** Seconds until the send window opens, or null when inside it (or no window). */

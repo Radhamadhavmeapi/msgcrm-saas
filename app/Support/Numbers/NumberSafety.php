@@ -71,10 +71,12 @@ class NumberSafety
     public static function effective(WaNumber $n): array
     {
         $ws = $n->relationLoaded('workspace') ? $n->workspace : $n->workspace()->withoutGlobalScopes()->first();
-        $e = [...self::recommended($n), ...self::workspaceOverrides($ws), ...self::numberOverrides($n)];
-        foreach (['daily_limit', 'gap_min', 'gap_max', 'batch_size', 'break_min', 'break_max'] as $k) {
+        // No daily limit unless the customer set one: the recommendation is only shown next to it.
+        $e = [...self::recommended($n), 'daily_limit' => null, ...self::workspaceOverrides($ws), ...self::numberOverrides($n)];
+        foreach (['gap_min', 'gap_max', 'batch_size', 'break_min', 'break_max'] as $k) {
             $e[$k] = (int) $e[$k];
         }
+        $e['daily_limit'] = $e['daily_limit'] !== null ? max(1, (int) $e['daily_limit']) : null;
         $e['gap_max'] = max($e['gap_min'], $e['gap_max']);
         $e['break_max'] = max($e['break_min'], $e['break_max']);
         $e['auto_pause'] = (bool) $e['auto_pause'];
@@ -188,10 +190,10 @@ class NumberSafety
         return (int) $start->diffInDays(Carbon::parse(now($tz)->toDateString(), $tz)) + 1;
     }
 
-    /** Campaign messages this number may send today: the customer's own limit, else the warm-up. */
-    public static function dailyLimit(WaNumber $n): int
+    /** Campaign messages this number may send today: the customer's own limit; null = no limit (the default). */
+    public static function dailyLimit(WaNumber $n): ?int
     {
-        return max(1, self::effective($n)['daily_limit']);
+        return self::effective($n)['daily_limit'];
     }
 
     /** The recommended warm-up limit for today (days since the first link). */
@@ -215,7 +217,9 @@ class NumberSafety
 
     public static function remainingToday(WaNumber $n): int
     {
-        return max(0, self::dailyLimit($n) - self::sentToday($n));
+        $limit = self::dailyLimit($n);
+
+        return $limit === null ? PHP_INT_MAX : max(0, $limit - self::sentToday($n));
     }
 
     public static function secondsToTomorrow(WaNumber $n): int

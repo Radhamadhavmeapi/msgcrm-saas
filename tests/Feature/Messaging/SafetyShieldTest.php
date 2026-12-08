@@ -14,6 +14,7 @@ use App\Notifications\AppNotification;
 use App\Services\Campaigns\CampaignRunner;
 use App\Services\WhatsAppEngine;
 use App\Support\Engine\Signature;
+use App\Support\Numbers\NumberSafety;
 use App\Support\Tenancy\CurrentWorkspace;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Bus;
@@ -68,25 +69,27 @@ test('sticky: a contact goes to the number they last chatted with, the rest are 
     expect(Message::withoutGlobalScopes()->where('remote_phone', $people[0]->phone)->where('direction', 'out')->value('wa_number_id'))->toBe($this->b->id);
 });
 
-test('warm-up: a day-1 number sends at most 20 a day; the rest waits for the next day', function () {
+test('no daily limit by default (the recommendation is only shown); a limit the customer turns on holds the rest until tomorrow 09:00 with a banner', function () {
     ($this->contacts)(25);
     ($this->launch)([$this->a]);
-
     for ($i = 0; $i < 30; $i++) {
         ($this->tick)();
     }
-    $c = Campaign::withoutGlobalScopes()->latest('id')->first();
-    expect(Message::withoutGlobalScopes()->where('direction', 'out')->count())->toBe(20)
-        ->and($c->status)->toBe('running')->and($c->status_reason)->toBe('daily_limit');
+    expect(Message::withoutGlobalScopes()->where('direction', 'out')->count())->toBe(25) // day 1 recommends 20, but no limit is set
+        ->and(NumberSafety::health($this->a->fresh())['daily_limit'])->toBeNull()->and(NumberSafety::health($this->a->fresh())['recommended_today'])->toBe(20);
 
-    $this->travelTo(Carbon::parse('2026-12-09 04:00:00', 'UTC')); // 09:30 IST next day (day 2: still 20)
-    for ($i = 0; $i < 10; $i++) {
-        ($this->tick)();
-    }
-    $this->travel(6)->minutes(); // the 3-5 min break after every 25 messages
+    // Turning a limit on at (or below) the recommendation needs no risk tick.
+    $this->actingAs($this->owner)->put('/settings/sending-safety', ['daily_limit' => 20, 'gap_min' => 8, 'gap_max' => 20, 'batch_size' => 25, 'break_min' => 3, 'break_max' => 5, 'window_start' => '09:00', 'window_end' => '20:00', 'auto_pause' => true])->assertSessionHasNoErrors();
+    expect($this->workspace->fresh()->crm_settings['sending_safety'])->toBe(['daily_limit' => 20]);
+
+    $this->travelTo(Carbon::parse('2026-12-08 07:00:00', 'UTC')); // same day, 12:30 IST: 25 already sent today
+    ($this->contacts)(5, 200);
+    ($this->launch)([$this->a]);
     ($this->tick)();
-    expect(Message::withoutGlobalScopes()->where('direction', 'out')->count())->toBe(25)
-        ->and(Campaign::withoutGlobalScopes()->latest('id')->first()->status)->toBe('completed');
+    $c = Campaign::withoutGlobalScopes()->latest('id')->first();
+    expect($c->status_reason)->toBe('daily_limit')->and(Message::withoutGlobalScopes()->where('direction', 'out')->count())->toBe(25);
+    $this->actingAs($this->owner)->get("/campaigns/{$c->id}")->assertInertia(fn ($p) => $p->where('campaign.hold.reason', 'daily_limit')
+        ->where('campaign.hold.resume_at', fn ($at) => Carbon::parse($at)->setTimezone('Asia/Kolkata')->format('Y-m-d H:i') === '2026-12-09 09:00'));
 });
 
 test('auto-pause: over 10% failed in the last sends pauses the number and the WHOLE campaign; Resume clears it', function () {
