@@ -144,7 +144,9 @@ class OverviewController extends Controller
     {
         $items = PlatformAlert::where('status', 'active')->latest('id')->get()
             ->filter(fn (PlatformAlert $a) => AlertDispatcher::forAdmin($a->key))
-            ->map(fn (PlatformAlert $a) => ['id' => 'pa:'.$a->id, 'level' => $a->level === 'critical' ? 'danger' : 'warning', 'text' => $a->title, 'detail' => $a->detail, 'href' => '/admin/system'])
+            ->map(fn (PlatformAlert $a) => ['id' => 'pa:'.$a->id, 'level' => $a->level === 'critical' ? 'danger' : 'warning', 'text' => $a->title, 'detail' => $a->detail, 'href' => match (strtok($a->key, ':')) {
+                'abuse' => '/admin/abuse', 'backup_local', 'backup_remote_failed', 'backup_remote_stale' => '/admin/backups', 'failed_jobs' => '/admin/system#failed-jobs', default => '/admin/system',
+            }])
             ->values()->all();
         $proofs = Payment::withoutGlobalScopes()->where('status', 'review');
         if ($n = $proofs->count()) {

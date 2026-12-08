@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Laravel\Fortify\Contracts\PasskeyUser;
 use Laravel\Fortify\PasskeyAuthenticatable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
@@ -77,6 +78,12 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 
     public const NOTIFICATION_CHANNELS = ['inapp', 'email', 'whatsapp'];
 
+    /** WhatsApp is on by default only for these (the rest: in-app + e-mail until the user turns WhatsApp on). */
+    public const WHATSAPP_DEFAULT = ['number_disconnected', 'payment', 'plan_expiry', 'support', 'security', 'admin_system'];
+
+    /** Notification WhatsApp messages per user per day (IST) from the Platform sender; more go in-app + e-mail only. */
+    public const WHATSAPP_DAILY_CAP = 3;
+
     /** Payment receipts / invoices and security notices always go by e-mail (in-app ones can still be cleared). */
     public const EMAIL_LOCKED = ['payment', 'security'];
 
@@ -92,8 +99,12 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             return (bool) $saved;
         }
 
-        // Frequent personal notices (tasks, exports, automation): in-app only until turned on.
-        return $channel === 'inapp' || ! in_array($kind, ['task', 'export_ready', 'automation'], true);
+        return match ($channel) {
+            'inapp' => true,
+            'whatsapp' => in_array($kind, self::WHATSAPP_DEFAULT, true),
+            // Frequent personal notices (tasks, exports, automation): in-app only until turned on.
+            default => ! in_array($kind, ['task', 'export_ready', 'automation'], true),
+        };
     }
 
     /**
@@ -103,11 +114,32 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
      */
     public function notificationChannels(string $kind): array
     {
+        $wa = $this->phone && $this->wantsNotification($kind, 'whatsapp');
+        $capped = $wa && ! $this->whatsappAllowance(); // over 3 today: in-app + e-mail instead
+
         return array_values(array_filter([
-            $this->wantsNotification($kind, 'inapp') ? 'database' : null,
-            $this->email && $this->wantsNotification($kind, 'email') ? 'mail' : null,
-            $this->phone && $this->wantsNotification($kind, 'whatsapp') ? WhatsAppChannel::class : null,
+            $this->wantsNotification($kind, 'inapp') || $capped ? 'database' : null,
+            $this->email && ($this->wantsNotification($kind, 'email') || $capped) ? 'mail' : null,
+            $wa && ! $capped ? WhatsAppChannel::class : null,
         ]));
+    }
+
+    private function whatsappCapKey(): string
+    {
+        return 'notif-wa:'.$this->id.':'.now('Asia/Kolkata')->format('Y-m-d');
+    }
+
+    /** Room left today for another notification WhatsApp from the Platform sender. */
+    public function whatsappAllowance(): bool
+    {
+        return (int) Cache::get($this->whatsappCapKey(), 0) < self::WHATSAPP_DAILY_CAP;
+    }
+
+    public function countWhatsappNotice(): void
+    {
+        $key = $this->whatsappCapKey();
+        Cache::add($key, 0, now()->addDays(2));
+        Cache::increment($key);
     }
 
     public function workspaces(): BelongsToMany

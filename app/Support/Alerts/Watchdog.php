@@ -7,6 +7,7 @@ use App\Models\RemoteBackupRun;
 use App\Models\WaNumber;
 use App\Models\WaNumberEvent;
 use App\Services\WhatsAppEngine;
+use App\Support\Admin\AbuseSignals;
 use App\Support\Admin\Backups;
 use App\Support\AdminAlerts\AdminAlerts;
 use App\Support\Backups\RemoteBackup;
@@ -38,7 +39,14 @@ class Watchdog
     public const CONFIRM_TWICE = ['site_down', 'engine_down', 'queue_stuck', 'memory', 'reverb_down'];
 
     /** The only problems that reach the master admin (Command centre banners, WhatsApp / e-mail); the Platform sender's number_down too. */
-    public const FOR_ADMIN = ['site_down', 'engine_down', 'queue_stuck', 'reverb_down', 'numbers_mass_drop', 'disk', 'memory', 'deploy_failed'];
+    public const FOR_ADMIN = ['site_down', 'engine_down', 'queue_stuck', 'reverb_down', 'numbers_mass_drop', 'disk', 'memory', 'deploy_failed',
+        'backup_local', 'backup_remote_failed', 'backup_remote_stale', 'ssl', 'failed_jobs', 'abuse'];
+
+    /** SSL: alert this many days before a certificate expires (or the setting, if larger). */
+    public const SSL_DAYS = 14;
+
+    /** Failed jobs: more than this many in the last hour. */
+    public const FAILED_JOBS_HOUR = 20;
 
     public function __construct(private readonly WhatsAppEngine $engine) {}
 
@@ -46,7 +54,7 @@ class Watchdog
     public function run(): array
     {
         $problems = [];
-        foreach (['sites', 'engine', 'queue', 'reverb', 'deployFailed', 'failedJobs', 'disk', 'memory', 'numbers', 'massDrop', 'backups', 'ssl'] as $check) {
+        foreach (['sites', 'engine', 'queue', 'reverb', 'deployFailed', 'abuse', 'failedJobs', 'disk', 'memory', 'numbers', 'massDrop', 'backups', 'ssl'] as $check) {
             try {
                 $problems += $this->{$check}();
             } catch (Throwable $e) {
@@ -92,6 +100,18 @@ class Watchdog
         }
 
         return ['engine_down' => ['level' => 'critical', 'title' => 'WhatsApp engine is down', 'detail' => "Engine health check failed ({$why}). No messages are sent or received until it is back."]];
+    }
+
+    /** Abuse / spam signals on a workspace: a Command centre banner (the WhatsApp / e-mail alert is PlatformEvents' "abuse"). */
+    public function abuse(): array
+    {
+        $out = [];
+        foreach (AbuseSignals::flagged() as $r) {
+            $out['abuse:'.$r['workspace']['id']] = ['level' => 'critical', 'title' => 'Abuse / spam signals: '.$r['workspace']['name'],
+                'detail' => sprintf('%s · %d sent, %s%% failed, %d opt-outs in 24 h. Review in Admin → Abuse.', implode(', ', $r['signals']), $r['sent'], $r['failure_rate'], $r['optouts'])];
+        }
+
+        return $out;
     }
 
     /** Reverb (live updates) accepts connections on its port. */
@@ -143,15 +163,14 @@ class Watchdog
 
     public function failedJobs(): array
     {
-        $limit = max(1, (int) Settings::get('alerts.failed_jobs_spike'));
-        $n = DB::table('failed_jobs')->where('failed_at', '>=', now()->subMinutes(15))->count();
-        if ($n < $limit) {
+        $n = DB::table('failed_jobs')->where('failed_at', '>=', now()->subHour())->count();
+        if ($n <= self::FAILED_JOBS_HOUR) {
             return [];
         }
         $last = DB::table('failed_jobs')->latest('failed_at')->first(['payload', 'exception']);
         $what = $last ? class_basename(json_decode($last->payload, true)['displayName'] ?? 'Job').': '.mb_substr(strtok((string) $last->exception, "\n"), 0, 200) : '';
 
-        return ['failed_jobs' => ['level' => 'warning', 'title' => "{$n} jobs failed in 15 minutes", 'detail' => "Latest: {$what}"]];
+        return ['failed_jobs' => ['level' => 'warning', 'title' => "{$n} jobs failed in the last hour", 'detail' => "Latest: {$what}"]];
     }
 
     public function disk(): array
@@ -260,7 +279,7 @@ class Watchdog
     /** Certificates of our hosts; probed at most once an hour (the result is cached). */
     public function ssl(): array
     {
-        $days = max(1, (int) Settings::get('alerts.ssl_days'));
+        $days = max(self::SSL_DAYS, (int) Settings::get('alerts.ssl_days'));
         $out = [];
         $hosts = array_unique(array_filter([config('msgsaas.platform_host'), config('msgsaas.api_host'), ...array_map('trim', explode(',', (string) Settings::get('alerts.extra_ssl_hosts')))]));
         foreach ($hosts as $host) {

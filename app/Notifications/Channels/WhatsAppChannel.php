@@ -24,10 +24,16 @@ class WhatsAppChannel
         if (! $to || ! $number || ! method_exists($notification, 'toWhatsApp') || PlatformWhatsApp::isSenderPhone($to)) {
             return;
         }
+        if (method_exists($notifiable, 'whatsappAllowance') && ! $notifiable->whatsappAllowance()) {
+            return; // max 3 a day per user: the rest goes in-app + e-mail (User::notificationChannels)
+        }
         try {
             $payload = ['type' => 'text', 'text' => $notification->toWhatsApp($notifiable)];
             $waId = $this->engine->send($number, $to, $payload);
             Inbox::record($number, $to, $payload, $waId, 'notification');
+            if (method_exists($notifiable, 'countWhatsappNotice')) {
+                $notifiable->countWhatsappNotice();
+            }
         } catch (Throwable $e) {
             report($e);
         }

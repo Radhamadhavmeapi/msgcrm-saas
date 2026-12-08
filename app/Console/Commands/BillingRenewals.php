@@ -65,8 +65,8 @@ class BillingRenewals extends Command
 
     private function whatsapp(WhatsAppEngine $engine, Workspace $ws, string $text): void
     {
-        if ($ws->owner && ! $ws->owner->wantsNotification('plan_expiry', 'whatsapp')) {
-            return; // the owner turned WhatsApp off for plan reminders
+        if ($ws->owner && (! $ws->owner->wantsNotification('plan_expiry', 'whatsapp') || ! $ws->owner->whatsappAllowance())) {
+            return; // WhatsApp off for plan reminders, or 3 notification WhatsApp already today (the e-mail still goes)
         }
         $to = Phone::normalize($ws->billing_profile['phone'] ?? null);
         $number = PlatformWhatsApp::active(); // the Platform WhatsApp number or its fallback; none = e-mail only
@@ -77,6 +77,7 @@ class BillingRenewals extends Command
             $payload = ['type' => 'text', 'text' => $text];
             $waId = $engine->send($number, $to, $payload);
             Inbox::record($number, $to, $payload, $waId, 'billing');
+            $ws->owner?->countWhatsappNotice();
         } catch (Throwable $e) {
             report($e);
         }

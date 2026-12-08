@@ -87,8 +87,8 @@ class AlertDispatcher
     {
         // Only what needs the master admin (Watchdog::FOR_ADMIN, the Platform sender numbers); customer numbers never:
         // their owner gets their own alert (NumberDownAlert).
-        if (! self::forAdmin($a->key)) {
-            return;
+        if (! self::forAdmin($a->key) || str_starts_with($a->key, 'abuse:')) {
+            return; // abuse: already sent once by PlatformEvents ("abuse" event); here only the banner
         }
         $this->sent[] = ['event' => $event, 'alert' => $a];
         [$subject, $text] = self::message($event, $a);

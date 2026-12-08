@@ -16,6 +16,7 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Mail\Events\MessageSending;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Sleep;
@@ -146,13 +147,7 @@ test('backup check: failed run, nothing in 26 hours', function () {
     expect(app(Watchdog::class)->backups())->toBe([]);
 });
 
-test('failed job spike and disk thresholds come from settings', function () {
-    Settings::set(['alerts.failed_jobs_spike' => 2]);
-    foreach ([1, 2] as $i) {
-        DB::table('failed_jobs')->insert(['uuid' => (string) Str::uuid(), 'connection' => 'redis', 'queue' => 'default', 'payload' => json_encode(['displayName' => 'App\\Jobs\\SendChatPush']), 'exception' => "RuntimeException: boom\n#0", 'failed_at' => now()]);
-    }
-    expect(app(Watchdog::class)->failedJobs())->toHaveKey('failed_jobs');
-
+test('disk threshold comes from settings (failed jobs: over 20 in an hour, see below)', function () {
     Settings::set(['alerts.disk_pct' => 50]);
     $used = (int) round(100 * (1 - disk_free_space(base_path()) / disk_total_space(base_path())));
     expect(array_keys(app(Watchdog::class)->disk()))->toBe($used > 50 ? ['disk'] : []);
@@ -298,4 +293,18 @@ test('the number label uses only that number\'s own linked phone, never the plat
         ->and(Watchdog::numberLabel($mk(['name' => 'SJX_MEDIA', 'phone' => '917567125202', 'first_linked_at' => null])))->toBe('SJX_MEDIA (not linked yet)')
         ->and(Watchdog::numberLabel($mk(['name' => 'SJX_MEDIA', 'phone' => '919575593755', 'first_linked_at' => now()])))->toBe('SJX_MEDIA (+91 95755 93755)')
         ->and(Watchdog::numberLabel($mk(['name' => null, 'phone' => null, 'first_linked_at' => null])))->toEndWith('(not linked yet)');
+});
+
+test('restored for the master admin: backups, SSL within 14 days, abuse banner, failed jobs over 20 in an hour', function () {
+    foreach (['backup_local', 'backup_remote_failed', 'ssl:login.msgcrm.in', 'failed_jobs', 'abuse:7', 'engine_down', 'number_down:1'] as $k) {
+        $expect[$k] = AlertDispatcher::forAdmin($k);
+    }
+    expect($expect)->toBe(['backup_local' => true, 'backup_remote_failed' => true, 'ssl:login.msgcrm.in' => true, 'failed_jobs' => true, 'abuse:7' => true, 'engine_down' => true, 'number_down:1' => false]);
+
+    foreach (range(1, 20) as $i) {
+        DB::table('failed_jobs')->insert(['uuid' => "f{$i}", 'connection' => 'redis', 'queue' => 'default', 'payload' => '{}', 'exception' => 'E', 'failed_at' => now()->subMinutes(50)]);
+    }
+    expect(app(Watchdog::class)->failedJobs())->toBe([]);
+    DB::table('failed_jobs')->insert(['uuid' => 'f21', 'connection' => 'redis', 'queue' => 'default', 'payload' => '{}', 'exception' => 'E', 'failed_at' => now()]);
+    expect(array_keys(app(Watchdog::class)->failedJobs()))->toBe(['failed_jobs']);
 });

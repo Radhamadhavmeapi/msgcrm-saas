@@ -23,10 +23,12 @@ beforeEach(function () {
     $this->workspace = $this->owner->fresh()->currentWorkspace;
 });
 
-test('preferences: in-app, email and WhatsApp all on by default; each can be turned off; receipts and security always by email', function () {
+test('preferences: in-app + email on; WhatsApp on by default only for numbers, payments, plan, support, security; receipts and security always by email', function () {
     Notification::fake();
     $this->owner->forceFill(['phone' => '919800000001'])->save();
     Notify::managers($this->workspace, 'campaign_completed', fn () => ['Done', 'Body'], '/campaigns/1');
+    Notification::assertSentTo($this->owner, AppNotification::class, fn ($n, $channels) => $channels === ['database', 'mail']);
+    Notify::managers($this->workspace, 'support', fn () => ['Reply', 'Body']);
     Notification::assertSentTo($this->owner, AppNotification::class, fn ($n, $channels) => $channels === ['database', 'mail', WhatsAppChannel::class]);
 
     $this->actingAs($this->owner)->get('/settings/notifications')->assertOk()->assertInertia(fn (Assert $p) => $p->component('settings/notifications')->has('kinds', 9)
@@ -105,4 +107,16 @@ test('a finished import notifies the person who started it', function () {
     $import = app(CurrentWorkspace::class)->runAs($this->workspace, fn () => ContactImport::create(['user_id' => $this->owner->id, 'file_path' => $path, 'original_name' => 't.csv', 'status' => 'pending', 'mapping' => ['name' => 'name', 'phone' => 'phone'], 'options' => ['region' => 'IN']]));
     (new ImportContacts($import->id))->handle(app(CurrentWorkspace::class));
     Notification::assertSentTo($this->owner, AppNotification::class, fn ($n) => $n->kind === 'import_finished' && str_contains($n->title, 't.csv'));
+});
+
+test('at most 3 notification WhatsApp per user per day: the 4th goes in-app + email only', function () {
+    $this->owner->forceFill(['phone' => '919800000001', 'notification_prefs' => ['support' => ['inapp' => false, 'email' => false, 'whatsapp' => true]]])->save();
+    $u = $this->owner->fresh();
+    foreach (range(1, 3) as $i) {
+        expect($u->notificationChannels('support'))->toBe([WhatsAppChannel::class]);
+        $u->countWhatsappNotice();
+    }
+    expect($u->notificationChannels('support'))->toBe(['database', 'mail'])->and($u->whatsappAllowance())->toBeFalse();
+    $this->travel(1)->days();
+    expect($u->whatsappAllowance())->toBeTrue();
 });
