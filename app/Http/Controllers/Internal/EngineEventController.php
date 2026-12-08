@@ -26,6 +26,7 @@ use App\Support\Inbox\Inbox;
 use App\Support\Numbers\NumberProfile;
 use App\Support\Numbers\NumberSafety;
 use App\Support\Stickers\Stickers;
+use App\Support\Team\LiveChannels;
 use App\Support\Tenancy\CurrentWorkspace;
 use App\Support\Usage;
 use App\Support\Webhooks\Webhooks;
@@ -417,6 +418,8 @@ class EngineEventController extends Controller
         Cache::put('presence:'.$c->id, $presence, 600);
         try {
             ChatPresence::dispatch($c->workspace_id, $c->id, $presence);
+            $limited = LiveChannels::limited($c->workspace_id, $number->id);
+            $limited['channels'] && ChatPresence::dispatch($c->workspace_id, $c->id, $presence, $limited['channels']);
         } catch (Throwable) {
         }
     }

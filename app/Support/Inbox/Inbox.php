@@ -13,6 +13,9 @@ use App\Support\Crm\Assignment;
 use App\Support\Crm\CrmSettings;
 use App\Support\Followups\Followups;
 use App\Support\Messaging\OutboundPayload;
+use App\Support\Team\LiveChannels;
+use App\Support\Team\PhoneMask;
+use App\Support\Team\Routing;
 use App\Support\Tenancy\CurrentWorkspace;
 use App\Support\Usage;
 use Throwable;
@@ -62,7 +65,9 @@ class Inbox
         }
         $c->save();
 
-        if (! $c->assigned_to && CrmSettings::get($number->workspace, 'round_robin.enabled') && ($agent = Assignment::next($number->workspace))) {
+        if (! $c->assigned_to && ($number->routing_mode ?? 'off') !== 'off') {
+            Routing::assign($number, $c); // per-number routing (round robin / least busy / sticky)
+        } elseif (! $c->assigned_to && CrmSettings::get($number->workspace, 'round_robin.enabled') && ($agent = Assignment::next($number->workspace))) {
             $c->forceFill(['assigned_to' => $agent->id, 'assigned_at' => now()])->save();
             Assignment::touch($number->workspace, $agent->id);
         }
@@ -215,7 +220,15 @@ class Inbox
     {
         try {
             $c->loadMissing(['contact', 'number', 'assignee', 'labels']);
-            InboxUpdated::dispatch($c->workspace_id, $c->toCard(), $m ? self::messageCard($m) : null);
+            $card = $c->toCard();
+            $msg = $m ? self::messageCard($m) : null;
+            InboxUpdated::dispatch($c->workspace_id, $card, $msg);
+            // Agents limited to some numbers / with masked numbers: their own channel, masked payload.
+            $limited = LiveChannels::limited($c->workspace_id, (int) $c->wa_number_id);
+            if ($limited['channels']) {
+                $own = $limited['mask'] ? PhoneMask::ownNumbers($c->workspace_id) : [];
+                InboxUpdated::dispatch($c->workspace_id, $limited['mask'] ? PhoneMask::walk($card, $own) : $card, $limited['mask'] && $msg ? PhoneMask::walk($msg, $own) : $msg, $limited['channels']);
+            }
         } catch (Throwable) {
             // Live updates are best effort; the inbox also refreshes on focus.
         }

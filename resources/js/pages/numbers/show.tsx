@@ -1,4 +1,6 @@
 import { Dismissible } from "@/components/dismiss-button";
+import { RoutingSettings } from '@/components/numbers/routing-settings';
+import type { RoutingProps } from '@/components/numbers/routing-settings';
 import { Form, Head, Link, router, usePage } from "@inertiajs/react";
 import { QrExpiredBanner } from "@/components/numbers/qr-expired-banner";
 import {
@@ -196,6 +198,7 @@ type Props = {
     timezone: string;
     canManage: boolean;
     workspaceId: number;
+    routing?: RoutingProps;
     sendingSafety: { recommended: SafetyValues; values: SafetyValues; own: boolean };
 };
 
@@ -435,6 +438,7 @@ export default function NumberShow({
     timezone,
     canManage,
     workspaceId,
+    routing,
 }: Props) {
     const appName =
         (usePage().props as { brand?: { app_name?: string } }).brand
@@ -1707,6 +1711,18 @@ export default function NumberShow({
                                         </>
                                     )}
                                 </Form>
+                            </Section>
+                        )}
+
+                        {canManage && routing && (
+                            <Section
+                                title={t("Team & routing")}
+                                icon={Users}
+                                description={t(
+                                    "Who works this number's chats, auto-assign, business hours.",
+                                )}
+                            >
+                                <RoutingSettings numberId={number.id} routing={routing} />
                             </Section>
                         )}
 

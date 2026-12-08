@@ -28,6 +28,7 @@ beforeEach(function () {
     $this->workspace->forceFill(['business' => ['name' => 'Radha Sweets']])->save();
     $this->agent = User::factory()->create(['name' => 'Asha Agent']);
     $this->workspace->users()->attach($this->agent->id, ['role' => WorkspaceRole::Agent->value]);
+    legacyAgentPermissions($this->workspace);
     $this->agent->switchWorkspace($this->workspace);
     $this->sent = [];
     Http::fake(function (Request $r) {

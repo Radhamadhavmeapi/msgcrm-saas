@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Models\WorkspaceInvitation;
 use App\Notifications\WorkspaceInvitationNotification;
 use App\Support\Audit;
+use App\Support\Team\MemberAccess;
 use App\Support\Tenancy\CurrentWorkspace;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -26,12 +27,19 @@ class InvitationController extends Controller
 
         $allowed = $user->roleIn($workspace) === WorkspaceRole::Owner
             ? WorkspaceRole::assignable()
-            : [WorkspaceRole::Agent->value, WorkspaceRole::Viewer->value];
+            : [WorkspaceRole::Manager->value, WorkspaceRole::Agent->value, WorkspaceRole::Viewer->value];
 
         $data = $request->validate([
             'email' => ['required', 'string', 'email', 'max:255'],
             'role' => ['required', Rule::in($allowed)],
+            'all_numbers' => ['sometimes', 'boolean'],
+            'number_ids' => ['nullable', 'array'],
+            'number_ids.*' => ['integer'],
+            'branch_id' => ['nullable', 'integer'],
         ]);
+        // Agents / viewers: the numbers chosen (none ticked = none); everyone else: every number.
+        $limited = in_array($data['role'], [WorkspaceRole::Agent->value, WorkspaceRole::Viewer->value], true) && $request->has('all_numbers') && ! $request->boolean('all_numbers');
+        $access = MemberAccess::sanitizeAccess($limited ? ($data['number_ids'] ?? []) : null, $data['branch_id'] ?? null);
         $email = Str::lower($data['email']);
 
         if ($workspace->users()->where('email', $email)->exists()) {
@@ -45,6 +53,7 @@ class InvitationController extends Controller
         }
 
         [$invitation, $token] = WorkspaceInvitation::issue($email, WorkspaceRole::from($data['role']), $user);
+        $invitation->forceFill($access)->save();
 
         // Absolute link built now, on the host the inviter is using (keeps reseller domains white-label).
         $url = $request->getSchemeAndHttpHost().'/invitations/'.$token;
@@ -110,7 +119,7 @@ class InvitationController extends Controller
         abort_if(Str::lower($user->email) !== Str::lower($invitation->email), 403);
 
         $workspace = $invitation->workspace;
-        $workspace->users()->syncWithoutDetaching([$user->id => ['role' => $invitation->role->value]]);
+        $workspace->users()->syncWithoutDetaching([$user->id => ['role' => $invitation->role->value, 'number_ids' => $invitation->number_ids !== null ? json_encode(array_values($invitation->number_ids)) : null, 'branch_id' => $invitation->branch_id]]);
         $invitation->forceFill(['accepted_at' => now()])->save();
         $user->switchWorkspace($workspace);
         Audit::log('invitation.accepted', $invitation, ['email' => $user->email, 'role' => $invitation->role->value], workspaceId: $workspace->id);

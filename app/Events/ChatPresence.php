@@ -12,11 +12,11 @@ class ChatPresence implements ShouldBroadcastNow
     use Dispatchable;
 
     /** @param  array{state: string, last_seen: ?string, at: string}  $presence */
-    public function __construct(public int $workspaceId, public int $conversationId, public array $presence) {}
+    public function __construct(public int $workspaceId, public int $conversationId, public array $presence, public array $channels = []) {}
 
     public function broadcastOn(): array
     {
-        return [new PrivateChannel('workspace.'.$this->workspaceId)];
+        return $this->channels ? array_map(fn ($c) => new PrivateChannel($c), $this->channels) : [new PrivateChannel('workspace.'.$this->workspaceId)];
     }
 
     public function broadcastAs(): string

@@ -41,19 +41,19 @@ class CampaignController extends Controller
 {
     public function index(Request $request, CurrentWorkspace $current): Response
     {
-        $q = Campaign::query()->latest('id');
+        $q = Campaign::visible()->latest('id');
         $status = $request->query('status');
         $status === 'active' ? $q->whereIn('status', ['scheduled', 'running', 'paused']) : ($status ? $q->where('status', $status) : null);
         $request->filled('kind') && $q->where('kind', $request->query('kind'));
         $request->filled('search') && $q->where('name', 'like', '%'.str_replace(['%', '_'], ['\%', '\_'], (string) $request->query('search')).'%');
 
-        $month = Campaign::where('created_at', '>=', now()->startOfMonth());
+        $month = Campaign::visible()->where('created_at', '>=', now()->startOfMonth());
 
         return Inertia::render('campaigns/index', [
             'campaigns' => $q->paginate(20)->withQueryString()->through(fn (Campaign $c) => $c->toCard()),
             'filters' => $request->only(['status', 'kind', 'search']),
             'stats' => [
-                'active' => Campaign::whereIn('status', ['scheduled', 'running', 'paused'])->count(),
+                'active' => Campaign::visible()->whereIn('status', ['scheduled', 'running', 'paused'])->count(),
                 'sent_month' => (int) (clone $month)->sum('sent'),
                 'delivered_month' => (int) (clone $month)->sum('delivered'),
                 'read_month' => (int) (clone $month)->sum('read'),
@@ -66,7 +66,7 @@ class CampaignController extends Controller
     public function create(Request $request, CurrentWorkspace $current): Response
     {
         $this->authorize('update', $current->get());
-        $source = $request->integer('from') ? Campaign::find($request->integer('from')) : null;
+        $source = $request->integer('from') ? Campaign::visible()->find($request->integer('from')) : null;
 
         return Inertia::render('campaigns/create', [
             'numbers' => WaNumber::orderByRaw("status = 'connected' desc")->get()->map(fn (WaNumber $n) => ['id' => $n->id, 'name' => $n->name, 'phone' => $n->phone, 'status' => $n->status, 'hourly_cap' => $n->hourly_cap, 'daily_cap' => $n->daily_cap, 'safety' => NumberSafety::health($n), 'platform' => in_array($n->id, [PlatformWhatsApp::mainId(), PlatformWhatsApp::fallbackId()], true)]),
@@ -237,7 +237,7 @@ class CampaignController extends Controller
 
     public function show(Request $request, CurrentWorkspace $current, int $campaign): Response
     {
-        $c = Campaign::with(['template', 'creator:id,name'])->findOrFail($campaign)->recount();
+        $c = Campaign::visible()->with(['template', 'creator:id,name'])->findOrFail($campaign)->recount();
         $status = $request->query('status');
         $recipients = CampaignRecipient::where('campaign_id', $c->id)->with(['contact:id,name', 'number:id,name,phone'])
             ->when($status, fn ($q) => $q->where('status', $status))->orderBy('id')->paginate(50)->withQueryString();
@@ -292,7 +292,7 @@ class CampaignController extends Controller
 
     public function action(Request $request, CurrentWorkspace $current, CampaignLifecycle $lifecycle, int $campaign, string $action): RedirectResponse
     {
-        $c = Campaign::findOrFail($campaign);
+        $c = Campaign::visible()->findOrFail($campaign);
         // Quick sends can be controlled by their creator; campaigns need a manager.
         abort_unless($request->user()->can('update', $current->get()) || ($c->kind === 'quick' && $c->created_by === $request->user()->id), 403);
 
@@ -336,7 +336,7 @@ class CampaignController extends Controller
     public function export(Request $request, CurrentWorkspace $current, int $campaign): \Symfony\Component\HttpFoundation\Response
     {
         $this->authorize('update', $current->get());
-        $c = Campaign::findOrFail($campaign);
+        $c = Campaign::visible()->findOrFail($campaign);
         Audit::log('campaign.exported', $c, ['format' => $request->query('format', 'csv')]);
 
         return ExportController::respond($request, 'campaign', ['campaign_id' => $c->id]);
@@ -345,7 +345,7 @@ class CampaignController extends Controller
     public function destroy(CurrentWorkspace $current, int $campaign): RedirectResponse
     {
         $this->authorize('update', $current->get());
-        $c = Campaign::findOrFail($campaign);
+        $c = Campaign::visible()->findOrFail($campaign);
 
         if ($c->isActive()) {
             return back()->withErrors(['campaign' => __('Cancel the campaign before deleting it.')]);

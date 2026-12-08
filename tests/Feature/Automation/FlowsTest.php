@@ -23,6 +23,7 @@ beforeEach(function () {
     $this->workspace = $this->owner->fresh()->currentWorkspace;
     $this->agent = User::factory()->create();
     $this->workspace->users()->attach($this->agent->id, ['role' => WorkspaceRole::Agent->value]);
+    legacyAgentPermissions($this->workspace);
     $this->agent->switchWorkspace($this->workspace);
     $this->sent = [];
     $this->external = [];

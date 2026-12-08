@@ -92,6 +92,7 @@ test('image posts carry the media; channels are isolated and managers only', fun
 
     $agent = User::factory()->create();
     $this->workspace->users()->attach($agent->id, ['role' => WorkspaceRole::Agent->value]);
+    legacyAgentPermissions($this->workspace);
     $agent->switchWorkspace($this->workspace);
     $this->actingAs($agent)->get('/channels')->assertOk();
     $this->actingAs($agent)->post('/channel-posts', ['channel_id' => $mine->id, 'type' => 'text', 'text' => 'x', 'repeat' => 'none'])->assertForbidden();

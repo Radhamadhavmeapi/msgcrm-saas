@@ -437,7 +437,7 @@ function InboxPage(props: Props) {
             setUnreadFrom(null);
         }
     }, [props.active]);
-    useEcho<{ conversation_id: number } & Presence>(`workspace.${workspace?.id ?? 0}`, '.inbox.presence', (e) => e.conversation_id === activeId && setPresence(e), [workspace?.id, activeId]);
+    useEcho<{ conversation_id: number } & Presence>(workspace?.live_channel ?? `workspace.${workspace?.id ?? 0}`, '.inbox.presence', (e) => e.conversation_id === activeId && setPresence(e), [workspace?.live_channel, activeId]);
     // "typing…" only lasts while WhatsApp keeps repeating it: drop it if nothing came for 25 s.
     useEffect(() => {
         if (!presence || !['composing', 'recording'].includes(presence.state)) return;
@@ -500,7 +500,7 @@ function InboxPage(props: Props) {
     }, [q]);
 
     useEcho<{ conversation: Conv; message: ChatMessage | null }>(
-        `workspace.${workspace?.id ?? 0}`,
+        workspace?.live_channel ?? `workspace.${workspace?.id ?? 0}`,
         '.inbox.updated',
         (e) => {
             const c = e.conversation;
@@ -790,7 +790,7 @@ function InboxPage(props: Props) {
     const views = [
         { id: 'all', label: t('All'), count: 0 },
         { id: 'unread', label: t('Unread'), count: counts.unread },
-        { id: 'mine', label: t('Mine'), count: counts.mine },
+        { id: 'mine', label: t('Assigned to me'), count: counts.mine },
         { id: 'unassigned', label: t('Unassigned'), count: counts.unassigned },
         { id: 'starred', label: t('Starred'), count: 0 },
         { id: 'overdue', label: t('Overdue'), count: props.overdue },

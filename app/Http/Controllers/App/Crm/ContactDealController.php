@@ -26,7 +26,7 @@ class ContactDealController extends Controller
         $data = $request->validate(['ids' => ['required', 'array', 'min:1', 'max:500'], 'ids.*' => ['integer']]);
         Pipeline::ensureDefault();
         $pipelines = Pipeline::with('stages')->orderByDesc('is_default')->orderBy('sort')->orderBy('id')->get();
-        $contacts = Contact::whereIn('id', $data['ids'])->get();
+        $contacts = Contact::visible()->whereIn('id', $data['ids'])->get();
         $open = Deal::whereIn('contact_id', $contacts->pluck('id'))->where('status', 'open')->with(['stage:id,name', 'pipeline:id,name'])->latest('id')->get()->groupBy('contact_id');
         $last = (int) ContactDeals::pref($request->user(), $current->id(), 'last_pipeline');
         $single = $contacts->count() === 1 ? $contacts->first() : null;
@@ -62,7 +62,7 @@ class ContactDealController extends Controller
         ]);
         $stage = PipelineStage::findOrFail($data['stage_id']);
         abort_if(! empty($data['owner_id']) && ! $current->get()->users()->whereKey($data['owner_id'])->exists(), 422);
-        $contacts = Contact::whereIn('id', $data['ids'])->orderBy('id')->get();
+        $contacts = Contact::visible()->whereIn('id', $data['ids'])->orderBy('id')->get();
         abort_if($contacts->isEmpty(), 404);
         $single = $contacts->count() === 1;
         $created = [];

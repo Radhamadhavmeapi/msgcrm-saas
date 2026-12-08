@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Enums\WorkspaceRole;
 use App\Http\Controllers\BannerController;
 use App\Http\Controllers\WhatsNewController;
 use App\Models\Announcement;
@@ -17,6 +18,8 @@ use App\Support\Permissions\WorkspacePermissions;
 use App\Support\Push\ChatAlerts;
 use App\Support\Push\WebPushSender;
 use App\Support\Settings\Settings;
+use App\Support\Team\LiveChannels;
+use App\Support\Team\MemberAccess;
 use App\Support\Tenancy\CurrentWorkspace;
 use App\Support\Time;
 use App\Support\Translations;
@@ -141,6 +144,13 @@ class HandleInertiaRequests extends Middleware
                 'billing' => $user->can('billing', $workspace),
             ],
             'ai' => app(Ai::class)->configured() && app(Ai::class)->planAllows($workspace),
+            // Realtime channel for Live Chat: the workspace one, or a personal one for agents limited to some numbers.
+            'live_channel' => LiveChannels::forUser($workspace, $user),
+            'masked' => (function () use ($workspace, $user) {
+                $row = $workspace->users()->whereKey($user->id)->first()?->pivot;
+
+                return $row ? MemberAccess::compute($workspace, WorkspaceRole::tryFrom($row->role), $row->number_ids, $row->branch_id)[1] : false;
+            })(),
         ];
     }
 }

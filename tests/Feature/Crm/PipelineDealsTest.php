@@ -29,6 +29,7 @@ beforeEach(function () {
     $this->member = function (WorkspaceRole $role): User {
         $u = User::factory()->create();
         $this->ws->users()->attach($u->id, ['role' => $role->value]);
+        $role === WorkspaceRole::Agent && legacyAgentPermissions($this->ws);
         $u->switchWorkspace($this->ws);
 
         return $u->fresh();

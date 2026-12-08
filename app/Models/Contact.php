@@ -3,7 +3,9 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToWorkspace;
+use App\Support\Team\MemberAccess;
 use App\Support\Webhooks\Webhooks;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -37,6 +39,18 @@ class Contact extends Model
         'opted_in_at', 'opt_in_source', 'opted_out_at', 'opt_out_source', 'on_whatsapp', 'wa_checked_at', 'last_message_at',
         'name_from_wa', 'wa_name', 'wa_name_updated_at', 'wa_photo_path', 'wa_photo_checked_at', 'wa_business', 'wa_business_info', 'wa_about', 'wa_profile_checked_at',
     ];
+
+    /**
+     * Contacts an agent limited to some numbers may see: those with a chat on one of their numbers. Everyone else: all.
+     * Applied in the contact screens (not as a global scope: opt-out and duplicate checks must always see every contact).
+     */
+    public function scopeVisible(Builder $q): void
+    {
+        $ids = app(MemberAccess::class)->numberIds();
+        if ($ids !== null) {
+            $q->whereExists(fn ($s) => $s->selectRaw('1')->from('conversations')->whereColumn('conversations.contact_id', 'contacts.id')->whereIn('conversations.wa_number_id', $ids ?: [0]));
+        }
+    }
 
     protected function casts(): array
     {

@@ -33,6 +33,7 @@ beforeEach(function () {
     $this->agent = User::factory()->create();
     $this->workspace->users()->attach($this->agent->id, ['role' => WorkspaceRole::Agent->value]);
     $this->agent->switchWorkspace($this->workspace);
+    legacyAgentPermissions($this->workspace);
     $this->sent = [];
     $this->engineReply = null;
     Http::fake(function (Request $r) {

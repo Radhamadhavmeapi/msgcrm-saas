@@ -47,7 +47,7 @@ export function useChatAlerts() {
     }, [chat?.vapidPublic, chat?.alerts.push]);
 
     useEcho<InboxEvent>(
-        `workspace.${workspaceId}`,
+        page.props.workspace?.live_channel ?? `workspace.${workspaceId}`,
         '.inbox.updated',
         (e) => {
             if (!chat) return;

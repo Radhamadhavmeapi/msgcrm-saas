@@ -74,6 +74,7 @@ test('a removed number frees its slot', function () {
 test('agents can view numbers but not manage them', function () {
     $agent = User::factory()->create();
     $this->workspace->users()->attach($agent->id, ['role' => WorkspaceRole::Agent->value]);
+    legacyAgentPermissions($this->workspace);
     $agent->switchWorkspace($this->workspace);
     $n = numberIn($this->workspace);
 

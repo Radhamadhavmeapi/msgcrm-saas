@@ -185,7 +185,7 @@ export default function Reports(p: Props) {
 
                         <div className="grid gap-4 lg:grid-cols-2">
                             <Section title={t('By number')} csv="byNumber" range={p.range} empty={!p.byNumber.length}>
-                                <Table rows={p.byNumber} cols={[['number', t('Number')], ['sent', t('Sent')], ['received', t('Received')], ['failed', t('Failed')]]} />
+                                <Table rows={p.byNumber} cols={[['number', t('Number')], ['sent', t('Sent')], ['received', t('Received')], ['replied', t('Replied')], ['avg_first_response_seconds', t('First response'), dur], ['open', t('Open')], ['closed', t('Closed')], ['campaign_sent', t('Campaign sent')], ['campaign_read', t('Campaign read')], ['failed', t('Failed')]]} />
                             </Section>
                             <Section title={t('Sent by source')} csv="bySource" range={p.range} empty={!p.bySource.length}>
                                 <div style={{ height: Math.max(120, p.bySource.length * 34) }}>
@@ -207,7 +207,7 @@ export default function Reports(p: Props) {
 
                         <div className="grid gap-4 lg:grid-cols-2">
                             <Section title={t('Team performance')} csv="agents" range={p.range} empty={!p.agents.length}>
-                                <Table rows={p.agents} cols={[['agent', t('Agent')], ['replies', t('Replies')], ['chats', t('Chats')], ['avg_response_seconds', t('Avg response'), dur], ['resolved', t('Resolved')]]} />
+                                <Table rows={p.agents} cols={[['agent', t('Agent')], ['replies', t('Replies')], ['received', t('Received')], ['chats', t('Chats')], ['avg_first_response_seconds', t('First response'), dur], ['avg_response_seconds', t('Avg response'), dur], ['open', t('Open')], ['closed', t('Closed')], ['resolved', t('Resolved')]]} />
                             </Section>
                             <Section title={t('Chatbot flows')} csv="flows" range={p.range} empty={!p.flows.length}>
                                 <Table rows={p.flows} cols={[['flow', t('Flow')], ['started', t('Started')], ['completed', t('Completed')], ['handoff', t('Handed off')], ['completion_rate', t('Completion'), pct]]} />

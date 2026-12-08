@@ -2,18 +2,23 @@
 
 namespace App\Http\Controllers\App;
 
+use App\Enums\WorkspaceRole;
 use App\Events\NumberUpdated;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Internal\EngineEventController;
 use App\Models\AuditLog;
+use App\Models\Branch;
 use App\Models\Campaign;
 use App\Models\Message;
+use App\Models\NumberAutomation;
+use App\Models\User;
 use App\Models\WaNumber;
 use App\Models\WaNumberEvent;
 use App\Services\Campaigns\CampaignLifecycle;
 use App\Services\EngineException;
 use App\Services\WhatsAppEngine;
 use App\Support\Audit;
+use App\Support\Crm\Assignment;
 use App\Support\Inbox\Inbox;
 use App\Support\NumberHealth;
 use App\Support\Numbers\NumberInsights;
@@ -21,11 +26,14 @@ use App\Support\Numbers\NumberProfile;
 use App\Support\Numbers\NumberSafety;
 use App\Support\Partners\Capacity;
 use App\Support\Settings\Settings;
+use App\Support\Team\MemberAccess;
+use App\Support\Team\Routing;
 use App\Support\Tenancy\CurrentWorkspace;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -70,8 +78,26 @@ class NumberController extends Controller
 
         $insights = new NumberInsights($row, $workspace->timezone ?: 'Asia/Kolkata');
 
+        $auto = NumberAutomation::for($row);
+
         return Inertia::render('numbers/show', [
             'number' => [...$row->toCard(), 'safety' => NumberSafety::health($row, NumberHealth::for(collect([$row]))[$row->id]['health'] ?? null)],
+            // Team & routing: who works this number's chats, how new chats are assigned, business hours + outside-hours reply.
+            'routing' => [
+                'mode' => $row->routing_mode ?? 'off',
+                'branch_id' => $row->branch_id,
+                'branches' => Branch::orderBy('name')->get(['id', 'name']),
+                'members' => $workspace->users()->orderBy('name')->get()->map(function (User $u) use ($workspace, $row) {
+                    [$ids] = MemberAccess::compute($workspace, WorkspaceRole::tryFrom($u->pivot->role), $u->pivot->number_ids, $u->pivot->branch_id);
+
+                    return ['id' => $u->id, 'name' => $u->name, 'role' => $u->pivot->role, 'all' => $ids === null, 'on' => $ids === null || in_array($row->id, $ids, true), 'available' => (bool) ($u->pivot->available ?? true)];
+                })->values(),
+                'hours' => $auto->get('hours'),
+                'timezone' => $auto->get('timezone'),
+                'away_enabled' => (bool) $auto->get('away_enabled'),
+                'away_text' => (string) $auto->get('away_text'),
+                'can_team' => $request->user()->can('manageMembers', $workspace),
+            ],
             'sendingSafety' => [
                 'recommended' => NumberSafety::recommended($row),
                 'values' => [...NumberSafety::effective($row), 'daily_limit' => NumberSafety::numberOverrides($row)['daily_limit'] ?? NumberSafety::workspaceOverrides($workspace)['daily_limit'] ?? null],
@@ -216,6 +242,58 @@ class NumberController extends Controller
         $before = $row->only(array_keys($data));
         $row->update($data);
         Audit::log('number.updated', $row, ['before' => $before, 'after' => $row->only(array_keys($data))]);
+        $this->toast(__('Number saved.'));
+
+        return back();
+    }
+
+    /** Per-number team & routing: routing mode, branch, which agents work it, business hours + outside-hours reply. */
+    public function routing(Request $request, CurrentWorkspace $current, int $number): RedirectResponse
+    {
+        $workspace = $current->get();
+        $this->authorize('update', $workspace);
+        $row = WaNumber::findOrFail($number);
+        $time = ['nullable', 'date_format:H:i'];
+        $data = $request->validate([
+            'routing_mode' => ['required', Rule::in(Routing::MODES)],
+            'branch_id' => ['nullable', 'integer'],
+            'away_enabled' => ['boolean'],
+            'away_text' => ['nullable', 'string', 'max:4096'],
+            'hours' => ['nullable', 'array'], ...collect(Assignment::DAYS)->flatMap(fn ($d) => ["hours.$d" => ['nullable', 'array', 'size:2'], "hours.$d.*" => $time])->all(),
+            'member_ids' => ['nullable', 'array'], 'member_ids.*' => ['integer'],
+        ]);
+        if (! empty($data['away_enabled']) && blank($data['away_text'] ?? null)) {
+            throw ValidationException::withMessages(['away_text' => __('Write the message to send.')]);
+        }
+
+        $row->forceFill(['routing_mode' => $data['routing_mode'], 'branch_id' => ! empty($data['branch_id']) ? Branch::whereKey($data['branch_id'])->value('id') : null])->save();
+
+        $auto = NumberAutomation::for($row);
+        $settings = $auto->settings ?? [];
+        $settings['away_enabled'] = (bool) ($data['away_enabled'] ?? false);
+        $settings['away_text'] = (string) ($data['away_text'] ?? $auto->get('away_text'));
+        if (array_key_exists('hours', $data)) {
+            $settings['hours'] = collect(Assignment::DAYS)->mapWithKeys(fn ($d) => [$d => isset($data['hours'][$d][0], $data['hours'][$d][1]) ? array_values($data['hours'][$d]) : null])->all();
+        }
+        $auto->settings = $settings;
+        $auto->save();
+
+        // Team: tick / untick agents and viewers who are limited to some numbers (owner / admin only).
+        if ($request->has('member_ids') && $request->user()->can('manageMembers', $workspace)) {
+            $want = array_map('intval', $data['member_ids'] ?? []);
+            foreach ($workspace->users()->get() as $u) {
+                if (! in_array($u->pivot->role, ['agent', 'viewer'], true) || $u->pivot->number_ids === null) {
+                    continue; // full access or every number: nothing to change
+                }
+                $ids = array_map('intval', json_decode($u->pivot->number_ids, true) ?: []);
+                $next = in_array($u->id, $want, true) ? array_values(array_unique([...$ids, $row->id])) : array_values(array_diff($ids, [$row->id]));
+                if ($next !== $ids) {
+                    $workspace->users()->updateExistingPivot($u->id, ['number_ids' => json_encode($next)]);
+                }
+            }
+        }
+
+        Audit::log('number.routing_saved', $row, ['mode' => $row->routing_mode, 'branch_id' => $row->branch_id, 'away' => $settings['away_enabled']]);
         $this->toast(__('Number saved.'));
 
         return back();

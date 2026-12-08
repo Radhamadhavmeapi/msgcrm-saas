@@ -11,6 +11,7 @@ use App\Support\Marketing\LeadFunnel;
 use App\Support\Settings\MailTemplates;
 use App\Support\Settings\RuntimeConfig;
 use App\Support\Settings\Settings;
+use App\Support\Team\MemberAccess;
 use App\Support\Tenancy\CurrentWorkspace;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Events\Registered;
@@ -33,6 +34,7 @@ class AppServiceProvider extends ServiceProvider
     {
         // One per request / job: the tenant every BelongsToWorkspace query is scoped to.
         $this->app->scoped(CurrentWorkspace::class);
+        $this->app->scoped(MemberAccess::class);
 
         // Replaced per request by ResolveBrand; console commands and jobs use the platform brand.
         $this->app->scoped(Brand::class, fn () => Brand::platform());

@@ -27,15 +27,16 @@ use App\Models\Segment;
 use App\Models\Tag;
 use App\Models\WaNumber;
 use App\Support\Audit;
-use App\Support\Marketing\LeadDetails;
 use App\Support\Contacts\ContactFilter;
 use App\Support\Crm\ContactDeals;
 use App\Support\Crm\CrmSettings;
 use App\Support\Crm\LeadScore;
+use App\Support\Marketing\LeadDetails;
 use App\Support\Permissions\WorkspacePermissions;
 use App\Support\Phone;
 use App\Support\SpreadsheetSafe;
 use App\Support\Tenancy\CurrentWorkspace;
+use App\Support\Time;
 use App\Support\Usage;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -51,7 +52,6 @@ use Inertia\Response;
 use OpenSpout\Common\Entity\Row;
 use OpenSpout\Writer\XLSX\Writer;
 use Symfony\Component\HttpFoundation\StreamedResponse;
-use App\Support\Time;
 
 /**
  * Contacts CRM. Everything is loaded through the workspace scope by id (no route-model binding),
@@ -83,8 +83,8 @@ class ContactController extends Controller
             'filters' => [...$filters, 'segment' => $segmentId, 'sort' => $sort, 'dir' => $dir],
             'counts' => [
                 'all' => Contact::count(),
-                'subscribed' => Contact::whereNull('opted_out_at')->count(),
-                'opted_out' => Contact::whereNotNull('opted_out_at')->count(),
+                'subscribed' => Contact::visible()->whereNull('opted_out_at')->count(),
+                'opted_out' => Contact::visible()->whereNotNull('opted_out_at')->count(),
             ],
             ...$this->lookups($current),
             'savedViews' => SavedView::forPage('contacts', $request->user()->id),
@@ -141,7 +141,7 @@ class ContactController extends Controller
 
     public function show(Request $request, CurrentWorkspace $current, int $contact): Response
     {
-        return Inertia::render('contacts/show', $this->showProps($request, $current, Contact::with(['tags', 'stage', 'owner'])->findOrFail($contact)));
+        return Inertia::render('contacts/show', $this->showProps($request, $current, Contact::visible()->with(['tags', 'stage', 'owner'])->findOrFail($contact)));
     }
 
     /**
@@ -154,7 +154,7 @@ class ContactController extends Controller
         $dealId = isset($data['deal']) ? (int) $data['deal'] : null;
         $contactId = $dealId ? Deal::whereKey($dealId)->value('contact_id') : (int) $data['contact'];
         abort_unless($contactId, 404);
-        $row = Contact::with(['tags', 'stage', 'owner'])->findOrFail($contactId);
+        $row = Contact::visible()->with(['tags', 'stage', 'owner'])->findOrFail($contactId);
 
         return response()->json(['contact_id' => $row->id, 'deal_id' => $dealId, 'props' => $this->showProps($request, $current, $row)]);
     }
@@ -211,7 +211,7 @@ class ContactController extends Controller
     /** Inline edit of one CRM attribute (Live Chat panel, contact header): owner, stage, company, tags or a custom field. */
     public function inline(Request $request, CurrentWorkspace $current, int $contact): RedirectResponse|JsonResponse
     {
-        $row = Contact::findOrFail($contact);
+        $row = Contact::visible()->findOrFail($contact);
         $data = $request->validate([
             'owner_id' => ['sometimes', 'nullable', 'integer'],
             'lifecycle_stage_id' => ['sometimes', 'nullable', 'integer'],
@@ -275,7 +275,7 @@ class ContactController extends Controller
                 'company_id' => $row->company_id, 'company_name' => $row->companyRecord?->name, 'last_incoming_at' => $row->last_incoming_at?->toIso8601String(),
                 'conversation_id' => Conversation::where('contact_id', $row->id)->latest('last_message_at')->value('id'),
             ],
-            'deals' => $deals->map(fn ($d) => [...$d->toCard(), 'pipeline' => \App\Models\Pipeline::find($d->pipeline_id)?->name])->values(),
+            'deals' => $deals->map(fn ($d) => [...$d->toCard(), 'pipeline' => Pipeline::find($d->pipeline_id)?->name])->values(),
             'campaigns' => $campaigns->map(fn (CampaignRecipient $r) => ['id' => $r->id, 'campaign_id' => $r->campaign_id, 'name' => $r->campaign?->name, 'kind' => $r->campaign?->kind, 'status' => $r->status, 'sent_at' => $r->sent_at?->toIso8601String(), 'read_at' => $r->read_at?->toIso8601String(), 'replied_at' => $r->replied_at?->toIso8601String()]),
             'files' => $media->map->toCard()->values(),
             'timeline' => $timeline,
@@ -312,7 +312,7 @@ class ContactController extends Controller
 
     public function update(Request $request, CurrentWorkspace $current, int $contact): RedirectResponse
     {
-        $row = Contact::findOrFail($contact);
+        $row = Contact::visible()->findOrFail($contact);
         $data = $this->validated($request, $current, $row);
 
         DB::transaction(function () use ($row, $data) {
@@ -327,7 +327,7 @@ class ContactController extends Controller
     /** Kanban drag & drop. */
     public function stage(Request $request, int $contact): RedirectResponse
     {
-        $row = Contact::findOrFail($contact);
+        $row = Contact::visible()->findOrFail($contact);
         $stage = $request->validate(['stage' => ['nullable']])['stage'] ?? null;
         $stageId = $stage === null || $stage === 'none' ? null : LifecycleStage::findOrFail((int) $stage)->id;
 
@@ -339,7 +339,7 @@ class ContactController extends Controller
 
     public function opt(Request $request, int $contact): RedirectResponse
     {
-        $row = Contact::findOrFail($contact);
+        $row = Contact::visible()->findOrFail($contact);
         $data = $request->validate(['status' => ['required', Rule::in(['in', 'out'])], 'source' => ['nullable', 'string', 'max:40']]);
 
         $data['status'] === 'out' ? $row->optOut('manual') : $row->optIn($data['source'] ?? 'manual');
@@ -351,7 +351,7 @@ class ContactController extends Controller
     public function destroy(Request $request, CurrentWorkspace $current, int $contact): RedirectResponse
     {
         $this->authorize('update', $current->get());
-        $row = Contact::findOrFail($contact);
+        $row = Contact::visible()->findOrFail($contact);
         $row->delete();
         Audit::log('contact.deleted', $row, ['phone' => $row->phone]);
 
@@ -375,7 +375,7 @@ class ContactController extends Controller
             $this->authorize('update', $current->get());
         }
 
-        $query = ! empty($data['all']) ? $this->filtered(ContactFilter::clean($data['filters'] ?? [])) : Contact::whereIn('id', $data['ids'] ?? []);
+        $query = ! empty($data['all']) ? $this->filtered(ContactFilter::clean($data['filters'] ?? [])) : Contact::visible()->whereIn('id', $data['ids'] ?? []);
         $ids = $query->pluck('id');
         $value = $data['value'] ?? null;
 
@@ -430,10 +430,10 @@ class ContactController extends Controller
         $groups = collect();
 
         foreach (['email', 'name'] as $col) {
-            $values = Contact::whereNotNull($col)->where($col, '!=', '')->groupBy($col)->havingRaw('count(*) > 1')->limit(50)->pluck($col);
+            $values = Contact::visible()->whereNotNull($col)->where($col, '!=', '')->groupBy($col)->havingRaw('count(*) > 1')->limit(50)->pluck($col);
 
             foreach ($values as $v) {
-                $groups->push(['key' => $col.':'.$v, 'by' => $col, 'value' => $v, 'contacts' => Contact::with(['tags', 'stage', 'owner'])->where($col, $v)->orderBy('id')->limit(10)->get()->map->toRow()]);
+                $groups->push(['key' => $col.':'.$v, 'by' => $col, 'value' => $v, 'contacts' => Contact::visible()->with(['tags', 'stage', 'owner'])->where($col, $v)->orderBy('id')->limit(10)->get()->map->toRow()]);
             }
         }
 
@@ -445,8 +445,8 @@ class ContactController extends Controller
         $this->authorize('update', $current->get());
         $data = $request->validate(['primary' => ['required', 'integer'], 'ids' => ['required', 'array', 'min:1', 'max:20'], 'ids.*' => ['integer']]);
 
-        $primary = Contact::findOrFail($data['primary']);
-        $others = Contact::whereIn('id', array_diff($data['ids'], [$primary->id]))->get();
+        $primary = Contact::visible()->findOrFail($data['primary']);
+        $others = Contact::visible()->whereIn('id', array_diff($data['ids'], [$primary->id]))->get();
 
         DB::transaction(function () use ($primary, $others) {
             foreach ($others as $o) {
@@ -559,7 +559,7 @@ class ContactController extends Controller
 
     private function filtered(array $filters, ?int $segmentId = null): Builder
     {
-        $q = ContactFilter::apply(Contact::query(), $filters);
+        $q = ContactFilter::apply(Contact::visible(), $filters);
 
         if ($segmentId) {
             $q->whereIn('contacts.id', Segment::findOrFail($segmentId)->contactsQuery()->select('contacts.id'));

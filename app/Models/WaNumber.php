@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToWorkspace;
+use App\Models\Scopes\NumberAccessScope;
 use Database\Factories\WaNumberFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -38,7 +39,7 @@ class WaNumber extends Model
     /** Preset badge colours for Live Chat (keys; the UI maps them to its palette). */
     public const COLORS = ['emerald', 'sky', 'violet', 'amber', 'rose', 'teal', 'orange', 'indigo'];
 
-    protected $fillable = ['workspace_id', 'connect_method', 'phone', 'name', 'nickname', 'color', 'avatar_path', 'status', 'last_error', 'connected_at', 'last_seen_at', 'hourly_cap', 'daily_cap', 'health_score', 'first_linked_at', 'sending_paused_at', 'safety_paused_at', 'safety_reason', 'safety_since', 'safety_settings', 'wa_profile', 'interactive_text_until'];
+    protected $fillable = ['workspace_id', 'connect_method', 'phone', 'name', 'nickname', 'color', 'avatar_path', 'status', 'last_error', 'connected_at', 'last_seen_at', 'hourly_cap', 'daily_cap', 'health_score', 'first_linked_at', 'sending_paused_at', 'safety_paused_at', 'safety_reason', 'safety_since', 'safety_settings', 'wa_profile', 'interactive_text_until', 'branch_id', 'routing_mode'];
 
     protected function casts(): array
     {
@@ -81,6 +82,7 @@ class WaNumber extends Model
      */
     protected static function booted(): void
     {
+        static::addGlobalScope(new NumberAccessScope('id'));
         // New numbers: a colour not yet used in the workspace (cycles when all 8 are taken).
         static::creating(function (WaNumber $n) {
             if (! $n->color && $n->workspace_id) {

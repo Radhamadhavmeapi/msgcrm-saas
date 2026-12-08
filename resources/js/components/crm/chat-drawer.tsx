@@ -70,7 +70,7 @@ export function ChatThread({ contactId, manage = true, className }: { contactId:
     }, [thread?.messages.length]);
 
     useEcho<{ conversation: { id: number }; message: ChatMessage | null }>(
-        `workspace.${page.workspace?.id ?? 0}`,
+        page.workspace?.live_channel ?? `workspace.${page.workspace?.id ?? 0}`,
         '.inbox.updated',
         (e) => {
             if (!e.message || e.conversation.id !== thread?.conversation.id) return;

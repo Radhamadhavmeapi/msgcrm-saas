@@ -4,7 +4,10 @@ namespace App\Http\Middleware\Api;
 
 use App\Models\ApiKey;
 use App\Models\ApiRequestLog;
+use App\Models\User;
 use App\Models\Workspace;
+use App\Support\Team\MemberAccess;
+use App\Support\Team\PhoneMask;
 use App\Support\Tenancy\CurrentWorkspace;
 use Closure;
 use Illuminate\Http\Request;
@@ -111,7 +114,15 @@ class AuthenticateApiKey
         $this->current->set($ws);
         $request->attributes->set('api_key', $key);
 
+        // A key made by a member who is now an agent / viewer answers with that member's numbers and masking.
+        $access = app(MemberAccess::class);
+        $creator = $key->created_by ? User::find($key->created_by) : null;
+        $creator ? $access->set($ws, $creator) : $access->reset();
+
         $response = $next($request);
+        if ($access->masks()) {
+            PhoneMask::response($response, $ws->id);
+        }
         $response->headers->set('X-RateLimit-Limit', (string) $key->rate_limit);
         $response->headers->set('X-RateLimit-Remaining', (string) max(0, RateLimiter::remaining($rl, $key->rate_limit)));
 

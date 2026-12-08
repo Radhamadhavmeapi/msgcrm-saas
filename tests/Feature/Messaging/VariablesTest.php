@@ -25,6 +25,7 @@ beforeEach(function () {
     $this->agent = User::factory()->create(['name' => 'Rahul Verma']);
     $this->workspace->users()->attach($this->agent->id, ['role' => WorkspaceRole::Agent->value]);
     $this->agent->switchWorkspace($this->workspace);
+    legacyAgentPermissions($this->workspace);
     $this->ws = fn (callable $fn) => app(CurrentWorkspace::class)->runAs($this->workspace, $fn);
 });
 

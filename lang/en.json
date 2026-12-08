@@ -64,5 +64,6 @@
     "pay_method.bank": "Bank transfer",
     "pay_method.cheque": "Cheque",
     "pay_method.card": "Card",
-    "pay_method.other": "Other"
+    "pay_method.other": "Other",
+    "role.manager": "Manager"
 }

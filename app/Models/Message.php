@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToWorkspace;
+use App\Models\Scopes\NumberAccessScope;
 use App\Support\Messaging\Interactive;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -40,6 +41,7 @@ class Message extends Model
 
     protected static function booted(): void
     {
+        static::addGlobalScope(new NumberAccessScope('wa_number_id'));
         // An interactive message we just sent: its structure and delivery (native / fallback / text) were noted by
         // WhatsAppEngine::send under its WhatsApp id; every sender stores the row itself, so attach them here.
         static::creating(function (Message $m) {

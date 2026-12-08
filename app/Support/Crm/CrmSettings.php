@@ -30,6 +30,8 @@ class CrmSettings
         'sla' => ['first_response_minutes' => 15, 'resolution_hours' => 24],
         'csat' => ['enabled' => false, 'message' => 'Thanks for chatting with us! How would you rate our help? Reply with a number from 1 (poor) to 5 (excellent).', 'thanks' => 'Thank you for your feedback!'],
         'round_robin' => ['enabled' => false],
+        // Settings → Team: agents see "+91 98XXX XX215" (owner/admin/manager see full numbers); managers may export when allowed.
+        'team' => ['mask_numbers' => true, 'manager_export' => false],
         'quotation' => ['validity_days' => 15, 'terms' => 'Prices include GST where shown. Valid for the period above.', 'logo_media_id' => null],
         // Contact stage ↔ deal sync (StageSync). inactive_days 0 = off.
         'stage_sync' => ['enabled' => true, 'prospect_on_deal' => true, 'customer_on_won' => true, 'lead_on_all_lost' => true, 'inactive_days' => 0],
@@ -67,6 +69,7 @@ class CrmSettings
             'sla.resolution_hours' => ['integer', 'min:1', 'max:720'],
             'csat.enabled' => ['boolean'], 'csat.message' => ['string', 'max:500'], 'csat.thanks' => ['string', 'max:300'],
             'round_robin.enabled' => ['boolean'],
+            'team.mask_numbers' => ['boolean'], 'team.manager_export' => ['boolean'],
             'quotation.validity_days' => ['integer', 'min:1', 'max:365'], 'quotation.terms' => ['nullable', 'string', 'max:2000'],
             'stage_sync.enabled' => ['boolean'], 'stage_sync.prospect_on_deal' => ['boolean'], 'stage_sync.customer_on_won' => ['boolean'],
             'stage_sync.lead_on_all_lost' => ['boolean'], 'stage_sync.inactive_days' => ['integer', 'min:0', 'max:365'],

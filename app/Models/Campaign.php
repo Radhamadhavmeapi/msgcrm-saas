@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToWorkspace;
+use App\Support\Team\MemberAccess;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -35,6 +37,16 @@ class Campaign extends Model
         'workspace_id', 'name', 'kind', 'status', 'status_reason', 'template_id', 'content', 'variants', 'number_ids', 'settings', 'audience',
         'scheduled_at', 'started_at', 'completed_at', 'paused_until', 'tick_token', 'last_tick_at', 'sent_since_pause', 'created_by',
     ];
+
+    /** Campaigns a member limited to some numbers may see: those sending from at least one of their numbers. */
+    public function scopeVisible(Builder $q): void
+    {
+        $ids = app(MemberAccess::class)->numberIds();
+        if ($ids !== null) {
+            $visible = static::query()->get(['id', 'number_ids'])->filter(fn ($c) => array_intersect(array_map('intval', $c->number_ids ?? []), $ids))->pluck('id')->all();
+            $q->whereIn($q->qualifyColumn('id'), $visible ?: [0]);
+        }
+    }
 
     protected function casts(): array
     {

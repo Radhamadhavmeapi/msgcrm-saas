@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Jobs\RunResolvedRules;
 use App\Models\Concerns\BelongsToWorkspace;
+use App\Models\Scopes\NumberAccessScope;
 use App\Support\Contacts\ContactIdentity;
 use App\Support\Crm\CrmSettings;
 use Illuminate\Database\Eloquent\Builder;
@@ -28,6 +29,7 @@ class Conversation extends Model
 
     protected static function booted(): void
     {
+        static::addGlobalScope(new NumberAccessScope('wa_number_id'));
         // "When a chat is resolved" automation rules, for any way a person resolves it (chat, bulk).
         static::updated(function (Conversation $c) {
             if ($c->wasChanged('status') && $c->status === 'resolved' && $c->resolved_by

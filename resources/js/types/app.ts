@@ -17,7 +17,7 @@ export type Brand = {
     stacked_dark_url?: string | null;
 };
 
-export type WorkspaceRole = 'owner' | 'admin' | 'agent' | 'viewer';
+export type WorkspaceRole = 'owner' | 'admin' | 'manager' | 'agent' | 'viewer';
 
 export type WorkspaceSummary = {
     id: number;
@@ -31,6 +31,8 @@ export type CurrentWorkspace = WorkspaceSummary & {
     usage: { numbers: number; messages: number };
     billing?: { state: 'active' | 'grace' | 'paused'; expires_at: string | null; grace_ends_at: string | null; days_left: number | null; plan_name: string | null };
     can: { manage: boolean; manage_members: boolean; billing: boolean };
+    live_channel?: string;
+    masked?: boolean;
     ai?: boolean;
 };
 

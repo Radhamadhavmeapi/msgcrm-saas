@@ -520,3 +520,25 @@ Five deploys, each through the gate plus post-deploy checks (health, number 3, l
 - **Admin alerts:** sign-up / lead / partner / payment alerts carry full details (docs/ADMIN_ALERTS.md); new
   `trial_ended_digest` (9:30 IST).
 - Tests: tests/Feature/Admin/JourneyTest.php (9) + updated AdminAlertsTest. Live check: `msgsaas:journey-test`.
+
+## 2026-12-08 · Team roles phase 2/3: Manager, number access, masking, export lock, per-number routing, branches, reports
+- **Roles:** Owner, Admin, **Manager** (new: everything except billing and team members/roles), Agent, Viewer. New agent
+  defaults: Live Chat + contacts only (no live workspace had agents; owners/admins unchanged). `WorkspaceRole::fullAccess()`
+  (owner/admin/manager) may change workspace settings (`WorkspacePolicy::update`).
+- **Number access:** `workspace_user.number_ids` (null = all) + `branch_id`; agents/viewers see only those numbers' chats,
+  messages and numbers (`NumberAccessScope` on Conversation/Message/WaNumber, set per request by `Support\Team\MemberAccess`
+  in EnsureWorkspace + API-key auth), contacts (`Contact::visible()`, a chat on an allowed number) and campaigns
+  (`Campaign::visible()`). Not a global scope on contacts: opt-out and duplicate checks must see every contact.
+- **Masking** (Settings → Members → "Hide customer numbers from agents", default ON, `crm_settings.team.mask_numbers`):
+  responses to agents/viewers mask phone keys (`PhoneMask`, "+91 98XXX XX215"; own numbers stay visible), web pages,
+  JSON and API. Realtime: the workspace channel is for full-access members only; limited members get
+  `workspace.{id}.member.{userId}` with only their numbers' chats, masked (`LiveChannels`).
+- **Export lock:** contacts/chats/reports/campaign/group/number exports: owner + admin (manager when "Managers can export").
+  Every export logged in `export_logs` (who, route, params, when), shown in Settings → Members.
+- **Per-number routing** (number page → Team & routing): Off / Round-robin / Least busy / Sticky (`Support\Team\Routing`),
+  only available members on that number inside their hours; agents preferred. "Mine" chip renamed "Assigned to me".
+  Same section edits branch, team on the number, business hours + outside-hours reply (existing `number_automations`).
+- **Branches:** `branches` table, numbers and members can belong to one; members limited to a branch see its numbers.
+- **Reports:** by number (sent, received, replied, first response, chats open/closed, campaign sent/read) and by agent
+  (replies, received, first response, open/closed, resolved); CSV export under the export lock.
+- Tests: tests/Feature/Team/TeamAccessTest.php (4). Older "working agent" tests use `legacyAgentPermissions()`.

@@ -615,7 +615,7 @@ class InboxController extends Controller
      */
     public function forContact(Request $request, CurrentWorkspace $current, int $contact): JsonResponse
     {
-        $row = Contact::findOrFail($contact);
+        $row = Contact::visible()->findOrFail($contact);
         $c = Conversation::where('contact_id', $row->id)->orWhere('phone', $row->phone)->with(['number', 'contact'])->latest('last_message_at')->first();
         if (! $c) {
             $number = WaNumber::where('status', 'connected')->orderBy('id')->first() ?? WaNumber::orderBy('id')->first();
@@ -640,7 +640,7 @@ class InboxController extends Controller
     /** Start a chat with a contact (from their profile). */
     public function start(Request $request, int $contact): RedirectResponse
     {
-        $row = Contact::findOrFail($contact);
+        $row = Contact::visible()->findOrFail($contact);
         $number = WaNumber::where('status', 'connected')->orderBy('id')->first() ?? WaNumber::orderBy('id')->first();
         abort_unless($number, 422, __('Connect a WhatsApp number first.'));
 
@@ -802,7 +802,7 @@ class InboxController extends Controller
     /** The contact's cached WhatsApp photo (this workspace only). */
     public function contactPhoto(int $contact): \Symfony\Component\HttpFoundation\Response
     {
-        $c = Contact::findOrFail($contact);
+        $c = Contact::visible()->findOrFail($contact);
         abort_unless($c->wa_photo_path && Storage::disk('local')->exists($c->wa_photo_path), 404);
 
         return Storage::disk('local')->response($c->wa_photo_path, null, ['Content-Type' => 'image/jpeg', 'Cache-Control' => 'private, max-age=604800']);
@@ -839,7 +839,7 @@ class InboxController extends Controller
             $digits = preg_replace('/\D/', '', $term);
             $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $term).'%';
             $q->where(fn ($w) => $w->where('name', 'like', $like)
-                ->orWhereIn('contact_id', Contact::query()->select('id')->where('name', 'like', $like))
+                ->orWhereIn('contact_id', Contact::visible()->select('id')->where('name', 'like', $like))
                 ->when(strlen($digits) >= 3, fn ($x) => $x->orWhere('phone', 'like', '%'.$digits.'%')));
         }
     }

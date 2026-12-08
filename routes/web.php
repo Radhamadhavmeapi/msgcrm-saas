@@ -130,6 +130,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::patch('settings/members/{member}', [MemberController::class, 'update'])->name('members.update');
         Route::delete('settings/members/{member}', [MemberController::class, 'destroy'])->name('members.destroy');
         Route::put('settings/roles', [MemberController::class, 'roles'])->name('roles.update');
+        Route::put('settings/members/{member}/access', [MemberController::class, 'access'])->name('members.access');
+        Route::put('settings/team', [MemberController::class, 'team'])->name('team.update');
+        Route::post('settings/branches', [MemberController::class, 'storeBranch'])->name('branches.store');
+        Route::put('settings/branches/{branch}', [MemberController::class, 'updateBranch'])->whereNumber('branch')->name('branches.update');
+        Route::delete('settings/branches/{branch}', [MemberController::class, 'destroyBranch'])->whereNumber('branch')->name('branches.destroy');
         Route::post('settings/invitations', [InvitationController::class, 'store'])
             ->middleware('throttle:20,1')->name('invitations.store');
         Route::delete('settings/invitations/{invitation}', [InvitationController::class, 'destroy'])->name('invitations.destroy');
@@ -138,6 +143,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('numbers', [NumberController::class, 'store'])->middleware('throttle:20,1')->name('numbers.store');
         Route::get('numbers/{number}', [NumberController::class, 'show'])->whereNumber('number')->name('numbers.show');
         Route::patch('numbers/{number}', [NumberController::class, 'update'])->whereNumber('number')->name('numbers.update');
+        Route::put('numbers/{number}/routing', [NumberController::class, 'routing'])->whereNumber('number')->name('numbers.routing');
         Route::post('numbers/{number}/connect', [NumberController::class, 'connect'])->whereNumber('number')->middleware('throttle:20,1')->name('numbers.connect');
         Route::post('numbers/{number}/pause', [NumberController::class, 'pause'])->whereNumber('number')->middleware('throttle:20,1')->name('numbers.pause');
         Route::post('numbers/{number}/safety-resume', [NumberController::class, 'safetyResume'])->whereNumber('number')->middleware('throttle:20,1')->name('numbers.safety-resume');

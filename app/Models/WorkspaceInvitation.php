@@ -22,7 +22,7 @@ class WorkspaceInvitation extends Model
 {
     use BelongsToWorkspace;
 
-    protected $fillable = ['workspace_id', 'email', 'role', 'token_hash', 'invited_by', 'expires_at'];
+    protected $fillable = ['workspace_id', 'email', 'role', 'token_hash', 'invited_by', 'expires_at', 'number_ids', 'branch_id'];
 
     protected $hidden = ['token_hash'];
 
@@ -30,6 +30,7 @@ class WorkspaceInvitation extends Model
     {
         return [
             'role' => WorkspaceRole::class,
+            'number_ids' => 'array',
             'expires_at' => 'datetime',
             'accepted_at' => 'datetime',
         ];

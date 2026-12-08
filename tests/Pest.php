@@ -56,3 +56,17 @@ function adminWith(array $permissions): \App\Models\User
 
     return \App\Models\User::factory()->create(['admin_role_id' => $role->id]);
 }
+
+/**
+ * The agent permissions from before Team phase 2 (agents could view most modules and use Quick Send). Since then
+ * agents default to Live Chat + contacts; tests of a "working agent" grant these through the owner's role matrix.
+ */
+function legacyAgentPermissions(\App\Models\Workspace $workspace): void
+{
+    $levels = [];
+    foreach (array_keys(\App\Support\Permissions\WorkspacePermissions::MODULES) as $m) {
+        $levels[$m] = in_array($m, ['developer', 'integrations', 'billing', 'reports'], true) ? null
+            : (in_array($m, ['pipeline', 'contacts', 'templates', 'quick_send', 'inbox', 'groups', 'ai'], true) ? 'manage' : 'view');
+    }
+    $workspace->forceFill(['role_permissions' => [...($workspace->role_permissions ?? []), 'agent' => $levels]])->save();
+}

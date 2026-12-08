@@ -195,6 +195,7 @@ test('no workspace route reads, changes or deletes another workspace\'s records'
         'delivery' => ['webhook_deliveries', $mk('webhook_deliveries', ['webhook_endpoint_id' => $endpoint, 'event' => 'x', 'payload' => '{}'])],
         'key' => ['api_keys', $mk('api_keys', ['name' => 'B key', 'prefix' => 'bbbbbbbb', 'key_hash' => str_repeat('0', 64), 'scopes' => '[]'])],
         'message' => ['messages', $mk('messages', ['wa_number_id' => $num, 'direction' => 'out', 'status' => 'sent', 'source' => 'manual'])],
+        'branch' => ['branches', $mk('branches', ['name' => 'B branch'])],
         'sticker' => ['stickers', $mk('stickers', ['media_id' => $media, 'hash' => str_repeat('b', 64), 'source' => 'made'])],
     ];
     $postTable = ['group-posts' => ['group_posts', ['wa_number_id' => $num, 'name' => 'B post', 'group_jids' => '[]']], 'status-posts' => ['status_posts', ['wa_number_id' => $num, 'type' => 'text']], 'channel-posts' => ['channel_posts', ['wa_channel_id' => $channel, 'type' => 'text']]];

@@ -2,7 +2,10 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\ExportLog;
 use App\Support\Permissions\WorkspacePermissions;
+use App\Support\Team\MemberAccess;
+use App\Support\Team\PhoneMask;
 use App\Support\Tenancy\CurrentWorkspace;
 use Closure;
 use Illuminate\Http\Request;
@@ -14,6 +17,9 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class EnsureWorkspace
 {
+    /** Routes that download customer data (contacts, chats, reports): export lock + export log. */
+    public const EXPORT_ROUTES = ['contacts.export', 'numbers.export', 'pipeline.export', 'campaigns.export', 'groups.export', 'groups.export-all', 'reports.pdf', 'reports.csv', 'inbox.transcript'];
+
     public function __construct(private CurrentWorkspace $current) {}
 
     public function handle(Request $request, Closure $next): Response
@@ -45,6 +51,22 @@ class EnsureWorkspace
                 : __('Your role can view this section but not change it.'));
         }
 
-        return $next($request);
+        // Export lock: owner/admin (manager when allowed). Every export is logged: who, what, when.
+        if (in_array($request->route()?->getName(), self::EXPORT_ROUTES, true)) {
+            abort_unless(MemberAccess::canExport($request->user(), $workspace), 403, __('Only the workspace owner or an admin can export.'));
+            ExportLog::create([
+                'workspace_id' => $workspace->id, 'user_id' => $request->user()->id, 'kind' => $request->route()->getName(),
+                'details' => array_filter(['params' => $request->route()->parameters() ?: null, 'query' => collect($request->query())->except(['_token'])->map(fn ($v) => is_scalar($v) ? mb_substr((string) $v, 0, 100) : $v)->all() ?: null]),
+                'ip' => $request->ip(),
+            ]);
+        }
+
+        // Number access + masking for agents / viewers (Settings → Team).
+        $access = app(MemberAccess::class);
+        $access->set($workspace, $request->user());
+
+        $response = $next($request);
+
+        return $access->masks() ? PhoneMask::response($response, $workspace->id) : $response;
     }
 }

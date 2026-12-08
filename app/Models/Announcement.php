@@ -16,7 +16,7 @@ class Announcement extends Model
 {
     protected $fillable = ['title', 'body', 'level', 'plan_ids', 'reseller_ids', 'roles', 'show_banner', 'display', 'in_changelog', 'starts_at', 'ends_at', 'is_active', 'created_by'];
 
-    public const ROLES = ['owner', 'admin', 'agent', 'viewer'];
+    public const ROLES = ['owner', 'admin', 'manager', 'agent', 'viewer'];
 
     protected function casts(): array
     {

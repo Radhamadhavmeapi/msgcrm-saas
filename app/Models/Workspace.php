@@ -66,7 +66,7 @@ class Workspace extends Model
 
     public function users(): BelongsToMany
     {
-        return $this->belongsToMany(User::class, 'workspace_user')->withPivot(['role', 'available', 'working_hours', 'last_assigned_at'])->withTimestamps();
+        return $this->belongsToMany(User::class, 'workspace_user')->withPivot(['role', 'available', 'working_hours', 'last_assigned_at', 'number_ids', 'branch_id'])->withTimestamps();
     }
 
     public function invitations(): HasMany
