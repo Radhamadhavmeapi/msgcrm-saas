@@ -10,6 +10,7 @@ use App\Models\Workspace;
 use App\Support\Admin\AbuseSignals;
 use App\Support\Admin\PlatformStats;
 use App\Support\Admin\ServerMetrics;
+use Inertia\Inertia;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(fn () => $this->admin = User::factory()->superAdmin()->create());
@@ -62,7 +63,7 @@ test('change vs previous period and the date range', function () {
 test('deferred live panels and lists load; server metrics come from the scheduler cache', function () {
     ServerMetrics::collect();
     $this->actingAs($this->admin)->get('/admin')->assertInertia(fn (Assert $p) => $p->missing('live')->missing('lists'));
-    $this->actingAs($this->admin)->withHeaders(['X-Inertia' => 'true', 'X-Inertia-Partial-Component' => 'admin/overview', 'X-Inertia-Partial-Data' => 'live,lists', 'X-Inertia-Version' => \Inertia\Inertia::getVersion()])
+    $this->actingAs($this->admin)->withHeaders(['X-Inertia' => 'true', 'X-Inertia-Partial-Component' => 'admin/overview', 'X-Inertia-Partial-Data' => 'live,lists', 'X-Inertia-Version' => Inertia::getVersion()])
         ->get('/admin')->assertOk()->assertJsonPath('props.live.queue.horizon', fn ($v) => is_string($v))
         ->assertJsonPath('props.live.deploy.version', config('msgsaas.version'))
         ->assertJsonStructure(['props' => ['live' => ['server' => ['latest' => ['cpu_pct']]], 'lists' => ['topMessages', 'expiringTrials', 'toReview', 'signups']]]);
@@ -79,7 +80,7 @@ test('abuse signals flag failures, opt-outs and spikes; reviewed workspaces are 
 
     $f = AbuseSignals::flagged();
     expect($f)->toHaveCount(1)->and($f[0]['signals'])->toBe(['failures', 'optouts'])->and($f[0]['failure_rate'])->toBe(33.3);
-    $this->actingAs($this->admin)->get('/admin')->assertInertia(fn (Assert $p) => $p->where('alerts', fn ($a) => collect($a)->contains('href', '/admin/abuse')));
+    $this->actingAs($this->admin)->get('/admin')->assertInertia(fn (Assert $p) => $p->where('alerts', fn ($a) => ! collect($a)->contains('href', '/admin/abuse'))); // reviewed on Admin → Abuse, no banner
 
     $ws->forceFill(['abuse_reviewed_until' => now()->addDay()])->save();
     expect(AbuseSignals::flagged())->toBe([]);

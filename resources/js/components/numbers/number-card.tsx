@@ -1,3 +1,4 @@
+import { Dismissible } from "@/components/dismiss-button";
 import { Link, router } from "@inertiajs/react";
 import {
     ArrowDownLeft,
@@ -238,19 +239,23 @@ export function NumberCard({
                 </div>
             </div>
             {number.safety?.paused && (
-                <SafetyPausedBanner
+                <Dismissible id={`numsafety:${number.id}:${number.safety?.paused_at ?? ""}`}>
+<SafetyPausedBanner
                     reason={number.safety.why}
                     resumeUrl={
                         canManage ? `/numbers/${number.id}/safety-resume` : null
                     }
                 />
+</Dismissible>
             )}
             {number.status === "waiting_qr" && (
-                <QrExpiredBanner
+                <Dismissible id={`qr:${number.id}`}>
+<QrExpiredBanner
                     href={
                         canManage ? `/numbers/${number.id}?relink=1` : undefined
                     }
                 />
+</Dismissible>
             )}
             {(number.uptime_7d !== undefined || number.daily_cap) && (
                 <div className="grid gap-2 text-xs">

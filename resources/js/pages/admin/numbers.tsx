@@ -37,6 +37,18 @@ export default function AdminNumbers({ numbers, filters, counts, reasons = {} }:
                 <StickyFilters />
                 <PageHeader icon={Smartphone} tone="emerald" title={t('Numbers monitor')} description={t('Health of every WhatsApp number on the platform. Select numbers to notify their owners.')}
                     stats={[{ label: t('Connected'), value: counts.connected ?? 0 }, { label: t('Disconnected'), value: (counts.disconnected ?? 0) + (counts.logged_out ?? 0) }, { label: t('At risk'), value: counts.at_risk ?? 0 }]} />
+                <div className="flex flex-wrap items-center gap-1.5 text-xs" data-test="number-summary">
+                    {([
+                        ['connected', t('Connected')],
+                        ['disconnected', t('Disconnected')],
+                        ['logged_out', t('Logged out')],
+                        ['waiting', t('Waiting for QR')],
+                    ] as const).map(([k, label]) => (
+                        <Link key={k} href={filters.status === k ? '/admin/numbers' : `/admin/numbers?status=${k}`} className={`rounded-full border px-2.5 py-0.5 hover:bg-accent ${filters.status === k ? 'bg-accent font-medium' : ''}`}>
+                            {label} <span className="tabular font-medium">{counts[k] ?? 0}</span>
+                        </Link>
+                    ))}
+                </div>
                 {Object.keys(reasons).length > 0 && (
                     <div className="flex flex-wrap items-center gap-1.5 text-xs" data-test="disconnect-reasons">
                         <span className="text-muted-foreground">{t('Disconnect reasons:')}</span>

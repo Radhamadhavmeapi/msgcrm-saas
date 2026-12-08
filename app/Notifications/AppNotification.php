@@ -2,7 +2,6 @@
 
 namespace App\Notifications;
 
-use App\Notifications\Channels\WhatsAppChannel;
 use App\Support\Branding\Brand;
 use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -21,11 +20,7 @@ class AppNotification extends Notification
     /** @return list<string|class-string> */
     public function via(object $notifiable): array
     {
-        return array_values(array_filter([
-            'database',
-            method_exists($notifiable, 'wantsNotification') && $notifiable->wantsNotification($this->kind, 'email') ? 'mail' : null,
-            method_exists($notifiable, 'wantsNotification') && $notifiable->wantsNotification($this->kind, 'whatsapp') ? WhatsAppChannel::class : null,
-        ]));
+        return method_exists($notifiable, 'notificationChannels') ? $notifiable->notificationChannels($this->kind) : ['database', 'mail'];
     }
 
     public function toMail(object $notifiable): MailMessage

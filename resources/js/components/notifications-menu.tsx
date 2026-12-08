@@ -1,5 +1,5 @@
 import { router, usePage } from '@inertiajs/react';
-import { Bell, CheckCheck } from 'lucide-react';
+import { Bell, Check, CheckCheck, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
 import { Illustration } from '@/components/illustrations';
 import { Button } from '@/components/ui/button';
@@ -25,6 +25,18 @@ export function NotificationsMenu() {
             setItems((await res.json()).notifications);
         }
     };
+
+    // Each action changes only this user's own notices; the unread badge refreshes at once.
+    const act = async (method: 'POST' | 'DELETE', url: string, update: (list: Item[]) => Item[]) => {
+        setItems((list) => (list ? update(list) : list));
+        const token = decodeURIComponent(document.cookie.match(/XSRF-TOKEN=([^;]+)/)?.[1] ?? '');
+        await fetch(url, { method, credentials: 'same-origin', headers: { Accept: 'application/json', 'X-XSRF-TOKEN': token } });
+        router.reload({ only: ['notificationsUnread'] });
+    };
+    const readOne = (id: string) => act('POST', `/notifications/${id}/read`, (l) => l.map((n) => (n.id === id ? { ...n, read: true } : n)));
+    const removeOne = (id: string) => act('DELETE', `/notifications/${id}`, (l) => l.filter((n) => n.id !== id));
+    const readAll = () => act('POST', '/notifications/read', (l) => l.map((n) => ({ ...n, read: true })));
+    const clearAll = () => act('DELETE', '/notifications', () => []);
 
     const fmt = (iso: string | null) =>
         iso ? formatDateTime(iso) : '';
@@ -56,17 +68,20 @@ export function NotificationsMenu() {
                         <SheetTitle>{t('Notifications')}</SheetTitle>
                         <SheetDescription className="text-xs">{t('Invitations, number alerts and campaign updates.')}</SheetDescription>
                     </div>
-                    {notificationsUnread > 0 && (
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            className="mr-6 gap-1 text-xs"
-                            onClick={() => router.post('/notifications/read', {}, { preserveScroll: true, onSuccess: () => void load() })}
-                        >
-                            <CheckCheck className="size-3.5" />
-                            {t('Mark all read')}
-                        </Button>
-                    )}
+                    <div className="mr-6 flex gap-1">
+                        {notificationsUnread > 0 && (
+                            <Button variant="ghost" size="sm" className="gap-1 text-xs" onClick={() => void readAll()} data-test="notifications-read-all">
+                                <CheckCheck className="size-3.5" />
+                                {t('Mark all as read')}
+                            </Button>
+                        )}
+                        {!!items?.length && (
+                            <Button variant="ghost" size="sm" className="gap-1 text-xs" onClick={() => void clearAll()} data-test="notifications-clear">
+                                <Trash2 className="size-3.5" />
+                                {t('Clear all')}
+                            </Button>
+                        )}
+                    </div>
                 </SheetHeader>
                 <div className="flex-1 overflow-y-auto">
                     {items === null ? (
@@ -88,24 +103,36 @@ export function NotificationsMenu() {
                         </div>
                     ) : (
                         items.map((n) => (
-                            <button
-                                key={n.id}
-                                type="button"
-                                onClick={() => {
-                                    if (n.url) {
-                                        setOpen(false);
-                                        router.visit(n.url);
-                                    }
-                                }}
-                                className={cn('flex w-full gap-3 border-b px-5 py-4 text-left transition-colors hover:bg-accent', !n.read && 'bg-[color-mix(in_oklab,var(--primary)_6%,transparent)]')}
-                            >
-                                <span className={cn('mt-1.5 size-2 shrink-0 rounded-full', n.read ? 'bg-transparent' : 'bg-brand-gradient')} />
-                                <span className="grid gap-0.5">
-                                    <span className="text-sm font-medium">{n.title}</span>
-                                    {n.body && <span className="text-xs text-muted-foreground">{n.body}</span>}
-                                    <span className="text-[11px] text-muted-foreground">{fmt(n.created_at)}</span>
-                                </span>
-                            </button>
+                            <div key={n.id} className={cn('group flex border-b transition-colors hover:bg-accent', !n.read && 'bg-[color-mix(in_oklab,var(--primary)_6%,transparent)]')}>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        if (!n.read) void readOne(n.id);
+                                        if (n.url) {
+                                            setOpen(false);
+                                            router.visit(n.url);
+                                        }
+                                    }}
+                                    className="flex min-w-0 flex-1 gap-3 py-4 pl-5 text-left"
+                                >
+                                    <span className={cn('mt-1.5 size-2 shrink-0 rounded-full', n.read ? 'bg-transparent' : 'bg-brand-gradient')} />
+                                    <span className="grid gap-0.5">
+                                        <span className="text-sm font-medium">{n.title}</span>
+                                        {n.body && <span className="text-xs text-muted-foreground">{n.body}</span>}
+                                        <span className="text-[11px] text-muted-foreground">{fmt(n.created_at)}</span>
+                                    </span>
+                                </button>
+                                <div className="flex shrink-0 flex-col gap-1 px-2 py-3">
+                                    {!n.read && (
+                                        <button type="button" onClick={() => void readOne(n.id)} aria-label={t('Mark as read')} title={t('Mark as read')} className="rounded-md p-1 text-muted-foreground hover:bg-background hover:text-foreground" data-test="notification-read">
+                                            <Check className="size-3.5" />
+                                        </button>
+                                    )}
+                                    <button type="button" onClick={() => void removeOne(n.id)} aria-label={t('Delete')} title={t('Delete')} className="rounded-md p-1 text-muted-foreground hover:bg-background hover:text-foreground" data-test="notification-delete">
+                                        <X className="size-3.5" />
+                                    </button>
+                                </div>
+                            </div>
                         ))
                     )}
                 </div>

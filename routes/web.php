@@ -36,6 +36,7 @@ use App\Http\Controllers\App\NumberController;
 use App\Http\Controllers\App\NumberToolsController;
 use App\Http\Controllers\App\ReportController;
 use App\Http\Controllers\App\SupportController;
+use App\Http\Controllers\BannerController;
 use App\Http\Controllers\ExportController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\JourneyUnsubscribeController;
@@ -101,6 +102,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('whats-new', WhatsNewController::class)->name('whats-new');
     Route::get('exports/{export}/download', [ExportController::class, 'download'])->whereNumber('export')->name('exports.download');
     Route::post('notifications/read', [NotificationController::class, 'markAllRead'])->name('notifications.read');
+    Route::post('notifications/{id}/read', [NotificationController::class, 'read'])->whereUuid('id')->name('notifications.read-one');
+    Route::delete('notifications/{id}', [NotificationController::class, 'destroy'])->whereUuid('id')->name('notifications.destroy');
+    Route::delete('notifications', [NotificationController::class, 'clear'])->name('notifications.clear');
+    Route::post('banners/dismiss', [BannerController::class, 'dismiss'])->name('banners.dismiss');
 
     // Customer app: needs an active current workspace.
     Route::middleware('workspace')->group(function () {

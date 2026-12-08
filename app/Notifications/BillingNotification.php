@@ -2,7 +2,6 @@
 
 namespace App\Notifications;
 
-use App\Notifications\Channels\WhatsAppChannel;
 use App\Support\Settings\MailTemplates;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
@@ -18,11 +17,7 @@ class BillingNotification extends Notification
     {
         $kind = str_starts_with($this->template, 'plan_') ? 'plan_expiry' : 'payment';
 
-        return array_values(array_filter([
-            'database',
-            $notifiable->wantsNotification($kind, 'email') ? 'mail' : null,
-            $notifiable->wantsNotification($kind, 'whatsapp') ? WhatsAppChannel::class : null,
-        ]));
+        return $notifiable->notificationChannels($kind);
     }
 
     /** @return array<string, mixed> */

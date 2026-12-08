@@ -1,5 +1,6 @@
 import { Link } from '@inertiajs/react';
 import { TriangleAlert } from 'lucide-react';
+import { Dismissible } from '@/components/dismiss-button';
 import { useTrans } from '@/hooks/use-trans';
 
 export type DownNumber = { id: number; name: string | null; phone: string | null; status: string; since: string | null };
@@ -14,7 +15,8 @@ export function NumbersDownBanner({ numbers }: { numbers?: DownNumber[] }) {
     return (
         <div className="grid gap-2" data-test="numbers-down-banner">
             {numbers.map((n) => (
-                <div key={n.id} role="alert" className="flex flex-wrap items-start gap-2 rounded-xl border border-[color-mix(in_oklab,var(--destructive)_45%,transparent)] bg-[color-mix(in_oklab,var(--destructive)_8%,transparent)] px-4 py-3 text-sm">
+                <Dismissible key={n.id} id={`numdown:${n.id}:${n.since ?? ''}`}>
+                <div role="alert" className="flex flex-wrap items-start gap-2 rounded-xl border border-[color-mix(in_oklab,var(--destructive)_45%,transparent)] bg-[color-mix(in_oklab,var(--destructive)_8%,transparent)] px-4 py-3 text-sm">
                     <TriangleAlert className="mt-0.5 size-4 shrink-0 text-destructive" />
                     <span className="flex-1">
                         <span className="font-medium">
@@ -28,7 +30,9 @@ export function NumbersDownBanner({ numbers }: { numbers?: DownNumber[] }) {
                     <a href="/docs/connect-qr" target="_blank" rel="noreferrer" className="text-muted-foreground underline-offset-2 hover:underline">
                         {t('Guide')}
                     </a>
+                    <span className="w-6" aria-hidden />
                 </div>
+                </Dismissible>
             ))}
         </div>
     );

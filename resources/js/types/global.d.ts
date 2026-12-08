@@ -21,6 +21,7 @@ declare module '@inertiajs/core' {
             locales: Record<string, string>;
             translations: Record<string, string>;
             notificationsUnread: number;
+            dismissedBanners?: string[];
             brand: Brand;
             workspace: CurrentWorkspace | null;
             workspaces: WorkspaceSummary[];

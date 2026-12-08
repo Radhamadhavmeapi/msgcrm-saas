@@ -13,6 +13,7 @@ use App\Support\Backups\RemoteBackup;
 use App\Support\Branding\SslChecker;
 use App\Support\Settings\Settings;
 use App\Support\Time;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -34,7 +35,10 @@ class Watchdog
     public const INTENTIONAL = ['qr_timeout', 'pairing_timeout', 'admin_disconnect', 'user_logout'];
 
     /** Checks needing two failing runs in a row before anyone is told (avoid alerting on a blip). */
-    public const CONFIRM_TWICE = ['site_down', 'engine_down', 'queue_stuck', 'memory'];
+    public const CONFIRM_TWICE = ['site_down', 'engine_down', 'queue_stuck', 'memory', 'reverb_down'];
+
+    /** The only problems that reach the master admin (Command centre banners, WhatsApp / e-mail); the Platform sender's number_down too. */
+    public const FOR_ADMIN = ['site_down', 'engine_down', 'queue_stuck', 'reverb_down', 'numbers_mass_drop', 'disk', 'memory', 'deploy_failed'];
 
     public function __construct(private readonly WhatsAppEngine $engine) {}
 
@@ -42,7 +46,7 @@ class Watchdog
     public function run(): array
     {
         $problems = [];
-        foreach (['sites', 'engine', 'queue', 'failedJobs', 'disk', 'memory', 'numbers', 'massDrop', 'backups', 'ssl'] as $check) {
+        foreach (['sites', 'engine', 'queue', 'reverb', 'deployFailed', 'failedJobs', 'disk', 'memory', 'numbers', 'massDrop', 'backups', 'ssl'] as $check) {
             try {
                 $problems += $this->{$check}();
             } catch (Throwable $e) {
@@ -90,11 +94,37 @@ class Watchdog
         return ['engine_down' => ['level' => 'critical', 'title' => 'WhatsApp engine is down', 'detail' => "Engine health check failed ({$why}). No messages are sent or received until it is back."]];
     }
 
-    /** Jobs waiting longer than 5 minutes (Horizon stamps pushedAt on every job). */
+    /** Reverb (live updates) accepts connections on its port. */
+    public function reverb(): array
+    {
+        $port = (int) config('reverb.servers.reverb.port', 8080);
+        $s = @fsockopen('127.0.0.1', $port, $errno, $err, 3);
+        if ($s) {
+            fclose($s);
+
+            return [];
+        }
+
+        return ['reverb_down' => ['level' => 'critical', 'title' => 'Reverb (live updates) is down', 'detail' => "Nothing answers on port {$port} ({$err}). Inbox and campaign pages stop updating live. Check: pm2 status."]];
+    }
+
+    /** The last deploy failed (deploy.sh writes storage/app/deploy-failed.json; a successful deploy removes it). */
+    public function deployFailed(?string $file = null): array
+    {
+        $file ??= storage_path('app/deploy-failed.json');
+        if (! is_file($file)) {
+            return [];
+        }
+        $d = json_decode((string) file_get_contents($file), true) ?: [];
+
+        return ['deploy_failed' => ['level' => 'critical', 'title' => 'Deploy failed', 'detail' => mb_substr((string) ($d['reason'] ?? 'see ~/logs'), 0, 300).(isset($d['at']) ? ' ('.Time::admin(CarbonImmutable::parse($d['at']), true).')' : '').'. The live site still runs the previous version.']];
+    }
+
+    /** Jobs waiting longer than 10 minutes (Horizon stamps pushedAt on every job). */
     public function queue(): array
     {
         $limit = max(1, (int) Settings::get('alerts.queue_stuck_jobs'));
-        $cutoff = now()->subMinutes(5)->getTimestamp();
+        $cutoff = now()->subMinutes(10)->getTimestamp();
         $old = 0;
         $conn = Redis::connection(config('queue.connections.redis.connection', 'default'));
         foreach ((array) config('horizon.defaults.supervisor-1.queue', ['default']) as $q) {
@@ -104,11 +134,11 @@ class Watchdog
                     $old++;
                 }
             }
-            // Delayed jobs that are due for more than 5 minutes but were never picked up.
+            // Delayed jobs that are due for more than 10 minutes but were never picked up.
             $old += (int) $conn->zcount("queues:{$q}:delayed", '-inf', (string) $cutoff);
         }
 
-        return $old > $limit ? ['queue_stuck' => ['level' => 'critical', 'title' => 'Queue is stuck', 'detail' => "{$old} jobs have waited more than 5 minutes (alert above {$limit}). Check Horizon: Admin → System."]] : [];
+        return $old > $limit ? ['queue_stuck' => ['level' => 'critical', 'title' => 'Queue is stuck', 'detail' => "{$old} jobs have waited more than 10 minutes (alert above {$limit}). Check Horizon: Admin → System."]] : [];
     }
 
     public function failedJobs(): array

@@ -3,7 +3,6 @@
 namespace App\Notifications;
 
 use App\Models\SupportTicket;
-use App\Notifications\Channels\WhatsAppChannel;
 use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
@@ -17,7 +16,7 @@ class SupportUpdateNotification extends Notification
 
     public function via(object $notifiable): array
     {
-        return array_values(array_filter(['database', $notifiable->email ? 'mail' : null, $notifiable->phone ? WhatsAppChannel::class : null]));
+        return method_exists($notifiable, 'notificationChannels') ? $notifiable->notificationChannels('support') : ['mail'];
     }
 
     public function toArray(object $notifiable): array

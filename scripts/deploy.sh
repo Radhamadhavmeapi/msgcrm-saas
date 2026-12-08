@@ -21,7 +21,12 @@ export PATH="$HOME/bin:$HOME/.local/bin:$(dirname "$PHP"):$NODE_DIR:$PATH"
 
 cd "$APP_DIR"
 log() { printf '\033[1;32m==>\033[0m %s\n' "$*"; }
-fail() { printf '\033[1;31mxx\033[0m %s\n' "$*" >&2; exit 1; }
+fail() {
+    printf '\033[1;31mxx\033[0m %s\n' "$*" >&2
+    # The Command centre shows a failed deploy until the next successful one.
+    [ -d "${APP_DIR:-}/storage/app" ] && printf '{"at":"%s","reason":"%s"}\n' "$(date -Iseconds)" "$(printf '%s' "$*" | tr -d '"\\' | cut -c1-200)" > "$APP_DIR/storage/app/deploy-failed.json" 2>/dev/null
+    exit 1
+}
 
 [ "$(id -un)" = "msgsaas" ] || fail "run as msgsaas (sudo -u msgsaas -H $0)"
 [ -f .env ] || fail ".env missing in $APP_DIR (see docs/SERVER_SETUP.md)"
@@ -138,6 +143,7 @@ URL="${HEALTH_URL:-https://$HOST/up}"
 for i in 1 2 3 4 5; do
     if curl -fsS -o /dev/null --max-time 10 --resolve "$HOST:443:127.0.0.1" "$URL"; then
         printf '{"commit":"%s","at":"%s","by":"%s"}\n' "$(git rev-parse HEAD)" "$(date -Iseconds)" "${SUDO_USER:-$USER}" > storage/app/deploy.json
+        rm -f storage/app/deploy-failed.json
         log "Deployed $NEW in $(( $(date +%s) - START ))s ($URL OK)"
         exit 0
     fi

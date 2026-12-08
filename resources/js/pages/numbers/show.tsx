@@ -1,3 +1,4 @@
+import { Dismissible } from "@/components/dismiss-button";
 import { Form, Head, Link, router, usePage } from "@inertiajs/react";
 import { QrExpiredBanner } from "@/components/numbers/qr-expired-banner";
 import {
@@ -876,7 +877,8 @@ export default function NumberShow({
                 />
 
                 {initial.safety?.paused && (
-                    <SafetyPausedBanner
+                    <Dismissible id={`numsafety:${number.id}:${initial.safety?.paused_at ?? ""}`}>
+<SafetyPausedBanner
                         reason={initial.safety.why}
                         resumeUrl={
                             canManage
@@ -884,6 +886,7 @@ export default function NumberShow({
                                 : null
                         }
                     />
+</Dismissible>
                 )}
                 {initial.safety && !initial.safety.paused && (
                     <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-card/60 px-4 py-2.5 text-sm">
@@ -916,11 +919,13 @@ export default function NumberShow({
                     </details>
                 )}
                 {number.status === "waiting_qr" && (
-                    <QrExpiredBanner
+                    <Dismissible id={`qr:${number.id}`}>
+<QrExpiredBanner
                         onConnect={
                             canManage ? () => setRelink(true) : undefined
                         }
                     />
+</Dismissible>
                 )}
 
                 {risks.length > 0 && (

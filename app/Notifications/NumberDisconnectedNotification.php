@@ -19,11 +19,7 @@ class NumberDisconnectedNotification extends Notification
      */
     public function via(object $notifiable): array
     {
-        return array_values(array_filter([
-            'database',
-            ! method_exists($notifiable, 'wantsNotification') || $notifiable->wantsNotification('number_disconnected', 'email') ? 'mail' : null,
-            method_exists($notifiable, 'wantsNotification') && $notifiable->wantsNotification('number_disconnected', 'whatsapp') ? Channels\WhatsAppChannel::class : null,
-        ]));
+        return method_exists($notifiable, 'notificationChannels') ? $notifiable->notificationChannels('number_disconnected') : ['mail'];
     }
 
     private function label(): string

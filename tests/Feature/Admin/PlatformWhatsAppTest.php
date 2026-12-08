@@ -113,7 +113,7 @@ test('every platform message goes from the main number: alerts, follow-ups, rene
     $this->customer->notify(new AppNotification('import_finished', 'Import finished', 'ok', '/contacts'));
 
     $sent = pwSent();
-    expect(collect($sent)->pluck('to')->all())->toBe(['919167696213', '919811112222', '919800000066', '919800000077'])
+    expect(collect($sent)->pluck('to')->all())->toBe(['919167696213', '919811112222', '919800000077', '919800000066', '919800000077']) // the owner's plan reminder copy: WhatsApp is on by default
         ->and(collect($sent)->pluck('from')->unique()->all())->toBe([$this->main->id]); // never the customer's own number
 });
 
@@ -127,7 +127,7 @@ test('main number down: everything goes from the fallback number', function () {
     $this->custWs->forceFill(['plan_expires_at' => now()->addDays(3)->subHour(), 'billing_profile' => ['phone' => '+91 98000 00066']])->save();
     $this->artisan('billing:renewals')->assertSuccessful();
 
-    expect(collect(pwSent())->pluck('from')->unique()->all())->toBe([$this->backup->id])->and(pwSent())->toHaveCount(3)
+    expect(collect(pwSent())->pluck('from')->unique()->all())->toBe([$this->backup->id])->and(pwSent())->toHaveCount(4)
         ->and(AdminAlertDelivery::where('channel', 'whatsapp')->where('event', 'backup_failed')->value('sender_number_id'))->toBe($this->backup->id);
 
     // The Follow-ups page shows where it is sending from.

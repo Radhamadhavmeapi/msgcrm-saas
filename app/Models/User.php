@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\WorkspaceRole;
+use App\Notifications\Channels\WhatsAppChannel;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -69,13 +70,44 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     }
 
     /** Notification kinds a user can tune (in-app is always on). */
-    public const NOTIFICATION_KINDS = ['number_disconnected', 'campaign_completed', 'campaign_paused', 'payment', 'plan_expiry', 'import_finished', 'export_ready', 'support'];
+    public const NOTIFICATION_KINDS = ['number_disconnected', 'campaign_paused', 'campaign_completed', 'payment', 'support', 'plan_expiry', 'security', 'import_finished', 'export_ready'];
+
+    /** Master admin only: the platform's own system alerts (Command centre). */
+    public const ADMIN_KINDS = ['admin_system'];
+
+    public const NOTIFICATION_CHANNELS = ['inapp', 'email', 'whatsapp'];
+
+    /** Payment receipts / invoices and security notices always go by e-mail (in-app ones can still be cleared). */
+    public const EMAIL_LOCKED = ['payment', 'security'];
 
     /** Email is on by default, WhatsApp off. */
+    /** The user's choice per notice type and channel (inapp / email / whatsapp). Everything is on until they turn it off. */
     public function wantsNotification(string $kind, string $channel): bool
     {
-        // Email on by default, except task reminders (in-app + push; they can be frequent).
-        return (bool) ($this->notification_prefs[$kind][$channel] ?? ($channel === 'email' && ! in_array($kind, ['task', 'export_ready', 'automation'], true)));
+        if ($channel === 'email' && in_array($kind, self::EMAIL_LOCKED, true)) {
+            return true;
+        }
+        $saved = $this->notification_prefs[$kind][$channel] ?? null;
+        if ($saved !== null) {
+            return (bool) $saved;
+        }
+
+        // Frequent personal notices (tasks, exports, automation): in-app only until turned on.
+        return $channel === 'inapp' || ! in_array($kind, ['task', 'export_ready', 'automation'], true);
+    }
+
+    /**
+     * Channels for a notification of this kind, by the user's choice.
+     *
+     * @return list<string|class-string>
+     */
+    public function notificationChannels(string $kind): array
+    {
+        return array_values(array_filter([
+            $this->wantsNotification($kind, 'inapp') ? 'database' : null,
+            $this->email && $this->wantsNotification($kind, 'email') ? 'mail' : null,
+            $this->phone && $this->wantsNotification($kind, 'whatsapp') ? WhatsAppChannel::class : null,
+        ]));
     }
 
     public function workspaces(): BelongsToMany

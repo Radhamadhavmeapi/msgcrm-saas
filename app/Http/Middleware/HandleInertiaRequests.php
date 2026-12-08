@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Http\Controllers\BannerController;
 use App\Http\Controllers\WhatsNewController;
 use App\Models\Announcement;
 use App\Models\Conversation;
@@ -85,6 +86,7 @@ class HandleInertiaRequests extends Middleware
             'locales' => config('msgsaas.locales'),
             'translations' => fn () => Translations::for($locale),
             'notificationsUnread' => fn () => $user ? $user->unreadNotifications()->count() : 0,
+            'dismissedBanners' => fn () => BannerController::dismissed($user),
             // Live Chat alerts: unread chats (tab title / favicon badge), the user's alert settings, Web Push key.
             'chat' => fn () => $user && ($ws = app(CurrentWorkspace::class)->get()) && WorkspacePermissions::can($user, $ws, 'inbox') ? [
                 'unread' => Conversation::where('status', 'open')->where('unread_count', '>', 0)->count(),

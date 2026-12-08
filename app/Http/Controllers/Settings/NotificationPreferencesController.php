@@ -18,7 +18,7 @@ class NotificationPreferencesController extends Controller
         $u = $request->user();
 
         return Inertia::render('settings/notifications', [
-            'kinds' => collect(User::NOTIFICATION_KINDS)->map(fn ($k) => ['key' => $k, 'email' => $u->wantsNotification($k, 'email'), 'whatsapp' => $u->wantsNotification($k, 'whatsapp')]),
+            'kinds' => collect(self::kindsFor($u))->map(fn ($k) => ['key' => $k, 'inapp' => $u->wantsNotification($k, 'inapp'), 'email' => $u->wantsNotification($k, 'email'), 'whatsapp' => $u->wantsNotification($k, 'whatsapp'), 'email_locked' => in_array($k, User::EMAIL_LOCKED, true)])->values(),
             'phone' => $u->phone,
             'whatsappAvailable' => PlatformWhatsApp::configured(),
         ]);
@@ -26,12 +26,23 @@ class NotificationPreferencesController extends Controller
 
     public function update(Request $request): RedirectResponse
     {
-        $data = $request->validate(['prefs' => ['array'], 'prefs.*.email' => ['boolean'], 'prefs.*.whatsapp' => ['boolean']]);
-        $prefs = collect($data['prefs'] ?? [])->only(User::NOTIFICATION_KINDS)->map(fn ($p) => ['email' => (bool) ($p['email'] ?? false), 'whatsapp' => (bool) ($p['whatsapp'] ?? false)])->all();
-        $request->user()->forceFill(['notification_prefs' => $prefs])->save();
+        $data = $request->validate(['prefs' => ['array'], 'prefs.*.inapp' => ['boolean'], 'prefs.*.email' => ['boolean'], 'prefs.*.whatsapp' => ['boolean']]);
+        $u = $request->user();
+        $prefs = collect($data['prefs'] ?? [])->only(self::kindsFor($u))->map(fn ($p, $k) => [
+            'inapp' => (bool) ($p['inapp'] ?? true),
+            'email' => in_array($k, User::EMAIL_LOCKED, true) || (bool) ($p['email'] ?? true), // receipts / security: always by e-mail
+            'whatsapp' => (bool) ($p['whatsapp'] ?? true),
+        ])->all();
+        $u->forceFill(['notification_prefs' => [...(array) $u->notification_prefs, ...$prefs]])->save();
         $this->toast(__('Notification settings saved.'));
 
         return back();
+    }
+
+    /** @return list<string> */
+    public static function kindsFor(User $u): array
+    {
+        return [...User::NOTIFICATION_KINDS, ...($u->is_super_admin && $u->email === PlatformWhatsApp::MASTER_EMAIL ? User::ADMIN_KINDS : [])];
     }
 
     /** Onboarding: finish/skip the tour, hide the checklist. */

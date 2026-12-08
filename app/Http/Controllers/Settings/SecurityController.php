@@ -5,13 +5,14 @@ namespace App\Http\Controllers\Settings;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\PasswordUpdateRequest;
 use App\Http\Requests\Settings\TwoFactorAuthenticationRequest;
+use App\Notifications\SecurityNotification;
 use App\Support\Audit;
+use App\Support\Time;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
 use Inertia\Response;
 use Laravel\Fortify\Features;
-use App\Support\Time;
 
 class SecurityController extends Controller
 {
@@ -62,6 +63,7 @@ class SecurityController extends Controller
         ]);
 
         Audit::log('security.password_changed', $request->user());
+        rescue(fn () => $request->user()->notify(new SecurityNotification(__('Your password was changed'), __('The password of your account was changed at :time.', ['time' => Time::admin(now(), true)]))), report: true);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Password updated.')]);
 

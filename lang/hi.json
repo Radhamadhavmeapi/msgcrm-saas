@@ -5758,5 +5758,20 @@
     "Press Resume to continue.": "जारी रखने के लिए Resume दबाएँ।",
     "Campaigns and automations on this number are paused. Open Connect and scan again to keep using it.": "इस नंबर के कैंपेन और ऑटोमेशन रुके हुए हैं। इसे इस्तेमाल करते रहने के लिए Connect खोलें और फिर से स्कैन करें।",
     "Your WhatsApp number :name has been logged out.": "आपका WhatsApp नंबर :name लॉग आउट हो गया है।",
-    "Your WhatsApp number :name is disconnected.": "आपका WhatsApp नंबर :name डिस्कनेक्ट है।"
+    "Your WhatsApp number :name is disconnected.": "आपका WhatsApp नंबर :name डिस्कनेक्ट है।",
+    "Mark all as read": "सभी को पढ़ा हुआ करें",
+    "Mark as read": "पढ़ा हुआ करें",
+    "Choose, for each type, what reaches you in the bell, by email and on WhatsApp. Clearing a notice never turns a type off.": "हर प्रकार के लिए चुनें कि बेल में, ईमेल से और WhatsApp पर क्या आए। सूचना हटाने से वह प्रकार कभी बंद नहीं होता।",
+    ":notice in the app": ":notice ऐप में",
+    "Always sent by email": "हमेशा ईमेल से भेजा जाता है",
+    "Reverb (live updates) is down": "Reverb (लाइव अपडेट) बंद है",
+    "Deploy failed": "डिप्लॉय विफल",
+    "Number disconnected / logged out": "नंबर डिस्कनेक्ट / लॉग आउट",
+    "When a WhatsApp number is logged out or stays disconnected and needs scanning again.": "जब कोई WhatsApp नंबर लॉग आउट हो या डिस्कनेक्ट रहे और फिर से स्कैन करना हो।",
+    "Payment receipts and invoices. Always sent by email.": "भुगतान रसीदें और इनवॉइस। हमेशा ईमेल से भेजे जाते हैं।",
+    "Trial & plan reminders": "ट्रायल और प्लान रिमाइंडर",
+    "Before your trial or plan ends, if sending pauses, and tips from our team.": "आपका ट्रायल या प्लान खत्म होने से पहले, भेजना रुकने पर, और हमारी टीम के सुझाव।",
+    "A new login or a password change. Always sent by email.": "नया लॉगिन या पासवर्ड बदलाव। हमेशा ईमेल से भेजा जाता है।",
+    "Admin system alerts": "एडमिन सिस्टम अलर्ट",
+    "Platform sender numbers, engine, queue, server and deploy problems (master admin).": "प्लेटफ़ॉर्म सेंडर नंबर, इंजन, क्यू, सर्वर और डिप्लॉय की समस्याएँ (मास्टर एडमिन)।"
 }

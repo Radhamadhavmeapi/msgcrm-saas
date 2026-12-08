@@ -4,8 +4,10 @@ namespace App\Listeners;
 
 use App\Models\LoginEvent;
 use App\Models\User;
+use App\Notifications\SecurityNotification;
 use App\Support\Admin\ClientInfo;
 use App\Support\Audit;
+use App\Support\Time;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Auth\Events\Login;
@@ -30,6 +32,7 @@ class AuditAuthEvents
         return [
             Login::class => function (Login $e) {
                 $this->log('auth.login', $e->user, ['remember' => $e->remember]);
+                $this->newDevice($e->user);
                 $this->history($e->user, true);
             },
             Logout::class => fn (Logout $e) => $e->user ? $this->log('auth.logout', $e->user) : null,
@@ -42,12 +45,35 @@ class AuditAuthEvents
             ], actor: null),
             Registered::class => fn (Registered $e) => $this->log('auth.registered', $e->user),
             Verified::class => fn (Verified $e) => $this->log('auth.email_verified', $e->user),
-            PasswordReset::class => fn (PasswordReset $e) => $this->log('auth.password_reset', $e->user),
+            PasswordReset::class => function (PasswordReset $e) {
+                $this->log('auth.password_reset', $e->user);
+                rescue(fn () => $e->user->notify(new SecurityNotification(__('Your password was changed'), __('The password of your account was reset at :time.', ['time' => Time::admin(now(), true)]))), report: true);
+            },
             TwoFactorAuthenticationEnabled::class => fn ($e) => $this->log('security.2fa_enabled', $e->user),
             TwoFactorAuthenticationConfirmed::class => fn ($e) => $this->log('security.2fa_confirmed', $e->user),
             TwoFactorAuthenticationDisabled::class => fn ($e) => $this->log('security.2fa_disabled', $e->user),
             RecoveryCodesGenerated::class => fn ($e) => $this->log('security.recovery_codes_generated', $e->user),
         ];
+    }
+
+    /** "New login" notice: a sign-in from a device type not used in the last 90 days (never on the first login, never for impersonation). */
+    private function newDevice(mixed $user): void
+    {
+        if (! $user instanceof User || ! app()->bound('request')) {
+            return;
+        }
+        $r = request();
+        if ($r->hasSession() && $r->session()->get(Audit::IMPERSONATOR_SESSION_KEY)) {
+            return;
+        }
+        $device = ClientInfo::device($r->userAgent());
+        $past = LoginEvent::where('user_id', $user->id)->where('success', true)->whereNull('impersonated_by')->where('created_at', '>=', now()->subDays(90));
+        if (! (clone $past)->exists() || (clone $past)->where('device', $device)->exists()) {
+            return;
+        }
+        rescue(fn () => $user->notify(new SecurityNotification(__('New login to your account'), __('A new sign-in on :device from :place at :time.', [
+            'device' => $device ?: __('an unknown device'), 'place' => trim(ClientInfo::location($r) ?: $r->ip()), 'time' => Time::admin(now(), true),
+        ]))), report: true);
     }
 
     /** Login history shown on the admin user page (IP, device, rough location). */

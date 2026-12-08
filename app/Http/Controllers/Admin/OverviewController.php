@@ -8,26 +8,23 @@ use App\Models\Message;
 use App\Models\Payment;
 use App\Models\PlatformAlert;
 use App\Models\RemoteBackupRun;
-use App\Models\SupportTicket;
 use App\Models\User;
 use App\Models\WaNumber;
 use App\Models\Workspace;
 use App\Services\WhatsAppEngine;
-use App\Support\Admin\AbuseSignals;
 use App\Support\Admin\DeployInfo;
 use App\Support\Admin\PlatformStats;
 use App\Support\Admin\ServerMetrics;
+use App\Support\Alerts\AlertDispatcher;
 use App\Support\Backups\RemoteBackup;
 use App\Support\Followups\Followups;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
-use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 use Laravel\Horizon\Contracts\MasterSupervisorRepository;
-use App\Support\Time;
 
 /**
  * The admin command centre: KPIs with sparklines and change vs the previous period, revenue and
@@ -136,35 +133,27 @@ class OverviewController extends Controller
         ];
     }
 
-    /** @return list<array<string, mixed>> */
+    /**
+     * Banners only for what needs the master admin: Platform sender numbers, engine / queue / Reverb / site down,
+     * 5+ numbers dropping at once, disk, memory, a failed deploy, payment proofs to review. Customer numbers never
+     * (their owners see them on their own Dashboard / Numbers). Each one can be dismissed until it happens again.
+     *
+     * @return list<array<string, mixed>>
+     */
     private function alerts(Request $request): array
     {
-        $disk = self::disk();
-        $failed = rescue(fn () => DB::table('failed_jobs')->count(), 0, false);
-        $lastFailed = $failed ? rescue(fn () => DB::table('failed_jobs')->latest('failed_at')->first(['payload', 'exception']), null, false) : null;
-        $failedDetail = $lastFailed ? class_basename(json_decode($lastFailed->payload, true)['displayName'] ?? 'Job').': '.Str::limit(strtok((string) $lastFailed->exception, "\n"), 160) : null;
-        $disconnected = WaNumber::withoutGlobalScopes()->whereNull('deleted_at')->where('status', 'disconnected')->count();
-        $abuse = count(AbuseSignals::flagged());
-        $overdue = SupportTicket::query()->whereIn('status', ['open'])->whereNull('reseller_id')->where('sla_due_at', '<', now())->count();
-        $metrics = ServerMetrics::read()['latest'];
-        $remoteOk = RemoteBackupRun::lastSuccess()?->finished_at;
-        $remoteStale = RemoteBackup::configured() && (! $remoteOk || $remoteOk->lt(now()->subHours(26)));
+        $items = PlatformAlert::where('status', 'active')->latest('id')->get()
+            ->filter(fn (PlatformAlert $a) => AlertDispatcher::forAdmin($a->key))
+            ->map(fn (PlatformAlert $a) => ['id' => 'pa:'.$a->id, 'level' => $a->level === 'critical' ? 'danger' : 'warning', 'text' => $a->title, 'detail' => $a->detail, 'href' => '/admin/system'])
+            ->values()->all();
+        $proofs = Payment::withoutGlobalScopes()->where('status', 'review');
+        if ($n = $proofs->count()) {
+            // A new proof is a new incident: the banner comes back after a dismiss.
+            $items[] = ['id' => 'proofs:'.$proofs->max('id'), 'level' => 'warning', 'text' => trans_choice(':count payment proof is waiting for review.|:count payment proofs are waiting for review.', $n, ['count' => $n]), 'action' => __('Review'), 'href' => '/admin/payments?status=review'];
+        }
 
-        $watchdog = PlatformAlert::where('status', 'active')->latest('id')->limit(5)->get()
-            ->map(fn ($a) => ['level' => $a->level === 'critical' ? 'danger' : 'warning', 'text' => $a->title, 'detail' => $a->detail, 'href' => '/admin/settings/alerts'])->all();
-
-        return array_values(array_filter([
-            ...$watchdog,
-            $disconnected > 0 ? ['level' => 'warning', 'text' => trans_choice(':count number is disconnected.|:count numbers are disconnected.', $disconnected, ['count' => $disconnected]), 'href' => '/admin/numbers?status=disconnected'] : null,
-            $failed > 0 ? ['level' => 'danger', 'text' => trans_choice(':count queued job failed.|:count queued jobs failed.', $failed, ['count' => $failed]), 'detail' => $failedDetail, 'action' => __('Review and retry'), 'href' => '/admin/system#failed-jobs'] : null,
-            $abuse > 0 ? ['level' => 'danger', 'text' => trans_choice(':count workspace shows abuse signals.|:count workspaces show abuse signals.', $abuse, ['count' => $abuse]), 'action' => __('Review'), 'href' => '/admin/abuse'] : null,
-            $overdue > 0 ? ['level' => 'warning', 'text' => trans_choice(':count support ticket is past its SLA.|:count support tickets are past their SLA.', $overdue, ['count' => $overdue]), 'href' => '/admin/tickets?view=overdue'] : null,
-            $disk && $disk['free'] / $disk['total'] < 0.1 ? ['level' => 'danger', 'text' => __('Low disk space: :gb GB free.', ['gb' => round($disk['free'] / 1024 ** 3, 1)]), 'href' => '/admin/system'] : null,
-            $metrics && ($metrics['mem_pct'] ?? 0) >= 90 ? ['level' => 'warning', 'text' => __('Memory use is high (:pct%).', ['pct' => $metrics['mem_pct']]), 'href' => '/admin/system'] : null,
-            $remoteStale && $request->user()->is_super_admin ? ['level' => 'danger', 'text' => $remoteOk ? __('No successful off-server backup since :when.', ['when' => Time::admin($remoteOk, true)]) : __('No successful off-server backup yet.'), 'action' => __('Open backups'), 'href' => '/admin/backups'] : null,
-            ! RemoteBackup::configured() && $request->user()->is_super_admin ? ['level' => 'warning', 'text' => __('Off-server backups are not set up yet.'), 'action' => __('Set up'), 'href' => '/admin/backups'] : null,
-            $request->user()->two_factor_confirmed_at === null ? ['level' => 'warning', 'text' => __('Your admin account has no two-factor authentication.'), 'action' => __('Enable 2FA'), 'href' => '/settings/security?setup=2fa#two-factor'] : null,
-        ]));
+        // Dismissed (per user) are left out on the client (useDismissed): the id changes with every new incident.
+        return $items;
     }
 
     /**

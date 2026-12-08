@@ -1,36 +1,26 @@
-import { usePage } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import { Info, Megaphone, TriangleAlert, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useTrans } from '@/hooks/use-trans';
 import { cn } from '@/lib/utils';
 
-const key = (id: number, updated: number) => `announcement-dismissed:${id}:${updated}`;
+const key = (id: number, updated: number) => `ann:${id}:${updated}`;
 
-/** Admin announcements as dismissible banners (dismissal remembered per browser). */
+/** Admin announcements as dismissible banners (dismissal saved per user, until the announcement changes). */
 export function AnnouncementBanner() {
     const { announcements } = usePage().props as { announcements?: { id: number; title: string; body: string | null; level: string; display?: string; updated: number }[] };
     const { t } = useTrans();
-    const [hidden, setHidden] = useState<Record<string, boolean>>({});
-
-    useEffect(() => {
-        try {
-            setHidden(Object.fromEntries((announcements ?? []).map((a) => [key(a.id, a.updated), localStorage.getItem(key(a.id, a.updated)) === '1'])));
-        } catch {
-            /* storage unavailable */
-        }
-    }, [announcements]);
+    const saved = (usePage().props.dismissedBanners as string[] | undefined) ?? [];
+    const [local, setLocal] = useState<Record<string, boolean>>({});
+    const hidden: Record<string, boolean> = { ...Object.fromEntries(saved.map((k) => [k, true])), ...local };
 
     const visible = (announcements ?? []).filter((a) => (a.display ?? 'banner') === 'banner' && !hidden[key(a.id, a.updated)]);
     const modal = (announcements ?? []).find((a) => a.display === 'modal' && !hidden[key(a.id, a.updated)]);
     const dismiss = (id: number, updated: number) => {
-        try {
-            localStorage.setItem(key(id, updated), '1');
-        } catch {
-            /* ignore */
-        }
-        setHidden((h) => ({ ...h, [key(id, updated)]: true }));
+        setLocal((h) => ({ ...h, [key(id, updated)]: true }));
+        router.post('/banners/dismiss', { id: key(id, updated) }, { preserveScroll: true, preserveState: true, only: ['dismissedBanners'] });
     };
 
     if (visible.length === 0 && !modal) {
@@ -39,7 +29,7 @@ export function AnnouncementBanner() {
 
     return (
         <>
-        {modal && Object.keys(hidden).length > 0 && (
+        {modal && (
             <Dialog open onOpenChange={(o) => !o && dismiss(modal.id, modal.updated)}>
                 <DialogContent className="rounded-2xl sm:max-w-md" data-test="announcement-modal">
                     <DialogHeader>
@@ -75,14 +65,7 @@ export function AnnouncementBanner() {
                             type="button"
                             aria-label={t('Dismiss')}
                             className="rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
-                            onClick={() => {
-                                try {
-                                    localStorage.setItem(key(a.id, a.updated), '1');
-                                } catch {
-                                    /* ignore */
-                                }
-                                setHidden((h) => ({ ...h, [key(a.id, a.updated)]: true }));
-                            }}
+                            onClick={() => dismiss(a.id, a.updated)}
                         >
                             <X className="size-4" />
                         </button>

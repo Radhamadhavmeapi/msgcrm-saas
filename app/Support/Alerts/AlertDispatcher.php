@@ -34,6 +34,9 @@ class AlertDispatcher
         return max(0, (int) Settings::get('alerts.remind_hours')) * 60;
     }
 
+    /** Admin alerts events raised by the watchdog: the master admin's "Admin system alerts" notification switches apply. */
+    public const SYSTEM_EVENTS = ['platform_down', 'sender_disconnected', 'numbers_down', 'resources', 'backup_failed', 'ssl', 'queue_failures'];
+
     /** @var list<array{event: string, alert: PlatformAlert}> */
     public array $sent = [];
 
@@ -82,8 +85,9 @@ class AlertDispatcher
 
     public function notify(string $event, PlatformAlert $a): void
     {
-        // Customer numbers: listed in the Command centre only; the owner gets their own alert (NumberDownAlert).
-        if (self::customerNumber($a->key)) {
+        // Only what needs the master admin (Watchdog::FOR_ADMIN, the Platform sender numbers); customer numbers never:
+        // their owner gets their own alert (NumberDownAlert).
+        if (! self::forAdmin($a->key)) {
             return;
         }
         $this->sent[] = ['event' => $event, 'alert' => $a];
@@ -97,6 +101,13 @@ class AlertDispatcher
         }
         AdminAlerts::fire($alertEvent, $vars, [['Status', $icon], ['Problem', $a->title], ['Detail', $detail], ['First seen', Time::admin($a->first_seen_at, true)]],
             '/admin/system', ['tag' => 'alert-'.substr(md5($a->key), 0, 10)]);
+    }
+
+    public static function forAdmin(string $key): bool
+    {
+        $prefix = strtok($key, ':');
+
+        return $prefix === 'number_down' ? ! self::customerNumber($key) : in_array($prefix, Watchdog::FOR_ADMIN, true);
     }
 
     /** A "number_down:<id>" incident of a customer number (not the Platform sender or its fallback). */

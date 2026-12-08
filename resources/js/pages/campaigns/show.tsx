@@ -1,3 +1,4 @@
+import { Dismissible } from "@/components/dismiss-button";
 import { Head, Link, router, usePage } from "@inertiajs/react";
 import {
     ArrowLeft,
@@ -128,7 +129,7 @@ function HoldBanner({ hold }: { hold: { reason: string; resume_at: string | null
                 : t("Press Resume to continue.");
 
     return (
-        <p className="flex items-start gap-2 rounded-xl border border-[color-mix(in_oklab,var(--warning)_45%,transparent)] bg-[color-mix(in_oklab,var(--warning)_10%,transparent)] px-4 py-3 text-sm" role="status" data-test="campaign-hold">
+        <p className="flex items-start gap-2 rounded-xl border border-[color-mix(in_oklab,var(--warning)_45%,transparent)] bg-[color-mix(in_oklab,var(--warning)_10%,transparent)] py-3 pr-10 pl-4 text-sm" role="status" data-test="campaign-hold">
             <span className="font-medium">{text[hold.reason] ?? hold.reason}</span>
             <span>{next}</span>
         </p>
@@ -360,11 +361,17 @@ export default function CampaignShow({
                     </div>
                 </section>
 
-                {campaign.hold && !(c.status === "paused" && campaign.safety_pause) && <HoldBanner hold={campaign.hold} />}
+                {campaign.hold && !(c.status === "paused" && campaign.safety_pause) && (
+                    <Dismissible id={`hold:${c.id}:${campaign.hold.reason}:${(campaign.hold.resume_at ?? "").slice(0, 13)}`}>
+                        <HoldBanner hold={campaign.hold} />
+                    </Dismissible>
+                )}
                 {c.status === "paused" && campaign.safety_pause && (
+                    <Dismissible id={`safety:${c.id}:${campaign.safety_pause.slice(0, 40).replace(/[^A-Za-z0-9]/g, "")}`}>
                     <SafetyPausedBanner
                         reason={`${campaign.safety_pause} ${t("Its messages stay on their own numbers; nothing is moved to the others.")}`}
                     />
+                    </Dismissible>
                 )}
                 <div className="grid gap-6 lg:grid-cols-3">
                     <section className="grid min-w-0 content-start gap-3 rounded-2xl border bg-card/80 p-5 text-sm shadow-soft">

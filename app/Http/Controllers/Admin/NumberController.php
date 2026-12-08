@@ -7,6 +7,7 @@ use App\Models\WaNumber;
 use App\Services\EngineException;
 use App\Services\WhatsAppEngine;
 use App\Support\Audit;
+use App\Support\Notify;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -28,6 +29,7 @@ class NumberController extends Controller
                     ->orWhereHas('workspace', fn ($w) => $w->where('name', 'like', "%{$search}%"))))
                 ->when(in_array($status, WaNumber::STATUSES, true), fn ($q) => $q->where('status', $status))
                 // At risk: low health score, or connected numbers that have not been seen for 15 minutes.
+                ->when($status === 'waiting', fn ($q) => $q->whereIn('status', self::WAITING))
                 ->when($status === 'at_risk', fn ($q) => $q->where(fn ($w) => $w->where('health_score', '<', self::AT_RISK)->orWhere(fn ($x) => $x->where('status', 'connected')->where('last_seen_at', '<', now()->subMinutes(15)))))
                 ->when($request->filled('reason'), fn ($q) => $q->where('last_error', $request->query('reason')))
                 ->orderByRaw("CASE status WHEN 'disconnected' THEN 0 WHEN 'logged_out' THEN 0 WHEN 'connecting' THEN 1 ELSE 2 END")->orderBy('health_score')->latest('updated_at')
@@ -37,6 +39,7 @@ class NumberController extends Controller
             'reasons' => $base()->whereIn('status', ['disconnected', 'logged_out'])->whereNotNull('last_error')->selectRaw('last_error, count(*) as c')->groupBy('last_error')->orderByDesc('c')->limit(12)->pluck('c', 'last_error'),
             'counts' => [
                 'all' => $base()->count(),
+                'waiting' => $base()->whereIn('status', self::WAITING)->count(),
                 'at_risk' => $base()->where(fn ($w) => $w->where('health_score', '<', self::AT_RISK)->orWhere(fn ($x) => $x->where('status', 'connected')->where('last_seen_at', '<', now()->subMinutes(15))))->count(),
                 ...$base()->selectRaw('status, count(*) as c')->groupBy('status')->pluck('c', 'status')->map(fn ($c) => (int) $c)->all(),
             ],
@@ -44,6 +47,9 @@ class NumberController extends Controller
     }
 
     public const AT_RISK = 60;
+
+    /** "Waiting for QR": added or unlinked, nobody has scanned yet. */
+    public const WAITING = ['pending', 'qr', 'pairing', 'waiting_qr'];
 
     /** Tell the owners / admins of the selected numbers' workspaces (in-app + email), e.g. "please reconnect". */
     public function notify(Request $request): RedirectResponse
@@ -57,7 +63,7 @@ class NumberController extends Controller
                 continue;
             }
             $list = $rows->map(fn ($n) => $n->name ?: '+'.$n->phone)->join(', ');
-            \App\Support\Notify::managers($ws, 'number_disconnected', fn () => [$data['title'], $data['message']."\n\n".__('Numbers: :list', ['list' => $list])], '/numbers');
+            Notify::managers($ws, 'number_disconnected', fn () => [$data['title'], $data['message']."\n\n".__('Numbers: :list', ['list' => $list])], '/numbers');
             $sent++;
         }
         Audit::log('admin.numbers_owners_notified', null, ['numbers' => $numbers->count(), 'workspaces' => $sent, 'title' => $data['title']]);

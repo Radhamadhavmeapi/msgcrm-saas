@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\OverviewController;
 use App\Models\Announcement;
 use App\Models\AuditLog;
 use App\Models\Plan;
@@ -73,19 +74,19 @@ test('dev-seed refuses outside the local environment', function () {
 });
 
 test('disk space is measured on the app path and an unreadable disk raises no alert', function () {
-    $d = App\Http\Controllers\Admin\OverviewController::disk();
+    $d = OverviewController::disk();
     expect($d)->not->toBeNull()->and($d['free'])->toBeGreaterThan(0)->and($d['total'])->toBeGreaterThanOrEqual($d['free']);
-    expect(App\Http\Controllers\Admin\OverviewController::disk('/definitely/not/a/path'))->toBeNull();
+    expect(OverviewController::disk('/definitely/not/a/path'))->toBeNull();
 
     $this->actingAs($this->admin)->get('/admin')->assertInertia(fn (Assert $p) => $p->where('alerts', fn ($alerts) => collect($alerts)->every(fn ($a) => ! str_contains($a['text'], '0 GB free'))));
 });
 
-test('the failed-job alert shows the job and its error and links to System; the 2FA alert opens Enable 2FA', function () {
+test('failed jobs and the 2FA reminder are not Command centre banners; failed jobs can still be cleared', function () {
     DB::table('failed_jobs')->insert(['uuid' => 'u-9', 'connection' => 'redis', 'queue' => 'default', 'payload' => json_encode(['displayName' => 'App\\Jobs\\SendChatPush', 'job' => 'x', 'data' => []]), 'exception' => "TypeError: bad client\nstack", 'failed_at' => now()]);
 
     $this->actingAs($this->admin)->get('/admin')->assertInertia(fn (Assert $p) => $p
-        ->where('alerts', fn ($alerts) => collect($alerts)->contains(fn ($a) => $a['href'] === '/admin/system#failed-jobs' && $a['detail'] === 'SendChatPush: TypeError: bad client')
-            && collect($alerts)->contains(fn ($a) => $a['href'] === '/settings/security?setup=2fa#two-factor')));
+        // Failed jobs (Admin → System) and the 2FA reminder are no longer Command centre banners: only what needs the master admin.
+        ->where('alerts', fn ($alerts) => ! collect($alerts)->contains(fn ($a) => in_array($a['href'], ['/admin/system#failed-jobs', '/settings/security?setup=2fa#two-factor'], true))));
 
     DB::table('failed_jobs')->insert(['uuid' => 'u-10', 'connection' => 'redis', 'queue' => 'default', 'payload' => json_encode(['displayName' => 'X']), 'exception' => 'E', 'failed_at' => now()]);
     $this->actingAs($this->admin)->delete('/admin/system/failed-jobs')->assertRedirect();

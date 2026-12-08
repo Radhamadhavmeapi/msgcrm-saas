@@ -9,14 +9,15 @@ use App\Models\AdminAlertRecipient;
 use App\Models\User;
 use App\Models\WaNumber;
 use App\Notifications\AdminAlertNotification;
+use App\Support\Alerts\AlertDispatcher;
 use App\Support\Platform\PlatformWhatsApp;
 use App\Support\Settings\Settings;
+use App\Support\Time;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Throwable;
-use App\Support\Time;
 
 /**
  * Admin alerts (Admin → System → Admin alerts): one place that tells the platform admins about leads, sign-ups,
@@ -118,6 +119,12 @@ class AdminAlerts
         $link = $url ? self::absolute($url) : null;
         $vars = ['link' => $link, ...$vars];
         $on = self::matrix()[$event];
+        // System alerts: the master admin's own switches (Settings → Notifications → Admin system alerts) win.
+        if (in_array($event, AlertDispatcher::SYSTEM_EVENTS, true) && ($master = User::where('email', PlatformWhatsApp::MASTER_EMAIL)->first())) {
+            $on['email'] = $on['email'] && $master->wantsNotification('admin_system', 'email');
+            $on['whatsapp'] = $on['whatsapp'] && $master->wantsNotification('admin_system', 'whatsapp');
+            $on['inapp'] = $on['inapp'] && $master->wantsNotification('admin_system', 'inapp');
+        }
         if (($def['whatsapp_note'] ?? null) === 'urgent only' && empty($opt['urgent'])) {
             $on['whatsapp'] = false;
         }

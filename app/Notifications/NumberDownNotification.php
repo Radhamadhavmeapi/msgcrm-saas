@@ -3,7 +3,6 @@
 namespace App\Notifications;
 
 use App\Models\WaNumber;
-use App\Notifications\Channels\WhatsAppChannel;
 use App\Support\AdminAlerts\AdminAlerts;
 use App\Support\Branding\Brand;
 use Carbon\CarbonImmutable;
@@ -11,8 +10,8 @@ use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
 /**
- * A service alert (not marketing): in-app + e-mail + WhatsApp from the Platform sender, whatever the
- * owner's notification preferences, opt-outs or follow-up journeys. Sent by NumberDownAlert only.
+ * A service alert (not marketing): in-app + e-mail + WhatsApp from the Platform sender, by the owner's own
+ * notification settings ("Number disconnected / logged out"); opt-outs and follow-up journeys never block it.
  */
 class NumberDownNotification extends Notification
 {
@@ -21,7 +20,7 @@ class NumberDownNotification extends Notification
     /** @return list<string|class-string> */
     public function via(object $notifiable): array
     {
-        return ['database', 'mail', WhatsAppChannel::class];
+        return method_exists($notifiable, 'notificationChannels') ? $notifiable->notificationChannels('number_disconnected') : ['mail'];
     }
 
     /** @return array{0: string, 1: string} English, Hinglish */

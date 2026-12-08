@@ -1,5 +1,5 @@
-import { Deferred, Head, Link } from '@inertiajs/react';
-import { Activity, AlertTriangle, ArrowRight, CloudUpload, Cpu, GitCommit, HardDrive, MemoryStick, Server, Smartphone } from 'lucide-react';
+import { Deferred, Head, Link, router, usePage } from '@inertiajs/react';
+import { Activity, AlertTriangle, ArrowRight, CloudUpload, Cpu, GitCommit, HardDrive, MemoryStick, Server, Smartphone, X } from 'lucide-react';
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { ChartCard, Legend, OTHER, SERIES, axis, tooltip } from '@/components/admin/chart-card';
 import { DateRange } from '@/components/admin/date-range';
@@ -49,7 +49,7 @@ type Props = {
     };
     live?: Live;
     lists?: Lists;
-    alerts: { level: 'warning' | 'danger'; text: string; href: string; detail?: string | null; action?: string }[];
+    alerts: { id: string; level: 'warning' | 'danger'; text: string; href: string; detail?: string | null; action?: string }[];
     /** "Needs attention · Follow-ups" counts (null when the follow-ups module could not be read). */
     followups?: FollowupAttention | null;
 };
@@ -74,6 +74,7 @@ function Panel({ title, href, children, className }: { title: string; href?: str
 const PanelSkeleton = () => <div className="grid gap-2"><Skeleton className="h-4 w-2/3" /><Skeleton className="h-4 w-1/2" /><Skeleton className="h-4 w-3/4" /><Skeleton className="h-4 w-1/3" /></div>;
 
 export default function AdminOverview({ range, kpis, charts, live, lists, alerts, followups }: Props) {
+    const dismissedBanners = (usePage().props.dismissedBanners as string[] | undefined) ?? [];
     const { t, locale } = useTrans();
     const nf = new Intl.NumberFormat(locale === 'hi' ? 'hi-IN' : 'en-IN');
     const inr = (n: number, compact = true) => money(n, 'INR', compact);
@@ -101,13 +102,19 @@ export default function AdminOverview({ range, kpis, charts, live, lists, alerts
 
                 {alerts.length > 0 && (
                     <div className="grid gap-2" data-test="admin-alerts">
-                        {alerts.map((a) => (
-                            <Link key={a.text} href={a.href} className={cn('flex items-center gap-3 rounded-xl border px-4 py-2.5 text-sm transition-colors hover:bg-accent', a.level === 'danger' ? 'border-[color-mix(in_oklab,var(--destructive)_35%,transparent)] bg-[color-mix(in_oklab,var(--destructive)_10%,transparent)]' : 'border-[color-mix(in_oklab,var(--warning)_40%,transparent)] bg-[color-mix(in_oklab,var(--warning)_10%,transparent)]')}>
-                                <AlertTriangle className={cn('size-4 shrink-0', a.level === 'danger' ? 'text-destructive-foreground' : 'text-warning')} />
-                                <span className="grid min-w-0 flex-1 gap-0.5"><span>{a.text}</span>{a.detail && <span className="truncate font-mono text-xs text-muted-foreground">{a.detail}</span>}</span>
-                                {a.action && <span className="hidden shrink-0 text-xs font-medium sm:inline">{a.action}</span>}
-                                <ArrowRight className="size-4 shrink-0 text-muted-foreground" />
-                            </Link>
+                        {alerts.filter((a) => !dismissedBanners.includes(a.id)).map((a) => (
+                            <div key={a.id} className={cn('flex items-center rounded-xl border text-sm', a.level === 'danger' ? 'border-[color-mix(in_oklab,var(--destructive)_35%,transparent)] bg-[color-mix(in_oklab,var(--destructive)_10%,transparent)]' : 'border-[color-mix(in_oklab,var(--warning)_40%,transparent)] bg-[color-mix(in_oklab,var(--warning)_10%,transparent)]')}>
+                                <Link href={a.href} className="flex min-w-0 flex-1 items-center gap-3 rounded-l-xl px-4 py-2.5 transition-colors hover:bg-accent">
+                                    <AlertTriangle className={cn('size-4 shrink-0', a.level === 'danger' ? 'text-destructive-foreground' : 'text-warning')} />
+                                    <span className="grid min-w-0 flex-1 gap-0.5"><span>{a.text}</span>{a.detail && <span className="truncate font-mono text-xs text-muted-foreground">{a.detail}</span>}</span>
+                                    {a.action && <span className="hidden shrink-0 text-xs font-medium sm:inline">{a.action}</span>}
+                                    <ArrowRight className="size-4 shrink-0 text-muted-foreground" />
+                                </Link>
+                                <button type="button" aria-label={t('Dismiss')} title={t('Dismiss')} data-test="dismiss-alert" className="shrink-0 rounded-r-xl px-3 py-2.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                                    onClick={() => router.post('/banners/dismiss', { id: a.id }, { preserveScroll: true, only: ['dismissedBanners'] })}>
+                                    <X className="size-4" />
+                                </button>
+                            </div>
                         ))}
                     </div>
                 )}

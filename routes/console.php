@@ -24,7 +24,7 @@ Artisan::command('inspire', function () {
 
 Schedule::command('numbers:expire-linking')->everyMinute()->withoutOverlapping();
 Schedule::command('numbers:down-alert')->everyMinute()->withoutOverlapping();
-Schedule::command('numbers:unscanned-alert')->everyFiveMinutes()->withoutOverlapping();
+// numbers:unscanned-alert is not scheduled: individual customer numbers never alert the admin.
 Schedule::command('numbers:prune-unlinked')->everyFifteenMinutes()->withoutOverlapping();
 Schedule::call(fn () => Tickets::autoClose())->name('support:auto-close')->hourly()->withoutOverlapping();
 Schedule::command('campaigns:watchdog')->everyMinute()->withoutOverlapping();

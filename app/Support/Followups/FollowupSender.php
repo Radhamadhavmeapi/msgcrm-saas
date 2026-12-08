@@ -6,6 +6,7 @@ use App\Mail\FollowupMail;
 use App\Mail\JourneyMail;
 use App\Models\FollowupMessage;
 use App\Models\Message;
+use App\Models\User;
 use App\Models\Workspace;
 use App\Support\Messaging\DirectSender;
 use App\Support\Messaging\SendRefused;
@@ -93,6 +94,10 @@ class FollowupSender
         $p = $m->person;
         if (! $p) {
             return 'Person removed';
+        }
+        // A signed-up person who turned this channel off (Settings → Notifications → Trial & plan reminders) gets nothing on it.
+        if ($p->user_id && ($u = User::find($p->user_id)) && ! $u->wantsNotification('plan_expiry', $m->channel === 'whatsapp' ? 'whatsapp' : 'email')) {
+            return 'Turned off in their notification settings';
         }
         if ($m->journey_step) {
             return $this->journeyBlocked($m);

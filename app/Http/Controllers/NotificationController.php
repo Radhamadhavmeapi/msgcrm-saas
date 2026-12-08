@@ -23,10 +23,39 @@ class NotificationController extends Controller
         return response()->json(['notifications' => $notifications]);
     }
 
-    public function markAllRead(Request $request): RedirectResponse
+    public function markAllRead(Request $request): RedirectResponse|JsonResponse
     {
         $request->user()->unreadNotifications->markAsRead();
 
-        return back();
+        return $this->done($request);
+    }
+
+    public function read(Request $request, string $id): RedirectResponse|JsonResponse
+    {
+        $request->user()->notifications()->whereKey($id)->update(['read_at' => now()]);
+
+        return $this->done($request);
+    }
+
+    /** Deletes only this user's own copy: other users and future notices are not affected. */
+    public function destroy(Request $request, string $id): RedirectResponse|JsonResponse
+    {
+        $request->user()->notifications()->whereKey($id)->delete();
+
+        return $this->done($request);
+    }
+
+    public function clear(Request $request): RedirectResponse|JsonResponse
+    {
+        $request->user()->notifications()->delete();
+
+        return $this->done($request);
+    }
+
+    private function done(Request $request): RedirectResponse|JsonResponse
+    {
+        return $request->wantsJson() && ! $request->header('X-Inertia')
+            ? response()->json(['unread' => $request->user()->unreadNotifications()->count()])
+            : back();
     }
 }

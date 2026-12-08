@@ -87,7 +87,7 @@ test('admin inbox views, assignment, priority change re-computes the SLA; overdu
     $this->actingAs($this->admin)->get('/admin/tickets?view=mine')->assertInertia(fn (Assert $p) => $p->has('tickets.data', 1));
     $this->travel(3)->hours();
     $this->actingAs($this->admin)->get('/admin/tickets?view=overdue')->assertInertia(fn (Assert $p) => $p->where('tickets.data.0.overdue', true));
-    $this->actingAs($this->admin)->get('/admin')->assertInertia(fn (Assert $p) => $p->where('alerts', fn ($a) => collect($a)->contains('href', '/admin/tickets?view=overdue')));
+    $this->actingAs($this->admin)->get('/admin')->assertInertia(fn (Assert $p) => $p->where('alerts', fn ($a) => ! collect($a)->contains('href', '/admin/tickets?view=overdue'))); // the tickets inbox shows overdue, no banner
 });
 
 test('workspace agents see only their own tickets; support sub-admins with view cannot reply', function () {
