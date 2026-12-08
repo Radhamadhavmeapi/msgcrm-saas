@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Settings\SendingSafetyController;
 use App\Models\AdminNote;
 use App\Models\AuditLog;
 use App\Models\Campaign;
@@ -10,14 +11,17 @@ use App\Models\Plan;
 use App\Models\User;
 use App\Models\Wallet;
 use App\Models\WalletTransaction;
+use App\Models\WaNumber;
 use App\Models\Workspace;
 use App\Support\Admin\Admin360;
-use App\Support\Notify;
-use Illuminate\Validation\ValidationException;
+use App\Support\Alerts\Watchdog;
 use App\Support\Audit;
+use App\Support\Notify;
+use App\Support\Numbers\NumberSafety;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -96,6 +100,16 @@ class WorkspaceController extends Controller
             'limitList' => Workspace::OVERRIDABLE_LIMITS,
             'planLimits' => collect(Workspace::OVERRIDABLE_LIMITS)->mapWithKeys(fn ($k) => [$k => $workspace->plan?->{$k}]),
             'activity' => AuditLog::with('actor:id,name,email')->where('workspace_id', $workspace->id)->latest('id')->limit(25)->get()->map(fn (AuditLog $l) => AuditLogController::present($l)),
+            // Sending safety: what the owner changed from the recommendation, and the history of it.
+            'sendingSafety' => [
+                'workspace' => NumberSafety::workspaceOverrides($workspace),
+                'risk' => NumberSafety::risk(NumberSafety::workspaceOverrides($workspace), SendingSafetyController::recommendedFor($workspace))['level'],
+                'numbers' => WaNumber::withoutGlobalScopes()->where('workspace_id', $workspace->id)->whereNotNull('safety_settings')->get()
+                    ->map(fn (WaNumber $n) => ['id' => $n->id, 'label' => Watchdog::numberLabel($n), 'values' => NumberSafety::numberOverrides($n), 'risk' => NumberSafety::risk(NumberSafety::numberOverrides($n), NumberSafety::recommended($n))['level']])->values(),
+                'history' => AuditLog::with('actor:id,name,email')->where('workspace_id', $workspace->id)
+                    ->whereIn('action', ['workspace.sending_safety_updated', 'number.sending_safety_updated', 'number.safety_paused', 'number.safety_resumed', 'number.safety_warned'])
+                    ->latest('id')->limit(30)->get()->map(fn (AuditLog $l) => AuditLogController::present($l)),
+            ],
         ]);
     }
 

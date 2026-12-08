@@ -370,7 +370,7 @@ class DocsDemo extends Command
         if (! DB::table('api_request_logs')->where('workspace_id', $ws)->exists() && count($keys) >= 2) {
             $rows = [
                 [1, 'POST', '/api/v1/messages', 201, 184, null, 'api'], [1, 'GET', '/api/v1/contacts', 200, 62, null, 'api'], [0, 'POST', '/api/v1/messages', 201, 201, null, 'api'],
-                [0, 'POST', '/api/v1/contacts', 403, 12, 'insufficient_scope', 'api'], [1, 'POST', '/api/v1/messages', 422, 35, 'opted_out', 'api'], [1, 'GET', '/api/v1/numbers', 200, 41, null, 'playground'],
+                [0, 'POST', '/api/v1/contacts', 403, 12, 'insufficient_scope', 'api'], [1, 'POST', '/api/v1/messages', 422, 35, 'contact_opted_out', 'api'], [1, 'GET', '/api/v1/numbers', 200, 41, null, 'playground'],
                 [0, 'GET', '/api/v1/contacts?page=2', 200, 58, null, 'api'], [1, 'POST', '/api/v1/messages', 422, 19, 'validation_failed', 'playground'],
             ];
             foreach ($rows as $i => [$k, $method, $path, $status, $ms, $error, $source]) {

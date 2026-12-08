@@ -4,6 +4,8 @@ import {
     SafetyLevel,
     SafetyPausedBanner,
 } from "@/components/numbers/safety-shield";
+import { SendingSafetyForm } from "@/components/numbers/sending-safety-form";
+import type { SafetyValues } from "@/components/numbers/sending-safety-form";
 import type { InteractiveData } from "@/components/inbox/interactive-card";
 import {
     InteractiveCard,
@@ -193,6 +195,7 @@ type Props = {
     timezone: string;
     canManage: boolean;
     workspaceId: number;
+    sendingSafety: { recommended: SafetyValues; values: SafetyValues; own: boolean };
 };
 
 type T = (k: string, r?: Record<string, string | number>) => string;
@@ -421,6 +424,7 @@ const eventIcon: Record<string, TimelineItem["icon"]> = {
 };
 
 export default function NumberShow({
+    sendingSafety,
     number: initial,
     linking: initialLinking,
     stats,
@@ -891,6 +895,25 @@ export default function NumberShow({
                             {initial.safety.why}
                         </span>
                     </div>
+                )}
+                {number.status !== "waiting_qr" && (
+                    <details className="rounded-xl border bg-card/60 px-4 py-3 text-sm" data-test="number-sending-safety">
+                        <summary className="cursor-pointer font-medium">
+                            {t("Sending safety for this number")}{" "}
+                            <span className="font-normal text-muted-foreground">
+                                {sendingSafety.own ? t("(own settings)") : t("(uses the workspace settings)")}
+                            </span>
+                        </summary>
+                        <div className="mt-3">
+                            <SendingSafetyForm
+                                url={`/numbers/${number.id}/sending-safety`}
+                                recommended={sendingSafety.recommended}
+                                values={sendingSafety.values}
+                                canUpdate={canManage}
+                                onReset={sendingSafety.own ? () => router.put(`/numbers/${number.id}/sending-safety`, { reset: true }, { preserveScroll: true }) : undefined}
+                            />
+                        </div>
+                    </details>
                 )}
                 {number.status === "waiting_qr" && (
                     <QrExpiredBanner

@@ -1189,6 +1189,12 @@ export default function CampaignCreate({
                                                     withLimit
                                                     className="mt-1"
                                                 />
+                                                {n.safety.recommended_today != null && (
+                                                    <span className={cn("mt-0.5 block text-xs", n.safety.daily_limit > n.safety.recommended_today ? "font-medium text-warning" : "text-muted-foreground")}>
+                                                        {t("Recommended today: :x · Your setting: :y", { x: n.safety.recommended_today, y: n.safety.daily_limit })}
+                                                        {n.safety.daily_limit > n.safety.recommended_today && ` — ${t("above the recommendation: a higher chance of a ban.")}`}
+                                                    </span>
+                                                )}
                                             </span>
                                             {n.daily_cap && (
                                                 <span className="text-xs text-muted-foreground">
@@ -1383,7 +1389,7 @@ export default function CampaignCreate({
                                 </div>
                                 <p className="text-xs text-muted-foreground">
                                     {t(
-                                        "Safety Shield minimum: :min–:max s between messages, a :b0–:b1 min break every :batch messages, sending only :from–:to (workspace time). You can only make it slower.",
+                                        "Your sending safety: :min–:max s between messages, a :b0–:b1 min break every :batch messages, sending only :from–:to (workspace time). Change it in Settings → WhatsApp → Sending safety.",
                                         {
                                             min: pacing.min_gap,
                                             max: pacing.max_gap,
@@ -1397,7 +1403,7 @@ export default function CampaignCreate({
                                 </p>
                                 <p className="text-xs text-muted-foreground">
                                     {t(
-                                        "Daily limits (warm-up from each number's first link): these numbers can send :n more today; the rest continues the next day.",
+                                        "Daily limits: these numbers can send :n more today; the rest continues the next day.",
                                         { n: leftToday.toLocaleString() },
                                     )}
                                 </p>

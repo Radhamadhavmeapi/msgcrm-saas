@@ -42,7 +42,8 @@ class SendAutoReply implements ShouldQueue
             $number = WaNumber::find($this->numberId);
             $contact = Contact::where('phone', $this->phone)->first();
 
-            if (! $number || $number->status !== 'connected' || $contact?->opted_out_at) {
+            // Opted-out contacts: the engine's central check allows a reply to their own new message (not to STOP).
+            if (! $number || $number->status !== 'connected') {
                 return;
             }
 

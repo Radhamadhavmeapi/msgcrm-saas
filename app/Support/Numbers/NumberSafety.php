@@ -6,6 +6,7 @@ use App\Models\Campaign;
 use App\Models\CampaignRecipient;
 use App\Models\Message;
 use App\Models\WaNumber;
+use App\Models\Workspace;
 use App\Services\Campaigns\CampaignLifecycle;
 use App\Support\AdminAlerts\AdminAlerts;
 use App\Support\Alerts\Watchdog;
@@ -13,12 +14,17 @@ use App\Support\Audit;
 use App\Support\Notify;
 use App\Support\Settings\Settings;
 use App\Support\Time;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 /**
- * Number Safety Shield: per-number warm-up limits, the admin's pacing floor, auto-pause on bad
- * signals and the green / yellow / red health level. Pausing a number pauses every campaign that
- * uses it: its recipients are never moved to the campaign's other numbers.
+ * Number Safety Shield. The admin sets RECOMMENDED values (warm-up daily limit, gaps, breaks,
+ * sending hours, auto-pause); the workspace owner may change them for the workspace and per
+ * number (riskier values need an "I understand the risk" tick and are audit-logged). Effective
+ * value = number override, else workspace override, else recommended. Pausing a number pauses
+ * every campaign that uses it: its recipients are never moved to the campaign's other numbers.
  */
 class NumberSafety
 {
@@ -30,9 +36,132 @@ class NumberSafety
 
     public const REASONS = ['failed_rate', 'not_on_whatsapp_rate', 'opt_out_rate'];
 
+    /** What a customer may set (workspace crm_settings.sending_safety, wa_numbers.safety_settings). */
+    public const FIELDS = ['daily_limit', 'gap_min', 'gap_max', 'batch_size', 'break_min', 'break_max', 'window_start', 'window_end', 'auto_pause'];
+
+    /** @return array<string, mixed> the workspace's own values (only the ones it set) */
+    public static function workspaceOverrides(?Workspace $ws): array
+    {
+        return array_filter(Arr::only((array) (($ws?->crm_settings ?? [])['sending_safety'] ?? []), self::FIELDS), fn ($v) => $v !== null && $v !== '');
+    }
+
+    /** @return array<string, mixed> */
+    public static function numberOverrides(WaNumber $n): array
+    {
+        return array_filter(Arr::only((array) ($n->safety_settings ?? []), self::FIELDS), fn ($v) => $v !== null && $v !== '');
+    }
+
+    /**
+     * The admin's recommendation; with a number, its warm-up daily limit for today.
+     *
+     * @return array<string, mixed>
+     */
+    public static function recommended(?WaNumber $n = null): array
+    {
+        return [
+            'daily_limit' => $n ? self::recommendedLimit($n) : (int) self::cfg('limit_after'),
+            'gap_min' => (int) self::cfg('min_gap'), 'gap_max' => (int) self::cfg('max_gap'),
+            'batch_size' => (int) self::cfg('batch_size'), 'break_min' => (int) self::cfg('break_min'), 'break_max' => (int) self::cfg('break_max'),
+            'window_start' => (string) self::cfg('window_start'), 'window_end' => (string) self::cfg('window_end'),
+            'auto_pause' => true,
+        ];
+    }
+
+    /** @return array<string, mixed> what actually applies to this number */
+    public static function effective(WaNumber $n): array
+    {
+        $ws = $n->relationLoaded('workspace') ? $n->workspace : $n->workspace()->withoutGlobalScopes()->first();
+        $e = [...self::recommended($n), ...self::workspaceOverrides($ws), ...self::numberOverrides($n)];
+        foreach (['daily_limit', 'gap_min', 'gap_max', 'batch_size', 'break_min', 'break_max'] as $k) {
+            $e[$k] = (int) $e[$k];
+        }
+        $e['gap_max'] = max($e['gap_min'], $e['gap_max']);
+        $e['break_max'] = max($e['break_min'], $e['break_max']);
+        $e['auto_pause'] = (bool) $e['auto_pause'];
+
+        return $e;
+    }
+
+    /**
+     * Which values are riskier than recommended, and how risky overall.
+     *
+     * @param  array<string, mixed>  $set  the values the customer wants
+     * @param  array<string, mixed>  $rec  recommended()
+     * @return array{level: 'ok'|'amber'|'red', fields: list<string>}
+     */
+    public static function risk(array $set, array $rec): array
+    {
+        $set = array_filter($set, fn ($v) => $v !== null && $v !== '');
+        $f = [];
+        $v = fn (string $k) => $set[$k] ?? null;
+        if ($v('daily_limit') !== null && (int) $v('daily_limit') > (int) $rec['daily_limit']) {
+            $f[] = 'daily_limit';
+        }
+        if (($v('gap_min') !== null && (int) $v('gap_min') < $rec['gap_min']) || ($v('gap_max') !== null && (int) $v('gap_max') < $rec['gap_max'])) {
+            $f[] = 'gap';
+        }
+        $batch = $v('batch_size');
+        if ($batch !== null && $rec['batch_size'] > 0 && ((int) $batch === 0 || (int) $batch > $rec['batch_size'])) {
+            $f[] = 'batch_size';
+        }
+        if (($v('break_min') !== null && (int) $v('break_min') < $rec['break_min']) || ($v('break_max') !== null && (int) $v('break_max') < $rec['break_max'])) {
+            $f[] = 'break';
+        }
+        [$s0, $s1] = [$v('window_start') ?? $rec['window_start'], $v('window_end') ?? $rec['window_end']];
+        if ($rec['window_start'] !== $rec['window_end'] && ($s0 === $s1 || $s0 < $rec['window_start'] || $s1 > $rec['window_end'])) {
+            $f[] = 'window';
+        }
+        if (array_key_exists('auto_pause', $set) && ! $set['auto_pause']) {
+            $f[] = 'auto_pause';
+        }
+        $double = $v('daily_limit') !== null && (int) $v('daily_limit') >= 2 * (int) $rec['daily_limit'];
+
+        return ['level' => $f === [] ? 'ok' : (count($f) >= 3 || $double || in_array('auto_pause', $f, true) ? 'red' : 'amber'), 'fields' => $f];
+    }
+
+    /** The warm-up step after today: the bigger limit and the date it starts, or null at the top. */
+    public static function nextStep(WaNumber $n): ?array
+    {
+        $day = self::ageDay($n);
+        $next = match (true) {
+            $day <= 3 => [4, 'limit_day4_7'],
+            $day <= 7 => [8, 'limit_week2'],
+            $day <= 14 => [15, 'limit_after'],
+            default => null,
+        };
+        if (! $next) {
+            return null;
+        }
+        $tz = self::tz($n);
+
+        return ['limit' => (int) self::cfg($next[1]), 'date' => now($tz)->startOfDay()->addDays($next[0] - $day)->toDateString()];
+    }
+
     public static function cfg(string $key): mixed
     {
         return Settings::get('safety.'.$key);
+    }
+
+    /**
+     * The one opt-out check before ANY WhatsApp to a person: true = do not send. The workspace's
+     * do-not-message list (contacts.opted_out_at) applies to every number. Exception: replying to
+     * the contact's own new message (after the opt-out, within 24 h), unless that message was STOP.
+     */
+    public static function blocksOptOut(WaNumber $number, string $to): bool
+    {
+        $phone = preg_replace('/\D/', '', explode('@', $to)[0]) ?? '';
+        if ($phone === '' || strlen($phone) > 15) {
+            return false; // a group or channel, not a person
+        }
+        $optedOut = DB::table('contacts')->where('workspace_id', $number->workspace_id)->where('phone', $phone)->whereNotNull('opted_out_at')->max('opted_out_at');
+        if (! $optedOut) {
+            return false;
+        }
+        $last = Message::withoutGlobalScopes()->where('direction', 'in')->where('remote_phone', $phone)
+            ->whereIn('wa_number_id', WaNumber::withoutGlobalScopes()->where('workspace_id', $number->workspace_id)->select('id'))
+            ->latest('id')->first(['body', 'created_at']);
+
+        return ! ($last && $last->created_at->gt(Carbon::parse($optedOut)) && $last->created_at->gt(now()->subDay()) && ! self::isOptOut((string) $last->body));
     }
 
     /** "Stop", "stop.", " Band  karo!" all count. */
@@ -59,8 +188,14 @@ class NumberSafety
         return (int) $start->diffInDays(Carbon::parse(now($tz)->toDateString(), $tz)) + 1;
     }
 
-    /** Warm-up: campaign messages this number may send today. */
+    /** Campaign messages this number may send today: the customer's own limit, else the warm-up. */
     public static function dailyLimit(WaNumber $n): int
+    {
+        return max(1, self::effective($n)['daily_limit']);
+    }
+
+    /** The recommended warm-up limit for today (days since the first link). */
+    public static function recommendedLimit(WaNumber $n): int
     {
         $day = self::ageDay($n);
 
@@ -74,7 +209,7 @@ class NumberSafety
 
     public static function sentToday(WaNumber $n): int
     {
-        return Message::withoutGlobalScopes()->where('wa_number_id', $n->id)->where('direction', 'out')->whereNotNull('campaign_id')
+        return Message::withoutGlobalScopes()->where('wa_number_id', $n->id)->where('direction', 'out')->where(fn ($q) => $q->whereNotNull('campaign_id')->orWhere('source', 'api'))
             ->where('created_at', '>=', now(self::tz($n))->startOfDay()->utc())->count();
     }
 
@@ -144,7 +279,10 @@ class NumberSafety
         };
     }
 
-    /** Check the number now; pause it (and its campaigns) on a breach. True when it is paused. */
+    /**
+     * Check the number now; pause it (and its campaigns) on a breach. True when it is paused.
+     * With auto-pause switched off by the owner, a breach only alerts the customer (once a day).
+     */
     public static function check(WaNumber $n): bool
     {
         if ($n->safety_paused_at) {
@@ -152,12 +290,31 @@ class NumberSafety
         }
         $s = self::signals($n);
         if ($reason = self::breach($s)) {
+            if (! self::effective($n)['auto_pause']) {
+                self::warnOnly($n, $reason);
+
+                return false;
+            }
             self::pause($n, $reason, $s);
 
             return true;
         }
 
         return false;
+    }
+
+    /** Auto-pause is off: tell the customer, keep sending. */
+    public static function warnOnly(WaNumber $n, string $reason): void
+    {
+        $ws = $n->workspace()->withoutGlobalScopes()->first();
+        if (! $ws || ! Cache::add("safety-warned:{$n->id}:{$reason}", 1, now()->addDay())) {
+            return;
+        }
+        Audit::log('number.safety_warned', $n, ['reason' => $reason, 'auto_pause' => false], actor: null, workspaceId: $n->workspace_id);
+        Notify::managers($ws, 'campaign_paused', fn () => [
+            __('Safety warning on :number', ['number' => $n->name ?: $n->phone]),
+            self::reasonText($reason).' '.__('Auto-pause is off for this number, so sending continues. Pausing now lowers the chance of a ban.'),
+        ], '/numbers/'.$n->id);
     }
 
     public static function reasonText(?string $reason): string
@@ -249,6 +406,9 @@ class NumberSafety
             'level' => $level, 'why' => $why, 'paused' => $n->safety_paused_at !== null, 'reason' => $n->safety_reason,
             'paused_at' => $n->safety_paused_at?->toIso8601String(), 'rates' => $rates, 'sample' => $s['sample'],
             'day' => self::ageDay($n), 'daily_limit' => self::dailyLimit($n), 'sent_today' => self::sentToday($n),
+            'recommended_today' => self::recommendedLimit($n), 'next_step' => self::nextStep($n),
+            'own_limit' => isset(self::numberOverrides($n)['daily_limit']) || isset(self::workspaceOverrides($n->workspace()->withoutGlobalScopes()->first())['daily_limit']),
+            'auto_pause' => self::effective($n)['auto_pause'],
         ];
     }
 }

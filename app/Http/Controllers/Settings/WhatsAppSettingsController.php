@@ -7,6 +7,7 @@ use App\Models\WaNumber;
 use App\Support\Audit;
 use App\Support\Crm\CrmSettings;
 use App\Support\Messaging\Interactive;
+use App\Support\Numbers\NumberSafety;
 use App\Support\Tenancy\CurrentWorkspace;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -30,6 +31,10 @@ class WhatsAppSettingsController extends Controller
             'textMenus' => WaNumber::whereNotNull('interactive_text_until')->where('interactive_text_until', '>', now())->get(['id', 'name', 'phone', 'interactive_text_until'])
                 ->map(fn (WaNumber $n) => ['id' => $n->id, 'name' => $n->name ?: ($n->phone ? '+'.$n->phone : '#'.$n->id), 'until' => $n->interactive_text_until->toIso8601String()]),
             'canUpdate' => $request->user()->can('update', $ws),
+            'safety' => [
+                'recommended' => SendingSafetyController::recommendedFor($ws),
+                'values' => [...SendingSafetyController::recommendedFor($ws), 'daily_limit' => null, ...NumberSafety::workspaceOverrides($ws)],
+            ],
         ]);
     }
 

@@ -8,6 +8,7 @@ use App\Models\WaNumber;
 use App\Services\EngineException;
 use App\Services\WhatsAppEngine;
 use App\Support\Inbox\Inbox;
+use App\Support\Numbers\NumberSafety;
 use App\Support\Usage;
 
 /** One immediate message with every safety check (opt-out, connection, caps, plan limit). */
@@ -24,8 +25,8 @@ class DirectSender
     {
         $contact = Contact::where('phone', $phone)->first();
 
-        if ($contact?->opted_out_at) {
-            throw new SendRefused('opted_out', 'This contact opted out of messages.');
+        if (NumberSafety::blocksOptOut($number, $phone)) {
+            throw new SendRefused('contact_opted_out', 'This contact opted out of messages (do-not-message list).');
         }
         if ($number->status !== 'connected') {
             throw new SendRefused('number_not_connected', 'The number is not connected.');
@@ -57,7 +58,9 @@ class DirectSender
         try {
             $waId = $this->engine->send($number, $phone, $payload);
         } catch (EngineException $e) {
-            throw new SendRefused($e->getCode() === 409 ? 'number_not_connected' : 'whatsapp_rejected', $e->getMessage());
+            throw new SendRefused(match ($e->getCode()) {
+                409 => 'number_not_connected', 451 => 'contact_opted_out', default => 'whatsapp_rejected'
+            }, $e->getMessage());
         }
 
         $m = Message::create([

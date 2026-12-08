@@ -15,6 +15,7 @@ import {
 import { NumberStatusBadge } from "@/components/numbers/number-status";
 import {
     SafetyLevel,
+    SafetyRecommendation,
     SafetyPausedBanner,
 } from "@/components/numbers/safety-shield";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -140,6 +141,7 @@ export function NumberCard({
                             </span>
                         )}
                     </div>
+                    <SafetyRecommendation safety={number.safety} className="mt-1" />
                 </Link>
                 <div className="relative z-10 flex items-start gap-1">
                     <ProgressRing

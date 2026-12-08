@@ -38,7 +38,7 @@ class WaNumber extends Model
     /** Preset badge colours for Live Chat (keys; the UI maps them to its palette). */
     public const COLORS = ['emerald', 'sky', 'violet', 'amber', 'rose', 'teal', 'orange', 'indigo'];
 
-    protected $fillable = ['workspace_id', 'connect_method', 'phone', 'name', 'nickname', 'color', 'avatar_path', 'status', 'last_error', 'connected_at', 'last_seen_at', 'hourly_cap', 'daily_cap', 'health_score', 'first_linked_at', 'sending_paused_at', 'safety_paused_at', 'safety_reason', 'safety_since', 'wa_profile', 'interactive_text_until'];
+    protected $fillable = ['workspace_id', 'connect_method', 'phone', 'name', 'nickname', 'color', 'avatar_path', 'status', 'last_error', 'connected_at', 'last_seen_at', 'hourly_cap', 'daily_cap', 'health_score', 'first_linked_at', 'sending_paused_at', 'safety_paused_at', 'safety_reason', 'safety_since', 'safety_settings', 'wa_profile', 'interactive_text_until'];
 
     protected function casts(): array
     {
@@ -46,7 +46,7 @@ class WaNumber extends Model
             'connected_at' => 'datetime',
             'last_seen_at' => 'datetime',
             'first_linked_at' => 'datetime', 'unscanned_alerted_at' => 'datetime',
-            'sending_paused_at' => 'datetime', 'safety_paused_at' => 'datetime', 'safety_since' => 'datetime',
+            'sending_paused_at' => 'datetime', 'safety_paused_at' => 'datetime', 'safety_since' => 'datetime', 'safety_settings' => 'array',
             'interactive_text_until' => 'datetime',
             'wa_profile' => 'array',
             'hourly_cap' => 'integer',

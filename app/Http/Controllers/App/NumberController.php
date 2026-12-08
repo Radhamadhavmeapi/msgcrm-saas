@@ -71,6 +71,11 @@ class NumberController extends Controller
 
         return Inertia::render('numbers/show', [
             'number' => [...$row->toCard(), 'safety' => NumberSafety::health($row, NumberHealth::for(collect([$row]))[$row->id]['health'] ?? null)],
+            'sendingSafety' => [
+                'recommended' => NumberSafety::recommended($row),
+                'values' => [...NumberSafety::effective($row), 'daily_limit' => NumberSafety::numberOverrides($row)['daily_limit'] ?? NumberSafety::workspaceOverrides($workspace)['daily_limit'] ?? null],
+                'own' => NumberSafety::numberOverrides($row) !== [],
+            ],
             'linking' => in_array($row->status, ['qr', 'pairing', 'connecting', 'pending'], true)
                 ? ['number' => $row->toCard(), ...(Cache::get(EngineEventController::linkingKey($row->id)) ?? [])]
                 : null,

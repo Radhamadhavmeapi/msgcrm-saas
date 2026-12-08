@@ -25,7 +25,34 @@ export type NumberSafety = {
     day: number;
     daily_limit: number;
     sent_today: number;
+    recommended_today?: number;
+    next_step?: { limit: number; date: string } | null;
+    own_limit?: boolean;
+    auto_pause?: boolean;
 };
+
+/** "Recommended today: 20/day, grows to 50 on 11 Dec" + the owner's own setting when different. */
+export function SafetyRecommendation({ safety, className }: { safety?: NumberSafety | null; className?: string }) {
+    const { t } = useTrans();
+    if (!safety || safety.recommended_today == null) {
+        return null;
+    }
+    const grows = safety.next_step ? t(', grows to :n on :date', { n: safety.next_step.limit, date: new Date(safety.next_step.date + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) }) : '';
+    const over = safety.daily_limit > safety.recommended_today;
+
+    return (
+        <p className={cn('text-xs text-muted-foreground', className)}>
+            {t('Recommended today: :n/day', { n: safety.recommended_today })}
+            {grows}
+            {safety.own_limit && (
+                <span className={cn('ml-1', over && 'font-medium text-warning')}>
+                    · {t('Your setting: :n/day', { n: safety.daily_limit })}
+                </span>
+            )}
+            {safety.auto_pause === false && <span className="ml-1 font-medium text-destructive">· {t('auto-pause off')}</span>}
+        </p>
+    );
+}
 
 const LEVEL = {
     green: { dot: "bg-success", label: "Healthy" },

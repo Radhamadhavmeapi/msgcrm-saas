@@ -70,12 +70,21 @@ class CampaignController extends Controller
         return Inertia::render('campaigns/create', [
             'numbers' => WaNumber::orderByRaw("status = 'connected' desc")->get()->map(fn (WaNumber $n) => ['id' => $n->id, 'name' => $n->name, 'phone' => $n->phone, 'status' => $n->status, 'hourly_cap' => $n->hourly_cap, 'daily_cap' => $n->daily_cap, 'safety' => NumberSafety::health($n)]),
             'business' => $current->get()->name,
-            'pacing' => ['min_gap' => (int) NumberSafety::cfg('min_gap'), 'max_gap' => (int) NumberSafety::cfg('max_gap'), 'batch' => (int) NumberSafety::cfg('batch_size'), 'break_min' => (int) NumberSafety::cfg('break_min'), 'break_max' => (int) NumberSafety::cfg('break_max'), 'window_start' => NumberSafety::cfg('window_start'), 'window_end' => NumberSafety::cfg('window_end')],
+            'pacing' => (function () use ($current) {
+                $e = [...NumberSafety::recommended(), ...NumberSafety::workspaceOverrides($current->get())];
+
+                return ['min_gap' => (int) $e['gap_min'], 'max_gap' => (int) $e['gap_max'], 'batch' => (int) $e['batch_size'], 'break_min' => (int) $e['break_min'], 'break_max' => (int) $e['break_max'], 'window_start' => $e['window_start'], 'window_end' => $e['window_end']];
+            })(),
             'templates' => MessageTemplate::with('media')->latest('updated_at')->limit(300)->get()->map->toCard(),
             'segments' => Segment::orderBy('name')->get()->map(fn (Segment $s) => ['id' => $s->id, 'name' => $s->name, 'type' => $s->type, 'count' => $s->contactsQuery()->whereNull('opted_out_at')->count()]),
             'tags' => Tag::orderBy('name')->get(['id', 'name', 'color']),
             'counts' => ['all' => Contact::whereNull('opted_out_at')->count(), 'opted_out' => Contact::whereNotNull('opted_out_at')->count()],
-            'defaults' => Campaign::DEFAULTS,
+            // Prefilled from the workspace's sending safety (recommended unless the owner changed it).
+            'defaults' => (function () use ($current) {
+                $e = [...NumberSafety::recommended(), ...NumberSafety::workspaceOverrides($current->get())];
+
+                return [...Campaign::DEFAULTS, 'min_delay' => max(3, (int) $e['gap_min']), 'max_delay' => max(3, (int) $e['gap_max']), 'batch_size' => (int) $e['batch_size'], 'batch_pause' => (int) $e['break_min']];
+            })(),
             'timezone' => $current->get()->timezone,
             'source' => $source ? [
                 'name' => __(':name (copy)', ['name' => $source->name]),

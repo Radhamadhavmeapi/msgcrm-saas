@@ -11,9 +11,11 @@ use App\Models\WaNumber;
 use App\Models\WebhookDelivery;
 use App\Models\WebhookEndpoint;
 use App\Support\Engine\Signature;
+use App\Support\Settings\Settings;
 use App\Support\Tenancy\CurrentWorkspace;
 use App\Support\Webhooks\Webhooks;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\RateLimiter;
@@ -37,6 +39,8 @@ beforeEach(function () {
     });
     $this->ws = fn (callable $fn) => app(CurrentWorkspace::class)->runAs($this->workspace, $fn);
     $this->number = ($this->ws)(fn () => WaNumber::factory()->create(['workspace_id' => $this->workspace->id, 'status' => 'connected']));
+    // API sends follow sending hours; these tests run at any time of day (the hours are tested below).
+    Settings::set(['safety.window_start' => '00:00', 'safety.window_end' => '00:00']);
     [$this->key, $this->plain] = ($this->ws)(fn () => ApiKey::issue('Test', ['messages.send', 'messages.read', 'numbers.read', 'contacts.read', 'contacts.write', 'campaigns'], 60, $this->owner->id));
     $this->api = fn () => $this->withHeaders(['Authorization' => 'Bearer '.$this->plain, 'Accept' => 'application/json']);
 });
@@ -68,7 +72,7 @@ test('send messages: text with variables, buttons as numbered list, opt-out refu
     expect($this->sent)->toHaveCount(1);
     $this->flushHeaders();
 
-    ($this->api)()->postJson('/api/v1/messages', ['number_id' => $this->number->id, 'to' => '919800000002', 'type' => 'text', 'text' => 'x'])->assertStatus(422)->assertJsonPath('error.code', 'opted_out');
+    ($this->api)()->postJson('/api/v1/messages', ['number_id' => $this->number->id, 'to' => '919800000002', 'type' => 'text', 'text' => 'x'])->assertStatus(422)->assertJsonPath('error.code', 'contact_opted_out');
     ($this->api)()->postJson('/api/v1/messages', ['number_id' => $this->number->id, 'to' => '919800000009', 'type' => 'buttons', 'text' => 'Pick one', 'buttons' => ['Yes', 'No']])->assertCreated();
     expect(end($this->sent)['text'])->toBe("Pick one\n\n1. Yes\n2. No");
 
@@ -104,7 +108,9 @@ test('contacts CRUD with tags and custom fields; isolation between workspaces', 
 });
 
 test('bulk send creates a paced campaign', function () {
-    ($this->api)()->postJson('/api/v1/messages/bulk', ['number_ids' => [$this->number->id], 'to' => ['9800000001', '9800000002', 'junk'], 'text' => 'Sale today!'])
+    ($this->api)()->postJson('/api/v1/messages/bulk', ['number_ids' => [$this->number->id], 'to' => ['9800000001'], 'text' => 'Sale today!'])
+        ->assertStatus(422)->assertJsonPath('error.code', 'consent_required');
+    ($this->api)()->postJson('/api/v1/messages/bulk', ['number_ids' => [$this->number->id], 'to' => ['9800000001', '9800000002', 'junk'], 'text' => 'Sale today!', 'consent' => true])
         ->assertStatus(202)->assertJsonPath('data.total', 2)->assertJsonPath('data.invalid_numbers', 1);
     expect(Campaign::withoutGlobalScopes()->first())->status->toBe('running')->settings->min_delay->toBe(8);
 });
@@ -149,4 +155,17 @@ test('key creation shows the secret once and stores only a hash', function () {
     expect($plain)->toStartWith('msk_'.$k->prefix.'_')->and($k->key_hash)->toBe(hash('sha256', $plain))->and($k->toArray())->not->toHaveKey('key_hash');
     $this->withHeaders(['Authorization' => 'Bearer '.$plain])->postJson('/api/v1/contacts', ['phone' => '9800000077'])->assertCreated();
     $this->withHeaders(['Authorization' => 'Bearer '.$plain])->getJson('/api/v1/contacts')->assertForbidden();
+});
+
+test('API sends follow the workspace\'s sending safety: sending hours and safety pause', function () {
+    Settings::set(['safety.window_start' => '09:00', 'safety.window_end' => '20:00']);
+    $this->travelTo(Carbon::parse('2026-12-08 16:00:00', 'UTC')); // 21:30 IST
+    $send = fn () => ($this->api)()->postJson('/api/v1/messages', ['number_id' => $this->number->id, 'to' => '9800000001', 'type' => 'text', 'text' => 'Hi']);
+    $send()->assertStatus(422)->assertJsonPath('error.code', 'outside_sending_hours');
+
+    $this->travelTo(Carbon::parse('2026-12-09 05:00:00', 'UTC')); // 10:30 IST
+    $this->number->forceFill(['safety_paused_at' => now(), 'safety_reason' => 'failed_rate'])->save();
+    $send()->assertStatus(422)->assertJsonPath('error.code', 'number_paused_for_safety');
+    $this->number->forceFill(['safety_paused_at' => null])->save();
+    $send()->assertCreated();
 });

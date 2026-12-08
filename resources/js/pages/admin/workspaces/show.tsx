@@ -33,6 +33,7 @@ type Props = {
     campaigns: { id: number; name: string; status: string; status_reason: string | null; created_at: string }[]; payments: PaymentRow[]; invoices: InvoiceRow[];
     wallet: { balance: number; ledger: { id: number; type: string; description: string | null; reference: string | null; amount: number; balance_after: number; by: string | null; created_at: string }[] };
     notes: Note[]; plans: { id: number; name: string }[]; featureList: string[]; planFeatures: string[] | null; limitList: string[]; planLimits: Record<string, number | null>; activity: AuditEntry[];
+    sendingSafety: { workspace: Record<string, unknown>; risk: 'ok' | 'amber' | 'red'; numbers: { id: number; label: string; values: Record<string, unknown>; risk: 'ok' | 'amber' | 'red' }[]; history: AuditEntry[] };
 };
 
 const FEATURE_LABEL: Record<string, string> = { api: 'API', webhooks: 'Webhooks', chatbot: 'Chatbot', flow_builder: 'Flow builder', ai: 'AI', group_tools: 'Group tools', white_label: 'White label', crm_pipeline: 'CRM pipeline' };
@@ -180,6 +181,7 @@ export default function AdminWorkspaceShow(p: Props) {
                         <TabsTrigger value="overrides" data-test="tab-overrides">{t('Overrides')}</TabsTrigger>
                         <TabsTrigger value="notes">{t('Notes')} <span className="ml-1 text-xs text-muted-foreground">{p.notes.length}</span></TabsTrigger>
                         <TabsTrigger value="activity">{t('Activity')}</TabsTrigger>
+                        <TabsTrigger value="safety">{t('Sending safety')}</TabsTrigger>
                     </TabsList>
                     <TabsContent value="overview" className="grid gap-4 lg:grid-cols-3">
                         <Card360 title={t('Usage vs plan')}><UsageBars usage={p.usage} /><p className="text-xs text-muted-foreground">{ws.plan?.name ?? t('No plan')} · {t('until :date', { date: fmt(ws.plan_expires_at) })}</p></Card360>
@@ -212,6 +214,20 @@ export default function AdminWorkspaceShow(p: Props) {
                     <TabsContent value="overrides"><Overrides ws={ws} featureList={p.featureList} planFeatures={p.planFeatures} limitList={p.limitList} planLimits={p.planLimits} /></TabsContent>
                     <TabsContent value="notes"><NotesPanel notes={p.notes} url={`/admin/workspaces/${ws.id}/notes`} /></TabsContent>
                     <TabsContent value="activity"><Card360 title={t('Audit trail')}><AuditList entries={p.activity} showMeta /></Card360></TabsContent>
+                    <TabsContent value="safety">
+                        <Card360 title={t('Sending safety')}>
+                            <div className="grid gap-3 text-sm">
+                                {[{ label: t('Workspace'), values: p.sendingSafety.workspace, risk: p.sendingSafety.risk }, ...p.sendingSafety.numbers].map((row) => (
+                                    <div key={row.label} className="flex flex-wrap items-center gap-2">
+                                        <span className={`size-2 rounded-full ${row.risk === 'ok' ? 'bg-success' : row.risk === 'amber' ? 'bg-warning' : 'bg-destructive'}`} aria-hidden />
+                                        <span className="font-medium">{row.label}</span>
+                                        <span className="text-muted-foreground">{Object.keys(row.values).length ? Object.entries(row.values).map(([k, v]) => `${k}: ${String(v)}`).join(' · ') : t('Recommended values')}</span>
+                                    </div>
+                                ))}
+                                <AuditList entries={p.sendingSafety.history} showMeta />
+                            </div>
+                        </Card360>
+                    </TabsContent>
                 </Tabs>
             </PageBody>
         </>

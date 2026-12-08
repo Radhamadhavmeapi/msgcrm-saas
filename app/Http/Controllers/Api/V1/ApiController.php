@@ -19,6 +19,7 @@ use App\Models\WaGroup;
 use App\Models\WaNumber;
 use App\Services\Campaigns\AudienceBuilder;
 use App\Services\Campaigns\CampaignLifecycle;
+use App\Services\Campaigns\CampaignRunner;
 use App\Support\Audit;
 use App\Support\Automation\FlowEngine;
 use App\Support\Flows\SafeHttp;
@@ -26,8 +27,10 @@ use App\Support\Messaging\DirectSender;
 use App\Support\Messaging\OutboundPayload;
 use App\Support\Messaging\SendRefused;
 use App\Support\Messaging\TemplateRenderer;
+use App\Support\Numbers\NumberSafety;
 use App\Support\Phone;
 use App\Support\Tenancy\CurrentWorkspace;
+use App\Support\Time;
 use App\Support\Usage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -100,6 +103,18 @@ class ApiController extends Controller
             'contact' => ['type' => 'contact', 'contact' => validator($data['contact'] ?? [], ['name' => 'required|string|max:100', 'phone' => 'required|string|max:30'])->validate()],
             'poll' => ['type' => 'poll', 'poll' => validator($data['poll'] ?? [], ['name' => 'required|string|max:255', 'options' => 'required|array|min:2|max:12', 'options.*' => 'string|max:100', 'selectable' => 'nullable|integer|min:0'])->validate() + ['selectable' => 1]],
         };
+
+        // API sends follow the workspace's sending safety (safety pause, daily limit, sending hours).
+        $e = NumberSafety::effective($number);
+        $refuse = match (true) {
+            $number->safety_paused_at !== null => ['number_paused_for_safety', NumberSafety::reasonText($number->safety_reason)],
+            NumberSafety::remainingToday($number) <= 0 => ['daily_limit_reached', 'This number reached its daily sending limit (Settings → WhatsApp → Sending safety).'],
+            CampaignRunner::waitFor($e['window_start'], $e['window_end'], Time::zone($number->workspace)) !== null => ['outside_sending_hours', "Outside the workspace's sending hours ({$e['window_start']}–{$e['window_end']})."],
+            default => null,
+        };
+        if ($refuse) {
+            return response()->json(['error' => ['code' => $refuse[0], 'message' => $refuse[1]]], 422);
+        }
 
         try {
             $m = $sender->send($number, $to, $payload, 'api');
@@ -248,8 +263,8 @@ class ApiController extends Controller
         $number = ! empty($data['number_id']) ? WaNumber::findOrFail($data['number_id']) : WaNumber::where('status', 'connected')->orderBy('id')->firstOrFail();
         $contact = Contact::where('phone', $phone)->first();
 
-        if ($contact?->opted_out_at) {
-            return response()->json(['error' => ['code' => 'opted_out', 'message' => 'This contact opted out of messages.']], 422);
+        if (NumberSafety::blocksOptOut($number, $phone)) {
+            return response()->json(['error' => ['code' => 'contact_opted_out', 'message' => 'This contact opted out of messages (do-not-message list).']], 422);
         }
 
         $s = $engine->start($f, $number, $phone, $contact, $data['vars'] ?? []);
@@ -261,6 +276,10 @@ class ApiController extends Controller
 
     private function launch(array $data, AudienceBuilder $audience, CampaignLifecycle $lifecycle): JsonResponse
     {
+        // Same as the launch screen: the contacts must have agreed to receive messages.
+        if (request()->input('consent') !== true && ! in_array(request()->input('consent'), ['true', 1, '1'], true)) {
+            return response()->json(['error' => ['code' => 'consent_required', 'message' => 'Send "consent": true to confirm these contacts agreed to receive messages from your business.']], 422);
+        }
         $numbers = WaNumber::whereIn('id', $data['number_ids'])->pluck('id');
         abort_if($numbers->isEmpty(), 404);
         $tpl = ! empty($data['template_id']) ? MessageTemplate::findOrFail($data['template_id']) : null;
@@ -286,7 +305,7 @@ class ApiController extends Controller
         }
 
         $lifecycle->start($c);
-        Audit::log('api.campaign_created', $c, ['recipients' => $r['total']]);
+        Audit::log('api.campaign_created', $c, ['recipients' => $r['total'], 'consent' => true]);
 
         return response()->json(['data' => $c->fresh()->toCard() + ['invalid_numbers' => $r['invalid']]], 202);
     }

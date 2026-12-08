@@ -7,6 +7,7 @@ use App\Models\WaNumber;
 use App\Models\Workspace;
 use App\Support\Engine\Signature;
 use App\Support\Messaging\Interactive;
+use App\Support\Numbers\NumberSafety;
 use App\Support\Settings\Settings;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
@@ -81,6 +82,7 @@ class WhatsAppEngine
     {
         $this->guardBilling($number);
         $this->guardPaused($number);
+        $this->guardOptOut($number, $to, ['type' => 'text']);
 
         return $this->call('POST', "/numbers/{$number->id}/messages", ['to' => $to, 'text' => $text])['wa_message_id'] ?? null;
     }
@@ -98,6 +100,7 @@ class WhatsAppEngine
         if (! $human) {
             $this->guardPaused($number);
         }
+        $this->guardOptOut($number, $to, $payload);
 
         $body = ['to' => $to, ...$payload, ...($typing ? ['typing' => $typing] : [])];
         if (($payload['type'] ?? null) !== 'interactive') {
@@ -129,6 +132,14 @@ class WhatsAppEngine
     {
         if ($number->sending_paused_at !== null) {
             throw new EngineException('number_paused', 409);
+        }
+    }
+
+    /** The workspace's do-not-message list, for every send (campaigns, automations, flows, Live Chat, API, platform). */
+    private function guardOptOut(WaNumber $number, string $to, array $payload): void
+    {
+        if (($payload['type'] ?? null) !== 'reaction' && NumberSafety::blocksOptOut($number, $to)) {
+            throw new EngineException(__('This contact opted out (STOP). You can reply only after they message you again.'), 451);
         }
     }
 

@@ -8,12 +8,14 @@ import { ExperimentalBadge } from '@/components/inbox/interactive-composer';
 import { useTrans } from '@/hooks/use-trans';
 import { cn } from '@/lib/utils';
 import { formatDateTime } from '@/lib/time';
+import { SendingSafetyForm } from '@/components/numbers/sending-safety-form';
+import type { SafetyValues } from '@/components/numbers/sending-safety-form';
 
 type Settings = { typing_auto: boolean; typing_agents: boolean; read_receipts: boolean; interactive: 'auto' | 'text' | 'native' };
-type Props = { settings: Settings; canUpdate: boolean; textMenus: { id: number; name: string; until: string }[] };
+type Props = { settings: Settings; canUpdate: boolean; textMenus: { id: number; name: string; until: string }[]; safety: { recommended: SafetyValues; values: SafetyValues } };
 
 /** Settings → WhatsApp: typing indicators and blue ticks for this workspace's numbers. */
-export default function WhatsAppSettings({ settings, canUpdate, textMenus }: Props) {
+export default function WhatsAppSettings({ settings, canUpdate, textMenus, safety }: Props) {
     const { t } = useTrans();
     const [form, setForm] = useState<Settings>(settings);
     const [saving, setSaving] = useState(false);
@@ -80,6 +82,10 @@ export default function WhatsAppSettings({ settings, canUpdate, textMenus }: Pro
                 ) : (
                     <p className="text-sm text-muted-foreground">{t('Only owners and admins can change workspace settings.')}</p>
                 )}
+                <div id="sending-safety" className="grid gap-3 border-t pt-6">
+                    <Heading variant="small" title={t('Sending safety')} description={t('Applies to campaigns on all your numbers. Prefilled with what MsgCRM recommends; a number can have its own settings on its page. STOP / UNSUBSCRIBE / "band karo" opt-outs and the consent tick always apply.')} />
+                    <SendingSafetyForm url="/settings/sending-safety" recommended={safety.recommended} values={safety.values} canUpdate={canUpdate} />
+                </div>
             </div>
         </>
     );

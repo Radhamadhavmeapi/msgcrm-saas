@@ -114,6 +114,13 @@ class CampaignRunner
 
                 continue;
             }
+            // A number with its own sending hours waits outside them (the others carry on with their own recipients).
+            $own = NumberSafety::numberOverrides($number);
+            if (isset($own['window_start'], $own['window_end']) && ($w = self::waitFor($own['window_start'], $own['window_end'], Time::zone($c->workspace))) !== null) {
+                $waits[] = $w;
+
+                continue;
+            }
             if (NumberSafety::remainingToday($number) <= 0) {
                 $limited++;
                 $waits[] = NumberSafety::secondsToTomorrow($number); // the rest waits for the next day
@@ -143,7 +150,7 @@ class CampaignRunner
                 continue;
             }
 
-            $p = self::pacing($c);
+            $p = self::pacing($c, $number);
             $gap = random_int($p['min_gap'], $p['max_gap']);
             Cache::put(self::numberKey($number->id), now()->getTimestamp() + $gap, 86400);
             $waits[] = $gap;
@@ -188,21 +195,21 @@ class CampaignRunner
     }
 
     /**
-     * The campaign's pacing: the customer's settings, never faster than the admin's floor
-     * (bigger gaps, smaller batches and longer breaks win).
+     * Pacing for one number in this campaign: the number's sending-safety settings (recommended,
+     * or what the owner chose), and the campaign's own settings when they are slower.
      *
      * @return array{min_gap: int, max_gap: int, batch: int, break_min: int, break_max: int}
      */
-    public static function pacing(Campaign $c): array
+    public static function pacing(Campaign $c, ?WaNumber $number = null): array
     {
-        $cfg = fn (string $k) => (int) NumberSafety::cfg($k);
-        $min = max($cfg('min_gap'), (int) $c->setting('min_delay'));
-        $max = max($min, $cfg('max_gap'), (int) $c->setting('max_delay'));
-        $adminBatch = $cfg('batch_size');
+        $e = $number ? NumberSafety::effective($number) : [...NumberSafety::recommended(), ...NumberSafety::workspaceOverrides($c->workspace)];
+        $min = max((int) $e['gap_min'], (int) $c->setting('min_delay'));
+        $max = max($min, (int) $e['gap_max'], (int) $c->setting('max_delay'));
+        $safe = (int) $e['batch_size'];
         $own = (int) $c->setting('batch_size');
-        $batch = $adminBatch > 0 && $own > 0 ? min($adminBatch, $own) : max($adminBatch, $own);
-        $breakMin = max($cfg('break_min'), (int) $c->setting('batch_pause'));
-        $breakMax = max($breakMin, $cfg('break_max'));
+        $batch = $safe > 0 && $own > 0 ? min($safe, $own) : max($safe, $own);
+        $breakMin = max((int) $e['break_min'], (int) $c->setting('batch_pause'));
+        $breakMax = max($breakMin, (int) $e['break_max']);
 
         return ['min_gap' => $min, 'max_gap' => $max, 'batch' => $batch, 'break_min' => $breakMin, 'break_max' => $breakMax];
     }
@@ -367,15 +374,17 @@ class CampaignRunner
     }
 
     /**
-     * The send window in the workspace's time zone: the admin's window (09:00-20:00), narrowed by
-     * the customer's own window when it fits inside. Equal start and end = no window.
+     * The send window in the workspace's time zone: the workspace's sending hours (recommended
+     * 09:00-20:00 unless the owner changed them), narrowed by the campaign's own window when it
+     * fits inside. Equal start and end = any time.
      *
      * @return array{0: ?string, 1: ?string, 2: string}
      */
     public static function window(Campaign $c): array
     {
         $tz = Time::zone($c->workspace);
-        [$start, $end] = [(string) NumberSafety::cfg('window_start'), (string) NumberSafety::cfg('window_end')];
+        $e = [...NumberSafety::recommended(), ...NumberSafety::workspaceOverrides($c->workspace)];
+        [$start, $end] = [(string) $e['window_start'], (string) $e['window_end']];
         [$own0, $own1] = [$c->setting('window_start'), $c->setting('window_end')];
         if ($start === $end || ! $start || ! $end) {
             return [$own0, $own1, $tz];
@@ -391,6 +400,13 @@ class CampaignRunner
     private function windowWait(Campaign $c): ?int
     {
         [$start, $end, $tz] = self::window($c);
+
+        return self::waitFor($start, $end, $tz);
+    }
+
+    /** Seconds until a start-end window (in the zone) opens; null inside it or for "any time". */
+    public static function waitFor(?string $start, ?string $end, string $tz): ?int
+    {
         if (! $start || ! $end || $start === $end) {
             return null;
         }

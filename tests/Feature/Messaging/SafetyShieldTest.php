@@ -1,6 +1,7 @@
 <?php
 
 use App\Jobs\CampaignTick;
+use App\Jobs\SendAutoReply;
 use App\Models\AuditLog;
 use App\Models\Campaign;
 use App\Models\CampaignRecipient;
@@ -11,6 +12,7 @@ use App\Models\User;
 use App\Models\WaNumber;
 use App\Notifications\AppNotification;
 use App\Services\Campaigns\CampaignRunner;
+use App\Services\WhatsAppEngine;
 use App\Support\Engine\Signature;
 use App\Support\Tenancy\CurrentWorkspace;
 use Illuminate\Support\Carbon;
@@ -135,4 +137,45 @@ test('opt-out: "Band karo!" puts the contact on the do-not-message list, skipped
     expect(Message::withoutGlobalScopes()->where('direction', 'out')->where('remote_phone', $people[0]->phone)->exists())->toBeFalse()
         ->and(Message::withoutGlobalScopes()->where('direction', 'out')->where('remote_phone', $people[1]->phone)->exists())->toBeTrue()
         ->and(CampaignRecipient::withoutGlobalScopes()->where('phone', $people[0]->phone)->value('error'))->toBe('opted_out');
+});
+
+test('automations: no auto-reply to a STOP, but replying to the opted-out contact\'s own new message is allowed', function () {
+    $c = ($this->contacts)(1)[0];
+    $c->optOut('keyword:STOP');
+    $in = fn (string $body, string $id) => ($this->ws)(fn () => Message::create(['wa_number_id' => $this->a->id, 'contact_id' => $c->id, 'direction' => 'in', 'type' => 'text', 'body' => $body, 'remote_phone' => $c->phone, 'status' => 'received', 'source' => 'whatsapp', 'wa_message_id' => $id]));
+    $reply = fn () => (new SendAutoReply($this->workspace->id, $this->a->id, $c->phone, ['type' => 'text', 'text' => 'Thanks!']))->handle(app(CurrentWorkspace::class), app(WhatsAppEngine::class));
+    $outs = fn () => Message::withoutGlobalScopes()->where('direction', 'out')->where('remote_phone', $c->phone)->count();
+
+    $this->travel(1)->minutes();
+    $in('STOP', 'IN1');
+    $reply();
+    expect($outs())->toBe(0);
+
+    $this->travel(1)->minutes();
+    $in('Hi, what are your timings?', 'IN2'); // they wrote again: a reply is allowed
+    $reply();
+    expect($outs())->toBe(1);
+
+    $this->travel(2)->days(); // a reply, not a new conversation: after 24 h the list applies again
+    $reply();
+    expect($outs())->toBe(1);
+});
+
+test('owner settings: riskier than recommended needs the risk tick, is audit-logged, and the runner follows it', function () {
+    $form = ['daily_limit' => 60, 'gap_min' => 8, 'gap_max' => 20, 'batch_size' => 25, 'break_min' => 3, 'break_max' => 5, 'window_start' => '09:00', 'window_end' => '20:00', 'auto_pause' => true];
+    $this->actingAs($this->owner)->put('/settings/sending-safety', $form)->assertSessionHasErrors('risk_ack');
+    $this->actingAs($this->owner)->put('/settings/sending-safety', $form + ['risk_ack' => true])->assertSessionHasNoErrors();
+
+    expect($this->workspace->fresh()->crm_settings['sending_safety'])->toBe(['daily_limit' => 60]) // only what differs from the recommendation
+        ->and(AuditLog::where('action', 'workspace.sending_safety_updated')->sole()->metadata)->toMatchArray(['risk' => 'red', 'risky' => ['daily_limit']]);
+
+    ($this->contacts)(30);
+    ($this->launch)([$this->a]);
+    for ($i = 0; $i < 32; $i++) {
+        ($this->tick)();
+        if ($i === 25) {
+            $this->travel(6)->minutes(); // the break after 25
+        }
+    }
+    expect(Message::withoutGlobalScopes()->where('direction', 'out')->count())->toBe(30); // over the 20 recommended for day 1
 });

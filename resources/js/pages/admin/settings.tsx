@@ -810,7 +810,7 @@ function SettingsForm({
                     <Card
                         title={t("Number Safety Shield")}
                         description={t(
-                            "Limits for every customer campaign. Customers can only make sending slower, never faster.",
+                            "Recommended values for every customer. Owners can change them for their workspace or a number; riskier values need a risk confirmation and are logged.",
                         )}
                         icon={ShieldCheck}
                         footer={save}

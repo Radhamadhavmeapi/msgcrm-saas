@@ -14,12 +14,12 @@ use App\Models\Workspace;
 use App\Support\AdminAlerts\AdminAlerts;
 use App\Support\Platform\PlatformWhatsApp;
 use App\Support\Settings\Settings;
+use App\Support\Time;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
-use App\Support\Time;
 
 /**
  * Customer journey (Admin → Follow-ups → Journey): ten automatic onboarding steps on top of the Follow-ups engine
@@ -89,12 +89,12 @@ class Journey
 
         return [
             'J1' => [
-                'whatsapp' => "🎉 *Welcome to MsgCRM, {{name}}!*\n\nYour account is ready.\n*Login:* {{email}}\n*Free trial ends:* {{trial_end}}\n\n*Quick start in 3 steps*\n1. Connect your WhatsApp by QR\n2. Import your contacts\n3. Send your first campaign\n\nStart with step 1 👉 {{connect_link}}\n_(Guides for steps 2 and 3 are in your welcome email.)_\n\nReply here if you get stuck.",
-                'whatsapp_hi' => "🎉 *MsgCRM mein swagat hai, {{name}}!*\n\nAapka account ready hai.\n*Login:* {{email}}\n*Free trial khatam:* {{trial_end}}\n\n*3 steps mein shuru karein*\n1. QR scan karke WhatsApp connect karein\n2. Apne contacts import karein\n3. Pehla campaign bhejein\n\nStep 1 yahan se 👉 {{connect_link}}\n_(Step 2 aur 3 ki guides welcome email mein hain.)_\n\nKahin atak jaayein toh yahin reply karein.",
+                'whatsapp' => "🎉 *Welcome to MsgCRM, {{name}}!*\n\nYour account is ready.\n*Login:* {{email}}\n*Free trial ends:* {{trial_end}}\n\n*Quick start in 3 steps*\n1. Connect your WhatsApp by QR\n2. Import your contacts\n3. Send your first campaign\n\nStart with step 1 👉 {{connect_link}}\n_(Guides for steps 2 and 3 are in your welcome email.)_\n\n💡 Tip: new numbers are safest when they start slow. MsgCRM recommends a daily limit that grows over 2 weeks. You can change it anytime in Settings.\n\nReply here if you get stuck.",
+                'whatsapp_hi' => "🎉 *MsgCRM mein swagat hai, {{name}}!*\n\nAapka account ready hai.\n*Login:* {{email}}\n*Free trial khatam:* {{trial_end}}\n\n*3 steps mein shuru karein*\n1. QR scan karke WhatsApp connect karein\n2. Apne contacts import karein\n3. Pehla campaign bhejein\n\nStep 1 yahan se 👉 {{connect_link}}\n_(Step 2 aur 3 ki guides welcome email mein hain.)_\n\n💡 Tip: naye numbers dheere shuru karne par sabse safe rehte hain. MsgCRM ek daily limit recommend karta hai jo 2 hafton mein badhti hai. Aap ise kabhi bhi Settings mein badal sakte hain.\n\nKahin atak jaayein toh yahin reply karein.",
                 'subject' => 'Welcome to MsgCRM, {{name}} 🎉',
                 'subject_hi' => 'MsgCRM mein swagat hai, {{name}} 🎉',
-                'email' => "Hi {{name}},\n\nWelcome to MsgCRM! Your account is ready.\n\nLogin email: {{email}}\nYour free trial ends on {{trial_end}}.\n\nYour quick start in 3 steps:\n1. Connect your WhatsApp by QR: {{connect_link}}\n2. Import your contacts: {{import_link}}\n3. Send your first campaign: {{campaign_guide}}".$help,
-                'email_hi' => "Namaste {{name}},\n\nMsgCRM mein aapka swagat hai! Aapka account ready hai.\n\nLogin email: {{email}}\nAapka free trial {{trial_end}} ko khatam hoga.\n\n3 steps mein shuru karein:\n1. QR scan karke WhatsApp connect karein: {{connect_link}}\n2. Contacts import karein: {{import_link}}\n3. Pehla campaign bhejein: {{campaign_guide}}".$helpHi,
+                'email' => "Hi {{name}},\n\nWelcome to MsgCRM! Your account is ready.\n\nLogin email: {{email}}\nYour free trial ends on {{trial_end}}.\n\nYour quick start in 3 steps:\n1. Connect your WhatsApp by QR: {{connect_link}}\n2. Import your contacts: {{import_link}}\n3. Send your first campaign: {{campaign_guide}}\n\nTip: new numbers are safest when they start slow. MsgCRM recommends a daily limit that grows over 2 weeks. You can change it anytime in Settings.".$help,
+                'email_hi' => "Namaste {{name}},\n\nMsgCRM mein aapka swagat hai! Aapka account ready hai.\n\nLogin email: {{email}}\nAapka free trial {{trial_end}} ko khatam hoga.\n\n3 steps mein shuru karein:\n1. QR scan karke WhatsApp connect karein: {{connect_link}}\n2. Contacts import karein: {{import_link}}\n3. Pehla campaign bhejein: {{campaign_guide}}\n\nTip: naye numbers dheere shuru karne par sabse safe rehte hain. MsgCRM ek daily limit recommend karta hai jo 2 hafton mein badhti hai. Aap ise kabhi bhi Settings mein badal sakte hain.".$helpHi,
                 'button' => 'Log in to MsgCRM', 'button_hi' => 'MsgCRM mein login karein',
             ],
             'J2' => [
