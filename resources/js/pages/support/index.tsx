@@ -75,7 +75,7 @@ export default function Support({ tickets, categories, priorities, handledBy }: 
                                         <span className="text-xs text-muted-foreground">{x.ref} · {t(CATEGORY[x.category] ?? x.category)} · {x.user?.name} · {t('updated :when', { when: relativeTime(x.updated_at, locale) ?? '' })}</span>
                                     </span>
                                     <Badge variant={PRIORITY_VARIANT[x.priority]}>{t(x.priority)}</Badge>
-                                    <Badge variant={STATUS_VARIANT[x.status]}>{x.status === 'pending' ? t('Waiting for you') : x.status === 'open' ? t('With support') : t(STATUS_LABEL[x.status])}</Badge>
+                                    <Badge variant={STATUS_VARIANT[x.status]}>{x.status === 'pending' ? t('Waiting for you') : x.status === 'open' ? t('With support') : t(STATUS_LABEL[x.status] ?? x.status)}</Badge>
                                 </Link>
                             </li>
                         ))}

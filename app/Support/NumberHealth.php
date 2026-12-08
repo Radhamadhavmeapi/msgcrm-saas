@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\AuditLog;
 use App\Models\Message;
 use App\Models\WaNumber;
+use App\Support\Platform\DeployWindows;
 use Illuminate\Support\Collection;
 
 /**
@@ -35,8 +36,8 @@ class NumberHealth
         $todayStats = $msgs()->where('created_at', '>=', $today)
             ->selectRaw("wa_number_id, sum(direction = 'out') as sent, sum(direction = 'in') as received")
             ->groupBy('wa_number_id')->get()->keyBy('wa_number_id');
-        $drops = AuditLog::where('action', 'number.disconnected')->where('subject_type', 'WaNumber')->whereIn('subject_id', $ids)
-            ->where('created_at', '>=', $week)->selectRaw('subject_id, count(*) as c')->groupBy('subject_id')->pluck('c', 'subject_id');
+        $drops = DeployWindows::outside(AuditLog::where('action', 'number.disconnected')->where('subject_type', 'WaNumber')->whereIn('subject_id', $ids)
+            ->where('created_at', '>=', $week))->selectRaw('subject_id, count(*) as c')->groupBy('subject_id')->pluck('c', 'subject_id');
 
         $out = [];
 

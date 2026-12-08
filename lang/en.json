@@ -58,5 +58,11 @@
     "status.waiting_qr": "Waiting for QR scan",
     "QR code expired – press Connect to get a new one.": "QR code expired – press Connect to get a new one.",
     "How to scan the QR code": "How to scan the QR code",
-    "Not linked yet": "Not linked yet"
+    "Not linked yet": "Not linked yet",
+    "pay_method.cash": "Cash",
+    "pay_method.upi": "UPI",
+    "pay_method.bank": "Bank transfer",
+    "pay_method.cheque": "Cheque",
+    "pay_method.card": "Card",
+    "pay_method.other": "Other"
 }

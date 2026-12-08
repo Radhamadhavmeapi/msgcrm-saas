@@ -29,6 +29,7 @@ export type CurrentWorkspace = WorkspaceSummary & {
     status: 'active' | 'suspended';
     plan: { name: string; max_numbers: number | null; max_messages_month: number | null; max_contacts?: number | null };
     usage: { numbers: number; messages: number };
+    billing?: { state: 'active' | 'grace' | 'paused'; expires_at: string | null; grace_ends_at: string | null; days_left: number | null; plan_name: string | null };
     can: { manage: boolean; manage_members: boolean; billing: boolean };
     ai?: boolean;
 };

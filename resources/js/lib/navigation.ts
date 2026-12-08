@@ -1,4 +1,5 @@
 import {
+    LifeBuoy,
     Bot,
     KanbanSquare,
     ListTodo,
@@ -64,6 +65,7 @@ export const navGroups: NavGroup[] = [
             { title: 'Developer', href: '/developer', icon: Code2, module: 'developer' },
             { title: 'Billing', href: '/billing', icon: CreditCard, module: 'billing' },
             { title: 'Settings', href: '/settings', icon: Settings },
+            { title: 'Help & Support', href: '/support', icon: LifeBuoy },
         ],
     },
 ];

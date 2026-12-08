@@ -25,6 +25,8 @@ import { Spinner } from '@/components/ui/spinner';
 import { useTableLabels } from '@/hooks/use-table-labels';
 import { useTrans } from '@/hooks/use-trans';
 import { useAsk } from '@/components/admin/confirm-dialog';
+import { daysLeftText, expiryTone, shortDate } from '@/lib/expiry';
+import { cn } from '@/lib/utils';
 import type { Paginated } from '@/types';
 
 type Row = {
@@ -35,6 +37,8 @@ type Row = {
     reseller: string | null;
     workspaces: number;
     plan: string | null;
+    plan_expires_at: string | null;
+    days_left: number | null;
     is_super_admin: boolean;
     two_factor: boolean;
     verified: boolean;
@@ -180,6 +184,8 @@ export default function AdminUsers({ users, filters, counts, resellers, plans }:
                         { value: 'verified', label: 'Verified', countKey: 'verified' },
                         { value: 'suspended', label: 'Suspended', countKey: 'suspended' },
                         { value: 'admins', label: 'Super admins', countKey: 'admins' },
+                        { value: 'expiring', label: 'Expiring in 7 days', countKey: 'expiring' },
+                        { value: 'expired', label: 'Expired', countKey: 'expired' },
                     ]}
                 />
                 <div className="flex flex-wrap items-end gap-3">
@@ -286,6 +292,8 @@ export default function AdminUsers({ users, filters, counts, resellers, plans }:
                             cell: (u) => (u.verified ? <Badge variant="success">{t('Verified')}</Badge> : <Badge variant="warning">{t('Unverified')}</Badge>),
                         },
                         { key: 'plan', value: (u) => u.plan ?? '', label: t('Plan'), sortable: true, header: t('Plan'), className: 'hidden md:table-cell', cell: (u) => u.plan ?? <span className="text-muted-foreground">{t('Free')}</span> },
+                        { key: 'expiry', value: (u) => u.plan_expires_at ?? '', label: t('Expiry date (IST)'), sortable: true, header: t('Expiry date (IST)'), className: 'hidden md:table-cell tabular', cell: (u) => (u.plan_expires_at ? shortDate(u.plan_expires_at, locale, true) : '—') },
+                        { key: 'days_left', value: (u) => u.days_left ?? -99999, label: t('Days left'), sortable: true, header: t('Days left'), className: 'tabular', cell: (u) => <span className={cn('font-medium', expiryTone(u.days_left))}>{daysLeftText(t, u.days_left)}</span> },
                         { key: 'reseller', value: (u) => u.reseller ?? '', label: t('Reseller'), header: t('Reseller'), className: 'hidden lg:table-cell', cell: (u) => u.reseller ?? <span className="text-muted-foreground">{t('Direct')}</span> },
                         { key: 'status', value: (u) => (u.suspended ? 'suspended' : 'active'), label: t('Status'), sortable: true, header: t('Status'), cell: (u) => <StatusBadge status={u.suspended ? 'suspended' : 'active'} /> },
                         { key: 'joined', value: (u) => u.created_at, label: t('Joined'), sortable: true, header: t('Joined'), className: 'hidden lg:table-cell text-muted-foreground', cell: (u) => date(u.created_at) },

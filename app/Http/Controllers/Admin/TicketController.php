@@ -15,6 +15,7 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /** Admin → Support tickets: the platform inbox (direct customers + escalated reseller tickets). */
 class TicketController extends Controller
@@ -31,10 +32,10 @@ class TicketController extends Controller
         $view = in_array($request->query('view'), self::VIEWS, true) ? $request->query('view') : 'open';
         $me = $request->user()->id;
         $scope = fn (string $v) => match ($v) {
-            'mine' => $this->platform()->where('assigned_to', $me)->whereIn('status', ['open', 'pending']),
-            'unassigned' => $this->platform()->whereNull('assigned_to')->whereIn('status', ['open', 'pending']),
+            'mine' => $this->platform()->where('assigned_to', $me)->whereIn('status', ['open', 'replied', 'pending']),
+            'unassigned' => $this->platform()->whereNull('assigned_to')->whereIn('status', ['open', 'replied', 'pending']),
             'overdue' => $this->platform()->where('status', 'open')->where('sla_due_at', '<', now()),
-            'pending' => $this->platform()->where('status', 'pending'),
+            'pending' => $this->platform()->whereIn('status', ['replied', 'pending']),
             'resolved' => $this->platform()->whereIn('status', ['resolved', 'closed']),
             'reseller' => SupportTicket::query()->whereNotNull('reseller_id')->whereNull('escalated_at'), // read-only oversight
             'all' => SupportTicket::query(),
@@ -48,7 +49,7 @@ class TicketController extends Controller
                 ->when(preg_match('/^t-?0*(\d+)$/i', $search, $m), fn ($w) => $w->orWhere('id', (int) $m[1]))));
 
         return Inertia::render('admin/tickets/index', [
-            'tickets' => $q->orderByRaw("CASE status WHEN 'open' THEN 0 WHEN 'pending' THEN 1 ELSE 2 END")->orderBy('sla_due_at')->latest('updated_at')->paginate(50)->withQueryString()->through(fn (SupportTicket $t) => $t->toCard()),
+            'tickets' => $q->orderByRaw("CASE status WHEN 'open' THEN 0 WHEN 'replied' THEN 1 WHEN 'pending' THEN 1 ELSE 2 END")->orderBy('sla_due_at')->latest('updated_at')->paginate(50)->withQueryString()->through(fn (SupportTicket $t) => $t->toCard()),
             'view' => $view,
             'counts' => collect(self::VIEWS)->mapWithKeys(fn ($v) => [$v => in_array($v, ['all', 'resolved'], true) ? null : $scope($v)->count()]),
             'filters' => ['search' => $search, 'priority' => $request->query('priority'), 'category' => $request->query('category')],
@@ -109,7 +110,7 @@ class TicketController extends Controller
         return back();
     }
 
-    public function file(int $ticket, int $message, int $index): \Symfony\Component\HttpFoundation\StreamedResponse
+    public function file(int $ticket, int $message, int $index): StreamedResponse
     {
         return Tickets::download(SupportMessage::where('support_ticket_id', $ticket)->findOrFail($message), $index);
     }

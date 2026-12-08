@@ -17,6 +17,7 @@ use App\Models\Workspace;
 use App\Notifications\WelcomeNotification;
 use App\Support\Admin\Admin360;
 use App\Support\Audit;
+use App\Support\Billing\Expiry;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -39,7 +40,7 @@ class UserController extends Controller
     {
         $f = $request->validate([
             'search' => ['nullable', 'string', 'max:100'],
-            'status' => ['nullable', 'in:active,suspended,verified,unverified,admins'],
+            'status' => ['nullable', 'in:active,suspended,verified,unverified,admins,expiring,expired'],
             'reseller' => ['nullable', 'string', 'max:20'],
             'plan' => ['nullable', 'string', 'max:20'],
             'from' => ['nullable', 'date'],
@@ -61,6 +62,8 @@ class UserController extends Controller
                 'verified' => User::whereNotNull('email_verified_at')->count(),
                 'unverified' => User::whereNull('email_verified_at')->count(),
                 'admins' => User::where('is_super_admin', true)->count(),
+                'expiring' => User::whereHas('workspaces', fn ($w) => $w->whereBetween('plan_expires_at', [now(), now('Asia/Kolkata')->addDays(7)->endOfDay()]))->count(),
+                'expired' => User::whereHas('workspaces', fn ($w) => $w->where('plan_expires_at', '<', now()))->count(),
             ],
             'resellers' => Reseller::orderBy('name')->get(['id', 'name']),
             'plans' => Plan::whereNull('reseller_id')->orderBy('sort')->get(['id', 'name']),
@@ -81,6 +84,8 @@ class UserController extends Controller
             ->when(($f['status'] ?? null) === 'verified', fn ($q) => $q->whereNotNull('email_verified_at'))
             ->when(($f['status'] ?? null) === 'unverified', fn ($q) => $q->whereNull('email_verified_at'))
             ->when(($f['status'] ?? null) === 'admins', fn ($q) => $q->where('is_super_admin', true))
+            ->when(($f['status'] ?? null) === 'expiring', fn ($q) => $q->whereHas('workspaces', fn ($w) => $w->whereBetween('plan_expires_at', [now(), now('Asia/Kolkata')->addDays(7)->endOfDay()])))
+            ->when(($f['status'] ?? null) === 'expired', fn ($q) => $q->whereHas('workspaces', fn ($w) => $w->where('plan_expires_at', '<', now())))
             ->when(($f['reseller'] ?? null) === 'direct', fn ($q) => $q->whereNull('reseller_id'))
             ->when(ctype_digit((string) ($f['reseller'] ?? '')), fn ($q) => $q->where('reseller_id', (int) $f['reseller']))
             ->when(($f['plan'] ?? null) === 'none', fn ($q) => $q->whereDoesntHave('workspaces', fn ($w) => $w->whereNotNull('plan_id')))
@@ -104,6 +109,8 @@ class UserController extends Controller
             'reseller' => $u->reseller?->name,
             'workspaces' => $u->workspaces_count ?? $u->workspaces->count(),
             'plan' => $ws?->plan?->name,
+            'plan_expires_at' => $ws?->plan_expires_at?->toIso8601String(),
+            'days_left' => Expiry::daysLeft($ws?->plan_expires_at),
             'is_super_admin' => $u->is_super_admin,
             'admin_role_id' => $u->admin_role_id,
             'admin_role' => $u->adminRole?->name,

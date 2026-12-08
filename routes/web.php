@@ -431,6 +431,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('billing/payments/{payment}/razorpay', [BillingController::class, 'razorpayReturn'])->whereNumber('payment')->name('billing.razorpay');
         Route::post('billing/payments/{payment}/proof', [BillingController::class, 'submitProof'])->whereNumber('payment')->middleware('throttle:20,1')->name('billing.proof');
         Route::post('billing/payments/{payment}/cancel', [BillingController::class, 'cancel'])->whereNumber('payment')->name('billing.cancel');
+        Route::post('billing/downgrade', [BillingController::class, 'downgrade'])->name('billing.downgrade');
         Route::put('billing/profile', [BillingController::class, 'profile'])->name('billing.profile');
         Route::get('billing/invoices/{invoice}', [BillingController::class, 'invoice'])->whereNumber('invoice')->name('billing.invoice');
     });

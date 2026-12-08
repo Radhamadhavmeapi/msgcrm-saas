@@ -17,6 +17,7 @@ export type WaNumberCard = {
     health_score: number;
     avatar_url?: string | null;
     health?: number;
+    unlinked?: boolean;
     sent_today?: number;
     received_today?: number;
     sending_paused?: boolean;

@@ -759,7 +759,7 @@ export default function NumberShow({
                         </span>
                     }
                     stats={[
-                        { label: t("Health"), value: health.score },
+                        { label: t("Health"), value: number.unlinked ? "—" : health.score },
                         {
                             label: t("Uptime 7d"),
                             value: connection.uptime_7d
@@ -1104,10 +1104,10 @@ export default function NumberShow({
                     >
                         <div className="flex items-center gap-4">
                             <ProgressRing
-                                value={health.score / 100}
+                                value={number.unlinked ? 0 : health.score / 100}
                                 size={72}
                                 stroke={6}
-                                label={String(health.score)}
+                                label={number.unlinked ? "—" : String(health.score)}
                             />
                             <ul className="grid min-w-0 flex-1 gap-1.5 text-xs">
                                 {health.factors.map((f) => (

@@ -50,8 +50,8 @@ test('pairing needs a phone; 10-digit Indian numbers get +91', function () {
 });
 
 test('the plan allows 2 numbers by default', function () {
-    numberIn($this->workspace);
-    numberIn($this->workspace);
+    numberIn($this->workspace, ['first_linked_at' => now()]);
+    numberIn($this->workspace, ['first_linked_at' => now()]);
 
     $this->actingAs($this->owner)->post('/numbers', ['method' => 'qr'])->assertSessionHasErrors('method');
     expect(WaNumber::withoutGlobalScopes()->count())->toBe(2);
@@ -60,8 +60,8 @@ test('the plan allows 2 numbers by default', function () {
 });
 
 test('a removed number frees its slot', function () {
-    $a = numberIn($this->workspace);
-    numberIn($this->workspace);
+    $a = numberIn($this->workspace, ['first_linked_at' => now()]);
+    numberIn($this->workspace, ['first_linked_at' => now()]);
 
     $this->actingAs($this->owner)->delete("/numbers/{$a->id}")->assertRedirect('/numbers');
     expect(WaNumber::withoutGlobalScopes()->withTrashed()->find($a->id)->trashed())->toBeTrue();
@@ -138,7 +138,8 @@ test('test message needs a connected number and is stored as outgoing', function
 });
 
 test('usage counts numbers for the sidebar meter', function () {
-    numberIn($this->workspace);
+    numberIn($this->workspace, ['first_linked_at' => now()]);
+    numberIn($this->workspace, ['status' => 'waiting_qr']); // never scanned: not counted
 
     $this->actingAs($this->owner)->get('/dashboard')->assertInertia(fn (Assert $p) => $p->where('workspace.usage.numbers', 1)->where('workspace.plan.max_numbers', 2));
 });
@@ -155,4 +156,18 @@ test('stale linking attempts expire so the UI offers to link again', function ()
     expect($stale->fresh())->status->toBe('waiting_qr')->last_error->toBe('qr_timeout') // never linked: still waiting for its first scan
         ->and($fresh->fresh()->status)->toBe('pairing')
         ->and($live->fresh()->status)->toBe('connected');
+});
+
+test('unscanned "Waiting for QR scan" numbers: not counted, reused on Add (never a duplicate), no health score, removed after 24 h', function () {
+    numberIn($this->workspace, ['first_linked_at' => now()]);
+    $waiting = numberIn($this->workspace, ['status' => 'waiting_qr', 'phone' => null, 'connect_method' => 'qr']);
+
+    $this->actingAs($this->owner)->get('/numbers')->assertInertia(fn (Assert $p) => $p->where('canAdd', true)
+        ->where('numbers', fn ($n) => collect($n)->firstWhere('id', $waiting->id)['unlinked'] === true));
+    $this->actingAs($this->owner)->post('/numbers', ['method' => 'qr'])->assertRedirect();
+    expect(WaNumber::withoutGlobalScopes()->whereNull('deleted_at')->count())->toBe(2); // the waiting one was reused
+
+    $this->travel(25)->hours();
+    $this->artisan('numbers:prune-unlinked')->assertSuccessful();
+    expect(WaNumber::withoutGlobalScopes()->whereNull('deleted_at')->pluck('id')->all())->not->toContain($waiting->id)->toHaveCount(1);
 });

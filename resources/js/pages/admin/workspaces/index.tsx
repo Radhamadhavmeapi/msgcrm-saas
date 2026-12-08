@@ -13,11 +13,14 @@ import { DataTable } from '@/components/ui/data-table';
 import { useTableLabels } from '@/hooks/use-table-labels';
 import { useTrans } from '@/hooks/use-trans';
 import { useAsk } from '@/components/admin/confirm-dialog';
+import { daysLeftText, expiryTone, shortDate } from '@/lib/expiry';
+import { cn } from '@/lib/utils';
 import type { Paginated } from '@/types';
 
 type Row = {
     plan: string | null;
     plan_expires_at: string | null;
+    days_left: number | null;
     numbers: number;
     billing: string;
     sending: string | null;
@@ -54,6 +57,8 @@ export default function AdminWorkspaces({ workspaces, filters, counts }: Props) 
                         { value: null, label: 'All', countKey: 'all' },
                         { value: 'active', label: 'Active', countKey: 'active' },
                         { value: 'suspended', label: 'Suspended', countKey: 'suspended' },
+                        { value: 'expiring', label: 'Expiring in 7 days', countKey: 'expiring' },
+                        { value: 'expired', label: 'Expired', countKey: 'expired' },
                     ]}
                 />
                 <DataTable
@@ -94,8 +99,10 @@ export default function AdminWorkspaces({ workspaces, filters, counts }: Props) 
                         { key: 'owner', value: (w) => w.owner?.email ?? '', label: t('Owner'), header: t('Owner'), cell: (w) => <UserCell name={w.owner?.name} email={w.owner?.email} /> },
                         { key: 'reseller', value: (w) => w.reseller ?? '', label: t('Reseller'), header: t('Reseller'), className: 'hidden md:table-cell', cell: (w) => w.reseller ?? <span className="text-muted-foreground">{t('Direct')}</span> },
                         { key: 'plan', value: (w) => w.plan ?? '', label: t('Plan'), sortable: true, header: t('Plan'), className: 'hidden md:table-cell', cell: (w) => (
-                            <span className="grid"><span>{w.plan ?? '—'}</span>{w.plan_expires_at && <span className="text-xs text-muted-foreground">{date(w.plan_expires_at)}</span>}</span>
+                            <span>{w.plan ?? '—'}</span>
                         ) },
+                        { key: 'expiry', value: (w) => w.plan_expires_at ?? '', label: t('Expiry date (IST)'), sortable: true, header: t('Expiry date (IST)'), className: 'hidden md:table-cell tabular', cell: (w) => (w.plan_expires_at ? shortDate(w.plan_expires_at, locale, true) : '—') },
+                        { key: 'days_left', value: (w) => w.days_left ?? -99999, label: t('Days left'), sortable: true, header: t('Days left'), className: 'tabular', cell: (w) => <span className={cn('font-medium', expiryTone(w.days_left))}>{daysLeftText(t, w.days_left)}</span> },
                         { key: 'numbers', value: (w) => w.numbers, label: t('Numbers'), sortable: true, header: t('Numbers'), className: 'hidden lg:table-cell tabular', cell: (w) => w.numbers },
                         { key: 'sending', value: (w) => w.sending ?? w.billing, label: t('Sending'), header: t('Sending'), className: 'hidden lg:table-cell', cell: (w) => (w.sending === 'admin' ? <Badge variant="danger">{t('suspended')}</Badge> : w.billing !== 'active' ? <Badge variant="warning">{t(w.billing)}</Badge> : <span className="text-xs text-muted-foreground">{t('OK')}</span>) },
                         { key: 'members', value: (w) => w.members, label: t('Members'), sortable: true, header: t('Members'), className: 'hidden md:table-cell tabular', cell: (w) => w.members },

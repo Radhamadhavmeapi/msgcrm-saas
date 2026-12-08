@@ -8,9 +8,11 @@ use App\Models\SupportTicket;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Notifications\AppNotification;
+use App\Notifications\SupportUpdateNotification;
+use App\Support\AdminAlerts\AdminAlerts;
 use App\Support\AdminAlerts\PlatformEvents;
 use App\Support\Audit;
-use App\Support\Notify;
+use App\Support\Branding\BrandContext;
 use App\Support\Permissions\AdminPermissions;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
@@ -79,6 +81,7 @@ class Tickets
         self::message($t, $user, 'customer', $body, $files);
         $t->forceFill(['status' => 'open', 'last_customer_reply_at' => now(), 'sla_due_at' => now()->addHours(SupportTicket::SLA_HOURS[$t->priority]), 'resolved_at' => null])->save();
         self::notifyStaff($t, __('Reply on :ref: :subject', ['ref' => $t->reference(), 'subject' => $t->subject]), Str::limit($body, 140), $t->assignee);
+        self::alertAdmin($t, $user, __('Customer replied'), 'open', $body);
     }
 
     /** Staff reply (platform or reseller). Internal notes are never shown to the customer. */
@@ -90,21 +93,65 @@ class Tickets
 
             return;
         }
-        $status ??= 'pending';
+        $status ??= 'replied';
         $t->forceFill([
             'status' => $status, 'last_staff_reply_at' => now(), 'first_response_at' => $t->first_response_at ?? now(),
             'assigned_to' => $t->assigned_to ?? ($t->handledByPlatform() ? $staff->id : $t->assigned_to),
             'resolved_at' => in_array($status, ['resolved', 'closed'], true) ? now() : null,
         ])->save();
         Audit::log('support.replied', $t, ['status' => $status], workspaceId: $t->workspace_id, resellerId: $t->reseller_id);
-        Notify::inBrand($t->workspace_id, $t->user, new AppNotification('support', __('Support replied: :subject', ['subject' => $t->subject]), Str::limit($body, 200), "/support/{$t->id}"));
+        self::tellCustomer($t, __('Support replied: :subject', ['subject' => $t->subject]), Str::limit($body, 600)."\n\n".__('Status: :s', ['s' => self::label($status)]));
+        self::alertAdmin($t, $staff, __('Reply sent'), $status, $body);
     }
 
     public static function setStatus(SupportTicket $t, string $status, ?User $by): void
     {
-        $t->forceFill(['status' => $status, 'resolved_at' => in_array($status, ['resolved', 'closed'], true) ? now() : null])->save();
-        self::message($t, $by, 'system', __('Status changed to :s', ['s' => __($status)]));
+        $t->forceFill(['status' => $status, 'resolved_at' => in_array($status, ['resolved', 'closed'], true) ? ($t->resolved_at ?? now()) : null])->save();
+        self::message($t, $by, 'system', __('Status changed to :s', ['s' => self::label($status)]));
         Audit::log('support.status', $t, ['status' => $status], workspaceId: $t->workspace_id, resellerId: $t->reseller_id);
+        $extra = $status === 'resolved' ? "\n\n".__('If it is not solved, just reply and the ticket opens again. Otherwise it closes in :n days.', ['n' => SupportTicket::AUTO_CLOSE_DAYS]) : '';
+        self::tellCustomer($t, __('Ticket :s: :subject', ['s' => self::label($status), 'subject' => $t->subject]), __('Your ticket :ref is now ":s".', ['ref' => $t->reference(), 's' => self::label($status)]).$extra);
+        self::alertAdmin($t, $by, __('Status changed'), $status, null);
+    }
+
+    public static function label(string $status): string
+    {
+        return __(SupportTicket::STATUS_LABELS[$status] ?? $status);
+    }
+
+    /** The customer hears about every reply and status change: in-app, email and WhatsApp from the Platform number. */
+    public static function tellCustomer(SupportTicket $t, string $title, string $body): void
+    {
+        if ($t->user) {
+            $ws = $t->workspace_id ? Workspace::withoutGlobalScopes()->find($t->workspace_id) : null;
+            $send = fn () => $t->user->notify(new SupportUpdateNotification($t, $title, $body));
+            rescue(fn () => $ws ? BrandContext::forWorkspace($ws, $send) : $send()); // reseller customers get the reseller's brand
+        }
+    }
+
+    /** Admin alert on every reply / status change of a platform-handled ticket. */
+    public static function alertAdmin(SupportTicket $t, ?User $by, string $what, string $status, ?string $body): void
+    {
+        if (! $t->handledByPlatform()) {
+            return;
+        }
+        $ws = $t->workspace_id ? Workspace::withoutGlobalScopes()->find($t->workspace_id) : null;
+        rescue(fn () => AdminAlerts::fire('ticket_updated', ['ref' => $t->reference(), 'subject' => $t->subject, 'what' => $what, 'status' => self::label($status), 'by' => $by?->name ?? 'MsgCRM', 'workspace' => $ws?->name],
+            array_values(array_filter([['Ticket', $t->reference()], ['Subject', $t->subject], ['Change', $what], ['Status', self::label($status)], ['By', $by?->name ?? 'MsgCRM'], ['Workspace', $ws?->name], $body ? ['Message', Str::limit($body, 1500)] : null])),
+            '/admin/tickets/'.$t->id, ['tag' => 'ticket-'.$t->id]));
+    }
+
+    /** Resolved tickets close by themselves after 3 days without a customer reply. */
+    public static function autoClose(): int
+    {
+        $n = 0;
+        SupportTicket::withoutGlobalScopes()->where('status', 'resolved')->where('resolved_at', '<=', now()->subDays(SupportTicket::AUTO_CLOSE_DAYS))
+            ->each(function (SupportTicket $t) use (&$n) {
+                self::setStatus($t, 'closed', null);
+                $n++;
+            });
+
+        return $n;
     }
 
     /** Reseller hands the ticket to the platform. */

@@ -16,6 +16,7 @@ use App\Models\Workspace;
 use App\Support\Admin\Admin360;
 use App\Support\Alerts\Watchdog;
 use App\Support\Audit;
+use App\Support\Billing\Expiry;
 use App\Support\Notify;
 use App\Support\Numbers\NumberSafety;
 use Illuminate\Http\RedirectResponse;
@@ -40,6 +41,8 @@ class WorkspaceController extends Controller
                     ->where('name', 'like', "%{$search}%")
                     ->orWhereHas('owner', fn ($o) => $o->where('email', 'like', "%{$search}%"))))
                 ->when(in_array($status, [Workspace::STATUS_ACTIVE, Workspace::STATUS_SUSPENDED], true), fn ($q) => $q->where('status', $status))
+                ->when($status === 'expiring', fn ($q) => $q->whereBetween('plan_expires_at', [now(), now('Asia/Kolkata')->addDays(7)->endOfDay()]))
+                ->when($status === 'expired', fn ($q) => $q->where('plan_expires_at', '<', now()))
                 ->latest()
                 ->paginate(25)->withQueryString()
                 ->through(fn (Workspace $w) => [
@@ -51,6 +54,7 @@ class WorkspaceController extends Controller
                     'numbers' => $w->numbers_count,
                     'plan' => $w->plan?->name,
                     'plan_expires_at' => $w->plan_expires_at?->toIso8601String(),
+                    'days_left' => Expiry::daysLeft($w->plan_expires_at),
                     'billing' => $w->billingState(),
                     'sending' => $w->sendingBlock(),
                     'status' => $w->status,
@@ -61,6 +65,8 @@ class WorkspaceController extends Controller
                 'all' => Workspace::count(),
                 'active' => Workspace::where('status', Workspace::STATUS_ACTIVE)->count(),
                 'suspended' => Workspace::where('status', Workspace::STATUS_SUSPENDED)->count(),
+                'expiring' => Workspace::whereBetween('plan_expires_at', [now(), now('Asia/Kolkata')->addDays(7)->endOfDay()])->count(),
+                'expired' => Workspace::where('plan_expires_at', '<', now())->count(),
             ],
         ]);
     }

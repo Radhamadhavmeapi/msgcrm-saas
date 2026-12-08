@@ -13,7 +13,7 @@ table{width:100%;border-collapse:collapse}
 .grand td{font-weight:bold;font-size:13px;border-top:2px solid #111827;padding-top:6px}
 </style></head><body>
 <table class="box"><tr>
-<td>@if(!empty($logo))<img src="{{ $logo }}" style="height:34px;width:auto;margin-bottom:8px"><br>@endif<h1>{{ __('Tax invoice') }}</h1><div class="muted">{{ $i->number }} · {{ $i->issued_at->format('d M Y') }}</div></td>
+<td>@if(!empty($logo))<img src="{{ $logo }}" style="height:34px;width:auto;margin-bottom:8px"><br>@endif<h1>{{ $i->type === 'credit_note' ? __('Credit note') : __('Tax invoice') }}</h1><div class="muted">{{ $i->number }} · {{ $i->issued_at->format('d M Y') }}@if($i->type === 'credit_note' && $i->credits_invoice_id) · {{ __('Cancels invoice :n', ['n' => \App\Models\Invoice::withoutGlobalScopes()->find($i->credits_invoice_id)?->number]) }}@endif</div></td>
 <td class="r"><strong>{{ $i->seller['name'] ?? '' }}</strong><br>{!! nl2br(e($i->seller['address'] ?? '')) !!}
 @if(!empty($i->seller['gstin']))<br>GSTIN: {{ $i->seller['gstin'] }}@endif
 @if(!empty($i->seller['state_code']))<br>{{ __('State code') }}: {{ $i->seller['state_code'] }}@endif

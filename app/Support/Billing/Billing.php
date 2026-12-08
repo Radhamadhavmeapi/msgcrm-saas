@@ -36,20 +36,22 @@ class Billing
             'workspace_id' => $ws->id, 'reseller_id' => $ws->reseller_id, 'collected_by_reseller' => $quote['purpose'] !== 'partner' && $method !== 'wallet' && $method !== 'manual' ? PaymentConfig::for($ws)->byReseller() : (bool) ($extra['collected_by_reseller'] ?? false), 'user_id' => $user?->id,
             'purpose' => $quote['purpose'], 'plan_id' => $quote['plan_id'], 'interval' => $quote['interval'], 'addons' => $quote['addons'],
             'coupon_id' => $quote['coupon_id'], 'subtotal' => $quote['subtotal'], 'discount' => $quote['discount'], 'tax' => $quote['tax'],
-            'total' => $quote['total'], 'currency' => 'INR', 'method' => $method, 'status' => 'pending', ...$extra,
+            'total' => $quote['total'], 'currency' => 'INR', 'method' => $method, 'status' => 'pending',
+            'meta' => ($quote['change'] ?? null) ? ['proration' => $quote['change'], 'lines' => $quote['lines']] : null, ...$extra,
         ]));
     }
 
     /** Idempotent: a payment is applied exactly once. */
-    public static function approve(Payment $payment, ?User $reviewer = null, ?string $reference = null): Payment
+    /** @param bool $notifyCustomer false: a manual payment recorded without "Send invoice to customer" (no message, no thank-you journey). */
+    public static function approve(Payment $payment, ?User $reviewer = null, ?string $reference = null, bool $notifyCustomer = true): Payment
     {
         // Applying it writes the invoice and wallet rows of the payment's workspace, not the reviewer's.
         $ws = Workspace::withoutGlobalScopes()->find($payment->workspace_id);
 
-        return $ws ? app(CurrentWorkspace::class)->runAs($ws, fn () => self::applyApproval($payment, $reviewer, $reference)) : self::applyApproval($payment, $reviewer, $reference);
+        return $ws ? app(CurrentWorkspace::class)->runAs($ws, fn () => self::applyApproval($payment, $reviewer, $reference, $notifyCustomer)) : self::applyApproval($payment, $reviewer, $reference, $notifyCustomer);
     }
 
-    private static function applyApproval(Payment $payment, ?User $reviewer, ?string $reference): Payment
+    private static function applyApproval(Payment $payment, ?User $reviewer, ?string $reference, bool $notifyCustomer = true): Payment
     {
         $applied = DB::transaction(function () use ($payment, $reviewer, $reference) {
             $p = Payment::withoutGlobalScopes()->whereKey($payment->id)->lockForUpdate()->first();
@@ -62,7 +64,7 @@ class Billing
             if ($p->coupon_id) {
                 Coupon::whereKey($p->coupon_id)->increment('used');
             }
-            $p->forceFill(['status' => 'approved', 'reviewed_by' => $reviewer?->id, 'reviewed_at' => now(), 'reference' => $reference ?? $p->reference, 'reject_reason' => null])->save();
+            $p->forceFill(['status' => 'approved', 'reviewed_by' => $reviewer?->id, 'reviewed_at' => now(), 'paid_at' => $p->paid_at ?? now(), 'reference' => $reference ?? $p->reference, 'reject_reason' => null])->save();
 
             if ($p->purpose !== 'wallet' && (float) $p->total > 0) {
                 self::invoice($ws, $p);
@@ -87,6 +89,9 @@ class Billing
             rescue(fn () => LeadFunnel::onPayment($payment)); // Meta "Purchase" for marketing-site leads
             rescue(fn () => Referrals::onPaymentApproved($payment->fresh())); // referral commission (20% before GST, 12 months)
             PlatformEvents::paymentApproved($payment); // admin alert: first payment / subscription
+            if (! $notifyCustomer) {
+                return $payment;
+            }
             rescue(fn () => StartJourney::dispatch('paid', $payment->id)->afterCommit()); // customer journey J9 (thank you)
             self::notify($ws, 'payment_approved', ['amount' => self::money($payment->total), 'plan' => $ws->plan?->name ?? $payment->describe(), 'expires_at' => Time::full($ws->plan_expires_at, Time::zone($ws)) ?? '—', 'workspace' => $ws->name]);
         }
@@ -133,9 +138,16 @@ class Billing
 
         if ($p->purpose === 'plan') {
             $plan = Plan::findOrFail($p->plan_id);
-            $from = $ws->plan_id === $plan->id && $ws->plan_expires_at?->isFuture() ? $ws->plan_expires_at->copy() : now();
-            $until = ($p->interval === 'year' ? $from->addYear() : $from->addMonth())->endOfDay();
-            $ws->forceFill(['plan_id' => $plan->id, 'plan_expires_at' => $until, 'renewal_stage' => null])->save();
+            $mode = $p->meta['proration']['mode'] ?? null;
+            if ($mode === 'upgrade') {
+                $until = $ws->plan_expires_at; // prorated upgrade: same expiry date
+            } elseif ($mode === 'to_yearly') {
+                $until = now()->addYear()->endOfDay(); // the yearly plan starts today
+            } else {
+                $from = $ws->plan_id === $plan->id && $ws->plan_expires_at?->isFuture() ? $ws->plan_expires_at->copy() : now();
+                $until = ($p->interval === 'year' ? $from->addYear() : $from->addMonth())->endOfDay();
+            }
+            $ws->forceFill(['plan_id' => $plan->id, 'plan_expires_at' => $until, 'renewal_stage' => null, 'scheduled_plan' => null])->save();
 
             return;
         }
@@ -152,18 +164,38 @@ class Billing
 
     private static function invoice(Workspace $ws, Payment $p): Invoice
     {
+        return self::issue($ws, $p, 'invoice');
+    }
+
+    /** Issues a GST invoice for $p, or (type credit_note) a credit note cancelling $cancels. Issued documents are never edited. */
+    private static function issue(Workspace $ws, Payment $p, string $type, ?Invoice $cancels = null): Invoice
+    {
         $cfg = $p->collected_by_reseller ? PaymentConfig::for($ws) : PaymentConfig::platform();
         $year = now()->format('Y');
-        $prefix = (string) ($cfg->seller['invoice_prefix'] ?: 'INV-');
+        $prefix = $type === 'credit_note' ? 'CN-' : (string) ($cfg->seller['invoice_prefix'] ?: 'INV-');
         $seq = Invoice::withoutGlobalScopes()->where('number', 'like', $prefix.$year.'-%')->lockForUpdate()->count() + 1;
+        $number = $prefix.$year.'-'.str_pad((string) $seq, 5, '0', STR_PAD_LEFT);
+        if ($cancels) {
+            // Credit note: the cancelled invoice's lines and amounts, negative.
+            $cancels->forceFill(['cancelled_at' => now()])->save();
+            $neg = fn ($v) => -(float) $v;
+
+            return Invoice::withoutGlobalScopes()->create([
+                'workspace_id' => $ws->id, 'reseller_id' => $cancels->reseller_id, 'payment_id' => $p->id, 'number' => $number, 'type' => 'credit_note', 'credits_invoice_id' => $cancels->id,
+                'seller' => $cancels->seller, 'buyer' => $cancels->buyer,
+                'lines' => array_map(fn ($l) => ['label' => $l['label'], 'amount' => -(float) $l['amount']], (array) $cancels->lines),
+                'subtotal' => $neg($cancels->subtotal), 'discount' => $neg($cancels->discount), 'cgst' => $neg($cancels->cgst), 'sgst' => $neg($cancels->sgst), 'igst' => $neg($cancels->igst),
+                'total' => $neg($cancels->total), 'currency' => $cancels->currency, 'issued_at' => now(),
+            ]);
+        }
         $profile = $ws->billing_profile ?? [];
-        $quote = ['lines' => [['label' => $p->describe(), 'amount' => (float) $p->subtotal]]];
+        $quote = ['lines' => $p->meta['lines'] ?? [['label' => $p->describe(), 'amount' => (float) $p->subtotal]]]; // prorated: plan + credit lines
         $intra = (float) $p->tax > 0 && Pricing::intraState($ws, $cfg);
         $cgst = $intra ? round((float) $p->tax / 2, 2) : 0;
 
         return Invoice::withoutGlobalScopes()->create([
             'workspace_id' => $ws->id, 'reseller_id' => $ws->reseller_id, 'payment_id' => $p->id,
-            'number' => $prefix.$year.'-'.str_pad((string) $seq, 5, '0', STR_PAD_LEFT),
+            'number' => $number, 'type' => 'invoice',
             'seller' => collect($cfg->seller)->except(['invoice_prefix', 'gst_rate'])->all(),
             'buyer' => [
                 'name' => $profile['legal_name'] ?? $ws->name, 'gstin' => $profile['gstin'] ?? null, 'state_code' => $profile['state_code'] ?? null,
@@ -174,6 +206,91 @@ class Billing
             'cgst' => $cgst, 'sgst' => $intra ? round((float) $p->tax - $cgst, 2) : 0, 'igst' => $intra ? 0 : $p->tax,
             'total' => $p->total, 'currency' => $p->currency, 'issued_at' => now(),
         ]);
+    }
+
+    public const MANUAL_METHODS = ['cash', 'upi', 'bank', 'cheque', 'card', 'other'];
+
+    /**
+     * A manual payment's amounts from the base amount and GST mode: add 18% on top, the amount already includes GST, or no GST.
+     *
+     * @return array{subtotal: float, tax: float, total: float}
+     */
+    public static function manualAmounts(float $base, string $gst, float $rate = 18.0): array
+    {
+        return match ($gst) {
+            'add' => ['subtotal' => round($base, 2), 'tax' => round($base * $rate / 100, 2), 'total' => round($base + round($base * $rate / 100, 2), 2)],
+            'includes' => ['subtotal' => $sub = round($base * 100 / (100 + $rate), 2), 'tax' => round($base - $sub, 2), 'total' => round($base, 2)],
+            default => ['subtotal' => round($base, 2), 'tax' => 0.0, 'total' => round($base, 2)],
+        };
+    }
+
+    /**
+     * Correct a recorded payment (amounts, date, method, reference). An issued invoice is never overwritten:
+     * it gets a credit note and a new corrected invoice is issued. The plan and wallet are not changed.
+     *
+     * @param  array{base?: float, gst?: string, paid_at?: string, method?: string, reference?: string|null, notes?: string|null}  $data
+     */
+    public static function correct(Payment $payment, array $data, User $admin): Payment
+    {
+        $ws = Workspace::withoutGlobalScopes()->findOrFail($payment->workspace_id);
+
+        return app(CurrentWorkspace::class)->runAs($ws, fn () => DB::transaction(function () use ($payment, $data, $admin, $ws) {
+            $p = Payment::withoutGlobalScopes()->whereKey($payment->id)->lockForUpdate()->firstOrFail();
+            $before = $p->only(['subtotal', 'tax', 'total', 'paid_at', 'reference', 'notes']) + ['method' => $p->meta['manual_method'] ?? $p->method];
+            $fill = ['reference' => $data['reference'] ?? $p->reference, 'notes' => array_key_exists('notes', $data) ? $data['notes'] : $p->notes];
+            if (isset($data['paid_at'])) {
+                $fill['paid_at'] = Carbon::parse($data['paid_at'], Expiry::TZ)->setTimeFrom(now(Expiry::TZ));
+            }
+            $meta = (array) $p->meta;
+            if (isset($data['method'])) {
+                $meta['manual_method'] = $data['method'];
+            }
+            $amountsChanged = false;
+            if (isset($data['base'], $data['gst'])) {
+                abort_if($p->purpose === 'wallet', 422, __('A wallet top-up amount cannot be changed here. Adjust the wallet instead.'));
+                $a = self::manualAmounts((float) $data['base'], $data['gst']);
+                $amountsChanged = abs($a['total'] - (float) $p->total) > 0.001 || abs($a['tax'] - (float) $p->tax) > 0.001;
+                $fill += ['subtotal' => $a['subtotal'] + (float) $p->discount, 'tax' => $a['tax'], 'total' => $a['total']];
+                $meta['gst_mode'] = $data['gst'];
+                if ($amountsChanged) {
+                    unset($meta['lines']); // the corrected invoice shows the corrected amount on one line
+                }
+            }
+            $p->forceFill([...$fill, 'meta' => $meta ?: null])->save();
+
+            $docs = [];
+            if ($amountsChanged && ($old = $p->invoice()->first())) {
+                $docs['credit_note'] = self::issue($ws, $p, 'credit_note', $old)->number;
+                $docs['invoice'] = (float) $p->total > 0 ? self::issue($ws, $p, 'invoice')->number : null;
+            }
+            $after = $p->only(['subtotal', 'tax', 'total', 'paid_at', 'reference', 'notes']) + ['method' => $meta['manual_method'] ?? $p->method];
+            Audit::log('billing.payment_corrected', $p, ['before' => $before, 'after' => $after, 'documents' => $docs], actor: $admin, workspaceId: $ws->id);
+
+            return $p;
+        }));
+    }
+
+    /** Delete = void: the payment stays on record, its invoice gets a credit note. The plan is not changed. */
+    public static function void(Payment $payment, User $admin, string $reason): Payment
+    {
+        abort_if($payment->purpose === 'wallet' && $payment->status === 'approved', 422, __('A wallet top-up cannot be deleted here. Adjust the wallet instead.'));
+        $ws = Workspace::withoutGlobalScopes()->findOrFail($payment->workspace_id);
+
+        return app(CurrentWorkspace::class)->runAs($ws, fn () => DB::transaction(function () use ($payment, $admin, $reason, $ws) {
+            $p = Payment::withoutGlobalScopes()->whereKey($payment->id)->lockForUpdate()->firstOrFail();
+            $cn = ($old = $p->invoice()->first()) ? self::issue($ws, $p, 'credit_note', $old)->number : null;
+            $p->forceFill(['status' => 'void', 'notes' => trim(($p->notes ? $p->notes."\n" : '').'Deleted: '.$reason)])->save();
+            Audit::log('billing.payment_deleted', $p, ['reason' => $reason, 'total' => (string) $p->total, 'credit_note' => $cn], actor: $admin, workspaceId: $ws->id);
+
+            return $p;
+        }));
+    }
+
+    /** Downgrades wait for the next renewal (no refund); the plan switches when the current one ends. */
+    public static function scheduleDowngrade(Workspace $ws, User $user, Plan $plan, string $interval): void
+    {
+        $ws->forceFill(['scheduled_plan' => ['plan_id' => $plan->id, 'name' => $plan->name, 'interval' => $interval, 'at' => $ws->plan_expires_at?->toIso8601String()]])->save();
+        Audit::log('billing.downgrade_scheduled', $ws, ['plan_id' => $plan->id, 'interval' => $interval], actor: $user, workspaceId: $ws->id);
     }
 
     /** @param array<string, scalar|null> $vars */

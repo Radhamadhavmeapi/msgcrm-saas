@@ -6,10 +6,12 @@ use App\Models\AdminAlertDelivery;
 use App\Support\Admin\Backups;
 use App\Support\Admin\ServerMetrics;
 use App\Support\AdminAlerts\PlatformEvents;
+use App\Support\Billing\Proration;
 use App\Support\Exports\Exports;
 use App\Support\Followups\Followups;
 use App\Support\Followups\FollowupSender;
 use App\Support\Groups\GroupWatch;
+use App\Support\Helpdesk\Tickets;
 use App\Support\Partners\Capacity;
 use App\Support\Partners\Partners;
 use Illuminate\Foundation\Inspiring;
@@ -22,6 +24,8 @@ Artisan::command('inspire', function () {
 
 Schedule::command('numbers:expire-linking')->everyMinute()->withoutOverlapping();
 Schedule::command('numbers:unscanned-alert')->everyFiveMinutes()->withoutOverlapping();
+Schedule::command('numbers:prune-unlinked')->everyFifteenMinutes()->withoutOverlapping();
+Schedule::call(fn () => Tickets::autoClose())->name('support:auto-close')->hourly()->withoutOverlapping();
 Schedule::command('campaigns:watchdog')->everyMinute()->withoutOverlapping();
 Schedule::command('automation:run')->everyMinute()->withoutOverlapping();
 Schedule::command('crm:tick')->everyMinute()->withoutOverlapping();
@@ -29,6 +33,7 @@ Schedule::command('crm:recalculate-scores')->dailyAt('02:30')->withoutOverlappin
 Schedule::command('flows:expire')->everyFiveMinutes()->withoutOverlapping();
 
 Schedule::command('billing:renewals')->dailyAt('10:00')->withoutOverlapping();
+Schedule::call(fn () => Proration::applyScheduled())->name('billing:scheduled-downgrades')->hourly()->withoutOverlapping();
 Schedule::command('domains:verify')->everyTenMinutes()->withoutOverlapping();
 // Real TLS check of reseller domains (emails only link logos on domains with a valid certificate).
 Schedule::command('domains:check-ssl')->hourly()->withoutOverlapping();

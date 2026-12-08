@@ -16,6 +16,7 @@ use App\Models\WaNumberEvent;
 use App\Models\Warmup;
 use App\Services\Campaigns\CampaignRunner;
 use App\Support\NumberHealth;
+use App\Support\Platform\DeployWindows;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -75,9 +76,10 @@ class NumberInsights
         $week = now()->subDays(7);
         $events = WaNumberEvent::where('wa_number_id', $n->id)->latest('id')->limit(40)->get();
         $weekEvents = WaNumberEvent::where('wa_number_id', $n->id)->where('created_at', '>=', $week)->get();
-        $drops = $weekEvents->filter(fn (WaNumberEvent $e) => in_array($e->type, WaNumberEvent::DOWN, true) && ! in_array($e->reason, self::LINKING_REASONS, true));
-        $lastDown = WaNumberEvent::where('wa_number_id', $n->id)->whereIn('type', WaNumberEvent::DOWN)
-            ->where(fn ($q) => $q->whereNull('reason')->orWhereNotIn('reason', self::LINKING_REASONS))->latest('id')->first();
+        // Planned engine restarts during deploys are not drops.
+        $drops = $weekEvents->filter(fn (WaNumberEvent $e) => in_array($e->type, WaNumberEvent::DOWN, true) && ! in_array($e->reason, self::LINKING_REASONS, true) && ! DeployWindows::covers($e->created_at));
+        $lastDown = DeployWindows::outside(WaNumberEvent::where('wa_number_id', $n->id)->whereIn('type', WaNumberEvent::DOWN)
+            ->where(fn ($q) => $q->whereNull('reason')->orWhereNotIn('reason', self::LINKING_REASONS)))->latest('id')->first();
 
         return [
             'timeline' => $events->map(fn (WaNumberEvent $e) => ['type' => $e->type, 'reason' => $e->reason, 'at' => $e->created_at->toIso8601String()])->all(),
@@ -102,7 +104,12 @@ class NumberInsights
         $n = $this->number;
         $now = now();
         $before = WaNumberEvent::where('wa_number_id', $n->id)->where('created_at', '<', $since)->whereNotIn('type', ['paused', 'resumed'])->latest('id')->first();
-        $events = WaNumberEvent::where('wa_number_id', $n->id)->where('created_at', '>=', $since)->whereNotIn('type', ['paused', 'resumed'])->orderBy('id')->get();
+        $events = WaNumberEvent::where('wa_number_id', $n->id)->where('created_at', '>=', $since)->whereNotIn('type', ['paused', 'resumed'])->orderBy('id')->get()
+            // A drop during a planned deploy restart is not downtime: the number counts as up through it.
+            ->reject(fn (WaNumberEvent $e) => in_array($e->type, WaNumberEvent::DOWN, true) && DeployWindows::covers($e->created_at))->values();
+        if ($before && in_array($before->type, WaNumberEvent::DOWN, true) && DeployWindows::covers($before->created_at)) {
+            $before->type = 'connected';
+        }
 
         if ($before) {
             $from = Carbon::instance($since);
@@ -142,7 +149,7 @@ class NumberInsights
         $week = now()->subDays(7);
         $s = Message::where('wa_number_id', $n->id)->where('created_at', '>=', $week)->where('source', '!=', 'warmup')
             ->selectRaw("sum(direction = 'out') as sent, sum(direction = 'out' and status = 'failed') as failed, sum(direction = 'in') as received")->first();
-        $drops = AuditLog::where('action', 'number.disconnected')->where('subject_type', 'WaNumber')->where('subject_id', $n->id)->where('created_at', '>=', $week)->count();
+        $drops = DeployWindows::outside(AuditLog::where('action', 'number.disconnected')->where('subject_type', 'WaNumber')->where('subject_id', $n->id)->where('created_at', '>=', $week))->count();
 
         return NumberHealth::factors($n->status, $drops, (int) ($s->sent ?? 0), (int) ($s->failed ?? 0), (int) ($s->received ?? 0));
     }
@@ -307,8 +314,8 @@ class NumberInsights
             $risks[] = ['key' => 'failures', 'level' => $failed / $sentWeek >= 0.2 ? 'high' : 'medium', 'value' => round(100 * $failed / $sentWeek, 1), 'detail' => ['failed' => $failed]];
         }
 
-        $drops = WaNumberEvent::where('wa_number_id', $n->id)->where('created_at', '>=', now()->subDays(7))->whereIn('type', ['disconnected', 'logged_out'])
-            ->where(fn ($q) => $q->whereNull('reason')->orWhereNotIn('reason', [...self::LINKING_REASONS, 'admin_disconnect', 'user_logout']))->count();
+        $drops = DeployWindows::outside(WaNumberEvent::where('wa_number_id', $n->id)->where('created_at', '>=', now()->subDays(7))->whereIn('type', ['disconnected', 'logged_out'])
+            ->where(fn ($q) => $q->whereNull('reason')->orWhereNotIn('reason', [...self::LINKING_REASONS, 'admin_disconnect', 'user_logout'])))->count();
         if ($drops >= 2) {
             $risks[] = ['key' => 'disconnects', 'level' => $drops >= 4 ? 'high' : 'medium', 'value' => $drops, 'detail' => []];
         }
@@ -344,8 +351,8 @@ class NumberInsights
         if ($ids === []) {
             return [];
         }
-        $drops = WaNumberEvent::whereIn('wa_number_id', $ids)->where('created_at', '>=', now()->subDays(7))->whereIn('type', WaNumberEvent::DOWN)
-            ->where(fn ($q) => $q->whereNull('reason')->orWhereNotIn('reason', self::LINKING_REASONS))
+        $drops = DeployWindows::outside(WaNumberEvent::whereIn('wa_number_id', $ids)->where('created_at', '>=', now()->subDays(7))->whereIn('type', WaNumberEvent::DOWN)
+            ->where(fn ($q) => $q->whereNull('reason')->orWhereNotIn('reason', self::LINKING_REASONS)))
             ->selectRaw('wa_number_id, count(*) as c')->groupBy('wa_number_id')->pluck('c', 'wa_number_id');
         $hour = Message::whereIn('wa_number_id', $ids)->where('direction', 'out')->where('created_at', '>=', now()->subHour())
             ->selectRaw('wa_number_id, count(*) as c')->groupBy('wa_number_id')->pluck('c', 'wa_number_id');

@@ -18,14 +18,16 @@ import { Textarea } from '@/components/ui/textarea';
 import { useClipboard } from '@/hooks/use-clipboard';
 import { useTrans } from '@/hooks/use-trans';
 import { postJson } from '@/lib/http';
+import { daysLeftText, expiryTone } from '@/lib/expiry';
 import { cn } from '@/lib/utils';
 
 type Plan = { id: number; name: string; price: string; price_yearly: string | null; max_numbers: number | null; max_messages_month: number | null; max_contacts: number | null; max_storage_mb: number | null; max_agents: number | null; max_flows: number | null; features: string[] | null };
 type Payment = { id: number; purpose: string; total: string; method: string; status: string; reference: string | null; reject_reason: string | null; created_at: string; label: string; invoice_id: number | null };
-type Quote = { lines: { label: string; amount: number }[]; subtotal: number; discount: number; coupon_error: string | null; cgst: number; sgst: number; igst: number; tax: number; total: number; gst_rate: number };
+type Change = { mode: 'upgrade' | 'to_yearly' | 'downgrade'; from_plan: string; from_interval: string; to_plan: string; to_interval: string; days_left: number; days_in_cycle: number; credit: number; cost: number; pay: number; expires_at: string; next_renewal: { date: string; amount: number } };
+type Quote = { change?: Change | null; lines: { label: string; amount: number }[]; subtotal: number; discount: number; coupon_error: string | null; cgst: number; sgst: number; igst: number; tax: number; total: number; gst_rate: number };
 type Purchase = { purpose: 'plan' | 'addon' | 'wallet'; plan_id?: number; interval?: 'month' | 'year'; addons?: { extra_numbers?: number; extra_messages?: number }; amount?: number; title: string; coupon?: string };
 type Props = {
-    subscription: { plan_id: number | null; plan: { id: number; name: string } | null; expires_at: string | null; state: 'active' | 'grace' | 'paused'; grace_ends_at: string | null; addons: { extra_numbers?: number; extra_messages?: number; expires_at?: string } | null; profile: Record<string, string> };
+    subscription: { scheduled_plan: { plan_id: number; name: string; interval: string; at: string | null } | null; plan_id: number | null; plan: { id: number; name: string } | null; expires_at: string | null; days_left: number | null; state: 'active' | 'grace' | 'paused'; grace_ends_at: string | null; addons: { extra_numbers?: number; extra_messages?: number; expires_at?: string } | null; profile: Record<string, string> };
     limits: { name: string; max_numbers: number | null; max_messages_month: number | null; max_contacts: number | null };
     usage: { numbers: number; messages: number; contacts: number };
     plans: Plan[];
@@ -89,12 +91,64 @@ function ProofForm({ payment, method, onDone }: { payment: number; method: 'upi'
     );
 }
 
+/** Before paying for a plan change: what changes, the credit, what to pay today and the next renewal. */
+function PlanChange({ change, quote, p, toPlanId }: { change: Change; quote: Quote; p: Props; toPlanId?: number }) {
+    const { t, locale } = useTrans();
+    const to = p.plans.find((x) => x.id === toPlanId);
+    const lim = (n: number | null | undefined) => (n === null || n === undefined ? t('Unlimited') : n.toLocaleString());
+    const per = (i: string) => (i === 'year' ? t('yearly') : t('monthly'));
+    const date = (s: string) => new Date(s).toLocaleDateString(locale === 'hi' ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
+    const rows: [string, number | null | undefined, number | null | undefined][] = [
+        [t('WhatsApp numbers'), p.limits.max_numbers, to?.max_numbers],
+        [t('Messages this month'), p.limits.max_messages_month, to?.max_messages_month],
+        [t('Contacts'), p.limits.max_contacts, to?.max_contacts],
+    ];
+
+    return (
+        <div className="grid gap-2 rounded-xl border bg-surface/40 p-3 text-sm" data-test="plan-change">
+            <table className="w-full text-xs">
+                <thead>
+                    <tr className="text-muted-foreground">
+                        <th className="text-left font-normal" />
+                        <th className="text-right font-normal">{change.from_plan} ({per(change.from_interval)})</th>
+                        <th className="text-right font-medium text-foreground">{change.to_plan} ({per(change.to_interval)})</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {rows.map(([label, a, b]) => (
+                        <tr key={label}>
+                            <td>{label}</td>
+                            <td className="text-right tabular">{lim(a)}</td>
+                            <td className="text-right font-medium tabular">{lim(b)}</td>
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
+            <dl className="grid gap-1 border-t pt-2">
+                <div className="flex justify-between gap-3">
+                    <dt>{t('Credit for unused days (:n of :d)', { n: change.days_left, d: change.days_in_cycle })}</dt>
+                    <dd className="tabular">−{inr(change.credit, locale)}</dd>
+                </div>
+                <div className="flex justify-between gap-3 font-semibold">
+                    <dt>{t('Pay today')}</dt>
+                    <dd className="tabular">{t(':base + GST = :total', { base: inr(quote.subtotal - quote.discount, locale), total: inr(quote.total, locale) })}</dd>
+                </div>
+                <div className="flex justify-between gap-3 text-muted-foreground">
+                    <dt>{change.mode === 'to_yearly' ? t('Your yearly plan starts today. Next renewal') : t('Expiry date stays the same. Next renewal')}</dt>
+                    <dd className="tabular">{t(':date · :amount + GST', { date: date(change.next_renewal.date), amount: inr(change.next_renewal.amount, locale) })}</dd>
+                </div>
+            </dl>
+        </div>
+    );
+}
+
 function Checkout({ purchase, p, onClose }: { purchase: Purchase; p: Props; onClose: () => void }) {
     const { t, locale } = useTrans();
     const [, copy] = useClipboard();
     const [coupon, setCoupon] = useState(purchase.coupon ?? '');
     const [quote, setQuote] = useState<Quote | null>(null);
     const [error, setError] = useState<string | null>(null);
+    const [downgrade, setDowngrade] = useState(false);
     const [busy, setBusy] = useState(false);
     const [started, setStarted] = useState<{ id: number; method: 'upi' | 'bank'; upi?: string; qr?: string } | null>(null);
     const body = useMemo(() => ({ purpose: purchase.purpose, plan_id: purchase.plan_id, interval: purchase.interval, addons: purchase.addons, amount: purchase.amount, coupon: coupon || null }), [purchase, coupon]);
@@ -102,6 +156,8 @@ function Checkout({ purchase, p, onClose }: { purchase: Purchase; p: Props; onCl
     useEffect(() => {
         const h = setTimeout(async () => {
             const r = await postJson<Quote>('/billing/quote', body);
+            const reason = (r.data as { reason?: string }).reason;
+            setDowngrade(!r.ok && reason === 'downgrade');
             if (r.ok) {
                 setQuote(r.data);
                 setError(null);
@@ -159,7 +215,16 @@ function Checkout({ purchase, p, onClose }: { purchase: Purchase; p: Props; onCl
                     <DialogDescription>{started ? (started.method === 'upi' ? t('Scan with any UPI app, pay, then enter the UTR.') : t('Transfer the amount, then upload the receipt.')) : t('Review and choose how to pay.')}</DialogDescription>
                 </DialogHeader>
                 {!quote && !error && <Spinner className="mx-auto" />}
-                {error && <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm">{error}</p>}
+                {error && <p className={cn('rounded-lg px-3 py-2 text-sm', downgrade ? 'bg-surface' : 'bg-destructive/10')}>{error}</p>}
+                {downgrade && purchase.plan_id && (
+                    <Button
+                        variant="outline"
+                        onClick={() => router.post('/billing/downgrade', { plan_id: purchase.plan_id, interval: purchase.interval ?? 'month' }, { preserveScroll: true, onSuccess: onClose })}
+                    >
+                        {t('Switch at renewal')}
+                    </Button>
+                )}
+                {quote?.change && <PlanChange change={quote.change} quote={quote} p={p} toPlanId={purchase.plan_id} />}
                 {quote && (
                     <dl className="grid gap-1.5 rounded-xl border bg-surface/40 p-3 text-sm">
                         {quote.lines.map((l) => (
@@ -318,7 +383,7 @@ export default function Billing(p: Props) {
                     description={t('Your plan, usage, wallet and invoices.')}
                     stats={[
                         { label: t('Plan'), value: p.subscription.plan?.name ?? p.limits.name },
-                        { label: t('Renews / expires'), value: date(p.subscription.expires_at) },
+                        { label: t('Renews / expires'), value: p.subscription.expires_at ? (<span>{date(p.subscription.expires_at)} · <span className={expiryTone(p.subscription.days_left)}>{daysLeftText(t, p.subscription.days_left)}</span></span>) : '—' },
                         { label: t('Wallet'), value: inr(p.wallet.balance, locale) },
                     ]}
                 />
@@ -328,6 +393,11 @@ export default function Billing(p: Props) {
                     </p>
                 )}
 
+                {p.subscription.scheduled_plan && (
+                    <p className="rounded-xl bg-surface px-4 py-3 text-sm" data-test="scheduled-plan">
+                        {t(':plan starts at your next renewal (:date). You keep your current plan until then.', { plan: p.subscription.scheduled_plan.name, date: date(p.subscription.scheduled_plan.at) })}
+                    </p>
+                )}
                 <section className="grid gap-4 rounded-2xl border bg-card/80 p-5 shadow-soft sm:grid-cols-3">
                     <Meter label={t('Messages this month')} used={p.usage.messages} limit={p.limits.max_messages_month} unlimitedLabel={t('Unlimited')} />
                     <Meter label={t('WhatsApp numbers')} used={p.usage.numbers} limit={p.limits.max_numbers} unlimitedLabel={t('Unlimited')} />

@@ -153,6 +153,12 @@ class AlertEvents
                 'templates' => ['subject' => 'New ticket {{ref}} ({{priority}}): {{subject}}', 'email' => '{{name}} ({{workspace}}) opened a {{priority}} ticket.', 'whatsapp' => "Urgent ticket 🆘 {{ref}} · {{subject}} · {{workspace}}\n{{link}}", 'inapp' => '{{priority}} · {{workspace}}'],
                 'sample' => ['ref' => 'T-1042', 'subject' => 'Number keeps disconnecting', 'priority' => 'urgent', 'workspace' => 'Sharma Clinic', 'name' => 'Ravi Sharma', 'link' => 'https://login.msgcrm.in/admin/tickets/1042'],
             ],
+            'ticket_updated' => [
+                'label' => 'Support ticket reply / status change', 'group' => 'support', 'channels' => self::ALL, 'defaults' => self::ALL,
+                'vars' => ['ref', 'subject', 'what', 'status', 'by', 'workspace', 'link'],
+                'templates' => ['subject' => 'Ticket {{ref}}: {{what}} ({{status}})', 'email' => '{{by}} · {{workspace}}: {{subject}}. Status: {{status}}.', 'whatsapp' => "Ticket {{ref}} · {{what}} · {{status}}\n{{subject}} · {{workspace}}\n{{link}}", 'inapp' => '{{what}} · {{status}} · {{workspace}}'],
+                'sample' => ['ref' => 'T-1042', 'subject' => 'Number keeps disconnecting', 'what' => 'Reply sent', 'status' => 'Replied', 'by' => 'Asha (MsgCRM)', 'workspace' => 'Sharma Clinic', 'link' => 'https://login.msgcrm.in/admin/tickets/1042'],
+            ],
             'abuse' => [
                 'label' => 'Abuse report', 'group' => 'safety', 'channels' => self::ALL, 'defaults' => self::ALL,
                 'vars' => ['workspace', 'signals', 'link'],

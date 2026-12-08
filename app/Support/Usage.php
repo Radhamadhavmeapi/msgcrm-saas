@@ -18,7 +18,7 @@ class Usage
     public static function for(Workspace $workspace): array
     {
         return [
-            'numbers' => WaNumber::withoutGlobalScopes()->where('workspace_id', $workspace->id)->whereNull('deleted_at')->count(),
+            'numbers' => WaNumber::countsTowardsLimit($workspace->id), // unscanned numbers don't count
             'messages' => Message::withoutGlobalScopes()
                 ->where('workspace_id', $workspace->id)
                 ->where('direction', 'out')

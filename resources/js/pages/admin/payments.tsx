@@ -1,5 +1,5 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { Check, CreditCard, FileImage, KeyRound, Landmark, Plus, Receipt, Undo2, X } from 'lucide-react';
+import { Check, CreditCard, FileImage, KeyRound, Landmark, Pencil, Plus, Receipt, Trash2, Undo2, X } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { useState } from 'react';
 import { PaymentReview } from '@/components/admin/payment-review';
@@ -13,6 +13,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useTrans } from '@/hooks/use-trans';
@@ -28,7 +29,7 @@ const meta = {
     manual: { label: 'Manual payments', icon: Receipt },
 } as const;
 
-type Row = { id: number; workspace_id: number; workspace: string; purpose: string; label: string; subtotal: string; discount: string; tax: string; total: string; method: string; status: string; reference: string | null; notes: string | null; reject_reason: string | null; created_at: string; has_proof: boolean; invoice: { id: number; number: string } | null };
+type Row = { id: number; workspace_id: number; workspace: string; purpose: string; label: string; subtotal: string; discount: string; tax: string; total: string; method: string; status: string; reference: string | null; notes: string | null; reject_reason: string | null; created_at: string; has_proof: boolean; invoice: { id: number; number: string } | null; documents?: { id: number; number: string; type: string; cancelled: boolean }[]; paid_at?: string | null; manual_method?: string | null; gst_mode?: string | null };
 type Props = {
     payments: Paginated<Row>;
     counts: Record<string, number>;
@@ -41,13 +42,97 @@ type Props = {
 
 const inr = (n: number | string) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 }).format(Number(n));
 
+const GST_RATE = 18;
+const METHODS = ['cash', 'upi', 'bank', 'cheque', 'card', 'other'] as const;
+type GstMode = 'add' | 'includes' | 'none';
+
+/** Base amount + GST mode -> taxable value, GST and total (same maths as Billing::manualAmounts). */
+export function manualAmounts(base: number, gst: GstMode) {
+    const r2 = (n: number) => Math.round(n * 100) / 100;
+    if (gst === 'add') return { subtotal: r2(base), tax: r2((base * GST_RATE) / 100), total: r2(base + r2((base * GST_RATE) / 100)) };
+    if (gst === 'includes') {
+        const sub = r2((base * 100) / (100 + GST_RATE));
+        return { subtotal: sub, tax: r2(base - sub), total: r2(base) };
+    }
+    return { subtotal: r2(base), tax: 0, total: r2(base) };
+}
+
+const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+
+type Fields = { base: string; gst: GstMode; paid_at: string; method: string; reference: string; notes: string };
+
+function PaymentFields({ data, set, errors }: { data: Fields; set: <K extends keyof Fields>(k: K, v: Fields[K]) => void; errors: Partial<Record<keyof Fields, string>> }) {
+    const { t } = useTrans();
+    const a = manualAmounts(Number(data.base) || 0, data.gst);
+
+    return (
+        <>
+            <div className="grid grid-cols-2 gap-2">
+                <div className="grid gap-1.5">
+                    <Label htmlFor="m-base">{t('Base amount (₹)')}</Label>
+                    <Input id="m-base" type="number" min={1} step="0.01" value={data.base} onChange={(e) => set('base', e.target.value)} required />
+                    <InputError message={errors.base} />
+                </div>
+                <div className="grid gap-1.5">
+                    <Label>{t('GST')}</Label>
+                    <Select value={data.gst} onValueChange={(v) => set('gst', v as GstMode)}>
+                        <SelectTrigger aria-label={t('GST')}>
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="add">{t('Add 18% GST')}</SelectItem>
+                            <SelectItem value="includes">{t('Amount includes GST')}</SelectItem>
+                            <SelectItem value="none">{t('No GST')}</SelectItem>
+                        </SelectContent>
+                    </Select>
+                </div>
+            </div>
+            <p className="rounded-lg bg-surface px-3 py-2 text-xs tabular" data-test="manual-gst">
+                {t('Taxable :sub + GST :tax = total :total', { sub: inr(a.subtotal), tax: inr(a.tax), total: inr(a.total) })}
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+                <div className="grid gap-1.5">
+                    <Label htmlFor="m-date">{t('Payment date')}</Label>
+                    <Input id="m-date" type="date" max={today()} value={data.paid_at} onChange={(e) => set('paid_at', e.target.value)} required />
+                    <InputError message={errors.paid_at} />
+                </div>
+                <div className="grid gap-1.5">
+                    <Label>{t('Method')}</Label>
+                    <Select value={data.method} onValueChange={(v) => set('method', v)}>
+                        <SelectTrigger aria-label={t('Method')}>
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {METHODS.map((m) => (
+                                <SelectItem key={m} value={m}>
+                                    {t(`pay_method.${m}`)}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                </div>
+            </div>
+            <div className="grid gap-1.5">
+                <Label htmlFor="m-ref">{t('Reference (receipt / cheque no.)')}</Label>
+                <Input id="m-ref" value={data.reference} onChange={(e) => set('reference', e.target.value)} required />
+                <InputError message={errors.reference} />
+            </div>
+            <Input value={data.notes} onChange={(e) => set('notes', e.target.value)} placeholder={t('Notes (optional)')} aria-label={t('Notes')} />
+        </>
+    );
+}
+
 function Manual({ p, onClose }: { p: Props; onClose: () => void }) {
     const { t } = useTrans();
-    const form = useForm({ workspace_id: '', purpose: 'plan', plan_id: '', interval: 'month', amount: '', reference: '', notes: '' });
+    const form = useForm({ workspace_id: '', purpose: 'plan', plan_id: '', interval: 'month', base: '', gst: 'add' as GstMode, paid_at: today(), method: 'upi', reference: '', notes: '', send_invoice: false });
+    const [confirming, setConfirming] = useState(false);
+    const a = manualAmounts(Number(form.data.base) || 0, form.data.gst);
+    const ws = p.workspaces.find((w) => String(w.id) === form.data.workspace_id)?.name;
+    const plan = p.plans.find((x) => String(x.id) === form.data.plan_id)?.name;
 
     return (
         <Dialog open onOpenChange={(o) => !o && onClose()}>
-            <DialogContent className="rounded-2xl sm:max-w-md">
+            <DialogContent className="max-h-[90vh] overflow-y-auto rounded-2xl sm:max-w-md">
                 <DialogHeader>
                     <DialogTitle>{t('Record a manual payment')}</DialogTitle>
                     <DialogDescription>{t('Cash, cheque or any payment received outside the app. It is applied immediately and invoiced.')}</DialogDescription>
@@ -56,68 +141,130 @@ function Manual({ p, onClose }: { p: Props; onClose: () => void }) {
                     className="grid gap-3"
                     onSubmit={(e: FormEvent) => {
                         e.preventDefault();
-                        form.post('/admin/payments/manual', { preserveScroll: true, onSuccess: onClose });
+                        if (!confirming) {
+                            setConfirming(true);
+                            return;
+                        }
+                        form.post('/admin/payments/manual', { preserveScroll: true, onSuccess: onClose, onError: () => setConfirming(false) });
                     }}
                 >
-                    <Select value={form.data.workspace_id} onValueChange={(v) => form.setData('workspace_id', v)}>
-                        <SelectTrigger aria-label={t('Workspace')}>
-                            <SelectValue placeholder={t('Workspace')} />
-                        </SelectTrigger>
-                        <SelectContent>
-                            {p.workspaces.map((w) => (
-                                <SelectItem key={w.id} value={String(w.id)}>
-                                    {w.name}
-                                </SelectItem>
+                    {confirming ? (
+                        <dl className="grid gap-1.5 rounded-xl border bg-surface/40 p-3 text-sm" data-test="manual-summary">
+                            {[
+                                [t('Workspace'), ws],
+                                [t('For'), form.data.purpose === 'plan' ? `${plan ?? '—'} (${form.data.interval === 'year' ? t('Yearly') : t('Monthly')})` : t('Wallet top-up')],
+                                [t('Taxable value'), inr(a.subtotal)],
+                                [t('GST'), inr(a.tax)],
+                                [t('Total received'), inr(a.total)],
+                                [t('Payment date'), form.data.paid_at],
+                                [t('Method'), t(`pay_method.${form.data.method}`)],
+                                [t('Reference'), form.data.reference],
+                                [t('Customer'), form.data.send_invoice ? t('Invoice is sent to the customer') : t('Nothing is sent to the customer')],
+                            ].map(([k, v]) => (
+                                <div key={k} className="flex justify-between gap-3">
+                                    <dt className="text-muted-foreground">{k}</dt>
+                                    <dd className="text-right font-medium">{v}</dd>
+                                </div>
                             ))}
-                        </SelectContent>
-                    </Select>
-                    <InputError message={form.errors.workspace_id} />
-                    <Select value={form.data.purpose} onValueChange={(v) => form.setData('purpose', v)}>
-                        <SelectTrigger aria-label={t('For')}>
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="plan">{t('Plan')}</SelectItem>
-                            <SelectItem value="wallet">{t('Wallet top-up')}</SelectItem>
-                        </SelectContent>
-                    </Select>
-                    {form.data.purpose === 'plan' ? (
-                        <div className="grid grid-cols-2 gap-2">
-                            <Select value={form.data.plan_id} onValueChange={(v) => form.setData('plan_id', v)}>
-                                <SelectTrigger aria-label={t('Plan')}>
-                                    <SelectValue placeholder={t('Plan')} />
+                        </dl>
+                    ) : (
+                        <>
+                            <Select value={form.data.workspace_id} onValueChange={(v) => form.setData('workspace_id', v)}>
+                                <SelectTrigger aria-label={t('Workspace')}>
+                                    <SelectValue placeholder={t('Workspace')} />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    {p.plans.map((x) => (
-                                        <SelectItem key={x.id} value={String(x.id)}>
-                                            {x.name}
+                                    {p.workspaces.map((w) => (
+                                        <SelectItem key={w.id} value={String(w.id)}>
+                                            {w.name}
                                         </SelectItem>
                                     ))}
                                 </SelectContent>
                             </Select>
-                            <Select value={form.data.interval} onValueChange={(v) => form.setData('interval', v)}>
-                                <SelectTrigger aria-label={t('Billing period')}>
+                            <InputError message={form.errors.workspace_id} />
+                            <Select value={form.data.purpose} onValueChange={(v) => form.setData((d) => ({ ...d, purpose: v, gst: v === 'wallet' ? 'none' : d.gst }))}>
+                                <SelectTrigger aria-label={t('For')}>
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    <SelectItem value="month">{t('Monthly')}</SelectItem>
-                                    <SelectItem value="year">{t('Yearly')}</SelectItem>
+                                    <SelectItem value="plan">{t('Plan')}</SelectItem>
+                                    <SelectItem value="wallet">{t('Wallet top-up')}</SelectItem>
                                 </SelectContent>
                             </Select>
-                            <InputError message={form.errors.plan_id} />
-                        </div>
-                    ) : (
-                        <Input type="number" min={1} value={form.data.amount} onChange={(e) => form.setData('amount', e.target.value)} placeholder={t('Amount (₹)')} aria-label={t('Amount')} />
+                            {form.data.purpose === 'plan' && (
+                                <div className="grid grid-cols-2 gap-2">
+                                    <Select value={form.data.plan_id} onValueChange={(v) => form.setData('plan_id', v)}>
+                                        <SelectTrigger aria-label={t('Plan')}>
+                                            <SelectValue placeholder={t('Plan')} />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {p.plans.map((x) => (
+                                                <SelectItem key={x.id} value={String(x.id)}>
+                                                    {x.name}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                    <Select value={form.data.interval} onValueChange={(v) => form.setData('interval', v)}>
+                                        <SelectTrigger aria-label={t('Billing period')}>
+                                            <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="month">{t('Monthly')}</SelectItem>
+                                            <SelectItem value="year">{t('Yearly')}</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                    <InputError message={form.errors.plan_id} />
+                                </div>
+                            )}
+                            <PaymentFields data={form.data} set={(k, v) => form.setData(k, v as never)} errors={form.errors} />
+                            <label className="flex items-center gap-2 text-sm">
+                                <Checkbox checked={form.data.send_invoice} onCheckedChange={(v) => form.setData('send_invoice', v === true)} />
+                                {t('Send invoice to customer')}
+                            </label>
+                        </>
                     )}
-                    <div className="grid gap-1.5">
-                        <Label htmlFor="m-ref">{t('Reference (receipt / cheque no.)')}</Label>
-                        <Input id="m-ref" value={form.data.reference} onChange={(e) => form.setData('reference', e.target.value)} required />
-                        <InputError message={form.errors.reference} />
-                    </div>
-                    <Input value={form.data.notes} onChange={(e) => form.setData('notes', e.target.value)} placeholder={t('Notes (optional)')} aria-label={t('Notes')} />
                     <DialogFooter>
-                        <Button type="submit" variant="gradient" disabled={form.processing || !form.data.workspace_id}>
-                            {t('Record and apply')}
+                        {confirming && (
+                            <Button type="button" variant="outline" onClick={() => setConfirming(false)}>
+                                {t('Back')}
+                            </Button>
+                        )}
+                        <Button type="submit" variant="gradient" disabled={form.processing || !form.data.workspace_id || !(Number(form.data.base) > 0) || !form.data.reference}>
+                            {confirming ? t('Record and apply') : t('Review')}
+                        </Button>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+/** Correct a payment: an issued invoice is cancelled by a credit note and a new invoice is issued. */
+function EditPayment({ row, onClose }: { row: Row; onClose: () => void }) {
+    const { t } = useTrans();
+    const gst = (row.gst_mode ?? 'none') as GstMode;
+    const form = useForm<Fields>({ base: String(gst === 'includes' ? row.total : Number(row.subtotal) - Number(row.discount)), gst, paid_at: (row.paid_at ?? row.created_at).slice(0, 10), method: row.manual_method ?? 'other', reference: row.reference ?? '', notes: row.notes ?? '' });
+
+    return (
+        <Dialog open onOpenChange={(o) => !o && onClose()}>
+            <DialogContent className="max-h-[90vh] overflow-y-auto rounded-2xl sm:max-w-md">
+                <DialogHeader>
+                    <DialogTitle>{t('Edit payment #:id', { id: row.id })}</DialogTitle>
+                    <DialogDescription>{row.invoice ? t('Invoice :n was issued: changing the amount cancels it with a credit note and issues a new invoice.', { n: row.invoice.number }) : t('No invoice was issued for this payment.')}</DialogDescription>
+                </DialogHeader>
+                <form
+                    className="grid gap-3"
+                    onSubmit={(e: FormEvent) => {
+                        e.preventDefault();
+                        form.transform((d) => (row.purpose === 'wallet' ? { ...d, base: null, gst: null } : d));
+                        form.put(`/admin/payments/${row.id}`, { preserveScroll: true, onSuccess: onClose });
+                    }}
+                >
+                    <PaymentFields data={form.data} set={(k, v) => form.setData(k, v as never)} errors={form.errors} />
+                    <DialogFooter>
+                        <Button type="submit" variant="gradient" disabled={form.processing}>
+                            {t('Save correction')}
                         </Button>
                     </DialogFooter>
                 </form>
@@ -133,6 +280,9 @@ export default function AdminPayments(p: Props) {
     const [rejecting, setRejecting] = useState<Row | null>(null);
     const [reason, setReason] = useState('');
     const [refunding, setRefunding] = useState<Row | null>(null);
+    const [editing, setEditing] = useState<Row | null>(null);
+    const [deleting, setDeleting] = useState<Row | null>(null);
+    const [deleteReason, setDeleteReason] = useState('');
     const [refundReason, setRefundReason] = useState('');
     const tabs = [
         ['review', t('To review')],
@@ -209,7 +359,12 @@ export default function AdminPayments(p: Props) {
                                                 · {t('Ref')} <code>{x.reference}</code>
                                             </>
                                         )}
-                                        {x.invoice && ` · ${x.invoice.number}`}
+                                        {x.paid_at && ` · ${t('paid :d', { d: x.paid_at.slice(0, 10) })}`}
+                                        {(x.documents ?? []).map((d) => (
+                                            <a key={d.id} href={`/admin/invoices/${d.id}`} target="_blank" rel="noreferrer" className={cn('ml-1 underline-offset-2 hover:underline', d.cancelled && 'line-through')}>
+                                                · {d.type === 'credit_note' ? t('Credit note') : ''} {d.number}
+                                            </a>
+                                        ))}
                                     </p>
                                     {x.notes && <p className="text-xs">{x.notes}</p>}
                                     {x.reject_reason && <p className="text-xs text-destructive-foreground">{x.reject_reason}</p>}
@@ -229,6 +384,18 @@ export default function AdminPayments(p: Props) {
                                         <a href={`/admin/invoices/${x.invoice.id}`} target="_blank" rel="noreferrer">
                                             {t('Invoice')}
                                         </a>
+                                    </Button>
+                                )}
+                                {x.status === 'approved' && (
+                                    <Button size="sm" variant="ghost" onClick={() => setEditing(x)}>
+                                        <Pencil className="size-3.5" />
+                                        {t('Edit')}
+                                    </Button>
+                                )}
+                                {['approved', 'pending', 'review'].includes(x.status) && !(x.purpose === 'wallet' && x.status === 'approved') && (
+                                    <Button size="sm" variant="ghost" onClick={() => setDeleting(x)}>
+                                        <Trash2 className="size-3.5" />
+                                        {t('Delete')}
                                     </Button>
                                 )}
                                 {x.status === 'approved' && (
@@ -273,6 +440,25 @@ export default function AdminPayments(p: Props) {
                             }
                         >
                             {t('Reject')}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+            {editing && <EditPayment row={editing} onClose={() => setEditing(null)} />}
+            <Dialog open={!!deleting} onOpenChange={(o) => !o && setDeleting(null)}>
+                <DialogContent className="rounded-2xl sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle>{t('Delete payment')}</DialogTitle>
+                        <DialogDescription>{t('The payment stays on record as deleted. An issued invoice is cancelled with a credit note. The plan is not changed.')}</DialogDescription>
+                    </DialogHeader>
+                    <Input value={deleteReason} onChange={(e) => setDeleteReason(e.target.value)} maxLength={500} placeholder={t('Reason, e.g. entered twice')} aria-label={t('Reason')} />
+                    <DialogFooter>
+                        <Button
+                            variant="destructive"
+                            disabled={!deleteReason.trim()}
+                            onClick={() => deleting && router.delete(`/admin/payments/${deleting.id}`, { data: { reason: deleteReason }, preserveScroll: true, onSuccess: () => { setDeleting(null); setDeleteReason(''); } })}
+                        >
+                            {t('Delete')}
                         </Button>
                     </DialogFooter>
                 </DialogContent>

@@ -114,6 +114,13 @@ class WaNumber extends Model
         return ['id' => $this->id, 'nickname' => $this->nick(), 'last4' => $this->last4(), 'color' => in_array($this->color, self::COLORS, true) ? $this->color : self::COLORS[$this->id % count(self::COLORS)], 'phone' => $this->phone];
     }
 
+    /** Numbers that count towards the plan's number limit: ones that were linked at least once (an unscanned "Waiting for QR scan" number does not). */
+    public static function countsTowardsLimit(int $workspaceId): int
+    {
+        return self::withoutGlobalScopes()->where('workspace_id', $workspaceId)->whereNull('deleted_at')
+            ->where(fn ($q) => $q->whereNotNull('first_linked_at')->orWhere('status', 'connected'))->count();
+    }
+
     public function toCard(): array
     {
         return [
@@ -129,6 +136,7 @@ class WaNumber extends Model
             'last_error' => $this->last_error,
             'connected_at' => $this->connected_at?->toIso8601String(),
             'last_seen_at' => $this->last_seen_at?->toIso8601String(),
+            'unlinked' => $this->first_linked_at === null && $this->status !== 'connected', // never scanned: no health score, not counted in the plan
             'hourly_cap' => $this->hourly_cap,
             'daily_cap' => $this->daily_cap,
             'health_score' => $this->health_score,

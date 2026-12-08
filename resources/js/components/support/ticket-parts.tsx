@@ -22,8 +22,8 @@ export type TicketMessage = { id: number; side: 'customer' | 'staff' | 'system';
 export type Canned = { id: number; title: string; body: string };
 
 export const PRIORITY_VARIANT: Record<string, 'muted' | 'brand' | 'warning' | 'danger'> = { low: 'muted', normal: 'brand', high: 'warning', urgent: 'danger' };
-export const STATUS_LABEL: Record<string, string> = { open: 'Open', pending: 'Waiting on customer', resolved: 'Resolved', closed: 'Closed' };
-export const STATUS_VARIANT: Record<string, 'warning' | 'brand' | 'success' | 'muted'> = { open: 'warning', pending: 'brand', resolved: 'success', closed: 'muted' };
+export const STATUS_LABEL: Record<string, string> = { open: 'Open', replied: 'Replied', pending: 'Waiting on customer', resolved: 'Resolved', closed: 'Closed' };
+export const STATUS_VARIANT: Record<string, 'warning' | 'brand' | 'success' | 'muted'> = { open: 'warning', replied: 'brand', pending: 'brand', resolved: 'success', closed: 'muted' };
 
 /** SLA chip: time left for the next staff reply, or overdue. */
 export function SlaChip({ t: ticket }: { t: Ticket }) {
@@ -63,7 +63,7 @@ export function Thread({ messages, staffView }: { messages: TicketMessage[]; sta
 export function ReplyBox({ url, staff = false, canned = [], statuses = [], disabled, cannedUrl }: { url: string; staff?: boolean; canned?: Canned[]; statuses?: string[]; disabled?: string | null; cannedUrl?: string }) {
     const { t } = useTrans();
     const fileRef = useRef<HTMLInputElement>(null);
-    const form = useForm<{ body: string; internal: boolean; status: string; files: File[] }>({ body: '', internal: false, status: 'pending', files: [] });
+    const form = useForm<{ body: string; internal: boolean; status: string; files: File[] }>({ body: '', internal: false, status: 'replied', files: [] });
     const err = form.errors as Record<string, string | undefined>;
     if (disabled) return <p className="rounded-xl border bg-muted/50 p-3 text-sm text-muted-foreground">{disabled}</p>;
     const submit = (e: FormEvent) => {

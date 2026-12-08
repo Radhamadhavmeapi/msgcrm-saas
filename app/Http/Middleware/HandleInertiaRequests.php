@@ -2,18 +2,22 @@
 
 namespace App\Http\Middleware;
 
+use App\Http\Controllers\WhatsNewController;
 use App\Models\Announcement;
 use App\Models\Conversation;
 use App\Models\User;
 use App\Support\Ai\Ai;
 use App\Support\Audit;
+use App\Support\Billing\Expiry;
+use App\Support\Branding\Brand;
+use App\Support\Panels\Panels;
 use App\Support\Permissions\AdminPermissions;
 use App\Support\Permissions\WorkspacePermissions;
 use App\Support\Push\ChatAlerts;
 use App\Support\Push\WebPushSender;
-use App\Support\Branding\Brand;
 use App\Support\Settings\Settings;
 use App\Support\Tenancy\CurrentWorkspace;
+use App\Support\Time;
 use App\Support\Translations;
 use App\Support\Usage;
 use Illuminate\Http\Request;
@@ -55,12 +59,12 @@ class HandleInertiaRequests extends Middleware
                 'reseller' => $user ? $user->ownedReseller()->exists() : false,
             ],
             // Panels this user can switch between (the top-bar pill only shows with 2+).
-            'panels' => fn () => \App\Support\Panels\Panels::for($user),
+            'panels' => fn () => Panels::for($user),
             'auth' => [
                 'user' => $user,
             ],
             // Zone for every time on screen: IST in the admin panel, else the workspace's own (IST when unset).
-            'tz' => fn () => $request->is('admin', 'admin/*') ? \App\Support\Time::ADMIN_TZ : \App\Support\Time::zone(),
+            'tz' => fn () => $request->is('admin', 'admin/*') ? Time::ADMIN_TZ : Time::zone(),
             'workspace' => fn () => $this->workspace($request),
             'workspaces' => fn () => $user
                 ? $user->workspaces()->orderBy('name')->get()
@@ -75,7 +79,7 @@ class HandleInertiaRequests extends Middleware
                 'mailTest' => $request->hasSession() ? $request->session()->get('mailTest') : null,
             ]),
             'announcements' => fn () => $user ? $this->announcements() : [],
-            'changelogUnread' => fn () => $user ? \App\Http\Controllers\WhatsNewController::unread($user) : 0,
+            'changelogUnread' => fn () => $user ? WhatsNewController::unread($user) : 0,
             'registrationOpen' => fn () => (bool) Settings::get('registration.enabled'),
             'locale' => $locale,
             'locales' => config('msgsaas.locales'),
@@ -127,7 +131,7 @@ class HandleInertiaRequests extends Middleware
             'status' => $workspace->status,
             'plan' => $workspace->planLimits(),
             'sending' => ['block' => $workspace->sendingBlock(), 'throttled' => $workspace->throttle_per_hour !== null],
-            'billing' => ['state' => $workspace->billingState(), 'expires_at' => $workspace->plan_expires_at?->toIso8601String(), 'grace_ends_at' => $workspace->graceEndsAt()?->toIso8601String()],
+            'billing' => ['state' => $workspace->billingState(), 'expires_at' => $workspace->plan_expires_at?->toIso8601String(), 'grace_ends_at' => $workspace->graceEndsAt()?->toIso8601String(), 'days_left' => Expiry::daysLeft($workspace->plan_expires_at), 'plan_name' => $workspace->plan?->name],
             'usage' => Usage::for($workspace),
             'can' => [
                 'manage' => $user->can('update', $workspace),

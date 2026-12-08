@@ -7,6 +7,8 @@ use App\Models\PartnerCharge;
 use App\Models\Plan;
 use App\Models\Workspace;
 use App\Support\Settings\Settings;
+use App\Support\Time;
+use Illuminate\Support\Carbon;
 
 /**
  * Quotes a purchase: lines, coupon discount and Indian GST (CGST+SGST inside the seller's state,
@@ -26,12 +28,18 @@ class Pricing
         $plan = null;
         $interval = null;
         $addons = null;
+        $change = null;
 
         if ($purpose === 'plan') {
             $plan = self::plans($ws)->firstWhere('id', (int) ($in['plan_id'] ?? 0)) ?? throw new BillingException('plan_unavailable', __('This plan is not available.'));
             $interval = ($in['interval'] ?? 'month') === 'year' && $plan->price_yearly !== null ? 'year' : 'month';
             $price = (float) ($interval === 'year' ? $plan->price_yearly : $plan->price);
-            $lines[] = ['label' => $plan->name.' — '.($interval === 'year' ? __('12 months') : __('1 month')), 'amount' => $price];
+            // Mid-cycle change from a paid plan: prorated upgrade, monthly -> yearly with credit, or a downgrade at renewal.
+            $change = Proration::change($ws, $plan, $interval);
+            if ($change && $change['mode'] === 'downgrade') {
+                throw new BillingException('downgrade', __('A smaller plan starts at your next renewal (:date), with no refund. You keep your current plan until then.', ['date' => Time::date(Carbon::parse($change['expires_at']), 'Asia/Kolkata') ?? '']));
+            }
+            $lines = $change ? $change['lines'] : [['label' => $plan->name.' — '.($interval === 'year' ? __('12 months') : __('1 month')), 'amount' => $price]];
         } elseif ($purpose === 'addon') {
             $addons = array_filter(['extra_numbers' => max(0, (int) ($in['addons']['extra_numbers'] ?? 0)), 'extra_messages' => max(0, (int) ($in['addons']['extra_messages'] ?? 0))]);
             $np = (float) Settings::get('billing.addon_number_price');
@@ -69,7 +77,7 @@ class Pricing
             throw new BillingException('purpose_invalid', 'Unknown purchase.');
         }
 
-        $subtotal = round(array_sum(array_column($lines, 'amount')), 2);
+        $subtotal = max(0, round(array_sum(array_column($lines, 'amount')), 2));
         $discount = 0.0;
         $couponId = null;
         $couponError = null;
@@ -97,7 +105,7 @@ class Pricing
             'purpose' => $purpose, 'plan_id' => $plan?->id, 'interval' => $interval, 'addons' => $addons,
             'lines' => $lines, 'subtotal' => $subtotal, 'discount' => $discount, 'coupon_id' => $couponId, 'coupon_error' => $couponError,
             'cgst' => $cgst, 'sgst' => $sgst, 'igst' => $intra ? 0.0 : $tax, 'tax' => $tax,
-            'total' => round($taxable + $tax, 2), 'gst_rate' => $rate, 'currency' => 'INR',
+            'total' => round($taxable + $tax, 2), 'gst_rate' => $rate, 'currency' => 'INR', 'change' => $change,
         ];
     }
 

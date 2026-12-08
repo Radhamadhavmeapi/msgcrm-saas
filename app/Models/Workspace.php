@@ -35,6 +35,7 @@ class Workspace extends Model
     {
         return [
             'plan_expires_at' => 'datetime',
+            'scheduled_plan' => 'array',
             'billing_profile' => 'array',
             'addons' => 'array',
             'role_permissions' => 'array',

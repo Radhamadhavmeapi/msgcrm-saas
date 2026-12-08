@@ -9,6 +9,7 @@ use App\Services\WhatsAppEngine;
 use App\Support\Settings\MailTemplates;
 use App\Support\Settings\RuntimeConfig;
 use App\Support\Settings\Settings;
+use App\Support\Settings\SettingsSchema;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Queue\Jobs\SyncJob;
@@ -191,6 +192,7 @@ test('WhatsApp defaults apply to new numbers and engine connections', function (
     Http::assertSent(fn ($r) => $r['qr_max_refreshes'] === 3 && $r['max_attempts'] === 3);
     expect(WhatsAppEngine::options())->toBe(['qr_max_refreshes' => 3, 'max_attempts' => 3]);
 
+    $n->forceFill(['first_linked_at' => now(), 'status' => 'connected'])->save(); // only linked numbers count towards the plan
     $this->actingAs($owner)->post('/numbers', ['method' => 'qr'])->assertSessionHasErrors('method'); // plan max 1
 });
 
@@ -206,8 +208,8 @@ test('every settings tab renders for admins', function (string $tab) {
 
 test('mail defaults come from config (cache-safe), never env() at runtime', function () {
     config(['msgsaas.env_defaults.mail_host' => 'smtp.from-env.test', 'msgsaas.env_defaults.mail_username' => 'env-user']);
-    expect(\App\Support\Settings\SettingsSchema::fields()['mail.host']['default'])->toBe('smtp.from-env.test')
-        ->and(\App\Support\Settings\SettingsSchema::fields()['mail.username']['default'])->toBe('env-user');
+    expect(SettingsSchema::fields()['mail.host']['default'])->toBe('smtp.from-env.test')
+        ->and(SettingsSchema::fields()['mail.username']['default'])->toBe('env-user');
     expect(file_get_contents(app_path('Support/Settings/SettingsSchema.php')))->not->toContain('env(');
-    expect(\App\Support\Settings\RuntimeConfig::buildingConfigCache())->toBeFalse();
+    expect(RuntimeConfig::buildingConfigCache())->toBeFalse();
 });

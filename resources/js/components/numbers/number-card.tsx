@@ -145,10 +145,10 @@ export function NumberCard({
                 </Link>
                 <div className="relative z-10 flex items-start gap-1">
                     <ProgressRing
-                        value={health / 100}
+                        value={number.unlinked ? 0 : health / 100}
                         size={46}
                         stroke={4}
-                        label={String(health)}
+                        label={number.unlinked ? "—" : String(health)}
                         className="text-xs"
                     />
                     <DropdownMenu>

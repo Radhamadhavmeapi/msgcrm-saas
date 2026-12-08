@@ -17,7 +17,12 @@ class SupportTicket extends Model
 
     public const PRIORITIES = ['low', 'normal', 'high', 'urgent'];
 
-    public const STATUSES = ['open', 'pending', 'resolved', 'closed'];
+    /** Open -> Replied -> Waiting on customer ('pending') -> Resolved -> Closed (auto 3 days after Resolved). */
+    public const STATUSES = ['open', 'replied', 'pending', 'resolved', 'closed'];
+
+    public const STATUS_LABELS = ['open' => 'Open', 'replied' => 'Replied', 'pending' => 'Waiting on customer', 'resolved' => 'Resolved', 'closed' => 'Closed'];
+
+    public const AUTO_CLOSE_DAYS = 3;
 
     /** First-response target per priority, in hours. */
     public const SLA_HOURS = ['urgent' => 2, 'high' => 8, 'normal' => 24, 'low' => 72];

@@ -7,6 +7,9 @@ use App\Models\SupportTicket;
 use App\Models\User;
 use App\Notifications\AdminAlertNotification;
 use App\Notifications\AppNotification;
+use App\Notifications\Channels\WhatsAppChannel;
+use App\Notifications\SupportUpdateNotification;
+use App\Support\Helpdesk\Tickets;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
@@ -41,7 +44,7 @@ test('staff reply → pending + customer notified; internal notes stay hidden; c
     $this->actingAs($this->admin)->post("/admin/tickets/{$t->id}/reply", ['body' => 'Sent it again.', 'status' => 'pending'])->assertRedirect();
     $t->refresh();
     expect($t->status)->toBe('pending')->and($t->first_response_at)->not->toBeNull()->and($t->assigned_to)->toBe($this->admin->id);
-    Notification::assertSentTo($this->customer, AppNotification::class, fn ($n) => $n->kind === 'support' && $n->url === "/support/{$t->id}");
+    Notification::assertSentTo($this->customer, SupportUpdateNotification::class, fn ($n, $ch) => $n->ticket->is($t) && in_array('mail', $ch, true));
 
     $this->actingAs($this->customer)->get("/support/{$t->id}")->assertInertia(fn (Assert $p) => $p->where('messages', fn ($m) => collect($m)->pluck('body')->doesntContain('Customer looks legit')));
     $this->actingAs($this->admin)->get("/admin/tickets/{$t->id}")->assertInertia(fn (Assert $p) => $p->where('messages', fn ($m) => collect($m)->pluck('body')->contains('Customer looks legit')));
@@ -100,4 +103,27 @@ test('workspace agents see only their own tickets; support sub-admins with view 
     $t = SupportTicket::first();
     $this->actingAs($viewer)->get("/admin/tickets/{$t->id}")->assertOk();
     $this->actingAs($viewer)->post("/admin/tickets/{$t->id}/reply", ['body' => 'x'])->assertForbidden();
+});
+
+test('statuses Open -> Replied -> Resolved -> auto-closed after 3 days; every change tells the customer (email + WhatsApp) and the admin', function () {
+    $this->customer->forceFill(['phone' => '919876500001'])->save();
+    $this->actingAs($this->customer)->post('/support', ['subject' => 'Number help', 'category' => 'numbers', 'priority' => 'normal', 'body' => 'QR not loading', 'files' => [UploadedFile::fake()->image('qr.png')]]);
+    $t = SupportTicket::first();
+
+    $this->actingAs($this->admin)->post("/admin/tickets/{$t->id}/reply", ['body' => 'Please refresh the page.'])->assertRedirect();
+    expect($t->fresh()->status)->toBe('replied');
+    Notification::assertSentTo($this->customer, SupportUpdateNotification::class, fn ($n, $ch) => in_array(WhatsAppChannel::class, $ch, true) && in_array('mail', $ch, true));
+    Notification::assertSentTo($this->admin, AdminAlertNotification::class, fn ($n) => $n->kind === 'ticket_updated');
+
+    $this->actingAs($this->admin)->patch("/admin/tickets/{$t->id}", ['status' => 'resolved'])->assertRedirect();
+    expect($t->fresh()->status)->toBe('resolved');
+    Notification::assertSentToTimes($this->customer, SupportUpdateNotification::class, 2);
+
+    $this->travel(2)->days();
+    Tickets::autoClose();
+    expect($t->fresh()->status)->toBe('resolved');
+    $this->travel(2)->days();
+    Tickets::autoClose();
+    expect($t->fresh()->status)->toBe('closed');
+    Notification::assertSentToTimes($this->customer, SupportUpdateNotification::class, 3);
 });

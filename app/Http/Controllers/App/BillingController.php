@@ -11,9 +11,11 @@ use App\Support\AdminAlerts\PlatformEvents;
 use App\Support\Audit;
 use App\Support\Billing\Billing;
 use App\Support\Billing\BillingException;
+use App\Support\Billing\Expiry;
 use App\Support\Billing\InvoicePdf;
 use App\Support\Billing\PaymentConfig;
 use App\Support\Billing\Pricing;
+use App\Support\Billing\Proration;
 use App\Support\Billing\Razorpay;
 use App\Support\Settings\Settings;
 use App\Support\Tenancy\CurrentWorkspace;
@@ -49,12 +51,12 @@ class BillingController extends Controller
         $wallet = Wallet::for($ws);
 
         return Inertia::render('billing/index', [
-            'subscription' => ['plan_id' => $ws->plan_id, 'plan' => $ws->plan?->only(['id', 'name']), 'expires_at' => $ws->plan_expires_at?->toIso8601String(), 'state' => $ws->billingState(), 'grace_ends_at' => $ws->graceEndsAt()?->toIso8601String(), 'addons' => $ws->addons, 'profile' => $ws->billing_profile ?? (object) []],
+            'subscription' => ['scheduled_plan' => $ws->scheduled_plan, 'plan_id' => $ws->plan_id, 'plan' => $ws->plan?->only(['id', 'name']), 'expires_at' => $ws->plan_expires_at?->toIso8601String(), 'days_left' => Expiry::daysLeft($ws->plan_expires_at), 'state' => $ws->billingState(), 'grace_ends_at' => $ws->graceEndsAt()?->toIso8601String(), 'addons' => $ws->addons, 'profile' => $ws->billing_profile ?? (object) []],
             'limits' => $ws->planLimits(),
             'usage' => Usage::for($ws),
             'plans' => Pricing::plans($ws)->map(fn ($p) => $p->only(['id', 'name', 'price', 'price_yearly', 'max_numbers', 'max_messages_month', 'max_contacts', 'max_storage_mb', 'max_agents', 'max_flows', 'features'])),
             'wallet' => ['balance' => (float) $wallet->balance, 'transactions' => $wallet->transactions()->latest('id')->limit(20)->get(['id', 'type', 'amount', 'balance_after', 'description', 'created_at'])],
-            'payments' => Payment::with('plan:id,name')->latest('id')->limit(30)->get()->map(fn (Payment $p) => [...$p->only(['id', 'purpose', 'total', 'method', 'status', 'reference', 'reject_reason', 'created_at']), 'label' => $p->describe(), 'invoice_id' => $p->invoice?->id]),
+            'payments' => Payment::with('plan:id,name')->latest('id')->limit(30)->get()->map(fn (Payment $p) => [...$p->only(['id', 'purpose', 'total', 'method', 'status', 'reference', 'reject_reason', 'created_at']), 'label' => $p->describe(), 'invoice_id' => $p->invoice?->id, 'documents' => $p->documents()->get(['id', 'number', 'type'])->map(fn ($d) => $d->only(['id', 'number', 'type']))->all()]),
             'methods' => PaymentConfig::for($ws)->public(),
             'addonPrices' => ['number' => (int) Settings::get('billing.addon_number_price'), 'messages' => (int) Settings::get('billing.addon_messages_price')],
             'walletMin' => (int) (Settings::get('billing.wallet_min_topup') ?: 100),
@@ -117,6 +119,20 @@ class BillingController extends Controller
         } catch (BillingException $e) {
             return response()->json(['message' => $e->getMessage(), 'reason' => $e->reason], 422);
         }
+    }
+
+    /** A smaller plan (or yearly -> monthly) starts at the next renewal, with no refund. */
+    public function downgrade(Request $request, CurrentWorkspace $current): RedirectResponse
+    {
+        $ws = $current->get();
+        $this->authorize('billing', $ws);
+        $data = $request->validate(['plan_id' => ['required', 'integer'], 'interval' => ['required', Rule::in(['month', 'year'])]]);
+        $plan = Pricing::plans($ws)->firstWhere('id', (int) $data['plan_id']) ?? abort(422, __('This plan is not available.'));
+        $change = Proration::change($ws, $plan, $data['interval']);
+        abort_unless($change && $change['mode'] === 'downgrade', 422, __('This is not a downgrade.'));
+        Billing::scheduleDowngrade($ws, $request->user(), $plan, $data['interval']);
+
+        return back()->with('success', __(':plan starts at your next renewal. You keep your current plan until then.', ['plan' => $plan->name]));
     }
 
     /** Razorpay Checkout success handler: verify the signature, then approve. */

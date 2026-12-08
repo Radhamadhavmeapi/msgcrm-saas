@@ -6,7 +6,9 @@ import { Meter } from '@/components/ui/meter';
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader } from '@/components/ui/sidebar';
 import { WorkspaceSwitcher } from '@/components/workspace-switcher';
 import { useTrans } from '@/hooks/use-trans';
+import { daysLeftText, expiryTone, shortDate } from '@/lib/expiry';
 import { navGroups } from '@/lib/navigation';
+import { cn } from '@/lib/utils';
 
 function UsageCard() {
     const { workspace } = usePage().props;
@@ -37,12 +39,34 @@ function UsageCard() {
     );
 }
 
+/** "Premium · expires 9 Jan · 32 days left" under the workspace name (amber at 7 days, red at 3). */
+function PlanExpiry() {
+    const { workspace } = usePage().props;
+    const { t, locale } = useTrans();
+    const b = workspace?.billing;
+    if (!workspace || !b?.expires_at) {
+        return null;
+    }
+    const line = (
+        <>
+            {b.plan_name ?? workspace.plan.name} · {t('expires :date', { date: shortDate(b.expires_at, locale) })} · <span className={cn('font-medium', expiryTone(b.days_left))}>{daysLeftText(t, b.days_left)}</span>
+        </>
+    );
+
+    return (
+        <p className="truncate px-2 text-[11px] text-muted-foreground group-data-[collapsible=icon]:hidden" data-test="plan-expiry">
+            {workspace.can.billing ? <Link href="/billing">{line}</Link> : line}
+        </p>
+    );
+}
+
 export function AppSidebar() {
     const modules = usePage<{ access: { modules: Record<string, string | null> | null } }>().props.access?.modules;
     return (
         <Sidebar collapsible="icon" variant="inset">
             <SidebarHeader>
                 <WorkspaceSwitcher />
+                <PlanExpiry />
             </SidebarHeader>
 
             <SidebarContent className="gap-1 pt-1">

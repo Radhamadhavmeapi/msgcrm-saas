@@ -10,11 +10,13 @@ use App\Support\AdminAlerts\PlatformEvents;
 use App\Support\Audit;
 use App\Support\Billing\Billing;
 use App\Support\Billing\BillingException;
+use App\Support\Billing\Expiry;
 use App\Support\Billing\Pricing;
 use App\Support\Partners\Referrals;
 use App\Support\Settings\Settings;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -28,7 +30,7 @@ class PaymentController extends Controller
     public function index(Request $request): Response
     {
         $status = $request->string('status')->toString() ?: 'review';
-        $q = Payment::withoutGlobalScopes()->with(['plan:id,name', 'invoice:id,payment_id,number'])
+        $q = Payment::withoutGlobalScopes()->with(['plan:id,name', 'invoice:id,payment_id,number', 'documents:id,payment_id,number,type,cancelled_at'])
             ->when($status !== 'all', fn ($q) => $q->where('status', $status))
             ->when($request->filled('search'), fn ($q) => $q->where(fn ($q) => $q->where('reference', 'like', '%'.$request->string('search').'%')->orWhereIn('workspace_id', Workspace::where('name', 'like', '%'.$request->string('search').'%')->pluck('id'))))
             ->latest('id');
@@ -53,6 +55,10 @@ class PaymentController extends Controller
                     'rejected' => Payment::withoutGlobalScopes()->where('workspace_id', $p->workspace_id)->where('status', 'rejected')->count(),
                 ] : null,
                 'invoice' => $p->invoice?->only(['id', 'number']),
+                'documents' => $p->documents->map(fn ($d) => ['id' => $d->id, 'number' => $d->number, 'type' => $d->type, 'cancelled' => $d->cancelled_at !== null])->all(),
+                'paid_at' => $p->paid_at?->toIso8601String(),
+                'manual_method' => $p->meta['manual_method'] ?? null,
+                'gst_mode' => $p->meta['gst_mode'] ?? ((float) $p->tax > 0 ? 'add' : 'none'),
             ]),
             'counts' => Payment::withoutGlobalScopes()->selectRaw('status, count(*) c')->groupBy('status')->pluck('c', 'status'),
             'revenue' => ['month' => (float) Payment::withoutGlobalScopes()->where('status', 'approved')->where('purpose', '!=', 'wallet')->where('reviewed_at', '>=', now()->startOfMonth())->sum('total')],
@@ -107,6 +113,10 @@ class PaymentController extends Controller
     }
 
     /** Record an offline payment (cash, cheque, …) and apply it right away. */
+    /**
+     * Money received outside the app: base amount + GST mode (add 18% / includes GST / no GST), payment date,
+     * method and reference. The customer gets the invoice only when "Send invoice to customer" is ticked.
+     */
     public function manual(Request $request): RedirectResponse
     {
         $data = $request->validate([
@@ -114,20 +124,59 @@ class PaymentController extends Controller
             'purpose' => ['required', Rule::in(['plan', 'wallet'])],
             'plan_id' => ['required_if:purpose,plan', 'nullable', 'integer'],
             'interval' => ['nullable', Rule::in(['month', 'year'])],
-            'amount' => ['required_if:purpose,wallet', 'nullable', 'numeric', 'min:1'],
+            'base' => ['required', 'numeric', 'min:1', 'max:10000000'],
+            'gst' => ['required', Rule::in(['add', 'includes', 'none'])],
+            'paid_at' => ['required', 'date', 'before_or_equal:tomorrow'],
+            'method' => ['required', Rule::in(Billing::MANUAL_METHODS)],
             'reference' => ['required', 'string', 'max:120'],
             'notes' => ['nullable', 'string', 'max:500'],
+            'send_invoice' => ['boolean'],
         ]);
         $ws = Workspace::findOrFail($data['workspace_id']);
 
         try {
-            $quote = Pricing::quote($ws, $data);
+            $quote = Pricing::quote($ws, ['purpose' => $data['purpose'], 'plan_id' => $data['plan_id'] ?? null, 'interval' => $data['interval'] ?? 'month', 'amount' => $data['base']]);
         } catch (BillingException $e) {
             throw ValidationException::withMessages(['plan_id' => $e->getMessage()]);
         }
-        $p = Billing::create($ws, null, $quote, 'manual', ['reference' => $data['reference'], 'notes' => $data['notes'] ?? null]);
-        Billing::approve($p, $request->user());
+        $amounts = Billing::manualAmounts((float) $data['base'], $data['gst'], (float) ($quote['gst_rate'] ?: 18));
+        $quote = [...$quote, ...$amounts, 'discount' => 0.0, 'coupon_id' => null, 'change' => null];
+        $p = Billing::create($ws, null, $quote, 'manual', [
+            'reference' => $data['reference'], 'notes' => $data['notes'] ?? null,
+            'paid_at' => Carbon::parse($data['paid_at'], Expiry::TZ)->setTimeFrom(now(Expiry::TZ)),
+            'meta' => ['manual_method' => $data['method'], 'gst_mode' => $data['gst']],
+        ]);
+        $send = $request->boolean('send_invoice');
+        Billing::approve($p, $request->user(), null, $send);
+        Audit::log('billing.manual_payment', $p, ['base' => (float) $data['base'], 'gst' => $data['gst'], 'method' => $data['method'], 'sent_to_customer' => $send], actor: $request->user(), workspaceId: $ws->id);
 
-        return back()->with('success', __('Manual payment recorded and applied.'));
+        return back()->with('success', $send ? __('Manual payment recorded and applied. The customer was sent the invoice.') : __('Manual payment recorded and applied. Nothing was sent to the customer.'));
+    }
+
+    /** Correct a payment. An issued invoice gets a credit note plus a new corrected invoice (never overwritten). */
+    public function update(Request $request, int $payment): RedirectResponse
+    {
+        $p = Payment::withoutGlobalScopes()->where('status', 'approved')->findOrFail($payment);
+        $data = $request->validate([
+            'base' => ['nullable', 'numeric', 'min:0', 'max:10000000'],
+            'gst' => ['required_with:base', 'nullable', Rule::in(['add', 'includes', 'none'])],
+            'paid_at' => ['nullable', 'date', 'before_or_equal:tomorrow'],
+            'method' => ['nullable', Rule::in(Billing::MANUAL_METHODS)],
+            'reference' => ['nullable', 'string', 'max:120'],
+            'notes' => ['nullable', 'string', 'max:500'],
+        ]);
+        Billing::correct($p, array_filter($data, fn ($v) => $v !== null), $request->user());
+
+        return back()->with('success', __('Payment corrected. If an invoice was issued, it got a credit note and a new invoice.'));
+    }
+
+    /** Delete = void with a credit note for its invoice; the record stays for the audit trail. */
+    public function destroy(Request $request, int $payment): RedirectResponse
+    {
+        $p = Payment::withoutGlobalScopes()->whereIn('status', ['approved', 'pending', 'review'])->findOrFail($payment);
+        $data = $request->validate(['reason' => ['required', 'string', 'max:500']]);
+        Billing::void($p, $request->user(), $data['reason']);
+
+        return back()->with('success', __('Payment deleted. Its invoice was cancelled with a credit note.'));
     }
 }

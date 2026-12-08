@@ -52,7 +52,7 @@ class NumberController extends Controller
             'numbers' => $numbers->map(fn (WaNumber $n) => [...$n->toCard(), ...($health[$n->id] ?? []), ...($cards[$n->id] ?? []), 'safety' => NumberSafety::health($n, $health[$n->id]['health'] ?? null)]),
             'linking' => $linking ? ['number' => $linking->toCard(), ...(Cache::get(EngineEventController::linkingKey($linking->id)) ?? [])] : null,
             'limit' => $limit,
-            'canAdd' => $limit === null || $numbers->count() < $limit,
+            'canAdd' => $limit === null || WaNumber::countsTowardsLimit($workspace->id) < $limit,
             'canManage' => $request->user()->can('update', $workspace),
             'workspaceId' => $workspace->id,
         ]);
@@ -155,8 +155,20 @@ class NumberController extends Controller
 
         $limit = $workspace->planLimits()['max_numbers'];
 
-        if ($limit !== null && WaNumber::count() >= $limit) {
+        if ($limit !== null && WaNumber::countsTowardsLimit($workspace->id) >= $limit) {
             return back()->withErrors(['method' => __('Your plan allows :limit numbers. Remove one or upgrade to add more.', ['limit' => $limit])]);
+        }
+
+        // Never a duplicate: an unscanned number (same phone, or a QR one) is reused for the new attempt.
+        $phone = $data['phone'] ?? null;
+        $unlinked = WaNumber::whereNull('first_linked_at')->where('status', '!=', 'connected')
+            ->when($phone, fn ($q) => $q->where('phone', $phone), fn ($q) => $q->where('connect_method', 'qr')->whereNull('phone'))
+            ->latest('id')->first();
+        if ($unlinked) {
+            $unlinked->forceFill(['connect_method' => $data['method'], 'name' => $data['name'] ?? $unlinked->name, 'created_at' => now()])->save(); // 24 h starts again
+            $this->startLinking($unlinked, $data['method'], $phone);
+
+            return redirect()->route('numbers.index', ['linking' => $unlinked->id]);
         }
 
         $number = WaNumber::create([
@@ -181,7 +193,7 @@ class NumberController extends Controller
         $row = WaNumber::findOrFail($number);
         $data = $this->validateConnect($request);
 
-        $row->forceFill(['connect_method' => $data['method'], 'phone' => $data['phone'] ?? $row->phone])->save();
+        $row->forceFill(['connect_method' => $data['method'], 'phone' => $data['phone'] ?? $row->phone, ...($row->first_linked_at ? [] : ['created_at' => now()])])->save(); // unscanned: the 24 h starts again
         $this->startLinking($row, $data['method'], $data['phone'] ?? null);
 
         return back()->with('linking', $row->id);

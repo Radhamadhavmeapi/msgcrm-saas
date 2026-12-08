@@ -2,6 +2,7 @@
 
 use App\Enums\WorkspaceRole;
 use App\Jobs\CampaignTick;
+use App\Models\AuditLog;
 use App\Models\Coupon;
 use App\Models\Invoice;
 use App\Models\Payment;
@@ -14,6 +15,7 @@ use App\Services\EngineException;
 use App\Services\WhatsAppEngine;
 use App\Support\Billing\Billing;
 use App\Support\Billing\Pricing;
+use App\Support\Billing\Proration;
 use App\Support\Settings\Settings;
 use App\Support\Tenancy\CurrentWorkspace;
 use Illuminate\Http\UploadedFile;
@@ -67,9 +69,9 @@ test('UPI: checkout gives a QR link, UTR submitted for review, admin approves, p
     expect($inv)->number->toBe('INV-'.now()->year.'-00001')->cgst->toEqual('90.00')->sgst->toEqual('90.00')->total->toEqual('1180.00');
 
     // Renewing the same plan extends from the current expiry, not from today.
-    $p2 = app(CurrentWorkspace::class)->runAs($ws, fn () => Billing::create($ws, $this->owner, Pricing::quote($ws, ['purpose' => 'plan', 'plan_id' => $this->pro->id, 'interval' => 'year']), 'manual'));
+    $p2 = app(CurrentWorkspace::class)->runAs($ws, fn () => Billing::create($ws, $this->owner, Pricing::quote($ws, ['purpose' => 'plan', 'plan_id' => $this->pro->id, 'interval' => 'month']), 'manual'));
     Billing::approve($p2, $this->admin);
-    expect($ws->fresh()->plan_expires_at->isSameDay(now()->addMonth()->addYear()))->toBeTrue();
+    expect($ws->fresh()->plan_expires_at->isSameDay(now()->addMonths(2)))->toBeTrue();
     expect(Invoice::withoutGlobalScopes()->count())->toBe(2);
 
     $this->actingAs($this->owner)->get("/billing/invoices/{$inv->id}")->assertOk()->assertHeader('Content-Type', 'application/pdf');
@@ -170,9 +172,9 @@ test('an admin working in their own workspace records a manual payment (amount a
     $admin = User::factory()->withWorkspace('HQ')->create(['is_super_admin' => true]);
     $this->travelTo(Carbon::parse('2026-12-08 06:38:00', 'UTC'));
 
-    $this->actingAs($admin)->post('/admin/payments/manual', ['workspace_id' => $this->workspace->id, 'purpose' => 'wallet', 'amount' => 2500, 'reference' => 'CASH-0812'])
+    $this->actingAs($admin)->post('/admin/payments/manual', ['workspace_id' => $this->workspace->id, 'purpose' => 'wallet', 'base' => 2500, 'gst' => 'none', 'paid_at' => '2026-12-08', 'method' => 'cash', 'reference' => 'CASH-0812'])
         ->assertRedirect()->assertSessionHasNoErrors();
-    $this->actingAs($admin)->post('/admin/payments/manual', ['workspace_id' => $this->workspace->id, 'purpose' => 'plan', 'plan_id' => $this->pro->id, 'interval' => 'month', 'reference' => 'CHQ-77'])
+    $this->actingAs($admin)->post('/admin/payments/manual', ['workspace_id' => $this->workspace->id, 'purpose' => 'plan', 'plan_id' => $this->pro->id, 'interval' => 'month', 'base' => 1000, 'gst' => 'add', 'paid_at' => '2026-12-08', 'method' => 'cheque', 'reference' => 'CHQ-77'])
         ->assertRedirect()->assertSessionHasNoErrors();
 
     [$wallet, $plan] = Payment::withoutGlobalScopes()->where('method', 'manual')->orderBy('id')->get()->all();
@@ -182,4 +184,70 @@ test('an admin working in their own workspace records a manual payment (amount a
         ->and($plan->status)->toBe('approved')->and((float) $plan->total)->toBe(1180.0)
         ->and(Invoice::withoutGlobalScopes()->where('payment_id', $plan->id)->value('workspace_id'))->toBe($this->workspace->id)
         ->and(Payment::withoutGlobalScopes()->where('workspace_id', $admin->fresh()->current_workspace_id)->count())->toBe(0);
+});
+
+test('manual payment: GST modes, payment date, nothing sent unless "Send invoice to customer" is ticked', function () {
+    Notification::fake();
+    $this->travelTo(Carbon::parse('2026-12-08 06:00:00', 'UTC'));
+    $post = fn (array $x) => $this->actingAs($this->admin)->post('/admin/payments/manual', [...['workspace_id' => $this->workspace->id, 'purpose' => 'plan', 'plan_id' => $this->pro->id, 'interval' => 'month', 'paid_at' => '2026-12-05', 'method' => 'upi', 'reference' => 'UTR1'], ...$x])->assertSessionHasNoErrors();
+
+    $post(['base' => 1180, 'gst' => 'includes']);
+    $p = Payment::withoutGlobalScopes()->latest('id')->first();
+    expect((float) $p->subtotal)->toBe(1000.0)->and((float) $p->tax)->toBe(180.0)->and((float) $p->total)->toBe(1180.0)
+        ->and($p->paid_at->setTimezone('Asia/Kolkata')->toDateString())->toBe('2026-12-05')->and($p->meta)->toMatchArray(['manual_method' => 'upi', 'gst_mode' => 'includes']);
+    Notification::assertNothingSentTo($this->owner);
+
+    $post(['base' => 500, 'gst' => 'none', 'reference' => 'UTR2', 'send_invoice' => true]);
+    expect((float) Payment::withoutGlobalScopes()->latest('id')->first()->total)->toBe(500.0);
+    Notification::assertSentTo($this->owner, BillingNotification::class, fn ($n) => $n->template === 'payment_approved');
+});
+
+test('editing a payment never overwrites its invoice: credit note + corrected invoice; delete = credit note; all audit-logged', function () {
+    $this->actingAs($this->admin)->post('/admin/payments/manual', ['workspace_id' => $this->workspace->id, 'purpose' => 'plan', 'plan_id' => $this->pro->id, 'interval' => 'month', 'base' => 1000, 'gst' => 'add', 'paid_at' => now()->toDateString(), 'method' => 'bank', 'reference' => 'NEFT1']);
+    $p = Payment::withoutGlobalScopes()->latest('id')->first();
+    $first = Invoice::withoutGlobalScopes()->where('payment_id', $p->id)->sole();
+    $expires = $this->workspace->fresh()->plan_expires_at;
+
+    $this->actingAs($this->admin)->put("/admin/payments/{$p->id}", ['base' => 900, 'gst' => 'add', 'reference' => 'NEFT1-fixed'])->assertSessionHasNoErrors()->assertRedirect();
+    $docs = Invoice::withoutGlobalScopes()->where('payment_id', $p->id)->orderBy('id')->get();
+    expect($docs)->toHaveCount(3)
+        ->and($docs[0]->only(['id', 'total']))->toBe(['id' => $first->id, 'total' => '1180.00'])->and($docs[0]->cancelled_at)->not->toBeNull()
+        ->and($docs[1]->type)->toBe('credit_note')->and((float) $docs[1]->total)->toBe(-1180.0)->and($docs[1]->credits_invoice_id)->toBe($first->id)->and($docs[1]->number)->toStartWith('CN-')
+        ->and($docs[2]->type)->toBe('invoice')->and((float) $docs[2]->total)->toBe(1062.0)
+        ->and(app(CurrentWorkspace::class)->runAs($this->workspace, fn () => $p->fresh()->invoice?->id))->toBe($docs[2]->id)->and($p->fresh()->reference)->toBe('NEFT1-fixed')
+        ->and($this->workspace->fresh()->plan_expires_at->equalTo($expires))->toBeTrue();
+
+    $this->actingAs($this->admin)->delete("/admin/payments/{$p->id}", ['reason' => 'Entered twice'])->assertSessionHasNoErrors();
+    expect($p->fresh()->status)->toBe('void')
+        ->and(Invoice::withoutGlobalScopes()->where('payment_id', $p->id)->where('type', 'credit_note')->orderByDesc('id')->first()->total)->toBe('-1062.00')
+        ->and(AuditLog::whereIn('action', ['billing.manual_payment', 'billing.payment_corrected', 'billing.payment_deleted'])->count())->toBe(3);
+});
+
+test('upgrade mid-cycle is prorated: Starter ₹599 with 15 of 30 days left -> Premium ₹799 = ₹100 + GST, same expiry', function () {
+    $this->travelTo(Carbon::parse('2026-12-01 06:00:00', 'UTC'));
+    $starter = Plan::create(['name' => 'Starter', 'price' => 599, 'price_yearly' => 5990, 'currency' => 'INR', 'interval' => 'month', 'max_numbers' => 1, 'max_messages_month' => 1000, 'is_public' => true, 'is_active' => true]);
+    $premium = Plan::create(['name' => 'Premium', 'price' => 799, 'price_yearly' => 7990, 'currency' => 'INR', 'interval' => 'month', 'max_numbers' => 3, 'max_messages_month' => 5000, 'is_public' => true, 'is_active' => true]);
+    $expires = Carbon::parse('2026-12-15 23:59:59', 'UTC'); // 16 Dec in India: cycle 16 Nov -> 16 Dec = 30 days, 15 left
+    $this->workspace->forceFill(['plan_id' => $starter->id, 'plan_expires_at' => $expires])->save();
+    app(CurrentWorkspace::class)->runAs($this->workspace, fn () => Payment::withoutGlobalScopes()->create(['workspace_id' => $this->workspace->id, 'purpose' => 'plan', 'plan_id' => $starter->id, 'interval' => 'month', 'subtotal' => 599, 'tax' => 107.82, 'total' => 706.82, 'method' => 'upi', 'status' => 'approved']));
+
+    $q = Pricing::quote($this->workspace->fresh(), ['purpose' => 'plan', 'plan_id' => $premium->id, 'interval' => 'month']);
+    expect($q['change'])->toMatchArray(['mode' => 'upgrade', 'days_left' => 15, 'days_in_cycle' => 30, 'credit' => 299.5, 'cost' => 399.5, 'pay' => 100.0])
+        ->and($q['change']['next_renewal']['amount'])->toBe(799.0)
+        ->and($q)->subtotal->toBe(100.0)->tax->toBe(18.0)->total->toBe(118.0);
+
+    Wallet::for($this->workspace)->post('credit', 500, 'test');
+    $this->actingAs($this->owner)->postJson('/billing/checkout', ['purpose' => 'plan', 'plan_id' => $premium->id, 'interval' => 'month', 'method' => 'wallet'])->assertOk();
+    $ws = $this->workspace->fresh();
+    expect($ws->plan_id)->toBe($premium->id)->and($ws->plan_expires_at->equalTo($expires))->toBeTrue()
+        ->and(collect(Invoice::withoutGlobalScopes()->where('workspace_id', $ws->id)->latest('id')->first()->lines)->pluck('amount')->all())->toBe([399.5, -299.5]);
+
+    // Monthly -> yearly: starts today with the unused value as credit. A cheaper plan waits for the renewal.
+    expect(Pricing::quote($ws, ['purpose' => 'plan', 'plan_id' => $premium->id, 'interval' => 'year'])['change'])->toMatchArray(['mode' => 'to_yearly', 'credit' => 399.5, 'pay' => 7590.5]);
+    $this->actingAs($this->owner)->postJson('/billing/quote', ['purpose' => 'plan', 'plan_id' => $starter->id, 'interval' => 'month'])->assertStatus(422)->assertJsonPath('reason', 'downgrade');
+    $this->actingAs($this->owner)->post('/billing/downgrade', ['plan_id' => $starter->id, 'interval' => 'month'])->assertSessionHasNoErrors();
+    expect($ws->fresh()->plan_id)->toBe($premium->id)->and($ws->fresh()->scheduled_plan['plan_id'])->toBe($starter->id);
+    $this->travelTo($expires->copy()->addMinute());
+    Proration::applyScheduled();
+    expect($ws->fresh()->plan_id)->toBe($starter->id);
 });

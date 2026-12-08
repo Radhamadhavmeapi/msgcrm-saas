@@ -117,6 +117,8 @@ log "Backing up WhatsApp auth state before the engine restarts"
 BACKUP_DIR="$HOME/backups" scripts/backup-sessions.sh
 
 log "Restarting engine, Horizon and Reverb"
+# Planned restart: reconnects in this window are not counted as drops / downtime (app/Support/Platform/DeployWindows.php).
+"$PHP" artisan deploy:window start --commit="$NEW" --quiet 2>/dev/null || true
 "$PHP" artisan horizon:terminate --quiet || true   # PM2 starts a fresh Horizon when it exits
 "$PHP" artisan reverb:restart --quiet || true
 # Engine: graceful SIGTERM (sockets closed, sessions kept), then staggered restore on boot.
@@ -130,6 +132,7 @@ for i in $(seq 1 13); do
     [ "$i" = 13 ] && fail "engine health check failed after 60 s (pm2 logs msgsaas-engine)"
     sleep 5
 done
+"$PHP" artisan deploy:window end --quiet 2>/dev/null || true
 HOST=$(grep -E '^PLATFORM_HOST=' .env | cut -d= -f2-)
 URL="${HEALTH_URL:-https://$HOST/up}"
 for i in 1 2 3 4 5; do
