@@ -18,6 +18,7 @@ use App\Services\Campaigns\CampaignRunner;
 use App\Support\Crm\StageAutomations;
 use App\Support\Engine\Signature;
 use App\Support\Messaging\Interactive;
+use App\Support\Settings\Settings;
 use App\Support\Tenancy\CurrentWorkspace;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Bus;
@@ -47,6 +48,9 @@ beforeEach(function () {
         return Http::response([], 200);
     });
     $this->ws = fn (callable $fn) => app(CurrentWorkspace::class)->runAs($this->workspace, $fn);
+    // These tests cover the campaign mechanics; the Safety Shield's own floors are tested in SafetyShieldTest.
+    Settings::set(['safety.window_start' => '00:00', 'safety.window_end' => '00:00', 'safety.min_gap' => 1, 'safety.max_gap' => 1, 'safety.batch_size' => 0, 'safety.break_min' => 0, 'safety.break_max' => 0,
+        'safety.limit_day1_3' => 10000, 'safety.limit_day4_7' => 10000, 'safety.limit_week2' => 10000, 'safety.limit_after' => 10000, 'safety.min_sample' => 50]);
     $this->number = ($this->ws)(fn () => WaNumber::factory()->create(['workspace_id' => $this->workspace->id, 'status' => 'connected', 'name' => 'Sales']));
     $this->tpl = ($this->ws)(fn () => MessageTemplate::create(['name' => 'Hi', 'type' => 'text', 'body' => 'Hi {{first_name|there}}']));
     $this->contacts = ($this->ws)(fn () => collect([
@@ -72,6 +76,7 @@ function launch($test, array $over = [])
         'template_id' => $test->tpl->id,
         'number_ids' => [$test->number->id],
         'settings' => ['min_delay' => 3, 'max_delay' => 3, 'batch_size' => 0],
+        'consent' => true,
     ], $over));
 }
 
@@ -155,22 +160,25 @@ test('hourly cap, send window and plan message limit hold sending back', functio
     expect($c->fresh())->status->toBe('paused')->status_reason->toBe('plan_limit');
 });
 
-test('failover: only connected numbers send; no number means waiting', function () {
-    $second = ($this->ws)(fn () => WaNumber::factory()->create(['workspace_id' => $this->workspace->id, 'status' => 'disconnected']));
+test('a number not connected yet holds only its own recipients; a disconnected number pauses the whole campaign', function () {
+    $second = ($this->ws)(fn () => WaNumber::factory()->create(['workspace_id' => $this->workspace->id, 'status' => 'connecting']));
     launch($this, ['number_ids' => [$this->number->id, $second->id]]);
+    $c = Campaign::withoutGlobalScopes()->latest('id')->first();
 
     tickCampaign($this);
-    expect(Message::withoutGlobalScopes()->pluck('wa_number_id')->unique()->all())->toBe([$this->number->id]);
+    tickCampaign($this);
+    expect(Message::withoutGlobalScopes()->pluck('wa_number_id')->unique()->all())->toBe([$this->number->id])
+        ->and(CampaignRecipient::withoutGlobalScopes()->where('wa_number_id', $second->id)->value('status'))->toBe('pending'); // never moved
 
-    $this->number->forceFill(['status' => 'disconnected'])->save();
-    expect(tickCampaign($this))->toBe(60);
-    expect(Campaign::withoutGlobalScopes()->first()->status_reason)->toBe('waiting_for_number');
-
-    // Engine says not connected mid-send -> recipient goes back to the queue.
+    // Engine says not connected mid-send -> the recipient goes back to its own number's queue.
     $second->forceFill(['status' => 'connected'])->save();
     $this->engineReply = Http::response(['error' => 'not_connected'], 409);
     tickCampaign($this);
-    expect(CampaignRecipient::withoutGlobalScopes()->where('status', 'pending')->count())->toBe(1);
+    expect(CampaignRecipient::withoutGlobalScopes()->where('wa_number_id', $second->id)->value('status'))->toBe('pending');
+
+    $this->number->forceFill(['status' => 'disconnected'])->save();
+    expect(tickCampaign($this))->toBeNull()
+        ->and($c->fresh())->status->toBe('paused')->status_reason->toBe('number_disconnected');
 });
 
 test('pause, resume, cancel and retry; stale tick jobs do nothing', function () {

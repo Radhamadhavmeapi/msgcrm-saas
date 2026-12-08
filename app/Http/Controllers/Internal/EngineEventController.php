@@ -26,7 +26,7 @@ use App\Support\Groups\GroupEvents;
 use App\Support\Groups\GroupWatch;
 use App\Support\Inbox\Inbox;
 use App\Support\Numbers\NumberProfile;
-use App\Support\Settings\Settings;
+use App\Support\Numbers\NumberSafety;
 use App\Support\Stickers\Stickers;
 use App\Support\Tenancy\CurrentWorkspace;
 use App\Support\Usage;
@@ -230,8 +230,8 @@ class EngineEventController extends Controller
             return;
         }
         $body = isset($p['body']) ? trim((string) $p['body']) : '';
-        $keywords = array_map(fn ($k) => mb_strtoupper(trim($k)), (array) Settings::get('whatsapp.opt_out_keywords', ['STOP', 'UNSUBSCRIBE']));
-        $isOptOut = $body !== '' && in_array(mb_strtoupper($body), array_filter($keywords), true);
+        // STOP / UNSUBSCRIBE / "band karo" (and the admin's words): the workspace's do-not-message list.
+        $isOptOut = NumberSafety::isOptOut($body);
         $contact = $phone ? $this->contactFor($number, $phone, $p['push_name'] ?? null, $isOptOut) : null;
 
         if ($contact && $isOptOut && ! $contact->isOptedOut()) {

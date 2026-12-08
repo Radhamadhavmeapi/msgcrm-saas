@@ -6,9 +6,11 @@ use App\Events\NumberUpdated;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Internal\EngineEventController;
 use App\Models\AuditLog;
+use App\Models\Campaign;
 use App\Models\Message;
 use App\Models\WaNumber;
 use App\Models\WaNumberEvent;
+use App\Services\Campaigns\CampaignLifecycle;
 use App\Services\EngineException;
 use App\Services\WhatsAppEngine;
 use App\Support\Audit;
@@ -16,6 +18,7 @@ use App\Support\Inbox\Inbox;
 use App\Support\NumberHealth;
 use App\Support\Numbers\NumberInsights;
 use App\Support\Numbers\NumberProfile;
+use App\Support\Numbers\NumberSafety;
 use App\Support\Partners\Capacity;
 use App\Support\Settings\Settings;
 use App\Support\Tenancy\CurrentWorkspace;
@@ -46,7 +49,7 @@ class NumberController extends Controller
         $linking = $linkingId ? $numbers->firstWhere('id', $linkingId) : null;
 
         return Inertia::render('numbers/index', [
-            'numbers' => $numbers->map(fn (WaNumber $n) => [...$n->toCard(), ...($health[$n->id] ?? []), ...($cards[$n->id] ?? [])]),
+            'numbers' => $numbers->map(fn (WaNumber $n) => [...$n->toCard(), ...($health[$n->id] ?? []), ...($cards[$n->id] ?? []), 'safety' => NumberSafety::health($n, $health[$n->id]['health'] ?? null)]),
             'linking' => $linking ? ['number' => $linking->toCard(), ...(Cache::get(EngineEventController::linkingKey($linking->id)) ?? [])] : null,
             'limit' => $limit,
             'canAdd' => $limit === null || $numbers->count() < $limit,
@@ -67,7 +70,7 @@ class NumberController extends Controller
         $insights = new NumberInsights($row, $workspace->timezone ?: 'Asia/Kolkata');
 
         return Inertia::render('numbers/show', [
-            'number' => $row->toCard(),
+            'number' => [...$row->toCard(), 'safety' => NumberSafety::health($row, NumberHealth::for(collect([$row]))[$row->id]['health'] ?? null)],
             'linking' => in_array($row->status, ['qr', 'pairing', 'connecting', 'pending'], true)
                 ? ['number' => $row->toCard(), ...(Cache::get(EngineEventController::linkingKey($row->id)) ?? [])]
                 : null,
@@ -111,6 +114,29 @@ class NumberController extends Controller
             rescue(fn () => broadcast(new NumberUpdated($row)), null, false);
         }
         $this->toast($pause ? __('Sending paused on this number. Live Chat replies still go out.') : __('Sending resumed.'));
+
+        return back();
+    }
+
+    /**
+     * Resume after a Safety Shield pause (the page showed the reason and a warning). Signals count
+     * again from now; campaigns paused only because of this number carry on.
+     */
+    public function safetyResume(CurrentWorkspace $current, CampaignLifecycle $lifecycle, int $number): RedirectResponse
+    {
+        $this->authorize('update', $current->get());
+        $row = WaNumber::findOrFail($number);
+        if (! $row->safety_paused_at) {
+            return back();
+        }
+        NumberSafety::resume($row);
+        Audit::log('number.safety_resumed', $row, ['reason' => $row->getOriginal('safety_reason')]);
+
+        $stillPaused = WaNumber::whereNotNull('safety_paused_at')->pluck('id')->all();
+        Campaign::where('status', 'paused')->where('status_reason', 'number_safety')->get()
+            ->filter(fn (Campaign $c) => in_array($row->id, array_map('intval', $c->number_ids ?? []), true) && ! array_intersect($stillPaused, array_map('intval', $c->number_ids ?? [])))
+            ->each(fn (Campaign $c) => $lifecycle->resume($c));
+        $this->toast(__('Sending resumed. If problems continue, it pauses again.'));
 
         return back();
     }

@@ -64,7 +64,24 @@ class SettingsSchema
             'whatsapp.default_max_storage_mb' => $f('whatsapp', 'int', 500),
             'whatsapp.qr_expiry_seconds' => $f('whatsapp', 'int', 120),
             'whatsapp.reconnect_attempts' => $f('whatsapp', 'int', 8),
-            'whatsapp.opt_out_keywords' => $f('whatsapp', 'csv', 'STOP,UNSUBSCRIBE'),
+            'whatsapp.opt_out_keywords' => $f('whatsapp', 'csv', 'STOP,UNSUBSCRIBE,BAND KARO'),
+
+            // Number Safety Shield (master admin). Customers can only make campaigns slower than this.
+            'safety.limit_day1_3' => $f('whatsapp', 'int', 20),   // messages a day per number, days 1-3 after first link
+            'safety.limit_day4_7' => $f('whatsapp', 'int', 50),
+            'safety.limit_week2' => $f('whatsapp', 'int', 100),
+            'safety.limit_after' => $f('whatsapp', 'int', 200),
+            'safety.min_gap' => $f('whatsapp', 'int', 8),          // seconds between messages, per number
+            'safety.max_gap' => $f('whatsapp', 'int', 20),
+            'safety.batch_size' => $f('whatsapp', 'int', 25),      // a break after every N messages
+            'safety.break_min' => $f('whatsapp', 'int', 3),        // break length, minutes (random in range)
+            'safety.break_max' => $f('whatsapp', 'int', 5),
+            'safety.window_start' => $f('whatsapp', 'string', '09:00'), // workspace time zone
+            'safety.window_end' => $f('whatsapp', 'string', '20:00'),
+            'safety.fail_pct' => $f('whatsapp', 'int', 10),        // auto-pause thresholds over the last 50 sends
+            'safety.not_on_wa_pct' => $f('whatsapp', 'int', 15),
+            'safety.opt_out_pct' => $f('whatsapp', 'int', 3),
+            'safety.min_sample' => $f('whatsapp', 'int', 20),      // sends needed before the rates count
             'whatsapp.opt_in_keywords' => $f('whatsapp', 'csv', 'START,SUBSCRIBE'),
 
             // Payments (checkout, UPI / bank details)

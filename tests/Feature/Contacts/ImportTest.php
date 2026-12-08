@@ -32,8 +32,9 @@ test('import wizard: upload, suggested mapping, background import with dedupe an
         ->where('current.headers', ['Mobile Number', 'Full Name', 'Email', 'Tags'])
         ->where('current.suggested', ['phone', 'name', 'email', 'tags'])->has('current.sample', 4));
 
-    $this->actingAs($this->owner)->post("/contacts/import/{$import->id}/start", ['mapping' => ['skip', 'name', 'email', 'tags'], 'duplicates' => 'fill'])->assertSessionHasErrors('mapping');
-    $this->actingAs($this->owner)->post("/contacts/import/{$import->id}/start", ['mapping' => ['phone', 'name', 'email', 'tags'], 'duplicates' => 'fill', 'opt_in' => true])->assertRedirect();
+    $this->actingAs($this->owner)->post("/contacts/import/{$import->id}/start", ['mapping' => ['phone', 'name', 'email', 'tags'], 'duplicates' => 'fill'])->assertSessionHasErrors('consent'); // the tick is required
+    $this->actingAs($this->owner)->post("/contacts/import/{$import->id}/start", ['mapping' => ['skip', 'name', 'email', 'tags'], 'duplicates' => 'fill', 'consent' => true])->assertSessionHasErrors('mapping');
+    $this->actingAs($this->owner)->post("/contacts/import/{$import->id}/start", ['mapping' => ['phone', 'name', 'email', 'tags'], 'duplicates' => 'fill', 'opt_in' => true, 'consent' => true])->assertRedirect();
 
     $import->refresh();
     expect($import)->status->toBe('done')->created_count->toBe(1)->updated_count->toBe(1)->failed_count->toBe(1)->skipped_count->toBe(1);

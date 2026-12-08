@@ -18,6 +18,7 @@ use App\Support\Settings\MailTemplates;
 use App\Support\Settings\RuntimeConfig;
 use App\Support\Settings\Settings;
 use App\Support\Settings\SettingsSchema;
+use App\Support\Time;
 use App\Support\Uploads\BrandImage;
 use DateTimeZone;
 use Illuminate\Http\JsonResponse;
@@ -33,7 +34,6 @@ use Inertia\Response;
 use Minishlink\WebPush\VAPID;
 use Symfony\Component\HttpFoundation\IpUtils;
 use Throwable;
-use App\Support\Time;
 
 /**
  * Admin -> Settings (tabbed). Values live in the settings table; secrets are encrypted and never
@@ -325,6 +325,21 @@ class SettingsController extends Controller
                 $k('whatsapp.qr_expiry_seconds') => ['required', 'integer', 'min:20', 'max:600'],
                 $k('whatsapp.reconnect_attempts') => ['required', 'integer', 'min:1', 'max:50'],
                 $k('whatsapp.opt_out_keywords') => $str(500),
+                $k('safety.limit_day1_3') => ['required', 'integer', 'min:1', 'max:10000'],
+                $k('safety.limit_day4_7') => ['required', 'integer', 'min:1', 'max:10000'],
+                $k('safety.limit_week2') => ['required', 'integer', 'min:1', 'max:10000'],
+                $k('safety.limit_after') => ['required', 'integer', 'min:1', 'max:100000'],
+                $k('safety.min_gap') => ['required', 'integer', 'min:1', 'max:600'],
+                $k('safety.max_gap') => ['required', 'integer', 'gte:'.$k('safety.min_gap'), 'max:900'],
+                $k('safety.batch_size') => ['required', 'integer', 'min:0', 'max:5000'],
+                $k('safety.break_min') => ['required', 'integer', 'min:0', 'max:240'],
+                $k('safety.break_max') => ['required', 'integer', 'gte:'.$k('safety.break_min'), 'max:240'],
+                $k('safety.window_start') => ['required', 'date_format:H:i'],
+                $k('safety.window_end') => ['required', 'date_format:H:i'],
+                $k('safety.fail_pct') => ['required', 'integer', 'min:1', 'max:100'],
+                $k('safety.not_on_wa_pct') => ['required', 'integer', 'min:1', 'max:100'],
+                $k('safety.opt_out_pct') => ['required', 'integer', 'min:1', 'max:100'],
+                $k('safety.min_sample') => ['required', 'integer', 'min:5', 'max:50'],
             ],
             'payments' => [
                 $k('payments.razorpay.enabled') => $bool,

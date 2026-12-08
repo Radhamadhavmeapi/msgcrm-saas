@@ -20,6 +20,7 @@ export type WaNumberCard = {
     sent_today?: number;
     received_today?: number;
     sending_paused?: boolean;
+    safety?: import('@/components/numbers/safety-shield').NumberSafety;
     uptime_7d?: number | null;
     disconnects_week?: number;
     sent_hour?: number;

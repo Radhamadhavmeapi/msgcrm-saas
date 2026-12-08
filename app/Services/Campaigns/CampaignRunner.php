@@ -15,6 +15,8 @@ use App\Services\WhatsAppEngine;
 use App\Support\Inbox\Inbox;
 use App\Support\Messaging\OutboundPayload;
 use App\Support\Notify;
+use App\Support\Numbers\NumberSafety;
+use App\Support\Time;
 use App\Support\Usage;
 use App\Support\Webhooks\Webhooks;
 use Carbon\CarbonImmutable;
@@ -27,10 +29,12 @@ use Throwable;
  * delay has passed and it is under its caps) sends one message. Returns how many seconds until the
  * next tick, or null when the campaign should stop ticking.
  *
- * Safety (work order §0.9): opted-out contacts are skipped right before sending, numbers keep
- * random gaps between messages (shared across campaigns), hourly/daily caps per number, batch
- * pauses, a send window, and the plan's monthly message limit. A disconnected number simply stops
- * taking messages; the others carry on (failover).
+ * Safety (work order §0.9 + Number Safety Shield): opted-out contacts are skipped right before
+ * sending; each recipient belongs to ONE number (sticky, set when the audience is built) and is
+ * never moved to another; numbers keep random gaps (never faster than the admin's floor), warm-up
+ * daily limits and hourly/daily caps; breaks after every batch; the admin's send window in the
+ * workspace's time zone; the plan's monthly limit. A number that disconnects or breaks a safety
+ * limit pauses the whole campaign.
  */
 class CampaignRunner
 {
@@ -83,19 +87,36 @@ class CampaignRunner
             return null;
         }
 
-        $numbers = WaNumber::whereIn('id', $c->number_ids ?? [])->where('status', 'connected')->whereNull('sending_paused_at')->get();
+        // Any number with a pause signal pauses the whole campaign: its load never moves to the others.
+        $all = WaNumber::whereIn('id', $c->number_ids ?? [])->get();
+        foreach ($all as $number) {
+            if ($number->safety_paused_at || NumberSafety::check($number)) {
+                return $this->safetyPause($c, $number, 'number_safety');
+            }
+            if (in_array($number->status, ['disconnected', 'logged_out'], true)) {
+                return $this->safetyPause($c, $number, 'number_disconnected');
+            }
+        }
+
+        $numbers = $all->filter(fn (WaNumber $n) => $n->status === 'connected' && ! $n->sending_paused_at);
         if ($numbers->isEmpty()) {
             $this->reason($c, 'waiting_for_number');
 
             return 60;
         }
-        $this->reason($c, null);
 
         $waits = [];
+        $limited = 0;
         foreach ($numbers as $number) {
             $readyAt = (int) Cache::get(self::numberKey($number->id), 0);
             if ($readyAt > now()->getTimestamp()) {
                 $waits[] = $readyAt - now()->getTimestamp();
+
+                continue;
+            }
+            if (NumberSafety::remainingToday($number) <= 0) {
+                $limited++;
+                $waits[] = NumberSafety::secondsToTomorrow($number); // the rest waits for the next day
 
                 continue;
             }
@@ -108,7 +129,7 @@ class CampaignRunner
             // Skipped (opted out) or failed recipients do not use up the number's turn.
             $sentOne = false;
             for ($tries = 0; $tries < 25 && ! $sentOne; $tries++) {
-                $recipient = $this->claim($c);
+                $recipient = $this->claim($c, $number);
                 if (! $recipient) {
                     break;
                 }
@@ -122,19 +143,21 @@ class CampaignRunner
                 continue;
             }
 
-            $gap = random_int((int) $c->setting('min_delay'), max((int) $c->setting('min_delay'), (int) $c->setting('max_delay')));
+            $p = self::pacing($c);
+            $gap = random_int($p['min_gap'], $p['max_gap']);
             Cache::put(self::numberKey($number->id), now()->getTimestamp() + $gap, 86400);
             $waits[] = $gap;
 
             $c->refresh();
-            $batch = (int) $c->setting('batch_size');
-            if ($batch > 0 && $c->sent_since_pause >= $batch && (int) $c->setting('batch_pause') > 0) {
-                $c->forceFill(['paused_until' => now()->addMinutes((int) $c->setting('batch_pause')), 'sent_since_pause' => 0])->save();
+            if ($p['batch'] > 0 && $c->sent_since_pause >= $p['batch'] && $p['break_max'] > 0) {
+                $seconds = random_int($p['break_min'] * 60, $p['break_max'] * 60);
+                $c->forceFill(['paused_until' => now()->addSeconds($seconds), 'sent_since_pause' => 0])->save();
                 $this->broadcast($c, force: true);
 
-                return (int) $c->setting('batch_pause') * 60;
+                return $seconds;
             }
         }
+        $this->reason($c, $limited > 0 && $limited === $numbers->count() ? 'daily_limit' : null);
 
         $this->broadcast($c);
 
@@ -164,11 +187,47 @@ class CampaignRunner
         return max(1, min($waits ?: [5]));
     }
 
-    /** Atomically take the next due recipient. */
-    private function claim(Campaign $c): ?CampaignRecipient
+    /**
+     * The campaign's pacing: the customer's settings, never faster than the admin's floor
+     * (bigger gaps, smaller batches and longer breaks win).
+     *
+     * @return array{min_gap: int, max_gap: int, batch: int, break_min: int, break_max: int}
+     */
+    public static function pacing(Campaign $c): array
+    {
+        $cfg = fn (string $k) => (int) NumberSafety::cfg($k);
+        $min = max($cfg('min_gap'), (int) $c->setting('min_delay'));
+        $max = max($min, $cfg('max_gap'), (int) $c->setting('max_delay'));
+        $adminBatch = $cfg('batch_size');
+        $own = (int) $c->setting('batch_size');
+        $batch = $adminBatch > 0 && $own > 0 ? min($adminBatch, $own) : max($adminBatch, $own);
+        $breakMin = max($cfg('break_min'), (int) $c->setting('batch_pause'));
+        $breakMax = max($breakMin, $cfg('break_max'));
+
+        return ['min_gap' => $min, 'max_gap' => $max, 'batch' => $batch, 'break_min' => $breakMin, 'break_max' => $breakMax];
+    }
+
+    /** Pause the whole campaign because one of its numbers must stop; tell the customer once. */
+    private function safetyPause(Campaign $c, WaNumber $number, string $reason): ?int
+    {
+        app(CampaignLifecycle::class)->pause($c, $reason);
+        if ($reason === 'number_disconnected') {
+            Notify::managers($c->workspace, 'campaign_paused', fn () => [
+                __('Campaign paused: :name', ['name' => $c->name]),
+                __(':number disconnected. Reconnect it, then press Resume. Its messages are not moved to other numbers.', ['number' => $number->name ?: $number->phone]),
+            ], '/campaigns/'.$c->id);
+        }
+
+        return null;
+    }
+
+    /** Atomically take the next due recipient for this number (sticky: never another number's). */
+    private function claim(Campaign $c, WaNumber $number): ?CampaignRecipient
     {
         for ($i = 0; $i < 5; $i++) {
             $r = CampaignRecipient::where('campaign_id', $c->id)->whereIn('status', ['pending', 'waiting'])
+                // Campaigns started before sticky assignment have unassigned rows: the first number to take one keeps it.
+                ->where(fn ($q) => $q->where('wa_number_id', $number->id)->orWhereNull('wa_number_id'))
                 ->where(fn ($q) => $q->whereNull('next_at')->orWhere('next_at', '<=', now()))
                 ->orderBy('next_at')->orderBy('id')->first();
             if (! $r) {
@@ -191,6 +250,14 @@ class CampaignRunner
         if ($contact?->opted_out_at || ($contact === null && Contact::where('phone', $r->phone)->whereNotNull('opted_out_at')->exists())) {
             $remaining = $c->kind === 'drip' ? $this->stepsLeft($c, $r) : 1;
             $r->forceFill(['status' => 'skipped', 'error' => 'opted_out'])->save();
+            Campaign::whereKey($c->id)->update(['skipped' => DB::raw('skipped + 1'), 'total' => DB::raw('total - '.($remaining - 1))]);
+
+            return false;
+        }
+        // Known not to be on WhatsApp (number check): skip, and count it against the list's quality.
+        if ($contact?->on_whatsapp === false) {
+            $remaining = $c->kind === 'drip' ? $this->stepsLeft($c, $r) : 1;
+            $r->forceFill(['status' => 'skipped', 'error' => 'not_on_whatsapp', 'wa_number_id' => $number->id])->save();
             Campaign::whereKey($c->id)->update(['skipped' => DB::raw('skipped + 1'), 'total' => DB::raw('total - '.($remaining - 1))]);
 
             return false;
@@ -299,15 +366,35 @@ class CampaignRunner
         return null;
     }
 
+    /**
+     * The send window in the workspace's time zone: the admin's window (09:00-20:00), narrowed by
+     * the customer's own window when it fits inside. Equal start and end = no window.
+     *
+     * @return array{0: ?string, 1: ?string, 2: string}
+     */
+    public static function window(Campaign $c): array
+    {
+        $tz = Time::zone($c->workspace);
+        [$start, $end] = [(string) NumberSafety::cfg('window_start'), (string) NumberSafety::cfg('window_end')];
+        [$own0, $own1] = [$c->setting('window_start'), $c->setting('window_end')];
+        if ($start === $end || ! $start || ! $end) {
+            return [$own0, $own1, $tz];
+        }
+        if ($own0 && $own1 && $own0 < $own1 && max($start, $own0) < min($end, $own1)) {
+            return [max($start, $own0), min($end, $own1), $tz];
+        }
+
+        return [$start, $end, $tz];
+    }
+
     /** Seconds until the send window opens, or null when inside it (or no window). */
     private function windowWait(Campaign $c): ?int
     {
-        [$start, $end] = [$c->setting('window_start'), $c->setting('window_end')];
-        if (! $start || ! $end) {
+        [$start, $end, $tz] = self::window($c);
+        if (! $start || ! $end || $start === $end) {
             return null;
         }
 
-        $tz = $c->setting('timezone') ?: 'Asia/Kolkata';
         $now = CarbonImmutable::now($tz);
         $open = $now->setTimeFromTimeString($start);
         $close = $now->setTimeFromTimeString($end);

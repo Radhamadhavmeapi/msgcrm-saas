@@ -10,6 +10,7 @@ type Kind = { key: string; email: boolean; whatsapp: boolean };
 const LABELS: Record<string, [string, string]> = {
     number_disconnected: ['Number disconnected', 'When a WhatsApp number drops and needs reconnecting.'],
     campaign_completed: ['Campaign finished', 'A summary when a campaign has sent to everyone.'],
+    campaign_paused: ['Campaign paused for safety', 'When a number gets too many failures or STOP replies, or disconnects, and its campaigns pause.'],
     payment: ['Payments', 'When a payment is received, approved or rejected.'],
     plan_expiry: ['Plan renewal', 'Reminders before your plan expires, and if sending pauses.'],
     import_finished: ['Contact import finished', 'When a contact import you started is done.'],

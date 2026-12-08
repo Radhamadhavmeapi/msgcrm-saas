@@ -1,0 +1,138 @@
+<?php
+
+use App\Jobs\CampaignTick;
+use App\Models\AuditLog;
+use App\Models\Campaign;
+use App\Models\CampaignRecipient;
+use App\Models\Contact;
+use App\Models\Message;
+use App\Models\MessageTemplate;
+use App\Models\User;
+use App\Models\WaNumber;
+use App\Notifications\AppNotification;
+use App\Services\Campaigns\CampaignRunner;
+use App\Support\Engine\Signature;
+use App\Support\Tenancy\CurrentWorkspace;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Notification;
+
+/** Number Safety Shield, with the real defaults: 20/day on day 1, 8-20 s gaps, 09:00-20:00 IST. */
+beforeEach(function () {
+    Bus::fake([CampaignTick::class]);
+    Notification::fake();
+    Http::fake(fn () => Http::response(['wa_message_id' => 'WA'.uniqid()], 202)); // no real WhatsApp anywhere
+    $this->travelTo(Carbon::parse('2026-12-08 05:00:00', 'UTC')); // 10:30 IST, inside the send window
+    $this->owner = User::factory()->withWorkspace('Radha Sweets')->create();
+    $this->workspace = $this->owner->fresh()->currentWorkspace;
+    $this->ws = fn (callable $fn) => app(CurrentWorkspace::class)->runAs($this->workspace, $fn);
+    $this->mkNumber = fn (string $name, string $phone) => ($this->ws)(fn () => WaNumber::factory()->create(['workspace_id' => $this->workspace->id, 'status' => 'connected', 'name' => $name, 'phone' => $phone, 'first_linked_at' => now()]));
+    $this->a = ($this->mkNumber)('Shop A', '919000000101');
+    $this->b = ($this->mkNumber)('Shop B', '919000000102');
+    $this->tpl = ($this->ws)(fn () => MessageTemplate::create(['name' => 'Offer', 'type' => 'text', 'body' => 'Radha Sweets: new sweets are in!']));
+    $this->contacts = fn (int $n, int $from = 1) => ($this->ws)(fn () => collect(range($from, $from + $n - 1))->map(fn ($i) => Contact::create(['phone' => '9198'.str_pad((string) $i, 8, '0', STR_PAD_LEFT), 'name' => "C$i"])));
+    $this->launch = fn (array $numbers) => $this->actingAs($this->owner)->post('/campaigns', [
+        'name' => 'Offer', 'kind' => 'bulk', 'audience' => ['type' => 'all'], 'template_id' => $this->tpl->id,
+        'number_ids' => array_map(fn ($n) => $n->id, $numbers), 'settings' => ['min_delay' => 3, 'max_delay' => 3, 'batch_size' => 0], 'consent' => true,
+    ])->assertSessionHasNoErrors();
+    // One tick, then let every number's random gap pass.
+    $this->tick = function () {
+        $c = Campaign::withoutGlobalScopes()->latest('id')->first();
+        $wait = ($this->ws)(fn () => app(CampaignRunner::class)->tick($c->fresh()));
+        $this->travel(21)->seconds();
+
+        return $wait;
+    };
+});
+
+test('sticky: a contact goes to the number they last chatted with, the rest are spread evenly, and nothing moves later', function () {
+    $people = ($this->contacts)(5);
+    // C1 chatted with Shop B before.
+    ($this->ws)(fn () => Message::create(['wa_number_id' => $this->b->id, 'contact_id' => $people[0]->id, 'direction' => 'in', 'type' => 'text', 'body' => 'Hi', 'remote_phone' => $people[0]->phone, 'status' => 'received', 'source' => 'whatsapp', 'wa_message_id' => 'OLD1']));
+    ($this->launch)([$this->a, $this->b]);
+
+    $rows = CampaignRecipient::withoutGlobalScopes()->pluck('wa_number_id', 'phone');
+    expect($rows[$people[0]->phone])->toBe($this->b->id)
+        ->and($rows->countBy()->all())->toEqual([$this->a->id => 3, $this->b->id => 2]); // 5 people: B already had C1
+
+    ($this->tick)();
+    ($this->tick)();
+    ($this->tick)();
+    // Every message went out from the recipient's own number.
+    CampaignRecipient::withoutGlobalScopes()->whereNotNull('message_id')->get()->each(
+        fn ($r) => expect(Message::withoutGlobalScopes()->find($r->message_id)->wa_number_id)->toBe($r->wa_number_id)
+    );
+    expect(Message::withoutGlobalScopes()->where('remote_phone', $people[0]->phone)->where('direction', 'out')->value('wa_number_id'))->toBe($this->b->id);
+});
+
+test('warm-up: a day-1 number sends at most 20 a day; the rest waits for the next day', function () {
+    ($this->contacts)(25);
+    ($this->launch)([$this->a]);
+
+    for ($i = 0; $i < 30; $i++) {
+        ($this->tick)();
+    }
+    $c = Campaign::withoutGlobalScopes()->latest('id')->first();
+    expect(Message::withoutGlobalScopes()->where('direction', 'out')->count())->toBe(20)
+        ->and($c->status)->toBe('running')->and($c->status_reason)->toBe('daily_limit');
+
+    $this->travelTo(Carbon::parse('2026-12-09 04:00:00', 'UTC')); // 09:30 IST next day (day 2: still 20)
+    for ($i = 0; $i < 10; $i++) {
+        ($this->tick)();
+    }
+    $this->travel(6)->minutes(); // the 3-5 min break after every 25 messages
+    ($this->tick)();
+    expect(Message::withoutGlobalScopes()->where('direction', 'out')->count())->toBe(25)
+        ->and(Campaign::withoutGlobalScopes()->latest('id')->first()->status)->toBe('completed');
+});
+
+test('auto-pause: over 10% failed in the last sends pauses the number and the WHOLE campaign; Resume clears it', function () {
+    ($this->contacts)(44); // 22 each; rates count once a number has sent 20
+    ($this->launch)([$this->a, $this->b]);
+    for ($i = 0; $i < 12; $i++) {
+        ($this->tick)();
+    }
+    expect(Message::withoutGlobalScopes()->where('wa_number_id', $this->a->id)->count())->toBe(12);
+
+    // Delivery reports come back failed for 3 of Shop A's sends (3/20 = 15% > 10% once 20 are sent).
+    CampaignRecipient::withoutGlobalScopes()->where('wa_number_id', $this->a->id)->whereNotNull('sent_at')->limit(3)->update(['status' => 'failed', 'error' => 'failed']);
+    for ($i = 0; $i < 12; $i++) {
+        ($this->tick)();
+        $this->travel(30)->seconds(); // also clears the 3-5 min break after every 25 messages
+        if ($i % 4 === 3) {
+            $this->travel(5)->minutes();
+        }
+    }
+    $c = Campaign::withoutGlobalScopes()->latest('id')->first();
+    expect($this->a->fresh())->safety_paused_at->not->toBeNull()->safety_reason->toBe('failed_rate')
+        ->and($c)->status->toBe('paused')->status_reason->toBe('number_safety')
+        ->and($this->b->fresh()->safety_paused_at)->toBeNull()
+        ->and(CampaignRecipient::withoutGlobalScopes()->where('wa_number_id', $this->b->id)->where('status', 'pending')->exists())->toBeTrue() // B's load is not taken over
+        ->and(AuditLog::where('action', 'number.safety_paused')->count())->toBe(1);
+    Notification::assertSentTo($this->owner, AppNotification::class, fn ($n) => $n->kind === 'campaign_paused');
+
+    $sent = Message::withoutGlobalScopes()->count();
+    ($this->tick)();
+    expect(Message::withoutGlobalScopes()->count())->toBe($sent); // paused means nothing goes out
+
+    $this->actingAs($this->owner)->post("/campaigns/{$c->id}/resume")->assertSessionHasNoErrors();
+    expect($c->fresh()->status)->toBe('running')->and($this->a->fresh())->safety_paused_at->toBeNull()->safety_since->not->toBeNull();
+});
+
+test('opt-out: "Band karo!" puts the contact on the do-not-message list, skipped by every number and campaign', function () {
+    $people = ($this->contacts)(2);
+    $body = json_encode(['event' => 'message.incoming', 'number_id' => $this->a->id, 'data' => ['wa_message_id' => 'IN9', 'from' => $people[0]->phone, 'body' => ' Band  karo! ', 'type' => 'text']]);
+    $h = Signature::headers('test-engine-secret', 'POST', '/internal/engine/events', $body);
+    $this->call('POST', '/internal/engine/events', [], [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_X_ENGINE_TIMESTAMP' => $h['X-Engine-Timestamp'], 'HTTP_X_ENGINE_SIGNATURE' => $h['X-Engine-Signature']], $body)->assertOk();
+    expect($people[0]->fresh()->opted_out_at)->not->toBeNull();
+
+    // A campaign on the OTHER number skips them too.
+    ($this->launch)([$this->b]);
+    for ($i = 0; $i < 3; $i++) {
+        ($this->tick)();
+    }
+    expect(Message::withoutGlobalScopes()->where('direction', 'out')->where('remote_phone', $people[0]->phone)->exists())->toBeFalse()
+        ->and(Message::withoutGlobalScopes()->where('direction', 'out')->where('remote_phone', $people[1]->phone)->exists())->toBeTrue()
+        ->and(CampaignRecipient::withoutGlobalScopes()->where('phone', $people[0]->phone)->value('error'))->toBe('opted_out');
+});

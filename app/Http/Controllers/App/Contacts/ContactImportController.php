@@ -97,7 +97,8 @@ class ContactImportController extends Controller
             'tag_ids.*' => ['integer'],
             'opt_in' => ['boolean'],
             'region' => ['nullable', 'regex:/^[A-Z]{2}$/'],
-        ]);
+            'consent' => ['accepted'],
+        ], ['consent.accepted' => __('Confirm that these contacts agreed to receive messages from your business.')]);
 
         if (! in_array('phone', $data['mapping'], true)) {
             throw ValidationException::withMessages(['mapping' => __('Choose which column has the phone number.')]);
@@ -105,7 +106,7 @@ class ContactImportController extends Controller
 
         $row->forceFill([
             'mapping' => $data['mapping'],
-            'options' => ['duplicates' => $data['duplicates'], 'tag_ids' => $data['tag_ids'] ?? [], 'opt_in' => (bool) ($data['opt_in'] ?? false), 'region' => $data['region'] ?? 'IN'],
+            'options' => ['duplicates' => $data['duplicates'], 'tag_ids' => $data['tag_ids'] ?? [], 'opt_in' => (bool) ($data['opt_in'] ?? false), 'region' => $data['region'] ?? 'IN', 'consent_at' => now()->toIso8601String(), 'consent_by' => $request->user()->id],
             'status' => 'queued',
         ])->save();
         ImportContacts::dispatch($row->id);

@@ -14,10 +14,13 @@ use Illuminate\Support\Facades\DB;
  * recorded as "skipped" so reports show why they were not messaged.
  *
  * Spec: segment_id | filters (ContactFilter) | contact_ids | phones (raw pasted numbers).
+ *
+ * Each recipient is given ONE of the campaign's numbers (sticky): the number they last chatted
+ * with, otherwise the least loaded one, so the campaign spreads evenly. It never changes later.
  */
 class AudienceBuilder
 {
-    /** @return array{total: int, skipped: int, invalid: int} */
+    /** @return array{total: int, skipped: int, invalid: int, never_chatted: int} */
     public function build(Campaign $campaign, array $spec): array
     {
         $variants = collect($campaign->variants ?? [])->filter(fn ($v) => ($v['weight'] ?? 0) > 0)->values();
@@ -44,6 +47,7 @@ class AudienceBuilder
                 'contact_id' => $contactId,
                 'phone' => $phone,
                 'variant' => $pick(),
+                'wa_number_id' => null,
                 'status' => $optedOut ? 'skipped' : 'pending',
                 'error' => $optedOut ? 'opted_out' : null,
                 'created_at' => now(),
@@ -88,6 +92,8 @@ class AudienceBuilder
             }
         }
 
+        $neverChatted = $this->assignNumbers($campaign, $rows);
+
         foreach (array_chunk(array_values($rows), 1000) as $chunk) {
             DB::table('campaign_recipients')->insertOrIgnore($chunk);
         }
@@ -96,6 +102,56 @@ class AudienceBuilder
         $steps = $campaign->kind === 'drip' ? 1 + $campaign->steps()->count() : 1;
         $campaign->forceFill(['total' => (count($rows) - $skipped) * $steps + $skipped, 'skipped' => $skipped])->save();
 
-        return ['total' => count($rows), 'skipped' => $skipped, 'invalid' => $invalid];
+        return ['total' => count($rows), 'skipped' => $skipped, 'invalid' => $invalid, 'never_chatted' => $neverChatted];
+    }
+
+    /**
+     * Phone => the campaign number it last chatted with (in or out).
+     *
+     * @param  list<int>  $numberIds
+     * @param  list<string|int>  $phones
+     * @return array<string|int, int>
+     */
+    public static function lastNumbers(array $numberIds, array $phones): array
+    {
+        $last = [];
+        foreach (array_chunk($phones, 1000) as $chunk) {
+            $latest = DB::table('messages')->whereIn('wa_number_id', $numberIds)->whereIn('remote_phone', array_map('strval', $chunk))
+                ->selectRaw('remote_phone, max(id) as id')->groupBy('remote_phone');
+            DB::table('messages as m')->joinSub($latest, 'l', 'l.id', '=', 'm.id')->get(['m.remote_phone', 'm.wa_number_id'])
+                ->each(function ($r) use (&$last) {
+                    $last[$r->remote_phone] = (int) $r->wa_number_id;
+                });
+        }
+
+        return $last;
+    }
+
+    /** Sticky assignment; returns how many recipients never chatted with any of the numbers. */
+    private function assignNumbers(Campaign $campaign, array &$rows): int
+    {
+        $ids = array_values(array_unique(array_map('intval', $campaign->number_ids ?? [])));
+        $phones = array_keys(array_filter($rows, fn ($r) => $r['status'] === 'pending'));
+        if ($ids === [] || $phones === []) {
+            return count($phones);
+        }
+
+        $last = self::lastNumbers($ids, $phones);
+        $load = array_fill_keys($ids, 0);
+        foreach ($phones as $p) {
+            if (isset($last[$p], $load[$last[$p]])) {
+                $rows[$p]['wa_number_id'] = $last[$p];
+                $load[$last[$p]]++;
+            }
+        }
+        foreach ($phones as $p) {
+            if ($rows[$p]['wa_number_id'] === null) {
+                $n = array_keys($load, min($load))[0];
+                $rows[$p]['wa_number_id'] = $n;
+                $load[$n]++;
+            }
+        }
+
+        return count($phones) - count(array_intersect_key($last, array_flip($phones)));
     }
 }

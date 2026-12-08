@@ -37,9 +37,9 @@ class CampaignLifecycle
         $c->forceFill(['status' => 'running', 'started_at' => $c->started_at ?? now()])->save();
     }
 
-    public function pause(Campaign $c): void
+    public function pause(Campaign $c, string $reason = 'paused_by_user'): void
     {
-        $c->forceFill(['status' => 'paused', 'status_reason' => 'paused_by_user', 'tick_token' => null])->save();
+        $c->forceFill(['status' => 'paused', 'status_reason' => $reason, 'tick_token' => null])->save();
         CampaignRecipient::where('campaign_id', $c->id)->where('status', 'sending')->update(['status' => 'pending']);
         $this->runner->broadcast($c, force: true);
     }

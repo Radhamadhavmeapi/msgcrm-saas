@@ -132,6 +132,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::patch('numbers/{number}', [NumberController::class, 'update'])->whereNumber('number')->name('numbers.update');
         Route::post('numbers/{number}/connect', [NumberController::class, 'connect'])->whereNumber('number')->middleware('throttle:20,1')->name('numbers.connect');
         Route::post('numbers/{number}/pause', [NumberController::class, 'pause'])->whereNumber('number')->middleware('throttle:20,1')->name('numbers.pause');
+        Route::post('numbers/{number}/safety-resume', [NumberController::class, 'safetyResume'])->whereNumber('number')->middleware('throttle:20,1')->name('numbers.safety-resume');
         Route::post('numbers/{number}/reconnect', [NumberController::class, 'reconnect'])->whereNumber('number')->name('numbers.reconnect');
         Route::post('numbers/{number}/logout', [NumberController::class, 'logout'])->whereNumber('number')->name('numbers.logout');
         Route::delete('numbers/{number}', [NumberController::class, 'destroy'])->whereNumber('number')->name('numbers.destroy');

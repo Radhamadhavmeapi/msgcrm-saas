@@ -18,6 +18,8 @@ use App\Services\Campaigns\CampaignLifecycle;
 use App\Support\Audit;
 use App\Support\Contacts\ContactFilter;
 use App\Support\Messaging\VariableCheck;
+use App\Support\NumberHealth;
+use App\Support\Numbers\NumberSafety;
 use App\Support\Phone;
 use App\Support\Tenancy\CurrentWorkspace;
 use Illuminate\Http\JsonResponse;
@@ -66,7 +68,9 @@ class CampaignController extends Controller
         $source = $request->integer('from') ? Campaign::find($request->integer('from')) : null;
 
         return Inertia::render('campaigns/create', [
-            'numbers' => WaNumber::orderByRaw("status = 'connected' desc")->get()->map(fn (WaNumber $n) => ['id' => $n->id, 'name' => $n->name, 'phone' => $n->phone, 'status' => $n->status, 'hourly_cap' => $n->hourly_cap, 'daily_cap' => $n->daily_cap]),
+            'numbers' => WaNumber::orderByRaw("status = 'connected' desc")->get()->map(fn (WaNumber $n) => ['id' => $n->id, 'name' => $n->name, 'phone' => $n->phone, 'status' => $n->status, 'hourly_cap' => $n->hourly_cap, 'daily_cap' => $n->daily_cap, 'safety' => NumberSafety::health($n)]),
+            'business' => $current->get()->name,
+            'pacing' => ['min_gap' => (int) NumberSafety::cfg('min_gap'), 'max_gap' => (int) NumberSafety::cfg('max_gap'), 'batch' => (int) NumberSafety::cfg('batch_size'), 'break_min' => (int) NumberSafety::cfg('break_min'), 'break_max' => (int) NumberSafety::cfg('break_max'), 'window_start' => NumberSafety::cfg('window_start'), 'window_end' => NumberSafety::cfg('window_end')],
             'templates' => MessageTemplate::with('media')->latest('updated_at')->limit(300)->get()->map->toCard(),
             'segments' => Segment::orderBy('name')->get()->map(fn (Segment $s) => ['id' => $s->id, 'name' => $s->name, 'type' => $s->type, 'count' => $s->contactsQuery()->whereNull('opted_out_at')->count()]),
             'tags' => Tag::orderBy('name')->get(['id', 'name', 'color']),
@@ -92,6 +96,8 @@ class CampaignController extends Controller
     public function estimate(Request $request): JsonResponse
     {
         $spec = $this->audienceSpec($request->all());
+        // "Never chatted" is counted against the numbers picked so far (this workspace's only).
+        $ids = WaNumber::whereIn('id', array_map('intval', (array) $request->input('number_ids', [])))->pluck('id')->all();
         $q = match ($spec['type']) {
             'segment' => isset($spec['segment_id']) ? Segment::findOrFail($spec['segment_id'])->contactsQuery() : null,
             'tags' => ContactFilter::apply(Contact::query(), ['tags' => $spec['filters']['tags'] ?? []]),
@@ -103,10 +109,15 @@ class CampaignController extends Controller
             $phones = array_unique(array_filter(array_map(fn ($p) => Phone::normalize($p), preg_split('/[\r\n,;\t]+/', (string) ($spec['phones'][0] ?? '')) ?: [])));
             $out = $phones ? Contact::whereIn('phone', $phones)->whereNotNull('opted_out_at')->count() : 0;
 
-            return response()->json(['total' => count($phones), 'opted_out' => $out]);
+            $chatted = $ids && $phones ? count(AudienceBuilder::lastNumbers($ids, array_values($phones))) : 0;
+
+            return response()->json(['total' => count($phones), 'opted_out' => $out, 'never_chatted' => max(0, count($phones) - $out - $chatted)]);
         }
 
-        return response()->json(['total' => $q ? (clone $q)->whereNull('opted_out_at')->count() : 0, 'opted_out' => $q ? (clone $q)->whereNotNull('opted_out_at')->count() : 0]);
+        $total = $q ? (clone $q)->whereNull('opted_out_at')->count() : 0;
+        $chatted = $q && $ids ? (clone $q)->whereNull('opted_out_at')->whereExists(fn ($m) => $m->from('messages')->whereColumn('messages.remote_phone', 'contacts.phone')->whereIn('messages.wa_number_id', $ids))->count() : 0;
+
+        return response()->json(['total' => $total, 'opted_out' => $q ? (clone $q)->whereNotNull('opted_out_at')->count() : 0, 'never_chatted' => $total - $chatted]);
     }
 
     public function store(Request $request, CurrentWorkspace $current, AudienceBuilder $audience, CampaignLifecycle $lifecycle): RedirectResponse
@@ -145,7 +156,8 @@ class CampaignController extends Controller
             'settings.timezone' => ['nullable', 'timezone:all'],
             'settings.stop_on_reply' => ['boolean'],
             'schedule_at' => ['nullable', 'date'],
-        ]);
+            'consent' => ['accepted'],
+        ], ['consent.accepted' => __('Confirm that these contacts agreed to receive messages from your business.')]);
 
         $template = ! empty($data['template_id']) ? MessageTemplate::findOrFail($data['template_id']) : null;
         VariableCheck::assert(['text' => $data['text'] ?? null, ...collect($data['steps'] ?? [])->mapWithKeys(fn ($s, $i) => ["steps.$i.text" => $s['text'] ?? null])->all()]);
@@ -245,7 +257,10 @@ class CampaignController extends Controller
                 'content' => $c->content,
                 'variants' => collect($c->variants ?? [])->map(fn ($v) => [...$v, 'template' => $templates[$v['template_id']]->name ?? '—']),
                 'steps' => $c->steps()->get()->map(fn (CampaignStep $s) => ['position' => $s->position, 'delay_minutes' => $s->delay_minutes, 'template' => $s->template_id ? ($templates[$s->template_id]->name ?? '—') : mb_strimwidth((string) $s->text, 0, 60, '…')]),
-                'numbers' => $numberNames->only($c->number_ids ?? [])->map(fn (WaNumber $n) => ['id' => $n->id, 'name' => $n->name, 'phone' => $n->phone, 'status' => $n->status])->values(),
+                'numbers' => $numberNames->only($c->number_ids ?? [])->map(fn (WaNumber $n) => ['id' => $n->id, 'name' => $n->name, 'phone' => $n->phone, 'status' => $n->status, 'safety' => NumberSafety::health($n, NumberHealth::for(collect([$n]))[$n->id]['health'] ?? null)])->values(),
+                'safety_pause' => in_array($c->status_reason, ['number_safety', 'number_disconnected'], true) ? NumberSafety::reasonText(
+                    $c->status_reason === 'number_safety' ? ($numberNames->only($c->number_ids ?? [])->first(fn (WaNumber $n) => $n->safety_paused_at)?->safety_reason ?? 'number_safety') : 'number_disconnected'
+                ) : null,
                 'creator' => $c->creator?->name,
             ],
             'perNumber' => $perNumber->map(fn ($r) => ['id' => $r->wa_number_id, 'name' => $numberNames[$r->wa_number_id]->name ?? null, 'phone' => $numberNames[$r->wa_number_id]->phone ?? null, 'sent' => (int) $r->sent, 'delivered' => (int) $r->delivered, 'read' => (int) $r->read, 'replied' => (int) $r->replied]),
@@ -270,7 +285,7 @@ class CampaignController extends Controller
 
         $msg = match ($action) {
             'pause' => $c->status === 'running' || $c->status === 'scheduled' ? tap(__('Campaign paused.'), fn () => $lifecycle->pause($c)) : null,
-            'resume' => $c->status === 'paused' ? tap(__('Campaign resumed.'), fn () => $lifecycle->resume($c)) : null,
+            'resume' => $c->status === 'paused' ? $this->resume($c, $lifecycle) : null,
             'cancel' => $c->isActive() ? tap(__('Campaign cancelled. Messages already sent are not affected.'), fn () => $lifecycle->cancel($c)) : null,
             'retry' => ($n = $lifecycle->retryFailed($c)) > 0 ? __('Retrying :count failed messages.', ['count' => $n]) : __('Nothing to retry.'),
             default => abort(404),
@@ -283,6 +298,25 @@ class CampaignController extends Controller
         Audit::log('campaign.'.$action, $c);
 
         return back()->with('success', $msg);
+    }
+
+    /**
+     * Resume. After a safety pause the customer has seen the warning: count the number's signals
+     * again from now. A disconnected number must be reconnected first.
+     */
+    private function resume(Campaign $c, CampaignLifecycle $lifecycle): string
+    {
+        $numbers = WaNumber::whereIn('id', $c->number_ids ?? [])->get();
+        if ($numbers->contains(fn (WaNumber $n) => in_array($n->status, ['disconnected', 'logged_out'], true))) {
+            throw ValidationException::withMessages(['campaign' => __('Reconnect the disconnected number first, then resume.')]);
+        }
+        $numbers->filter(fn (WaNumber $n) => $n->safety_paused_at)->each(function (WaNumber $n) use ($c) {
+            NumberSafety::resume($n);
+            Audit::log('number.safety_resumed', $n, ['campaign' => $c->id]);
+        });
+        $lifecycle->resume($c);
+
+        return __('Campaign resumed.');
     }
 
     /** Recipients + delivery report (CSV, or XLSX with a summary sheet); big campaigns export in the background. */

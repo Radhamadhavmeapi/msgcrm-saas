@@ -165,6 +165,17 @@ class AlertEvents
                 'templates' => ['subject' => '{{title}}', 'email' => '{{detail}}', 'whatsapp' => "{{title}}\n{{link}}", 'inapp' => '{{detail}}'],
                 'sample' => ['title' => 'WhatsApp capacity at 80%: 16/20 live sessions', 'detail' => 'Plan more memory or raise the limit before it is full.', 'link' => 'https://login.msgcrm.in/admin/partners?tab=capacity'],
             ],
+            'number_safety_pause' => [
+                'label' => 'Number auto-paused by the Safety Shield', 'group' => 'safety', 'channels' => self::ALL, 'defaults' => self::ALL, 'full_details' => true,
+                'vars' => ['number', 'workspace', 'reason', 'campaigns', 'at', 'link'],
+                'templates' => [
+                    'subject' => 'Number auto-paused: {{number}} ({{workspace}})',
+                    'email' => '{{number}} in {{workspace}} was paused at {{at}}. {{reason}}',
+                    'whatsapp' => "🛡️ *Number auto-paused*\n*Number:* {{number}}\n*Workspace:* {{workspace}}\n*Reason:* {{reason}}\n*Campaigns paused:* {{campaigns}}\n*At:* {{at}}\n{{link}}",
+                    'inapp' => '{{number}} · {{workspace}} · {{reason}}',
+                ],
+                'sample' => ['number' => 'Sales (+91 98765 43210)', 'workspace' => 'Sharma Clinic', 'reason' => 'Too many messages failed (over 10% of the last 50).', 'campaigns' => 'Diwali offer', 'at' => '8 Dec 2026, 11:16 AM IST', 'link' => 'https://login.msgcrm.in/admin/workspaces/12'],
+            ],
             'qr_not_scanned' => [
                 'label' => 'New number added but QR not scanned (30 min)', 'group' => 'signups', 'channels' => self::ALL, 'defaults' => self::ALL, 'full_details' => true,
                 'vars' => ['name', 'phone', 'wa_link', 'email', 'workspace', 'number', 'added', 'link'],

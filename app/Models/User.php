@@ -69,7 +69,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     }
 
     /** Notification kinds a user can tune (in-app is always on). */
-    public const NOTIFICATION_KINDS = ['number_disconnected', 'campaign_completed', 'payment', 'plan_expiry', 'import_finished', 'export_ready', 'support'];
+    public const NOTIFICATION_KINDS = ['number_disconnected', 'campaign_completed', 'campaign_paused', 'payment', 'plan_expiry', 'import_finished', 'export_ready', 'support'];
 
     /** Email is on by default, WhatsApp off. */
     public function wantsNotification(string $kind, string $channel): bool
