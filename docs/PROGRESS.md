@@ -542,3 +542,20 @@ Five deploys, each through the gate plus post-deploy checks (health, number 3, l
 - **Reports:** by number (sent, received, replied, first response, chats open/closed, campaign sent/read) and by agent
   (replies, received, first response, open/closed, resolved); CSV export under the export lock.
 - Tests: tests/Feature/Team/TeamAccessTest.php (4). Older "working agent" tests use `legacyAgentPermissions()`.
+
+## 2026-12-08 · Anti-fraud hints (Settings → Safety, all on by default)
+All checks use only the workspace's own data (`Support\Safety\Safety`, toggles in `crm_settings.safety`).
+- **Name mismatch:** saved name vs WhatsApp name clearly differ (no shared word, not a spelling variant) → "⚠ WhatsApp name: X"
+  in the chat header, contact panel and contact page.
+- **Change history:** WhatsApp name changes (engine push name) and profile photo changes (64-bit dHash, `contacts.wa_photo_hash`)
+  go to `contact_identity_changes`; identity card shows "Name changed 2 days ago" / "Photo changed" + the list.
+- **Risky message:** incoming text asking for payment / UPI / bank / OTP / urgent transfer from a contact whose first chat is
+  < 7 days old or who changed name/photo in the last 7 days → `conversations.risk_reason/risk_at` → red banner (7 days).
+- **Suspicious number:** a new chat from a country code the workspace never chatted with (and not the number's own), or a
+  number blocked before (`opt_out_source = blocked`) → flag in the chat list (`conversations.suspicious`).
+- **Known customer ✓:** won deal or 10+ messages over 30+ days (`contacts.known_customer_at`, set on incoming / opening the chat).
+- **Duplicate photo:** same photo hash (Hamming ≤ 4) as another contact with a different number → "Same photo as …".
+- **Agent prompt:** Live Chat send of a bank account / IFSC, UPI ID, OTP-like code or card number (Luhn) returns 422
+  `errors.sensitive` until confirmed (`confirm_sensitive`); the composer asks "You are sending payment/OTP details – confirm
+  this is the right customer."
+- Tests: tests/Feature/Safety/AntiFraudTest.php (4).

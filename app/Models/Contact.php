@@ -70,6 +70,7 @@ class Contact extends Model
             'name_from_wa' => 'boolean',
             'wa_business_info' => 'array',
             'wa_profile_checked_at' => 'datetime',
+            'known_customer_at' => 'datetime',
         ];
     }
 

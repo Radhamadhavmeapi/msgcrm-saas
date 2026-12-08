@@ -35,6 +35,7 @@ class AppServiceProvider extends ServiceProvider
         // One per request / job: the tenant every BelongsToWorkspace query is scoped to.
         $this->app->scoped(CurrentWorkspace::class);
         $this->app->scoped(MemberAccess::class);
+        $this->app->scoped('safety.memo', fn () => new \ArrayObject);
 
         // Replaced per request by ResolveBrand; console commands and jobs use the platform brand.
         $this->app->scoped(Brand::class, fn () => Brand::platform());

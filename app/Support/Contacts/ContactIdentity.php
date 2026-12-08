@@ -7,6 +7,7 @@ use App\Models\Contact;
 use App\Models\Conversation;
 use App\Models\WaNumber;
 use App\Services\WhatsAppEngine;
+use App\Support\Safety\Safety;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Throwable;
@@ -60,13 +61,19 @@ class ContactIdentity
 
         if ($photo) {
             $path = null;
+            $hash = null;
             if (! empty($info['photo_url']) && ($bytes = self::download((string) $info['photo_url']))) {
                 $path = 'contact-photos/'.$c->workspace_id.'/'.$c->id.'.jpg';
                 Storage::disk('local')->put($path, $bytes);
+                $hash = Safety::photoHash($bytes);
             } elseif ($c->wa_photo_path) {
                 Storage::disk('local')->delete($c->wa_photo_path); // removed or hidden now: back to initials
             }
-            $c->forceFill(['wa_photo_path' => $path, 'wa_photo_checked_at' => $now]);
+            // Profile photo changed (perceptual hash differs clearly, or removed): Settings → Safety → change history.
+            if ($c->wa_photo_hash && ($hash === null ? $path === null : Safety::hamming($c->wa_photo_hash, $hash) > 6)) {
+                Safety::recordChange($c, 'photo', $c->wa_photo_hash, $hash);
+            }
+            $c->forceFill(['wa_photo_path' => $path, 'wa_photo_hash' => $hash, 'wa_photo_checked_at' => $now]);
         }
         if ($profile) {
             $c->forceFill([

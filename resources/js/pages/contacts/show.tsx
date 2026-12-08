@@ -1,4 +1,6 @@
 import { Head, Link } from '@inertiajs/react';
+import { IdentityHistory } from '@/components/inbox/safety-hints';
+import type { SafetyInfo } from '@/components/inbox/safety-hints';
 import { ArrowLeft } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { ContactProfileData } from '@/components/contacts/contact-profile';
@@ -61,6 +63,11 @@ export default function ContactShow(props: ContactProfileData) {
                     <ArrowLeft className="size-4" />
                     {backLabel(back.href, t)}
                 </Link>
+                {(props as ContactProfileData & { safety?: SafetyInfo }).safety && (
+                    <div className="max-w-xl">
+                        <IdentityHistory safety={(props as ContactProfileData & { safety?: SafetyInfo }).safety} />
+                    </div>
+                )}
                 <ContactProfile key={props.contact.id} data={props} />
             </PageBody>
         </>

@@ -1,6 +1,6 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useEcho } from '@laravel/echo-react';
-import { AlarmClock, ArrowLeft, ArrowRightLeft, BarChart3, Bell, BellOff, CheckCircle2, ChevronDown, ChevronUp, ChevronsDown, Contact, Download, FileText, Headphones, Hourglass, ImageIcon, Info, Languages, LayoutTemplate, ListChecks, Loader2, MapPin, MoreVertical, PanelRight, Paperclip, Pin, PinOff, Plus, RotateCcw, Search, Send, Settings2, Star, StickyNote, Tag, Timer, UserRound, WandSparkles, X } from 'lucide-react';
+import { AlarmClock, ArrowLeft, ArrowRightLeft, BarChart3, Bell, BellOff, CheckCircle2, ChevronDown, ChevronUp, ChevronsDown, Contact, Download, FileText, Headphones, Hourglass, ImageIcon, Info, Languages, LayoutTemplate, ListChecks, Loader2, MapPin, MoreVertical, PanelRight, Paperclip, Pin, PinOff, Plus, RotateCcw, Search, Send, Settings2, ShieldAlert, Star, StickyNote, Tag, Timer, UserRound, WandSparkles, X } from 'lucide-react';
 import type { KeyboardEvent } from 'react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AiAssistMenu } from '@/components/ai/ai-assist-menu';
@@ -14,6 +14,8 @@ import { ContactCardDialog, ForwardDialog, LocationDialog, MessageInfoDialog } f
 import { Lightbox, MicButton, RecordingBar, useVoiceRecorder } from '@/components/inbox/chat-media';
 import type { CrmContact, CrmLookups } from '@/components/inbox/crm-panel';
 import { CrmPanel } from '@/components/inbox/crm-panel';
+import { IdentityHistory, KnownBadge, NameMismatch, RiskBanner, SuspiciousFlag } from '@/components/inbox/safety-hints';
+import type { SafetyInfo } from '@/components/inbox/safety-hints';
 import type { NumberBadgeData } from '@/components/inbox/number-badge';
 import { NUMBER_DOT, NumberBadge, numberTag } from '@/components/inbox/number-badge';
 import type { InteractivePayload } from '@/components/inbox/interactive-composer';
@@ -72,6 +74,7 @@ type Conv = {
     wa_name?: string | null;
     photo?: string | null;
     business?: boolean;
+    safety?: SafetyInfo | null;
 };
 type Identity = Pick<Conv, 'saved_name' | 'wa_name' | 'photo' | 'business'>;
 type Active = Conv & {
@@ -584,7 +587,16 @@ function InboxPage(props: Props) {
 
         setSending(true);
         const body = extra ? { ...extra, reply_to: replyTo?.id ?? null } : { text: template ? null : text, media_id: template ? null : media?.id, template_id: template ?? null, reply_to: replyTo?.id ?? null };
-        const res = await postJson<{ message: ChatMessage }>(`/live-chat/${active.id}/messages`, body);
+        let res = await postJson<{ message: ChatMessage; sensitive?: string }>(`/live-chat/${active.id}/messages`, body);
+        // Settings → Safety: payment / OTP details need a confirmation first.
+        if (res.status === 422 && res.data.sensitive) {
+            if (!window.confirm(t('You are sending payment/OTP details – confirm this is the right customer.'))) {
+                setSending(false);
+
+                return;
+            }
+            res = await postJson<{ message: ChatMessage; sensitive?: string }>(`/live-chat/${active.id}/messages`, { ...body, confirm_sensitive: true });
+        }
         setSending(false);
 
         if (!res.ok) {
@@ -962,7 +974,10 @@ function InboxPage(props: Props) {
                                         <span className="flex items-baseline justify-between gap-2">
                                             <span className={cn('flex min-w-0 items-center gap-1 truncate text-[15.5px] text-[var(--chat-ink)]', c.unread > 0 ? 'font-semibold' : 'font-normal')}>
                                                 <span className="truncate">{shownName(c)}</span>
+                                                <SuspiciousFlag safety={c.safety} />
+                                                {c.safety?.risk && <ShieldAlert className="size-3.5 shrink-0 text-red-600" aria-label={t('Risky message')} />}
                                                 {c.business && <BusinessBadge />}
+                                                <KnownBadge safety={c.safety} className="hidden sm:inline-flex" />
                                                 {c.starred && <Star className="size-3 shrink-0 fill-[var(--tile-amber)] text-[var(--tile-amber)]" aria-label={t('Starred')} />}
                                             </span>
                                             <span className={cn('shrink-0 text-xs', c.unread > 0 ? 'font-medium text-[var(--chat-unread)]' : 'text-[var(--chat-meta)]')}>{c.last_message_at ? clock(c.last_message_at) : ''}</span>
@@ -1043,6 +1058,8 @@ function InboxPage(props: Props) {
                                         <span className="truncate">{shownName(activeView)}</span>
                                         {waAlias(activeView) && <span className="truncate text-xs font-normal text-[var(--chat-meta)]" data-test="wa-name">~ {waAlias(activeView)}</span>}
                                         {activeView.business && <BusinessBadge />}
+                                        <KnownBadge safety={active.safety} />
+                                        <SuspiciousFlag safety={active.safety} />
                                         {active.muted && <BellOff className="size-3.5 shrink-0 text-[var(--chat-meta)]" aria-label={t('Muted')} />}
                                     </span>
                                     {typingNow || presence ? (
@@ -1053,6 +1070,7 @@ function InboxPage(props: Props) {
                                             {active.number_badge ? <NumberBadge n={active.number_badge} via={t('via')} /> : <span>{t('via :number', { number: active.number ?? '' })}</span>}
                                         </span>
                                     )}
+                                    <NameMismatch safety={active.safety} />
                                     <span className="flex flex-wrap items-center gap-x-1.5 text-[11px] text-[var(--chat-meta)]">
                                         {active.number_status !== 'connected' && <span className="text-destructive-foreground">{t('number not connected')}</span>}
                                         {active.status !== 'open' && <span>{statusLabel[active.status]}{active.status === 'snoozed' && active.snoozed_until ? ` ${clock(active.snoozed_until)}` : ''}</span>}
@@ -1186,6 +1204,8 @@ function InboxPage(props: Props) {
                                 <PanelRight className="size-5" />
                             </Button>
                         </header>
+
+                        <RiskBanner safety={active.safety} />
 
                         {finding && (
                             <div className="flex items-center gap-2 border-b bg-card px-3 py-1.5" data-test="chat-search-bar">
@@ -1430,6 +1450,9 @@ function InboxPage(props: Props) {
                             <span className="flex items-center gap-1.5 text-sm text-muted-foreground">{formatPhone(active.phone)}<NumberBadge n={active.number_badge} /></span>
                             {active.contact?.wa_about && <span className="mt-1 text-sm whitespace-pre-line text-[var(--chat-ink)]" data-test="wa-about">{active.contact.wa_about}</span>}
                             {active.contact?.first_messaged_at && <span className="text-xs text-muted-foreground">{t('First messaged you on :date', { date: new Intl.DateTimeFormat(intl, { dateStyle: 'medium' }).format(new Date(active.contact.first_messaged_at)) })}</span>}
+                            <div className="mt-2 w-full text-left">
+                                <IdentityHistory safety={active.safety} />
+                            </div>
                         </div>
                         {active.contact?.wa_business_info && Object.keys(active.contact.wa_business_info).length > 0 && (
                             <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 rounded-lg border p-3 text-xs" data-test="business-details">

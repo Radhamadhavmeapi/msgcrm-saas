@@ -7,6 +7,7 @@ use App\Models\Concerns\BelongsToWorkspace;
 use App\Models\Scopes\NumberAccessScope;
 use App\Support\Contacts\ContactIdentity;
 use App\Support\Crm\CrmSettings;
+use App\Support\Safety\Safety;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -42,7 +43,7 @@ class Conversation extends Model
 
     protected function casts(): array
     {
-        return ['starred' => 'boolean', 'snoozed_until' => 'datetime', 'opened_at' => 'datetime', 'first_response_at' => 'datetime', 'assigned_at' => 'datetime', 'csat_requested_at' => 'datetime', 'csat_at' => 'datetime', 'last_message_at' => 'datetime', 'awaiting_since' => 'datetime', 'resolved_at' => 'datetime', 'pinned_at' => 'datetime', 'muted_until' => 'datetime'];
+        return ['starred' => 'boolean', 'snoozed_until' => 'datetime', 'opened_at' => 'datetime', 'first_response_at' => 'datetime', 'assigned_at' => 'datetime', 'csat_requested_at' => 'datetime', 'csat_at' => 'datetime', 'last_message_at' => 'datetime', 'awaiting_since' => 'datetime', 'resolved_at' => 'datetime', 'pinned_at' => 'datetime', 'muted_until' => 'datetime', 'risk_at' => 'datetime'];
     }
 
     public function number(): BelongsTo
@@ -108,6 +109,8 @@ class Conversation extends Model
             'opened_at' => $this->opened_at?->toIso8601String(),
             'csat' => $this->csat_score,
             'sla' => $this->sla(),
+            // Anti-fraud flags (Settings → Safety): name mismatch, risky message, suspicious number, known customer.
+            'safety' => Safety::flags($this->contact, $this),
         ];
     }
 

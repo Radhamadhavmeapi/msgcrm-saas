@@ -32,6 +32,8 @@ class CrmSettings
         'round_robin' => ['enabled' => false],
         // Settings → Team: agents see "+91 98XXX XX215" (owner/admin/manager see full numbers); managers may export when allowed.
         'team' => ['mask_numbers' => true, 'manager_export' => false],
+        // Settings → Safety: anti-fraud hints, all on by default (Support\Safety\Safety).
+        'safety' => ['name_mismatch' => true, 'change_history' => true, 'risky_message' => true, 'suspicious' => true, 'known_customer' => true, 'duplicate_photo' => true, 'agent_prompt' => true],
         'quotation' => ['validity_days' => 15, 'terms' => 'Prices include GST where shown. Valid for the period above.', 'logo_media_id' => null],
         // Contact stage ↔ deal sync (StageSync). inactive_days 0 = off.
         'stage_sync' => ['enabled' => true, 'prospect_on_deal' => true, 'customer_on_won' => true, 'lead_on_all_lost' => true, 'inactive_days' => 0],

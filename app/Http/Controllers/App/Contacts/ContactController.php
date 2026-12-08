@@ -34,6 +34,7 @@ use App\Support\Crm\LeadScore;
 use App\Support\Marketing\LeadDetails;
 use App\Support\Permissions\WorkspacePermissions;
 use App\Support\Phone;
+use App\Support\Safety\Safety;
 use App\Support\SpreadsheetSafe;
 use App\Support\Tenancy\CurrentWorkspace;
 use App\Support\Time;
@@ -167,6 +168,7 @@ class ContactController extends Controller
             ->latest('id')->limit(100)->get();
 
         return [
+            'safety' => Safety::card($row),
             'contact' => [
                 ...$row->toRow(),
                 'custom_fields' => (object) ($row->custom_fields ?? []),

@@ -46,7 +46,7 @@ class WorkspacePermissions
         'links' => 'links', 'chat-links' => 'links', 'chat-widgets' => 'links', 'chat-forms' => 'links', 'automation' => 'automation',
         'flows' => 'flows', 'ai' => 'ai', 'reports' => 'reports', 'developer' => 'developer', 'integrations' => 'integrations',
         'billing' => 'billing', 'pipeline' => 'pipeline', 'deals' => 'pipeline', 'products' => 'pipeline', 'pipelines' => 'pipeline', 'crm' => 'pipeline',
-        'companies' => 'contacts', 'tasks' => 'contacts', 'messaging' => 'contacts', 'workspace' => 'settings', 'business' => 'settings', 'whatsapp-settings' => 'settings', 'sending-safety' => 'settings', 'members' => 'settings', 'invitations' => 'settings', 'roles' => 'settings', 'team' => 'settings', 'branches' => 'settings',
+        'companies' => 'contacts', 'tasks' => 'contacts', 'messaging' => 'contacts', 'workspace' => 'settings', 'business' => 'settings', 'whatsapp-settings' => 'settings', 'sending-safety' => 'settings', 'members' => 'settings', 'invitations' => 'settings', 'roles' => 'settings', 'team' => 'settings', 'branches' => 'settings', 'safety-settings' => 'settings',
     ];
 
     /** Requests that only read although they are not GET (previews, calculations). */

@@ -48,6 +48,7 @@ use App\Http\Controllers\PublicDocsController;
 use App\Http\Controllers\PublicLinkController;
 use App\Http\Controllers\Settings\BusinessDetailsController;
 use App\Http\Controllers\Settings\MemberController;
+use App\Http\Controllers\Settings\SafetySettingsController;
 use App\Http\Controllers\Settings\SendingSafetyController;
 use App\Http\Controllers\Settings\WhatsAppSettingsController;
 use App\Http\Controllers\Settings\WorkspaceSettingsController;
@@ -118,6 +119,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::patch('settings/business', [BusinessDetailsController::class, 'update'])->name('business.update');
         Route::get('settings/whatsapp', [WhatsAppSettingsController::class, 'edit'])->name('whatsapp-settings.edit');
         Route::put('settings/whatsapp', [WhatsAppSettingsController::class, 'update'])->name('whatsapp-settings.update');
+        Route::get('settings/safety', [SafetySettingsController::class, 'edit'])->name('safety-settings.edit');
+        Route::put('settings/safety', [SafetySettingsController::class, 'update'])->name('safety-settings.update');
         Route::put('settings/sending-safety', [SendingSafetyController::class, 'update'])->name('sending-safety.update');
         Route::put('numbers/{number}/sending-safety', [SendingSafetyController::class, 'updateNumber'])->whereNumber('number')->name('numbers.sending-safety');
 

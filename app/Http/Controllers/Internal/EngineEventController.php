@@ -25,6 +25,7 @@ use App\Support\Groups\GroupWatch;
 use App\Support\Inbox\Inbox;
 use App\Support\Numbers\NumberProfile;
 use App\Support\Numbers\NumberSafety;
+use App\Support\Safety\Safety;
 use App\Support\Stickers\Stickers;
 use App\Support\Team\LiveChannels;
 use App\Support\Tenancy\CurrentWorkspace;
@@ -262,6 +263,7 @@ class EngineEventController extends Controller
             // The sender's own WhatsApp name (pushName), kept apart from the name saved in the CRM.
             $wa = mb_substr(trim((string) ($p['push_name'] ?? '')), 0, 150);
             if ($wa !== '' && $contact->wa_name !== $wa) {
+                Safety::recordChange($contact, 'name', $contact->wa_name, $wa);
                 $contact->forceFill(['wa_name' => $wa, 'wa_name_updated_at' => now()]);
             }
             $contact->forceFill(['last_message_at' => now(), 'last_incoming_at' => now(), 'on_whatsapp' => true])->save();

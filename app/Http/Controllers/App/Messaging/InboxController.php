@@ -42,6 +42,7 @@ use App\Support\Messaging\Interactive;
 use App\Support\Messaging\OutboundPayload;
 use App\Support\Messaging\Typing;
 use App\Support\Permissions\WorkspacePermissions;
+use App\Support\Safety\Safety;
 use App\Support\Tenancy\CurrentWorkspace;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -192,7 +193,12 @@ class InboxController extends Controller
             'interactive' => ['nullable', 'array'],
             'interactive.kind' => ['required_with:interactive', Rule::in(Interactive::TYPES)],
             'interactive.body' => ['required_with:interactive', 'string', 'max:1024'],
+            'confirm_sensitive' => ['nullable', 'boolean'],
         ]);
+        // Settings → Safety: payment / OTP details need a confirmation first ("is this the right customer?").
+        if (! $request->boolean('confirm_sensitive') && Safety::on($current->get(), 'agent_prompt') && ($kind = Safety::sensitiveOutgoing($data['text'] ?? null))) {
+            return response()->json(['message' => __('You are sending payment/OTP details – confirm this is the right customer.'), 'errors' => ['sensitive' => [__('You are sending payment/OTP details – confirm this is the right customer.')]], 'sensitive' => $kind], 422);
+        }
         $interactive = null;
         if (! empty($data['interactive'])) {
             $kind = $data['interactive']['kind'];
@@ -760,6 +766,7 @@ class InboxController extends Controller
             'more' => $c->messages()->whereNull('hidden_at')->count() > 50,
             'notes' => $c->notes()->with('user:id,name')->latest()->limit(50)->get()->map(fn (ConversationNote $n) => ['id' => $n->id, 'body' => $n->body, 'user' => $n->user?->name, 'created_at' => $n->created_at->toIso8601String()]),
             'number_status' => $c->number?->status,
+            'safety' => Safety::card($contact, $c),
             // The same person on the workspace's other numbers ("Also chatting on").
             'other_chats' => Conversation::with('number')->whereKeyNot($c->id)->where('wa_number_id', '!=', $c->wa_number_id)
                 ->where(fn ($w) => $w->where('phone', $c->phone)->when($c->contact_id, fn ($x) => $x->orWhere('contact_id', $c->contact_id)))

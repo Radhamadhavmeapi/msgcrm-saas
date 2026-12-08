@@ -13,6 +13,7 @@ use App\Support\Crm\Assignment;
 use App\Support\Crm\CrmSettings;
 use App\Support\Followups\Followups;
 use App\Support\Messaging\OutboundPayload;
+use App\Support\Safety\Safety;
 use App\Support\Team\LiveChannels;
 use App\Support\Team\PhoneMask;
 use App\Support\Team\Routing;
@@ -71,6 +72,8 @@ class Inbox
             $c->forceFill(['assigned_to' => $agent->id, 'assigned_at' => now()])->save();
             Assignment::touch($number->workspace, $agent->id);
         }
+
+        Safety::onIncoming($c, $m, $contact); // risky-message banner, suspicious-number flag, known customer
 
         self::push($c, $m);
         Followups::inbound($number, $m); // a reply to an admin follow-up (no-op on every other number)
