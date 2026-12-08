@@ -17,6 +17,7 @@ use App\Support\Billing\Pricing;
 use App\Support\Settings\Settings;
 use App\Support\Tenancy\CurrentWorkspace;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
@@ -162,4 +163,23 @@ test('plan seat limit blocks extra invitations', function () {
     $this->pro->forceFill(['max_agents' => 1])->save();
     $this->workspace->forceFill(['plan_id' => $this->pro->id])->save();
     $this->actingAs($this->owner)->post('/settings/invitations', ['email' => 'new@example.com', 'role' => 'agent'])->assertSessionHasErrors('email');
+});
+
+test('an admin working in their own workspace records a manual payment (amount and date) for a customer', function () {
+    // The 500 on 8 Dec 2026: the admin's own workspace was current, so the payment was refused as "another workspace".
+    $admin = User::factory()->withWorkspace('HQ')->create(['is_super_admin' => true]);
+    $this->travelTo(Carbon::parse('2026-12-08 06:38:00', 'UTC'));
+
+    $this->actingAs($admin)->post('/admin/payments/manual', ['workspace_id' => $this->workspace->id, 'purpose' => 'wallet', 'amount' => 2500, 'reference' => 'CASH-0812'])
+        ->assertRedirect()->assertSessionHasNoErrors();
+    $this->actingAs($admin)->post('/admin/payments/manual', ['workspace_id' => $this->workspace->id, 'purpose' => 'plan', 'plan_id' => $this->pro->id, 'interval' => 'month', 'reference' => 'CHQ-77'])
+        ->assertRedirect()->assertSessionHasNoErrors();
+
+    [$wallet, $plan] = Payment::withoutGlobalScopes()->where('method', 'manual')->orderBy('id')->get()->all();
+    expect($wallet->workspace_id)->toBe($this->workspace->id)->and($wallet->status)->toBe('approved')->and((float) $wallet->total)->toBe(2500.0)
+        ->and($wallet->created_at->toDateTimeString())->toBe('2026-12-08 06:38:00')->and($wallet->reference)->toBe('CASH-0812')
+        ->and((float) Wallet::withoutGlobalScopes()->where('workspace_id', $this->workspace->id)->value('balance'))->toBe(2500.0)
+        ->and($plan->status)->toBe('approved')->and((float) $plan->total)->toBe(1180.0)
+        ->and(Invoice::withoutGlobalScopes()->where('payment_id', $plan->id)->value('workspace_id'))->toBe($this->workspace->id)
+        ->and(Payment::withoutGlobalScopes()->where('workspace_id', $admin->fresh()->current_workspace_id)->count())->toBe(0);
 });

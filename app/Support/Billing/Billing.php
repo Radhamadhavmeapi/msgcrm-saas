@@ -19,10 +19,11 @@ use App\Support\Branding\BrandContext;
 use App\Support\Marketing\LeadFunnel;
 use App\Support\Partners\Partners;
 use App\Support\Partners\Referrals;
+use App\Support\Tenancy\CurrentWorkspace;
+use App\Support\Time;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Throwable;
-use App\Support\Time;
 
 /** Creates payments from quotes, approves/rejects them, applies the purchase and issues GST invoices. */
 class Billing
@@ -30,16 +31,25 @@ class Billing
     /** @param array<string, mixed> $quote from Pricing::quote */
     public static function create(Workspace $ws, ?User $user, array $quote, string $method, array $extra = []): Payment
     {
-        return Payment::withoutGlobalScopes()->create([
+        // Admins and partners record payments for other workspaces: create it inside that workspace.
+        return app(CurrentWorkspace::class)->runAs($ws, fn () => Payment::withoutGlobalScopes()->create([
             'workspace_id' => $ws->id, 'reseller_id' => $ws->reseller_id, 'collected_by_reseller' => $quote['purpose'] !== 'partner' && $method !== 'wallet' && $method !== 'manual' ? PaymentConfig::for($ws)->byReseller() : (bool) ($extra['collected_by_reseller'] ?? false), 'user_id' => $user?->id,
             'purpose' => $quote['purpose'], 'plan_id' => $quote['plan_id'], 'interval' => $quote['interval'], 'addons' => $quote['addons'],
             'coupon_id' => $quote['coupon_id'], 'subtotal' => $quote['subtotal'], 'discount' => $quote['discount'], 'tax' => $quote['tax'],
             'total' => $quote['total'], 'currency' => 'INR', 'method' => $method, 'status' => 'pending', ...$extra,
-        ]);
+        ]));
     }
 
     /** Idempotent: a payment is applied exactly once. */
     public static function approve(Payment $payment, ?User $reviewer = null, ?string $reference = null): Payment
+    {
+        // Applying it writes the invoice and wallet rows of the payment's workspace, not the reviewer's.
+        $ws = Workspace::withoutGlobalScopes()->find($payment->workspace_id);
+
+        return $ws ? app(CurrentWorkspace::class)->runAs($ws, fn () => self::applyApproval($payment, $reviewer, $reference)) : self::applyApproval($payment, $reviewer, $reference);
+    }
+
+    private static function applyApproval(Payment $payment, ?User $reviewer, ?string $reference): Payment
     {
         $applied = DB::transaction(function () use ($payment, $reviewer, $reference) {
             $p = Payment::withoutGlobalScopes()->whereKey($payment->id)->lockForUpdate()->first();
