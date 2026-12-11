@@ -36,7 +36,7 @@
                 {{-- Uploaded icon only (PNG, ICO or SVG): the type comes from the file, so browsers never skip it --}}
                 <link rel="icon" href="{{ \App\Support\Branding\Brand::assetUrl($brand->faviconPath) }}" type="{{ ['svg' => 'image/svg+xml', 'ico' => 'image/x-icon'][strtolower(pathinfo($brand->faviconPath, PATHINFO_EXTENSION))] ?? 'image/png' }}">
             @endif
-            <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+            <link rel="apple-touch-icon" href="{{ \App\Support\Branding\AppIcons::urls($brand)['apple-touch-icon.png'] }}">
             <meta property="og:site_name" content="{{ $brand->appName }}">
             <meta property="og:title" content="{{ $brand->appName }} — WhatsApp CRM">
             <meta property="og:description" content="Live Chat, campaigns, pipeline and automation for WhatsApp.">
@@ -47,7 +47,7 @@
         @else
             {{-- White-label: the reseller's icon, or a neutral one (never the MsgCRM brand) --}}
             <link rel="icon" href="{{ $brand->faviconPath ? \App\Support\Branding\Brand::assetUrl($brand->faviconPath) : '/favicon-neutral.svg' }}">
-            <link rel="apple-touch-icon" href="/apple-touch-icon-neutral.png">
+            <link rel="apple-touch-icon" href="{{ \App\Support\Branding\AppIcons::urls($brand)['apple-touch-icon.png'] ?? '/apple-touch-icon-neutral.png' }}">
         @endif
         <link rel="manifest" href="/manifest.webmanifest">
         <meta name="theme-color" content="{{ $brand->isPlatform() ? '#16bf8b' : ($brand->primaryColor ?: '#0f9f6e') }}">

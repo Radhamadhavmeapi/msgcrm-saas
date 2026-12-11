@@ -2,6 +2,7 @@
 
 use App\Models\User;
 use App\Notifications\AppNotification;
+use App\Support\Branding\AppIcons;
 use App\Support\Branding\Brand;
 use App\Support\Settings\Settings;
 use Illuminate\Support\Facades\DB;
@@ -14,7 +15,7 @@ test('the platform uses the MsgCRM brand kit: wordmark, icon, stacked logo, favi
         ->where('brand.logo_is_wordmark', true)->where('brand.icon_url', Brand::DEFAULT_ICON)->where('brand.stacked_url', Brand::DEFAULT_STACKED));
     $html = $this->get('/login')->getContent();
     expect($html)->toContain('href="/favicon.svg"')->toContain('href="/favicon.ico"')->toContain('/brand/png/msgcrm-og-1200x630.png')->toContain('<meta name="theme-color" content="#16bf8b">');
-    $this->get('/manifest.webmanifest')->assertJsonPath('name', 'MsgCRM')->assertJsonPath('icons.0.src', '/icons/icon-192.png');
+    $this->get('/manifest.webmanifest')->assertJsonPath('name', 'MsgCRM')->assertJsonPath('icons.0.src', '/icons/icon-192.png?v='.AppIcons::VERSION);
     foreach (['brand/msgcrm-logo.svg', 'brand/msgcrm-logo-dark.svg', 'brand/msgcrm-icon.svg', 'brand/png/msgcrm-logo-1600w.png', 'favicon.svg', 'favicon.ico', 'icons/maskable-512.png'] as $f) {
         expect(file_exists(public_path($f)))->toBeTrue($f);
     }
