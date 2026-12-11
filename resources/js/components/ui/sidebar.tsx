@@ -187,7 +187,9 @@ function Sidebar({
           data-sidebar="sidebar"
           data-slot="sidebar"
           data-mobile="true"
-          className="bg-sidebar text-sidebar-foreground w-(--sidebar-width) p-0 [&>button]:hidden"
+          // Phone drawer: fully solid (the desktop sidebar's translucent glass let the page show through), page dimmed 50%, soft edge shadow.
+          className="bg-surface [--sidebar:var(--surface)] text-sidebar-foreground w-(--sidebar-width) p-0 shadow-[6px_0_24px_rgb(0_0_0/0.22)] [&>button]:hidden"
+          overlayClassName="bg-black/50"
           style={
             {
               "--sidebar-width": SIDEBAR_WIDTH_MOBILE,

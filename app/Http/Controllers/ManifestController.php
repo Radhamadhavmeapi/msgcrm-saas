@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\Branding\AppIcons;
 use App\Support\Branding\Brand;
 use Illuminate\Http\JsonResponse;
 
@@ -11,7 +12,9 @@ class ManifestController extends Controller
     public function __invoke(Brand $brand): JsonResponse
     {
         $name = $brand->appName;
-        $p = $brand->isPlatform() ? '' : 'neutral-'; // white-label domains never get the MsgCRM icons
+        // The brand's colour mark on white (AppIcons); a white-label brand without an uploaded icon/logo (or until
+        // its icons are generated) gets the neutral set, never the MsgCRM icons.
+        $u = AppIcons::urls($brand);
 
         return response()->json([
             'name' => $name,
@@ -20,12 +23,12 @@ class ManifestController extends Controller
             'start_url' => '/live-chat?source=pwa',
             'scope' => '/',
             'display' => 'standalone',
-            'background_color' => '#0a1f1a',
+            'background_color' => '#ffffff',
             'theme_color' => $brand->isPlatform() ? '#16bf8b' : ($brand->primaryColor ?: '#0f9f6e'),
             'icons' => [
-                ['src' => '/icons/'.$p.'icon-192.png', 'sizes' => '192x192', 'type' => 'image/png'],
-                ['src' => '/icons/'.$p.'icon-512.png', 'sizes' => '512x512', 'type' => 'image/png'],
-                ['src' => '/icons/'.$p.'maskable-512.png', 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'maskable'],
+                ['src' => $u['icon-192.png'] ?? '/icons/neutral-icon-192.png', 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'any'],
+                ['src' => $u['icon-512.png'] ?? '/icons/neutral-icon-512.png', 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'any'],
+                ['src' => $u['maskable-512.png'] ?? '/icons/neutral-maskable-512.png', 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'maskable'],
             ],
             'shortcuts' => [
                 ['name' => __('Live Chat'), 'url' => '/live-chat'],

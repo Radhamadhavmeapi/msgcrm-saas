@@ -7,6 +7,7 @@ use App\Models\Conversation;
 use App\Models\PushSubscription;
 use App\Models\User;
 use App\Models\WaNumber;
+use App\Support\Branding\AppIcons;
 use App\Support\Engine\Signature;
 use App\Support\Push\WebPushSender;
 use App\Support\Settings\Settings;
@@ -149,7 +150,7 @@ test('the sender drops subscriptions the browser revoked (410) and stamps workin
 });
 
 test('the web app manifest and service worker are served', function () {
-    $this->get('/manifest.webmanifest')->assertOk()->assertJsonPath('display', 'standalone')->assertJsonPath('icons.0.src', '/icons/icon-192.png');
+    $this->get('/manifest.webmanifest')->assertOk()->assertJsonPath('display', 'standalone')->assertJsonPath('icons.0.src', '/icons/icon-192.png?v='.AppIcons::VERSION);
     expect(file_exists(public_path('sw.js')))->toBeTrue()->and(file_exists(public_path('icons/maskable-512.png')))->toBeTrue();
 });
 

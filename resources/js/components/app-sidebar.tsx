@@ -19,7 +19,7 @@ function UsageCard() {
     }
 
     return (
-        <div className="grid gap-3 rounded-2xl border bg-surface/60 p-3 group-data-[collapsible=icon]:hidden">
+        <div data-test="usage-card" className="grid gap-3 rounded-2xl border bg-surface p-3 group-data-[collapsible=icon]:hidden">
             <Meter label={t('Messages this month')} used={workspace.usage.messages} limit={workspace.plan.max_messages_month} unlimitedLabel={t('Unlimited')} />
             <Meter label={t('Numbers')} used={workspace.usage.numbers} limit={workspace.plan.max_numbers} unlimitedLabel={t('Unlimited')} />
             {workspace.can.billing && (
