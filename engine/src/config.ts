@@ -72,6 +72,8 @@ export function loadConfig() {
             baseMs: Number(process.env.ENGINE_RECONNECT_BASE_MS ?? 2000),
             maxMs: Number(process.env.ENGINE_RECONNECT_MAX_MS ?? 300000),
             maxAttempts: Number(process.env.ENGINE_RECONNECT_MAX_ATTEMPTS ?? 8),
+            // Numbers dropped together (a WhatsApp-side blip) come back spread over this window, not in the same second.
+            spreadMs: Number(process.env.ENGINE_RECONNECT_SPREAD_MS ?? 15000),
         },
         restore: {
             batchSize: Number(process.env.ENGINE_RESTORE_BATCH ?? 5),

@@ -1,5 +1,6 @@
 import type { Logger } from 'pino';
 import type { Notify } from './callbacks.js';
+import { ReconnectGate } from './reconnect-gate.js';
 import { Session } from './session.js';
 import type { ConnectMethod, SessionOptions, SocketFactory } from './session.js';
 
@@ -18,13 +19,17 @@ export function parseOverrides(json: Record<string, unknown>): SessionOverrides 
 /** All sessions in this process, keyed by wa_numbers.id. */
 export class SessionManager {
     private sessions = new Map<number, Session>();
+    /** Shared by all numbers: the watchdog reconnects one number at a time (see ReconnectGate). */
+    private readonly gate: ReconnectGate;
 
     constructor(
         private readonly factory: SocketFactory,
         private readonly notify: Notify,
         private readonly log: Logger,
         private readonly opts: SessionOptions,
-    ) {}
+    ) {
+        this.gate = opts.softGate ?? new ReconnectGate();
+    }
 
     get(numberId: number): Session | undefined {
         return this.sessions.get(numberId);
@@ -41,6 +46,7 @@ export class SessionManager {
             qrMaxRefreshes: overrides.qrMaxRefreshes ?? this.opts.qrMaxRefreshes,
             reconnect: { ...this.opts.reconnect, maxAttempts: overrides.maxAttempts ?? this.opts.reconnect.maxAttempts },
             browserName: overrides.browserName ?? this.opts.browserName,
+            softGate: this.gate,
             othersActive: (id, windowMs) => this.list().some((s) => s.numberId !== id && s.status === 'connected' && s.lastInboundAt !== null && Date.now() - s.lastInboundAt < windowMs),
         };
         const session = new Session(numberId, method, phone, this.factory, this.notify, this.log, opts);

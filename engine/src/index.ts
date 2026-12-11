@@ -8,6 +8,7 @@ import { assertDryRunAllowed, dryRunFactory, dryRunOptionsFromEnv } from './dryr
 import { createApi } from './http.js';
 import { createLogger } from './logger.js';
 import { SessionManager } from './manager.js';
+import { ackStatusStanzas } from './status-ack.js';
 import type { SocketFactory, SocketLike } from './session.js';
 import { useDbAuthState } from './store/auth-state.js';
 import { MariaDbAuthRepository } from './store/mariadb.js';
@@ -56,6 +57,8 @@ const realFactory: SocketFactory = async (numberId, extra) => {
     socket.ev.on('creds.update', () => {
         saveCreds().catch((err) => log.error({ numberId, err }, 'saving creds failed'));
     });
+
+    ackStatusStanzas(socket, log, numberId); // else WhatsApp drops every number 50 min after connect
 
     return {
         socket: socket as unknown as SocketLike,
@@ -128,6 +131,18 @@ server.listen(config.port, config.host, async () => {
     }
 });
 
+// Memory every 5 min (PM2 restarts the engine at max_memory_restart): the trend shows a leak long before a restart.
+const memory = () => {
+    const m = process.memoryUsage();
+
+    return { rssMb: Math.round(m.rss / 1048576), heapMb: Math.round(m.heapUsed / 1048576), externalMb: Math.round(m.external / 1048576) };
+};
+const memoryTimer = setInterval(() => {
+    const sessions = manager.list();
+    log.info({ ...memory(), sessions: sessions.length, connected: sessions.filter((x) => x.status === 'connected').length }, 'memory');
+}, 5 * 60_000);
+memoryTimer.unref();
+
 let shuttingDown = false;
 
 async function shutdown(signal: string): Promise<void> {
@@ -136,10 +151,16 @@ async function shutdown(signal: string): Promise<void> {
     }
 
     shuttingDown = true;
-    log.info({ signal }, 'shutting down: closing sockets (sessions kept for restore)');
+    log.info({ signal, ...memory() }, 'shutting down: closing sockets (sessions kept for restore)');
     server.close();
+    clearInterval(memoryTimer);
+    // 1. close every socket cleanly (no new frames -> no new key writes), 2. let last creds / Signal-key writes finish,
+    // 3. flush callbacks to Laravel. All within PM2's kill_timeout (15 s); a session is never cut mid-write.
     manager.stopAll();
-    await Promise.race([callbacks.flush(), new Promise((r) => setTimeout(r, 8000))]);
+    await new Promise((r) => setTimeout(r, 300)); // events already queued by the closing sockets
+    const saved = await repo.drain(5000);
+    log.info({ saved, pending: repo.pending() }, saved ? 'session state saved' : 'session state: writes still pending at timeout');
+    await Promise.race([callbacks.flush(), new Promise((r) => setTimeout(r, 6000))]);
     await db.end().catch(() => undefined);
     redis.disconnect();
     process.exit(0);

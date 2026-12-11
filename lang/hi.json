@@ -5943,5 +5943,16 @@
     ":name on your iPhone": "आपके iPhone पर :name",
     "Add it to your home screen from Safari: it opens full-screen with its own icon, like any app.": "Safari से इसे होम स्क्रीन पर जोड़ें: यह अपने आइकन के साथ, किसी भी ऐप की तरह पूरी स्क्रीन पर खुलेगा।",
     "Get the app": "ऐप पाएँ",
-    "On a computer? Scan this with your phone to open this page.": "कंप्यूटर पर हैं? यह पेज खोलने के लिए इसे फ़ोन से स्कैन करें।"
+    "On a computer? Scan this with your phone to open this page.": "कंप्यूटर पर हैं? यह पेज खोलने के लिए इसे फ़ोन से स्कैन करें।",
+    "memory limit": "मेमोरी सीमा",
+    "crash": "क्रैश",
+    "manual restart": "मैन्युअल रीस्टार्ट",
+    "Engine restarts / unplanned drops (7 days)": "इंजन रीस्टार्ट / अनियोजित ड्रॉप (7 दिन)",
+    ":n unplanned restarts": ":n अनियोजित रीस्टार्ट",
+    "No unplanned restarts": "कोई अनियोजित रीस्टार्ट नहीं",
+    "Planned restarts (deploys)": "नियोजित रीस्टार्ट (डिप्लॉय)",
+    "Unplanned restarts": "अनियोजित रीस्टार्ट",
+    "Unplanned drops": "अनियोजित ड्रॉप",
+    "Numbers affected": "प्रभावित नंबर",
+    "Drops = a number lost its connection on its own (not on purpose, not during a deploy); most reconnect within seconds.": "ड्रॉप = किसी नंबर का कनेक्शन अपने आप टूटा (जानबूझकर नहीं, डिप्लॉय के दौरान नहीं); ज़्यादातर कुछ सेकंड में फिर जुड़ जाते हैं।"
 }

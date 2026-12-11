@@ -13,6 +13,8 @@ use App\Support\AdminAlerts\AdminAlerts;
 use App\Support\Backups\RemoteBackup;
 use App\Support\Branding\SslChecker;
 use App\Support\Numbers\NumberDownAlert;
+use App\Support\Platform\DeployWindows;
+use App\Support\Platform\EngineRestarts;
 use App\Support\Platform\PlatformWhatsApp;
 use App\Support\Settings\Settings;
 use App\Support\Time;
@@ -21,6 +23,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Redis;
 use Throwable;
 
@@ -41,7 +44,7 @@ class Watchdog
     public const CONFIRM_TWICE = ['site_down', 'engine_down', 'queue_stuck', 'memory', 'reverb_down'];
 
     /** The only problems that reach the master admin (Command centre banners, WhatsApp / e-mail); the Platform sender's number_down too. */
-    public const FOR_ADMIN = ['site_down', 'engine_down', 'queue_stuck', 'reverb_down', 'numbers_mass_drop', 'disk', 'memory', 'deploy_failed',
+    public const FOR_ADMIN = ['site_down', 'engine_down', 'queue_stuck', 'reverb_down', 'numbers_mass_drop', 'engine_restart', 'disk', 'memory', 'deploy_failed',
         'backup_local', 'backup_remote_failed', 'backup_remote_stale', 'ssl', 'failed_jobs', 'abuse', 'number_silent'];
 
     /** A Platform WhatsApp number "connected" but receiving nothing this long (09:00–21:00 IST) is an alert. */
@@ -53,13 +56,41 @@ class Watchdog
     /** Failed jobs: more than this many in the last hour. */
     public const FAILED_JOBS_HOUR = 20;
 
+    /** Many numbers: alert only when this many are still disconnected ... */
+    public const MASS_DROP_NUMBERS = 3;
+
+    /** ... this many minutes after they dropped (a WhatsApp-side blip that reconnects in seconds is only logged). */
+    public const MASS_DROP_MINUTES = 5;
+
+    /** @var array<string, mixed>|false|null engine /health of this run (false = failed) */
+    private array|false|null $health = null;
+
     public function __construct(private readonly WhatsAppEngine $engine) {}
+
+    /** One /health call per run, shared by engine() and engineRestart(). */
+    private function health(): array
+    {
+        if ($this->health === null) {
+            try {
+                $this->health = (array) $this->engine->health();
+            } catch (Throwable $e) {
+                $this->health = false;
+
+                throw $e;
+            }
+        }
+        if ($this->health === false) {
+            throw new \RuntimeException('engine health unavailable');
+        }
+
+        return $this->health;
+    }
 
     /** @return array<string, array{level: string, title: string, detail: ?string}> */
     public function run(): array
     {
         $problems = [];
-        foreach (['sites', 'engine', 'queue', 'reverb', 'deployFailed', 'abuse', 'failedJobs', 'disk', 'memory', 'numbers', 'silentSenders', 'massDrop', 'backups', 'ssl'] as $check) {
+        foreach (['sites', 'engine', 'queue', 'reverb', 'deployFailed', 'abuse', 'failedJobs', 'disk', 'memory', 'numbers', 'silentSenders', 'massDrop', 'engineRestart', 'backups', 'ssl'] as $check) {
             try {
                 $problems += $this->{$check}();
             } catch (Throwable $e) {
@@ -94,8 +125,11 @@ class Watchdog
 
     public function engine(): array
     {
+        if (EngineRestarts::deployInProgress()) {
+            return []; // planned restart: the engine is briefly down on purpose
+        }
         try {
-            $h = $this->engine->health();
+            $h = $this->health();
             if (! empty($h['ok'])) {
                 return [];
             }
@@ -272,13 +306,71 @@ class Watchdog
         return $out;
     }
 
-    /** 5+ different numbers dropping within 10 minutes: a server-side problem, not the customers' phones. */
-    public function massDrop(): array
+    /**
+     * Many numbers down at once (a server / engine problem, not the customers' phones): only when MASS_DROP_NUMBERS+ numbers
+     * that dropped (not on purpose, outside deploys) are STILL not connected MASS_DROP_MINUTES after their drop. Drops that
+     * reconnect by themselves (a WhatsApp-side blip) are only logged. Never during the 10 minutes after a deploy starts.
+     * Once open, the incident stays open until every one of them is back ("✅ back to normal"): one alert per incident.
+     */
+    public function massDrop(?CarbonImmutable $now = null): array
     {
-        $ids = WaNumberEvent::withoutGlobalScopes()->whereIn('type', WaNumberEvent::DOWN)->where('created_at', '>=', now()->subMinutes(10))
-            ->where(fn ($q) => $q->whereNull('reason')->orWhereNotIn('reason', self::INTENTIONAL))->distinct()->pluck('wa_number_id');
+        $now ??= CarbonImmutable::now();
+        if (EngineRestarts::deployInProgress($now)) {
+            return [];
+        }
+        $events = DeployWindows::outside(WaNumberEvent::withoutGlobalScopes()->whereIn('type', WaNumberEvent::DOWN)->where('created_at', '>=', $now->subMinutes(30))
+            ->where(fn ($q) => $q->whereNull('reason')->orWhereNotIn('reason', self::INTENTIONAL)))->get(['wa_number_id', 'created_at']);
+        if ($events->isEmpty()) {
+            return [];
+        }
+        $firstDrop = $events->groupBy('wa_number_id')->map(fn ($g) => $g->min('created_at'));
+        $still = WaNumber::withoutGlobalScopes()->whereNull('deleted_at')->whereIn('id', $firstDrop->keys())->where('status', '!=', 'connected')->get()
+            ->filter(fn (WaNumber $n) => $firstDrop[$n->id]->lte($now->subMinutes(self::MASS_DROP_MINUTES)))->values();
+        $open = PlatformAlert::where('key', 'numbers_mass_drop')->whereIn('status', ['pending', 'active'])->value('title');
 
-        return $ids->count() >= 5 ? ['numbers_mass_drop' => ['level' => 'critical', 'title' => $ids->count().' WhatsApp numbers dropped within 10 minutes', 'detail' => 'Many numbers at once usually means a server or engine problem, not the customers\' phones.']] : [];
+        if ($still->count() >= self::MASS_DROP_NUMBERS || ($open && $still->isNotEmpty())) {
+            $names = $still->take(5)->map(fn (WaNumber $n) => self::numberLabel($n))->implode(', ').($still->count() > 5 ? ' …' : '');
+
+            // The incident keeps its first title (also in "✅ Resolved: …"); the detail shows who is still down now.
+            return ['numbers_mass_drop' => ['level' => 'critical', 'title' => $open ?: $still->count().' WhatsApp numbers still disconnected after '.self::MASS_DROP_MINUTES.' minutes',
+                'detail' => 'Still down: '.$still->count()." – {$names}. Dropped from ".Time::admin($firstDrop->only($still->pluck('id')->all())->min(), true).'. Many numbers at once usually means a server, engine or WhatsApp-side problem, not the customers\' phones.']];
+        }
+
+        $recent = $events->where('created_at', '>=', $now->subMinutes(10))->pluck('wa_number_id')->unique();
+        if ($recent->count() >= self::MASS_DROP_NUMBERS && Cache::add('watchdog:mass_drop_logged', 1, 600)) {
+            Log::info('watchdog: numbers dropped together and reconnected by themselves (no alert)', ['numbers' => $recent->values()->all(), 'still_down' => $still->pluck('id')->all()]);
+        }
+
+        return [];
+    }
+
+    /**
+     * The engine restarted outside a deploy (PM2: memory limit, crash, manual restart): one alert with the reason, its last
+     * memory reading and last error lines; "✅ back to normal" once it has been up INCIDENT_MINUTES and answers /health.
+     * Restarts within 10 minutes of a deploy start are recorded as planned and never alert.
+     */
+    public function engineRestart(?CarbonImmutable $now = null): array
+    {
+        $now ??= CarbonImmutable::now();
+        try {
+            $h = $this->health();
+            EngineRestarts::detect($h, $now);
+        } catch (Throwable) {
+            $h = null;
+        }
+        $out = [];
+        foreach (DB::table('engine_restarts')->where('planned', false)->where('started_at', '>=', $now->subHours(6))->get() as $r) {
+            $at = CarbonImmutable::parse($r->started_at, 'UTC');
+            if ($at->gt($now->subMinutes(EngineRestarts::INCIDENT_MINUTES)) || empty($h['ok'])) {
+                if ($at->lt($now->subHour()) && ! PlatformAlert::where('key', "engine_restart:{$r->id}")->whereIn('status', ['pending', 'active'])->exists()) {
+                    continue; // old and never alerted: not a new incident
+                }
+                $out["engine_restart:{$r->id}"] = ['level' => 'critical', 'title' => 'WhatsApp engine '.EngineRestarts::reasonText($r->reason),
+                    'detail' => 'Restarted at '.Time::admin($at, true).' (not a deploy).'.($r->memory_mb ? " Memory before: {$r->memory_mb} MB." : '').' Numbers reconnect by themselves.'.($r->detail ? "\n".$r->detail : '')];
+            }
+        }
+
+        return $out;
     }
 
     /**

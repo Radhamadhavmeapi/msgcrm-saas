@@ -25,6 +25,10 @@ type Props = {
         kinds: { kind: 'buttons' | 'list' | 'cta'; native: number; fallback: number; failed: number; text: number; rate: number | null }[];
         text_mode_numbers: { id: number; phone: string | null; until: string }[];
     } | null;
+    stability: {
+        days: { date: string; planned: number; unplanned: number; drops: number; numbers: number }[];
+        unplanned: { at: string; reason: 'memory' | 'crash' | 'manual' | 'unknown'; memory_mb: number | null; detail: string | null }[];
+    } | null;
 };
 
 function Tile({ icon: Icon, title, status, children }: { icon: typeof Activity; title: string; status: 'ok' | 'warn' | 'down'; children: ReactNode }) {
@@ -47,7 +51,7 @@ function Tile({ icon: Icon, title, status, children }: { icon: typeof Activity; 
 const gb = (b: number) => (b / 1024 ** 3).toFixed(1);
 const uptime = (s: number) => (s > 86400 ? `${Math.floor(s / 86400)}d ${Math.floor((s % 86400) / 3600)}h` : s > 3600 ? `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m` : `${Math.floor(s / 60)}m`);
 
-export default function AdminSystem({ horizon, queues, failedJobs, failedList, engine, disks, database, redis, versions, interactive }: Props) {
+export default function AdminSystem({ horizon, queues, failedJobs, failedList, engine, disks, database, redis, versions, interactive, stability }: Props) {
     const ask = useAsk();
     const { t } = useTrans();
 
@@ -183,6 +187,8 @@ export default function AdminSystem({ horizon, queues, failedJobs, failedList, e
                     )}
                 </Stagger>
 
+                {stability && <Stability data={stability} />}
+
                 <section id="failed-jobs" className="scroll-mt-20 rounded-2xl border bg-card/80 p-5 shadow-soft">
                     <div className="mb-3 flex flex-wrap items-center gap-2">
                         <h2 className="flex-1 text-sm font-semibold">{t('Failed jobs')}</h2>
@@ -223,6 +229,60 @@ export default function AdminSystem({ horizon, queues, failedJobs, failedList, e
                 </section>
             </PageBody>
         </>
+    );
+}
+
+/** Engine restarts (planned = deploys) and unplanned number drops per day, last 7 days (IST): is the engine stable? */
+function Stability({ data }: { data: NonNullable<Props['stability']> }) {
+    const { t } = useTrans();
+    const unplanned = data.days.reduce((n, d) => n + d.unplanned, 0);
+    const reason = { memory: t('memory limit'), crash: t('crash'), manual: t('manual restart'), unknown: t('unknown') };
+
+    return (
+        <section id="stability" className="scroll-mt-20 rounded-2xl border bg-card/80 p-5 shadow-soft" data-test="engine-stability">
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+                <h2 className="flex-1 text-sm font-semibold">{t('Engine restarts / unplanned drops (7 days)')}</h2>
+                <Badge variant={unplanned ? 'danger' : 'success'}>{unplanned ? t(':n unplanned restarts', { n: unplanned }) : t('No unplanned restarts')}</Badge>
+            </div>
+            <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                    <thead className="text-xs text-muted-foreground">
+                        <tr>
+                            <th className="py-1 text-left font-normal">{t('Day')}</th>
+                            <th className="py-1 text-right font-normal">{t('Planned restarts (deploys)')}</th>
+                            <th className="py-1 text-right font-normal">{t('Unplanned restarts')}</th>
+                            <th className="py-1 text-right font-normal">{t('Unplanned drops')}</th>
+                            <th className="py-1 text-right font-normal">{t('Numbers affected')}</th>
+                        </tr>
+                    </thead>
+                    <tbody className="tabular">
+                        {data.days.map((d) => (
+                            <tr key={d.date} className="border-t">
+                                <td className="py-1.5">{new Date(`${d.date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}</td>
+                                <td className="py-1.5 text-right text-muted-foreground">{d.planned}</td>
+                                <td className={d.unplanned ? 'py-1.5 text-right font-medium text-destructive-foreground' : 'py-1.5 text-right'}>{d.unplanned}</td>
+                                <td className="py-1.5 text-right">{d.drops}</td>
+                                <td className="py-1.5 text-right text-muted-foreground">{d.numbers}</td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
+            <p className="mt-2 text-xs text-muted-foreground">{t('Drops = a number lost its connection on its own (not on purpose, not during a deploy); most reconnect within seconds.')}</p>
+            {data.unplanned.length > 0 && (
+                <ul className="mt-3 divide-y text-sm">
+                    {data.unplanned.map((r) => (
+                        <li key={r.at} className="grid gap-0.5 py-2">
+                            <span className="font-medium">
+                                {formatDateTime(r.at)} · {reason[r.reason] ?? r.reason}
+                                {r.memory_mb ? ` · ${r.memory_mb} MB` : ''}
+                            </span>
+                            {r.detail && <span className="font-mono text-xs break-words whitespace-pre-line text-muted-foreground">{r.detail}</span>}
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </section>
     );
 }
 

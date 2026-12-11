@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\InteractiveSend;
 use App\Models\WaNumber;
 use App\Services\WhatsAppEngine;
+use App\Support\Platform\EngineRestarts;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Redis;
@@ -59,6 +60,7 @@ class SystemController extends Controller
                 'commit' => $safe(fn () => trim((string) @file_get_contents(base_path('.git/refs/heads/main'))) ?: null),
             ],
             'interactive' => $safe(fn () => self::interactiveStats(), null),
+            'stability' => $safe(fn () => EngineRestarts::week(), null),
         ]);
     }
 

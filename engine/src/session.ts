@@ -3,6 +3,7 @@ import { interactiveMessage, isInteractive, plain } from './content.js';
 import type { InteractiveSend } from './content.js';
 import type { Logger } from 'pino';
 import { backoffDelay } from './backoff.js';
+import type { ReconnectGate } from './reconnect-gate.js';
 import type { Notify } from './callbacks.js';
 
 export type ConnectMethod = 'qr' | 'pairing_code';
@@ -75,7 +76,8 @@ const REPAIR_AFTER = 2;
 const REPAIR_WINDOW_MS = 30 * 60 * 1000;
 
 export type SessionOptions = {
-    reconnect: { baseMs: number; maxMs: number; maxAttempts: number };
+    /** spreadMs: extra random 0..spreadMs on every drop-reconnect, so numbers dropped together don't come back together. */
+    reconnect: { baseMs: number; maxMs: number; maxAttempts: number; spreadMs?: number };
     qrMaxRefreshes: number;
     /** Linked-device name for white-label partners (default: Chrome on Mac OS). */
     browserName?: string;
@@ -89,6 +91,8 @@ export type SessionOptions = {
     health?: Partial<HealthOptions>;
     /** Did any OTHER connected number on this engine receive something within `windowMs`? (set by SessionManager) */
     othersActive?: (numberId: number, windowMs: number) => boolean;
+    /** Engine-wide limit for watchdog-started reconnects (set by SessionManager; none = unlimited, tests). */
+    softGate?: ReconnectGate;
 };
 
 // Baileys DisconnectReason codes
@@ -540,7 +544,8 @@ export class Session {
             return;
         }
 
-        const delay = backoffDelay(this.attempts, this.opts.reconnect.baseMs, this.opts.reconnect.maxMs, this.opts.random);
+        const random = this.opts.random ?? Math.random;
+        const delay = backoffDelay(this.attempts, this.opts.reconnect.baseMs, this.opts.reconnect.maxMs, random) + Math.round(random() * (this.opts.reconnect.spreadMs ?? 0));
         this.attempts++;
         this.status = 'connecting';
         this.lastError = `closed_${code || 'unknown'}`;
@@ -632,7 +637,7 @@ export class Session {
         const now = Date.now();
 
         if (this.pendingSince !== null && now - this.pendingSince > h.stallMs) {
-            if (now - this.lastSoftReconnectAt >= h.stallCooldownMs) {
+            if (now - this.lastSoftReconnectAt >= h.stallCooldownMs && this.gate('stalled')) {
                 this.softReconnect('stalled', this.pendingSince);
 
                 return;
@@ -654,7 +659,11 @@ export class Session {
                 return;
             }
             if (!answered) {
-                this.softReconnect('not_receiving', quietSince);
+                if (this.gate('not_receiving')) {
+                    this.softReconnect('not_receiving', quietSince);
+                } else {
+                    this.probeAgainIn(now);
+                }
 
                 return;
             }
@@ -665,7 +674,7 @@ export class Session {
             const since = this.lastFrameAt;
             const ok = await this.ping();
 
-            if (!ok && gen === this.generation && this.status === 'connected') {
+            if (!ok && gen === this.generation && this.status === 'connected' && this.gate('stale_socket')) {
                 this.softReconnect('stale_socket', since);
             }
         }
@@ -733,7 +742,31 @@ export class Session {
             return;
         }
 
+        if (!this.gate('not_receiving')) {
+            this.unlinkedStrikes--; // not acted on: the next probe counts again
+            this.probeAgainIn(Date.now());
+
+            return;
+        }
+
         this.softReconnect('not_receiving', since, true);
+    }
+
+    /** Engine-wide limit for reconnects the watchdog starts (ReconnectGate): false = postponed, logged. */
+    private gate(reason: string): boolean {
+        const g = this.opts.softGate;
+        if (!g || g.tryAcquire()) {
+            return true;
+        }
+        this.log.info({ numberId: this.numberId, reason, retryInMs: g.retryInMs() }, 'soft reconnect postponed: engine-wide limit (1 per 30 s, 3 per 10 min)');
+
+        return false;
+    }
+
+    /** A probe whose reconnect was postponed runs again once the gate may allow it (not a full silentMs later). */
+    private probeAgainIn(now: number): void {
+        const wait = Math.max(60_000, this.opts.softGate?.retryInMs() ?? 0);
+        this.lastProbeAt = now - this.health.silentMs + wait;
     }
 
     /**

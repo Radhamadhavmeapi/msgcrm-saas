@@ -9,6 +9,31 @@ const KEY_TTL_SECONDS = 24 * 3600;
  * with a Redis read-through cache. Redis only ever holds the encrypted blobs.
  */
 export class MariaDbAuthRepository implements AuthRepository {
+    /** Writes still running (creds / keys): shutdown waits for them so no session is left half-saved. */
+    private readonly inflight = new Set<Promise<unknown>>();
+
+    private track<T>(p: Promise<T>): Promise<T> {
+        this.inflight.add(p);
+        const done = () => this.inflight.delete(p);
+        p.then(done, done);
+
+        return p;
+    }
+
+    /** Wait for running writes (up to timeoutMs); true = all finished. */
+    async drain(timeoutMs: number): Promise<boolean> {
+        const deadline = Date.now() + timeoutMs;
+        while (this.inflight.size > 0 && Date.now() < deadline) {
+            await Promise.race([Promise.allSettled([...this.inflight]), new Promise((r) => setTimeout(r, Math.max(0, deadline - Date.now())))]);
+        }
+
+        return this.inflight.size === 0;
+    }
+
+    pending(): number {
+        return this.inflight.size;
+    }
+
     constructor(
         private readonly db: Pool,
         private readonly redis: Redis | null,
@@ -32,7 +57,11 @@ export class MariaDbAuthRepository implements AuthRepository {
         return res.insertId;
     }
 
-    async saveCreds(sessionId: number, creds: string, registered: boolean) {
+    saveCreds(sessionId: number, creds: string, registered: boolean): Promise<void> {
+        return this.track(this.writeCreds(sessionId, creds, registered));
+    }
+
+    private async writeCreds(sessionId: number, creds: string, registered: boolean) {
         await this.db.query('UPDATE wa_sessions SET creds = ?, registered = ?, updated_at = NOW() WHERE id = ?', [creds, registered ? 1 : 0, sessionId]);
     }
 
@@ -74,7 +103,11 @@ export class MariaDbAuthRepository implements AuthRepository {
         return out;
     }
 
-    async setKeys(sessionId: number, entries: { type: string; id: string; value: string | null }[]) {
+    setKeys(sessionId: number, entries: { type: string; id: string; value: string | null }[]): Promise<void> {
+        return this.track(this.writeKeys(sessionId, entries));
+    }
+
+    private async writeKeys(sessionId: number, entries: { type: string; id: string; value: string | null }[]) {
         const upserts = entries.filter((e) => e.value !== null);
         const deletes = entries.filter((e) => e.value === null);
         const conn = await this.db.getConnection();
