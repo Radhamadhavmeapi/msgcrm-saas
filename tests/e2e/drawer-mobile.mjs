@@ -7,7 +7,10 @@ import { homedir } from 'node:os';
 
 const BASE = process.env.SMOKE_BASE ?? 'http://127.0.0.1:8098';
 const out = process.argv[2] ?? `${homedir()}/reports/drawer`;
-const [email, password] = readFileSync(`${homedir()}/.secrets-dev`, 'utf8').split('\n').find((l) => l.startsWith('diya.patel@')).split('=');
+// Live smoke: SMOKE_EMAIL / SMOKE_PASSWORD (the demo workspace); dev: the seeded owner.
+const [email, password] = process.env.SMOKE_EMAIL
+    ? [process.env.SMOKE_EMAIL, process.env.SMOKE_PASSWORD]
+    : readFileSync(`${homedir()}/.secrets-dev`, 'utf8').split('\n').find((l) => l.startsWith('diya.patel@')).split('=');
 mkdirSync(out, { recursive: true });
 
 const devices = {
