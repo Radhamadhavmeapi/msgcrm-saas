@@ -3,7 +3,10 @@
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" @class(['dark' => ($appearance ?? 'dark') == 'dark']) @if($brand->primaryColor) data-brand style="--brand-primary: {{ $brand->primaryColor }}; --brand-primary-foreground: {{ $brand->primaryForeground() }}" @endif>
     <head>
         <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1">
+        @php($inAndroidApp = \App\Support\AppVersion::fromRequest(request()) !== null)
+        {{-- viewport-fit=cover: on iPhone the page runs edge to edge and pads itself with env(safe-area-inset-*) (notch, home bar).
+             Not inside the Android app: its WebView already sits between the system bars. --}}
+        <meta name="viewport" content="width=device-width, initial-scale=1{{ $inAndroidApp ? '' : ', viewport-fit=cover' }}">
         <meta name="application-name" content="{{ $brand->appName }}">
 
         {{-- Inline script to detect system dark mode preference and apply it immediately --}}
@@ -54,6 +57,11 @@
         <meta name="mobile-web-app-capable" content="yes">
         <meta name="apple-mobile-web-app-capable" content="yes">
         <meta name="apple-mobile-web-app-title" content="{{ $brand->appName }}">
+        {{-- Home-screen app on iPhone: the page draws under the status bar; app.css paints a dark strip behind it (white text). --}}
+        <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+        @foreach(\App\Support\Branding\AppIcons::splashLinks($brand) as $splash)
+            <link rel="apple-touch-startup-image" media="{{ $splash['media'] }}" href="{{ $splash['href'] }}">
+        @endforeach
 
         @viteReactRefresh
         @vite(['resources/css/app.css', 'resources/js/app.tsx', "resources/js/pages/{$page['component']}.tsx"])

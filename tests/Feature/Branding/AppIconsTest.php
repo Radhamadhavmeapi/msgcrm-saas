@@ -60,7 +60,7 @@ test('white-label brands get icons from their own upload (a white logo is recolo
 
     (new GenerateBrandAppIcons('branding/r1/favicon.png', '#e4572e'))->handle();
     $urls = AppIcons::urls($brand);
-    expect(array_keys($urls))->toBe(array_keys(AppIcons::PWA))->and($urls['icon-512.png'])->toStartWith('/storage/app-icons/');
+    expect(array_keys($urls))->toBe([...array_keys(AppIcons::PWA), ...array_keys(AppIcons::IOS_SPLASH)])->and($urls['icon-512.png'])->toStartWith('/storage/app-icons/');
 
     $out = imagecreatefrompng(Storage::disk('public')->path(substr($urls['icon-512.png'], strlen('/storage/'))));
     expect(px($out, 2, 2))->toBe([255, 255, 255, 0])->and(array_slice(px($out, 256, 256), 0, 3))->toBe([0xE4, 0x57, 0x2E]);

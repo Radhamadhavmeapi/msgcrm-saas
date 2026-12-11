@@ -20,12 +20,12 @@ class BrandAppIcons extends Command
         $mark = AppIcons::loadMark(base_path(AppIcons::MASTER));
         $tmp = storage_path('app/app-icons-platform');
         AppIcons::writePwa($mark, $tmp);
-        foreach (['icon-192.png', 'icon-512.png', 'maskable-512.png'] as $f) {
+        foreach (['icon-192.png', 'icon-512.png', 'maskable-512.png', ...array_keys(AppIcons::IOS_SPLASH)] as $f) {
             rename("{$tmp}/{$f}", public_path("icons/{$f}"));
         }
         rename("{$tmp}/apple-touch-icon.png", public_path('apple-touch-icon.png'));
         @rmdir($tmp);
-        $this->info('PWA icons written to public/icons and public/apple-touch-icon.png');
+        $this->info('PWA icons written to public/icons (with iPhone launch screens) and public/apple-touch-icon.png');
 
         if ($this->option('android')) {
             AppIcons::writeAndroid($mark, base_path('android-app/android/app/src/main/res'));

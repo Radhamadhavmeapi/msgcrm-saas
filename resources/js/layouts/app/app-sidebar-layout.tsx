@@ -6,6 +6,7 @@ import { AnnouncementBanner } from '@/components/announcement-banner';
 import { AppSidebarHeader } from '@/components/app-sidebar-header';
 import { BillingBanner } from '@/components/billing-banner';
 import { ImpersonationBanner } from '@/components/impersonation-banner';
+import { IosInstallPrompt } from '@/components/ios-install-guide';
 import { AppBackground } from '@/components/ui/app-background';
 import { PageTransition } from '@/components/ui/motion';
 import { MobileTabBar } from '@/components/mobile-tab-bar';
@@ -42,6 +43,7 @@ export default function AppSidebarLayout({ children, breadcrumbs = [] }: AppLayo
                 </AppContent>
                 <MobileTabBar />
             </AppShell>
+            <IosInstallPrompt />
         </>
     );
 }

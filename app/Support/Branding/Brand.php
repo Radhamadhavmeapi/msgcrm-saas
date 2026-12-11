@@ -270,6 +270,8 @@ final class Brand
             'icon_url' => $this->isPlatform() ? self::DEFAULT_ICON : self::assetUrl($this->faviconPath),
             'stacked_url' => $this->isPlatform() ? self::DEFAULT_STACKED : null,
             'stacked_dark_url' => $this->isPlatform() ? self::DEFAULT_STACKED_DARK : null,
+            // Home-screen icon (brand mark on white), as the iPhone install guide shows it.
+            'app_icon_url' => AppIcons::urls($this)['apple-touch-icon.png'] ?? '/apple-touch-icon-neutral.png',
         ];
     }
 }

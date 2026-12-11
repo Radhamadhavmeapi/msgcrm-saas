@@ -9,6 +9,7 @@ import {
     Moon,
     Settings,
     ShieldCheck,
+    Smartphone,
     Store,
     Sun,
     UserCog,
@@ -99,6 +100,12 @@ export function UserMenuContent({ user }: Props) {
                         </Link>
                     </DropdownMenuItem>
                 )}
+                <DropdownMenuItem asChild>
+                    <a className="block w-full cursor-pointer" href="/app" onClick={cleanup} data-test="menu-get-app">
+                        <Smartphone className="mr-2" />
+                        {t('Get the app')}
+                    </a>
+                </DropdownMenuItem>
                 <DropdownMenuItem asChild>
                     <Link className="block w-full cursor-pointer" href="/help" onClick={cleanup}>
                         <LifeBuoy className="mr-2" />

@@ -21,7 +21,7 @@ export function AppSidebarHeader({ breadcrumbs = [], badge }: { breadcrumbs?: Cr
     const translated = breadcrumbs.map((b) => ({ ...b, title: b.raw ? b.title : t(b.title) }));
 
     return (
-        <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b bg-background/60 px-3 backdrop-blur-xl md:rounded-t-2xl md:px-4">
+        <header className="sticky top-[env(safe-area-inset-top)] z-20 flex h-14 shrink-0 items-center gap-2 border-b bg-background/60 px-3 backdrop-blur-xl md:rounded-t-2xl md:px-4">
             <SidebarTrigger className="-ml-1 rounded-full" />
             <Separator orientation="vertical" className="mr-1 hidden !h-5 md:block" />
             <PanelSwitcher fallback={badge} />

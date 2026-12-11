@@ -1,4 +1,5 @@
 import { Head } from '@inertiajs/react';
+import { Smartphone } from 'lucide-react';
 import Heading from '@/components/heading';
 import { useTrans } from '@/hooks/use-trans';
 
@@ -23,11 +24,10 @@ export default function About({ platform, appVersion }: Props) {
                         <dd className="font-medium tabular-nums">{appVersion ? `${appVersion.name} (${appVersion.code})` : t('Web browser')}</dd>
                     </div>
                 </dl>
-                {!appVersion && (
-                    <a href="/app" className="inline-flex min-h-11 items-center text-sm font-medium text-brand hover:underline" data-test="get-android-app">
-                        {t('Get the Android app')} →
-                    </a>
-                )}
+                <a href="/app" className="inline-flex min-h-11 items-center gap-2 rounded-xl border px-4 text-sm font-medium text-brand hover:bg-muted" data-test="get-app">
+                    <Smartphone className="size-4" />
+                    {t('Get the app')} →
+                </a>
             </div>
         </>
     );

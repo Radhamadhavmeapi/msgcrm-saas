@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { EmptyState } from '@/components/empty-state';
+import { GetAppCard, type GetApp } from '@/components/get-app-card';
 import { PageBody, PageHeader } from '@/components/page-header';
 import { StatCard } from '@/components/stat-card';
 import { Badge } from '@/components/ui/badge';
@@ -66,7 +67,7 @@ function greeting(t: (k: string) => string): string {
     return h < 12 ? t('Good morning') : h < 17 ? t('Good afternoon') : t('Good evening');
 }
 
-export default function Dashboard({ kpis, series, numbers, campaigns, checklist, tourDone, downNumbers }: Props & { downNumbers?: DownNumber[] }) {
+export default function Dashboard({ kpis, series, numbers, campaigns, checklist, tourDone, downNumbers, getApp = null }: Props & { downNumbers?: DownNumber[]; getApp?: GetApp }) {
     const { t, locale } = useTrans();
     const { auth, workspace } = usePage().props;
     const nf = new Intl.NumberFormat(locale === 'hi' ? 'hi-IN' : 'en-IN');
@@ -129,6 +130,8 @@ export default function Dashboard({ kpis, series, numbers, campaigns, checklist,
                         />
                     </StaggerItem>
                 </Stagger>
+
+                <GetAppCard app={getApp} />
 
                 <div className="grid gap-4 lg:grid-cols-3">
                     <Card className="lg:col-span-2">

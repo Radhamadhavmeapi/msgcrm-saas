@@ -3,12 +3,15 @@
 namespace App\Http\Controllers\App;
 
 use App\Http\Controllers\Controller;
+use App\Models\AppRelease;
 use App\Models\Campaign;
 use App\Models\Contact;
 use App\Models\KeywordRule;
 use App\Models\MessageTemplate;
 use App\Models\NumberAutomation;
 use App\Models\WaNumber;
+use App\Support\AppVersion;
+use App\Support\Branding\Brand;
 use App\Support\DashboardStats;
 use App\Support\Tenancy\CurrentWorkspace;
 use Illuminate\Http\Request;
@@ -35,6 +38,26 @@ class DashboardController extends Controller
             ],
             'downNumbers' => WaNumber::downBanner(),
             'tourDone' => (bool) ($request->user()->onboarding['tour_done'] ?? false),
+            'getApp' => $this->getApp($request),
         ]);
+    }
+
+    /**
+     * "Get the app" card: null inside the Android app or once dismissed. The APK is MsgCRM-branded, so white-label
+     * brands only offer the home-screen app (their own name and icon).
+     *
+     * @return array{android: array{url: string, version: string, size: int|null}|null, pageUrl: string}|null
+     */
+    private function getApp(Request $request): ?array
+    {
+        if (AppVersion::fromRequest($request) || in_array('get-app', (array) ($request->user()->onboarding['dismissed_banners'] ?? []), true)) {
+            return null;
+        }
+        $release = app(Brand::class)->isPlatform() ? AppRelease::latestPublished() : null;
+
+        return [
+            'android' => $release ? ['url' => $release->downloadUrl(), 'version' => $release->version_name, 'size' => $release->apk_size] : null,
+            'pageUrl' => url('/app'),
+        ];
     }
 }

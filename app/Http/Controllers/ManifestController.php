@@ -20,7 +20,9 @@ class ManifestController extends Controller
             'name' => $name,
             'short_name' => mb_substr($name, 0, 12),
             'description' => __('WhatsApp CRM: Live Chat, campaigns and automation.'),
-            'start_url' => '/live-chat?source=pwa',
+            // id = the old start_url, so phones that installed the app before keep the same app (no duplicate icon).
+            'id' => '/live-chat?source=pwa',
+            'start_url' => '/dashboard',
             'scope' => '/',
             'display' => 'standalone',
             'background_color' => '#ffffff',

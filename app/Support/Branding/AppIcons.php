@@ -12,7 +12,8 @@ use Throwable;
 /**
  * Home-screen / app icons generated from a brand's own colour logo mark, always on a WHITE background
  * (never a white mark, never a mark on a coloured square):
- *  - PWA: icon-192 / icon-512 (any), maskable-512 (mark inside the 80% safe circle), apple-touch-icon (180);
+ *  - PWA: icon-192 / icon-512 (any), maskable-512 (mark inside the 80% safe circle), apple-touch-icon (180),
+ *    iPhone launch screens (mark centred on white);
  *  - Android (APK): adaptive foreground (mark inside the 66 dp safe circle of the 108 dp layer, so no launcher mask
  *    cuts it) + white background colour + monochrome layer (themed icons), legacy square/round icons, splash screens.
  *
@@ -33,6 +34,19 @@ class AppIcons
         'icon-512.png' => [512, 'any'],
         'maskable-512.png' => [512, 'maskable'],
         'apple-touch-icon.png' => [180, 'apple'],
+    ];
+
+    /**
+     * iPhone launch screens (apple-touch-startup-image), portrait: file => [css width, css height, pixel ratio].
+     * iOS shows one only when the media query matches the device exactly, so every current size is listed.
+     */
+    public const IOS_SPLASH = [
+        'splash-1320x2868.png' => [440, 956, 3], 'splash-1206x2622.png' => [402, 874, 3],
+        'splash-1290x2796.png' => [430, 932, 3], 'splash-1179x2556.png' => [393, 852, 3],
+        'splash-1284x2778.png' => [428, 926, 3], 'splash-1170x2532.png' => [390, 844, 3],
+        'splash-1080x2340.png' => [360, 780, 3], 'splash-1125x2436.png' => [375, 812, 3],
+        'splash-1242x2688.png' => [414, 896, 3], 'splash-828x1792.png' => [414, 896, 2],
+        'splash-1242x2208.png' => [414, 736, 3], 'splash-750x1334.png' => [375, 667, 2],
     ];
 
     /** Mark size as a share of the canvas: "circle" = the mark's diagonal (fits a round mask), "box" = its longer side. */
@@ -91,6 +105,27 @@ class AppIcons
         foreach (self::PWA as $file => [$size, $layout]) {
             imagepng(self::compose($mark, $size, $layout, [255, 255, 255]), "{$dir}/{$file}", 9);
         }
+        foreach (self::IOS_SPLASH as $file => [$w, $h, $r]) {
+            imagepng(self::compose($mark, [$w * $r, $h * $r], 'splash', [255, 255, 255]), "{$dir}/{$file}", 9);
+        }
+    }
+
+    /**
+     * <link rel="apple-touch-startup-image"> entries for a brand: [href, media]. Empty until its files exist.
+     *
+     * @return list<array{href: string, media: string}>
+     */
+    public static function splashLinks(Brand $brand): array
+    {
+        $urls = self::urls($brand) ?? [];
+        $out = [];
+        foreach (self::IOS_SPLASH as $file => [$w, $h, $r]) {
+            if (isset($urls[$file])) {
+                $out[] = ['href' => $urls[$file], 'media' => "(device-width: {$w}px) and (device-height: {$h}px) and (-webkit-device-pixel-ratio: {$r}) and (orientation: portrait)"];
+            }
+        }
+
+        return $out;
     }
 
     /** Write the Android launcher icons, adaptive layers and splash screens into an android/app/src/main/res folder. */
@@ -126,8 +161,9 @@ class AppIcons
         if ($brand->isPlatform()) {
             // ?v= changes with the files, so installed apps (PWA) notice the new icon.
             $v = self::VERSION;
+            $splash = collect(self::IOS_SPLASH)->keys()->filter(fn (string $f) => is_file(public_path("icons/{$f}")))->mapWithKeys(fn (string $f) => [$f => "/icons/{$f}?v={$v}"])->all();
 
-            return ['icon-192.png' => "/icons/icon-192.png?v={$v}", 'icon-512.png' => "/icons/icon-512.png?v={$v}", 'maskable-512.png' => "/icons/maskable-512.png?v={$v}", 'apple-touch-icon.png' => "/apple-touch-icon.png?v={$v}"];
+            return ['icon-192.png' => "/icons/icon-192.png?v={$v}", 'icon-512.png' => "/icons/icon-512.png?v={$v}", 'maskable-512.png' => "/icons/maskable-512.png?v={$v}", 'apple-touch-icon.png' => "/apple-touch-icon.png?v={$v}", ...$splash];
         }
         $source = self::source($brand);
         if (! $source) {
@@ -140,8 +176,14 @@ class AppIcons
 
             return null;
         }
+        $files = array_keys(self::PWA);
+        if ($disk->exists("{$dir}/".array_key_last(self::IOS_SPLASH))) {
+            $files = [...$files, ...array_keys(self::IOS_SPLASH)];
+        } else {
+            GenerateBrandAppIcons::dispatchOnce($source, $brand->primaryColor); // icons made before launch screens existed
+        }
 
-        return collect(self::PWA)->mapWithKeys(fn ($_, string $file) => [$file => '/storage/'.$dir.'/'.$file])->all();
+        return collect($files)->mapWithKeys(fn (string $file) => [$file => '/storage/'.$dir.'/'.$file])->all();
     }
 
     /** A white-label brand's icon source on the public disk: the uploaded icon (raster or SVG), else the logo. ICO is skipped. */
