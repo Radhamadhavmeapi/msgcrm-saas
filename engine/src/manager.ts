@@ -41,6 +41,7 @@ export class SessionManager {
             qrMaxRefreshes: overrides.qrMaxRefreshes ?? this.opts.qrMaxRefreshes,
             reconnect: { ...this.opts.reconnect, maxAttempts: overrides.maxAttempts ?? this.opts.reconnect.maxAttempts },
             browserName: overrides.browserName ?? this.opts.browserName,
+            othersActive: (id, windowMs) => this.list().some((s) => s.numberId !== id && s.status === 'connected' && s.lastInboundAt !== null && Date.now() - s.lastInboundAt < windowMs),
         };
         const session = new Session(numberId, method, phone, this.factory, this.notify, this.log, opts);
         this.sessions.set(numberId, session);

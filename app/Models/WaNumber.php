@@ -126,8 +126,8 @@ class WaNumber extends Model
     /** Linked numbers of the current workspace that are logged out / down now: the in-app banner on Dashboard and Numbers. */
     public static function downBanner(): array
     {
-        return self::query()->whereNotNull('first_linked_at')->whereIn('status', ['logged_out', 'disconnected'])->get(['id', 'name', 'phone', 'status', 'updated_at'])
-            ->map(fn (self $n) => ['id' => $n->id, 'name' => $n->name, 'phone' => $n->phone, 'status' => $n->status, 'since' => $n->updated_at?->toIso8601String()])->all();
+        return self::query()->whereNotNull('first_linked_at')->whereIn('status', ['logged_out', 'disconnected'])->get(['id', 'name', 'phone', 'status', 'last_error', 'updated_at'])
+            ->map(fn (self $n) => ['id' => $n->id, 'name' => $n->name, 'phone' => $n->phone, 'status' => $n->status, 'reason' => $n->last_error, 'since' => $n->updated_at?->toIso8601String()])->all();
     }
 
     public function toCard(): array

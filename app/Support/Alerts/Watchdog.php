@@ -215,7 +215,8 @@ class Watchdog
         foreach ($down as $n) {
             $last = WaNumberEvent::withoutGlobalScopes()->where('wa_number_id', $n->id)->whereNotIn('type', ['paused', 'resumed'])->latest('id')->first();
             // The admin-alerts sender matters however it went down (even a logout on the phone).
-            $isSender = $n->id === (int) Settings::get('admin_alerts.sender_number_id');
+            // Main and fallback Platform numbers (the fallback was missed before).
+            $isSender = in_array($n->id, array_filter([PlatformWhatsApp::mainId(), PlatformWhatsApp::fallbackId()]), true);
             // Never linked = nobody scanned the QR yet: not an outage (see numbers:unscanned-alert).
             if (! $isSender && ! $n->first_linked_at) {
                 continue;
@@ -240,7 +241,8 @@ class Watchdog
     /**
      * The Platform WhatsApp numbers (main + fallback) marked connected but receiving nothing from WhatsApp (no message,
      * receipt or notification) for SILENT_MINUTES, 09:00–21:00 IST: a socket that looks up but is not delivering.
-     * Counted from the latest of: last thing received, (re)connect, 09:00 today.
+     * Counted from the latest of: last message / receipt / presence received (the engine's silent_since, which reconnects do
+     * not reset: a dropped linked device "reconnects" fine but still receives nothing), 09:00 today.
      */
     public function silentSenders(?CarbonImmutable $now = null): array
     {
@@ -255,14 +257,11 @@ class Watchdog
                 continue;
             }
             $s = $this->engine->status($n);
-            if (($s['status'] ?? null) !== 'connected' || ! array_key_exists('last_inbound_at', $s)) {
+            $since = $s['silent_since'] ?? null;
+            if (($s['status'] ?? null) !== 'connected' || ! $since) {
                 continue; // not up in the engine (numbers() covers it), or an engine without health data
             }
-            $times = array_filter([$s['last_inbound_at'] ?? null, $s['connected_at'] ?? null]);
-            $ref = $now->setTimezone(NumberDownAlert::TZ)->setTimeFromTimeString(NumberDownAlert::FROM)->utc();
-            foreach ($times as $t) {
-                $ref = max($ref, CarbonImmutable::parse($t));
-            }
+            $ref = max($now->setTimezone(NumberDownAlert::TZ)->setTimeFromTimeString(NumberDownAlert::FROM)->utc(), CarbonImmutable::parse($since));
             $minutes = (int) $ref->diffInMinutes($now);
             if ($minutes >= self::SILENT_MINUTES) {
                 $out["number_silent:{$n->id}"] = ['level' => 'critical', 'title' => self::numberLabel($n).' (Platform WhatsApp number) is connected but receiving nothing',

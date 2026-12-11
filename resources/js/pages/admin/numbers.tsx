@@ -94,7 +94,7 @@ export default function AdminNumbers({ numbers, filters, counts, reasons = {} }:
                             ),
                         },
                         { key: 'workspace', value: (n) => n.workspace?.name ?? '', label: t('Workspace'), sortable: true, header: t('Workspace'), cell: (n) => (n.workspace ? <Link href={`/admin/workspaces/${n.workspace.id}`} className="hover:underline">{n.workspace.name}</Link> : '—') },
-                        { key: 'status', value: (n) => n.status, label: t('Status'), sortable: true, header: t('Status'), cell: (n) => <NumberStatusBadge status={n.status} /> },
+                        { key: 'status', value: (n) => n.status, label: t('Status'), sortable: true, header: t('Status'), cell: (n) => <NumberStatusBadge status={n.status} reason={n.last_error} /> },
                         { key: 'health', value: (n) => n.health_score ?? 100, label: t('Health'), sortable: true, header: t('Health'), cell: (n) => (n.health_score === null || n.health_score === undefined ? '—' : <HealthPill score={n.health_score} />) },
                         { key: 'error', value: (n) => n.last_error ?? '', label: t('Last error'), header: t('Last error'), className: 'hidden lg:table-cell text-xs text-muted-foreground', cell: (n) => (n.last_error ? t(`error.${n.last_error}`) : '—') },
                         { key: 'seen', value: (n) => n.last_seen_at ?? '', label: t('Last seen'), sortable: true, header: t('Last seen'), className: 'hidden md:table-cell text-muted-foreground', cell: (n) => relativeTime(n.last_seen_at, locale) ?? '—' },

@@ -5915,5 +5915,13 @@
     "The download failed. Check your internet and try again.": "डाउनलोड विफल रहा। अपना इंटरनेट जाँचें और फिर से कोशिश करें।",
     "Get the Android app": "Android ऐप पाएँ",
     "Check before sending": "भेजने से पहले जाँचें",
-    "Don't ask again for 30 days": "30 दिन तक फिर न पूछें"
+    "Don't ask again for 30 days": "30 दिन तक फिर न पूछें",
+    "Re-link needed": "फिर से लिंक करना ज़रूरी",
+    "Not receiving – reconnect needed": "मैसेज नहीं आ रहे – फिर से कनेक्ट करना ज़रूरी",
+    "WhatsApp stopped delivering to your number :name: it needs to be linked again.": "WhatsApp ने आपके नंबर :name पर मैसेज भेजना बंद कर दिया है: इसे फिर से लिंक करना होगा।",
+    "error.relink_needed": "WhatsApp ने डिवाइस हटा दिया, फिर से लिंक करें",
+    "error.not_receiving": "मैसेज नहीं आ रहे थे, फिर से कनेक्ट हो रहा है",
+    "error.stale_socket": "कनेक्शन जवाब नहीं दे रहा था",
+    "error.stalled": "मैसेज अटक गए थे",
+    "error.ping_failed": "कनेक्शन जवाब नहीं दे रहा था"
 }

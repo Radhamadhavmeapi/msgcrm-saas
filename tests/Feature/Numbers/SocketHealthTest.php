@@ -53,7 +53,7 @@ test('Platform number connected but receiving nothing for 30 min (09:00-21:00 IS
     Settings::set([PlatformWhatsApp::MAIN => (string) $this->number->id]);
     $lastIn = null;
     Http::fake(['engine.test/*' => function () use (&$lastIn) {
-        return Http::response(['number_id' => $this->number->id, 'status' => 'connected', 'connected_at' => now()->subHours(5)->toIso8601String(), 'last_inbound_at' => $lastIn], 200);
+        return Http::response(['number_id' => $this->number->id, 'status' => 'connected', 'connected_at' => now()->subMinutes(2)->toIso8601String(), 'last_inbound_at' => $lastIn, 'silent_since' => $lastIn], 200);
     }]);
     $status = function (string $t) use (&$lastIn) {
         $lastIn = $t;
@@ -78,4 +78,23 @@ test('Platform number connected but receiving nothing for 30 min (09:00-21:00 IS
     $this->travelTo($noon);
     Settings::set([PlatformWhatsApp::MAIN => '0']);
     expect(app(Watchdog::class)->silentSenders())->toBe([]);
+});
+
+test('engine "re-link needed" shows the number as needing a new link (banner + Connect) and alerts the admin for a Platform fallback number', function () {
+    $n = $this->number;
+    Settings::set([PlatformWhatsApp::MAIN => '999', PlatformWhatsApp::FALLBACK => (string) $n->id]);
+    $body = json_encode(['event' => 'logged_out', 'number_id' => $n->id, 'data' => ['reason' => 'relink_needed']]);
+    $h = Signature::headers('test-engine-secret', 'POST', '/internal/engine/events', $body);
+    $this->call('POST', '/internal/engine/events', [], [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_X_ENGINE_TIMESTAMP' => $h['X-Engine-Timestamp'], 'HTTP_X_ENGINE_SIGNATURE' => $h['X-Engine-Signature']], $body)->assertOk();
+
+    $n->refresh();
+    expect($n->status)->toBe('logged_out')->and($n->last_error)->toBe('relink_needed');
+    $down = app(CurrentWorkspace::class)->runAs($this->workspace, fn () => WaNumber::downBanner());
+    expect($down[0]['reason'] ?? null)->toBe('relink_needed');
+
+    Http::fake(['engine.test/*' => Http::response(['ok' => true], 200)]);
+    expect(app(Watchdog::class)->numbers())->not->toHaveKey("number_down:{$n->id}"); // only after alerts.number_down_minutes
+    $this->travel(max(1, (int) Settings::get('alerts.number_down_minutes')) + 1)->minutes();
+    $p = app(Watchdog::class)->numbers();
+    expect($p)->toHaveKey("number_down:{$n->id}")->and(AlertDispatcher::eventFor("number_down:{$n->id}"))->toBe('sender_disconnected');
 });

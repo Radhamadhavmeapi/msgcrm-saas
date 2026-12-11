@@ -133,7 +133,7 @@ export function NumberCard({
                                 )}
                     </p>
                     <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                        <NumberStatusBadge status={number.status} />
+                        <NumberStatusBadge status={number.status} reason={number.last_error} />
                         <SafetyLevel safety={number.safety} withLimit />
                         {number.sending_paused && (
                             <span className="inline-flex items-center gap-1 rounded-full bg-[color-mix(in_oklab,var(--tile-amber)_16%,transparent)] px-2 py-0.5 text-[11px] font-medium">

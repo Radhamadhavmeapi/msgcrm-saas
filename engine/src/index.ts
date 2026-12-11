@@ -1,4 +1,4 @@
-import { Browsers, downloadMediaMessage, generateWAMessageFromContent, isJidStatusBroadcast, makeWASocket } from 'baileys';
+import { downloadMediaMessage, generateWAMessageFromContent, isJidStatusBroadcast, jidDecode, makeWASocket, USyncQuery, USyncUser } from 'baileys';
 import { Redis } from 'ioredis';
 import { createPool } from 'mysql2/promise';
 import { CallbackClient } from './callbacks.js';
@@ -36,8 +36,10 @@ const realFactory: SocketFactory = async (numberId, extra) => {
     const socket = makeWASocket({
         auth: state,
         logger: baileysLog as never,
-        // Shown on the phone under "Linked devices" as "<name> (Mac OS)": the partner's brand for white-label customers.
-        browser: extra?.browserName ? ['Mac OS', extra.browserName, '14.4.1'] : Browsers.macOS('Chrome'),
+        // The phone lists a linked device by browser[0] (browser[1] only picks the icon): "MsgCRM", or the partner's brand
+        // for white-label customers. Until 11 Dec 2026 this was ['Mac OS', 'Chrome' | brand], shown as "Mac OS".
+        // Only new links get the new name; linked numbers keep theirs (no re-pair).
+        browser: [extra?.browserName ?? 'MsgCRM', 'Chrome', '14.4.1'],
         markOnlineOnConnect: false,
         // Keep Baileys' default history policy (no FULL sync): the initial bootstrap carries the
         // LID mappings Baileys 7 needs. History arrives as "append" upserts, which we ignore.
@@ -60,6 +62,18 @@ const realFactory: SocketFactory = async (numberId, extra) => {
         sessionId,
         registered: Boolean(state.creds.me),
         archive: (reason) => repo.archive(sessionId, reason),
+        // Our own account's device list at WhatsApp, read raw (Baileys' helpers leave out our own device).
+        linked: async () => {
+            const me = jidDecode(state.creds.me?.id ?? '');
+            if (!me?.user) {
+                return null;
+            }
+            const q = new USyncQuery().withContext('message').withDeviceProtocol().withUser(new USyncUser().withId(`${me.user}@s.whatsapp.net`));
+            const res = (await (socket as unknown as { executeUSyncQuery(q: USyncQuery): Promise<any> }).executeUSyncQuery(q)) as { list?: { devices?: { deviceList?: { id: number }[] } }[] } | undefined;
+            const list = res?.list?.[0]?.devices?.deviceList;
+
+            return Array.isArray(list) ? list.some((d) => Number(d.id) === Number(me.device ?? 0)) : null;
+        },
         // Reset our Signal session with one contact (repeated Bad MAC / No session): the login itself is untouched.
         repair: async (jid: string) => {
             const addr = (socket as unknown as { signalRepository: { jidToSignalProtocolAddress(j: string): string } }).signalRepository.jidToSignalProtocolAddress(jid);

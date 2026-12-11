@@ -65,5 +65,10 @@
     "pay_method.cheque": "Cheque",
     "pay_method.card": "Card",
     "pay_method.other": "Other",
-    "role.manager": "Manager"
+    "role.manager": "Manager",
+    "error.relink_needed": "WhatsApp dropped this linked device: link again",
+    "error.not_receiving": "Was not receiving: reconnecting",
+    "error.stale_socket": "Connection stopped answering",
+    "error.stalled": "Messages were stuck",
+    "error.ping_failed": "Connection did not answer"
 }

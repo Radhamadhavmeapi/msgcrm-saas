@@ -35,7 +35,15 @@ export type MessageBuilder = (jid: string, message: Record<string, unknown>, opt
 export type SocketFactory = (
     numberId: number,
     extra?: { browserName?: string },
-) => Promise<{ socket: SocketLike; sessionId: number; registered: boolean; archive: (reason: string) => Promise<void>; repair?: (jid: string) => Promise<void> }>;
+) => Promise<{
+    socket: SocketLike;
+    sessionId: number;
+    registered: boolean;
+    archive: (reason: string) => Promise<void>;
+    repair?: (jid: string) => Promise<void>;
+    /** Is this linked device still on the account's device list at WhatsApp? null = could not tell. */
+    linked?: () => Promise<boolean | null>;
+}>;
 
 /**
  * Real health of a "connected" socket (all ms):
@@ -44,12 +52,20 @@ export type SocketFactory = (
  *  - "connected" is only reported after a ping succeeds on the freshly opened socket.
  * A soft reconnect keeps the saved login (no logout, no QR): the socket is closed and opened again with the same credentials.
  */
-export type HealthOptions = { checkMs: number; staleMs: number; stallMs: number; pingTimeoutMs: number; stallCooldownMs: number };
+export type HealthOptions = { checkMs: number; staleMs: number; stallMs: number; pingTimeoutMs: number; stallCooldownMs: number; silentMs: number };
 
-export const DEFAULT_HEALTH: HealthOptions = { checkMs: 30000, staleMs: 180000, stallMs: 180000, pingTimeoutMs: 15000, stallCooldownMs: 600000 };
+/**
+ * silentMs: a connected number that received nothing (message / receipt / presence) for this long while other numbers on this
+ * engine did is probed: still on WhatsApp's device list + ping. A failed probe -> "not receiving", one soft reconnect; still
+ * not on the device list after it -> "re-link needed" (WhatsApp dropped the linked device: only a new QR link fixes it).
+ */
+export const DEFAULT_HEALTH: HealthOptions = { checkMs: 30000, staleMs: 180000, stallMs: 180000, pingTimeoutMs: 15000, stallCooldownMs: 600000, silentMs: 15 * 60000 };
 
-/** Stanzas that mean WhatsApp is delivering something to this number (not our own keep-alive replies). */
-const INBOUND_TAGS = new Set(['message', 'receipt', 'notification', 'call']);
+/**
+ * Stanzas that mean WhatsApp is delivering to this number. Not notifications: WhatsApp sends some to every socket at login,
+ * even to a linked device it no longer delivers messages to.
+ */
+const INBOUND_TAGS = new Set(['message', 'receipt', 'presence', 'chatstate', 'call']);
 
 /** Decryption errors that a fresh Signal session fixes (1:1 chats). */
 const REPAIRABLE = /bad mac|no session|no matching sessions|invalid prekey|invalid message/i;
@@ -71,6 +87,8 @@ export type SessionOptions = {
     buildMessage?: MessageBuilder;
     /** Health watchdog timings (DEFAULT_HEALTH when omitted). */
     health?: Partial<HealthOptions>;
+    /** Did any OTHER connected number on this engine receive something within `windowMs`? (set by SessionManager) */
+    othersActive?: (numberId: number, windowMs: number) => boolean;
 };
 
 // Baileys DisconnectReason codes
@@ -310,6 +328,14 @@ export class Session {
     private lastSoftReconnectAt = 0;
     softReconnects = 0;
     private repair: ((jid: string) => Promise<void>) | null = null;
+    private linkedCheck: (() => Promise<boolean | null>) | null = null;
+    /** Last device-list answer (null = not checked / unknown). */
+    linked: boolean | null = null;
+    /** Consecutive "not on WhatsApp's device list" answers (reset when it is listed). */
+    private unlinkedStrikes = 0;
+    /** When this number started being watched: silence counts from here until something arrives (soft reconnects don't reset it). */
+    private readonly watchSince = Date.now();
+    private lastProbeAt = 0;
     private decryptFailures = new Map<string, number[]>();
 
     constructor(
@@ -335,6 +361,8 @@ export class Session {
             last_frame_at: iso(this.lastFrameAt || null),
             last_inbound_at: iso(this.lastInboundAt),
             last_ping_ok_at: iso(this.lastPingOkAt),
+            silent_since: iso(this.lastInboundAt ?? this.watchSince),
+            linked: this.linked,
             soft_reconnects: this.softReconnects,
         };
     }
@@ -347,7 +375,7 @@ export class Session {
         this.qrCount = 0;
         this.pairingRequested = false;
 
-        const { socket, registered, archive, repair } = await this.factory(this.numberId, { browserName: this.opts.browserName });
+        const { socket, registered, archive, repair, linked } = await this.factory(this.numberId, { browserName: this.opts.browserName });
 
         if (gen !== this.generation) {
             socket.end();
@@ -358,6 +386,7 @@ export class Session {
         this.socket = socket;
         this.archive = archive;
         this.repair = repair ?? null;
+        this.linkedCheck = linked ?? null;
         this.lastFrameAt = Date.now();
         this.pendingSince = null;
 
@@ -408,6 +437,15 @@ export class Session {
             // "Connected" only when the socket also answers a ping.
             if (!(await this.ping()) && gen === this.generation) {
                 this.softReconnect('ping_failed', Date.now(), true);
+
+                return;
+            }
+            if (gen !== this.generation) {
+                return;
+            }
+            // Still a linked device of this account? (a dropped one can log in and answer pings but receives nothing)
+            if ((await this.checkLinked()) === false && gen === this.generation) {
+                this.onUnlinked(Date.now());
 
                 return;
             }
@@ -601,6 +639,28 @@ export class Session {
             }
         }
 
+        const quietSince = this.lastInboundAt ?? this.watchSince;
+        if (now - quietSince > h.silentMs && now - this.lastProbeAt > h.silentMs && this.opts.othersActive?.(this.numberId, h.silentMs)) {
+            this.lastProbeAt = now;
+            const linked = await this.checkLinked();
+            const answered = linked !== false && (await this.ping());
+
+            if (gen !== this.generation || this.status !== 'connected') {
+                return;
+            }
+            if (linked === false) {
+                this.onUnlinked(quietSince);
+
+                return;
+            }
+            if (!answered) {
+                this.softReconnect('not_receiving', quietSince);
+
+                return;
+            }
+            this.log.info({ numberId: this.numberId, quietMin: Math.round((now - quietSince) / 60000) }, 'quiet but linked and answering: healthy');
+        }
+
         if (now - this.lastFrameAt > h.staleMs) {
             const since = this.lastFrameAt;
             const ok = await this.ping();
@@ -643,6 +703,60 @@ export class Session {
         }
         this.notify(this.numberId, 'disconnected', { will_retry: true, attempt: Math.max(1, this.attempts), retry_in_ms: delay, reason, down_since: new Date(since).toISOString() });
         this.timer = setTimeout(() => void this.start().catch((err) => this.onStartError(err)), delay);
+    }
+
+    /** Ask WhatsApp whether this device is still on the account's device list (null = could not tell: no action). */
+    private async checkLinked(): Promise<boolean | null> {
+        if (!this.linkedCheck) {
+            return null;
+        }
+        try {
+            const linked = await Promise.race([this.linkedCheck(), new Promise<null>((r) => setTimeout(() => r(null), this.health.pingTimeoutMs))]);
+            this.linked = linked;
+            if (linked === true) {
+                this.unlinkedStrikes = 0;
+            }
+
+            return linked;
+        } catch {
+            return null;
+        }
+    }
+
+    /** Not on the device list: first time one soft reconnect ("not receiving"), again after it -> re-link needed. */
+    private onUnlinked(since: number): void {
+        this.unlinkedStrikes++;
+
+        if (this.unlinkedStrikes >= 2) {
+            void this.relinkNeeded();
+
+            return;
+        }
+
+        this.softReconnect('not_receiving', since, true);
+    }
+
+    /**
+     * WhatsApp dropped this linked device: it can still log in but nothing is delivered to it. Stop it, archive the session
+     * (kept, never deleted; not restored again) and tell Laravel: the customer sees "Re-link needed" with the Connect button.
+     */
+    private async relinkNeeded(): Promise<void> {
+        this.log.warn({ numberId: this.numberId }, 'linked device dropped by WhatsApp: re-link needed');
+        this.stopping = true;
+        this.clearTimer();
+        this.stopHealth();
+        this.generation++;
+        const socket = this.socket;
+        this.socket = null;
+        try {
+            socket?.end(new Error('relink_needed'));
+        } catch {
+            // already closed
+        }
+        await this.archive('device_unlinked').catch((err) => this.log.error({ numberId: this.numberId, err }, 'archive failed'));
+        this.status = 'logged_out';
+        this.lastError = 'relink_needed';
+        this.notify(this.numberId, 'logged_out', { reason: 'relink_needed' });
     }
 
     /**

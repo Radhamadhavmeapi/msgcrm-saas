@@ -732,7 +732,7 @@ export default function NumberShow({
                     }
                     description={
                         <span className="flex flex-wrap items-center gap-2">
-                            <NumberStatusBadge status={number.status} />
+                            <NumberStatusBadge status={number.status} reason={number.last_error} />
                             {paused && (
                                 <Badge variant="muted" className="gap-1">
                                     <PauseCircle className="size-3" />

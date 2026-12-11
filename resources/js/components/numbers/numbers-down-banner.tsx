@@ -3,7 +3,7 @@ import { TriangleAlert } from 'lucide-react';
 import { Dismissible } from '@/components/dismiss-button';
 import { useTrans } from '@/hooks/use-trans';
 
-export type DownNumber = { id: number; name: string | null; phone: string | null; status: string; since: string | null };
+export type DownNumber = { id: number; name: string | null; phone: string | null; status: string; reason?: string | null; since: string | null };
 
 /** Logged-out / disconnected numbers: what is paused and how to fix it (Numbers → Connect → scan again). */
 export function NumbersDownBanner({ numbers }: { numbers?: DownNumber[] }) {
@@ -20,7 +20,7 @@ export function NumbersDownBanner({ numbers }: { numbers?: DownNumber[] }) {
                     <TriangleAlert className="mt-0.5 size-4 shrink-0 text-destructive" />
                     <span className="flex-1">
                         <span className="font-medium">
-                            {t(n.status === 'logged_out' ? 'Your WhatsApp number :name has been logged out.' : 'Your WhatsApp number :name is disconnected.', { name: `${n.name || '#' + n.id}${n.phone ? ` (+${n.phone})` : ''}` })}
+                            {t(n.reason === 'relink_needed' ? 'WhatsApp stopped delivering to your number :name: it needs to be linked again.' : n.status === 'logged_out' ? 'Your WhatsApp number :name has been logged out.' : 'Your WhatsApp number :name is disconnected.', { name: `${n.name || '#' + n.id}${n.phone ? ` (+${n.phone})` : ''}` })}
                         </span>{' '}
                         {t('Campaigns and automations on this number are paused. Open Connect and scan again to keep using it.')}
                     </span>
