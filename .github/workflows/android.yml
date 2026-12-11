@@ -54,7 +54,10 @@ jobs:
           distribution: temurin
           java-version: 21
 
+      # The runner already has the SDK + licenses; the action's default list includes the retired 'tools' package (fails).
       - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
 
       - run: npm ci
       - run: npx cap sync android
