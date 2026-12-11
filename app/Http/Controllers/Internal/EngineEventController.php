@@ -190,12 +190,35 @@ class EngineEventController extends Controller
         if ($neverLinked) {
             return; // no drop history, audit or "disconnected" e-mails for a number that never worked
         }
-        WaNumberEvent::record($number, $gaveUp ? 'disconnected' : 'reconnecting', $reason);
+        WaNumberEvent::record($number, $gaveUp ? 'disconnected' : 'reconnecting', $reason, self::downSince($number, $p));
 
         if ($gaveUp && ! in_array($reason, ['qr_timeout', 'pairing_timeout', 'admin_disconnect'], true)) {
             // The owner hears about it once, after 30 minutes still down (numbers:down-alert): short drops stay quiet.
             Audit::log('number.disconnected', $number, ['reason' => $reason], actor: null, workspaceId: $number->workspace_id);
         }
+    }
+
+    /**
+     * The engine's health watchdog reconnects a socket that went silent or got stuck: it was not really up since
+     * `down_since`, so the drop starts there (uptime). Never before the last event, never more than 30 minutes back.
+     */
+    private static function downSince(WaNumber $number, array $p): ?Carbon
+    {
+        if (empty($p['down_since'])) {
+            return null;
+        }
+        try {
+            $at = Carbon::parse((string) $p['down_since']);
+        } catch (Throwable) {
+            return null;
+        }
+        $last = WaNumberEvent::withoutGlobalScopes()->where('wa_number_id', $number->id)->max('created_at');
+        $floor = now()->subMinutes(30);
+        if ($last && Carbon::parse($last)->gt($floor)) {
+            $floor = Carbon::parse($last);
+        }
+
+        return $at->lt($floor) ? $floor : ($at->gt(now()) ? now() : $at);
     }
 
     private function loggedOut(WaNumber $number, array $p): void

@@ -33,7 +33,7 @@ class WaNumberEvent extends Model
     }
 
     /** Record an event for a number (works outside a request: the workspace comes from the number). */
-    public static function record(WaNumber $number, string $type, ?string $reason = null): void
+    public static function record(WaNumber $number, string $type, ?string $reason = null, ?Carbon $at = null): void
     {
         // Collapse repeats (e.g. several reconnect attempts in a row) into the first one.
         $last = static::withoutGlobalScopes()->where('wa_number_id', $number->id)->latest('id')->first(['type']);
@@ -46,7 +46,7 @@ class WaNumberEvent extends Model
             'wa_number_id' => $number->id,
             'type' => $type,
             'reason' => $reason !== null ? mb_substr($reason, 0, 100) : null,
-            'created_at' => now(),
+            'created_at' => $at ?? now(),
         ]);
     }
 }

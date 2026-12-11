@@ -35,7 +35,7 @@ class AlertDispatcher
     }
 
     /** Admin alerts events raised by the watchdog: the master admin's "Admin system alerts" notification switches apply. */
-    public const SYSTEM_EVENTS = ['platform_down', 'sender_disconnected', 'numbers_down', 'resources', 'backup_failed', 'ssl', 'queue_failures'];
+    public const SYSTEM_EVENTS = ['platform_down', 'sender_disconnected', 'sender_silent', 'numbers_down', 'resources', 'backup_failed', 'ssl', 'queue_failures'];
 
     /** @var list<array{event: string, alert: PlatformAlert}> */
     public array $sent = [];
@@ -130,6 +130,7 @@ class AlertDispatcher
             'failed_jobs' => 'queue_failures',
             'disk', 'memory' => 'resources',
             'number_down', 'numbers_mass_drop' => 'numbers_down',
+            'number_silent' => 'sender_silent',
             default => 'platform_down', // site_down, engine_down, queue_stuck, test
         };
     }

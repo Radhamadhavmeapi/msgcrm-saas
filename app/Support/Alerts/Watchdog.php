@@ -12,6 +12,8 @@ use App\Support\Admin\Backups;
 use App\Support\AdminAlerts\AdminAlerts;
 use App\Support\Backups\RemoteBackup;
 use App\Support\Branding\SslChecker;
+use App\Support\Numbers\NumberDownAlert;
+use App\Support\Platform\PlatformWhatsApp;
 use App\Support\Settings\Settings;
 use App\Support\Time;
 use Carbon\CarbonImmutable;
@@ -40,7 +42,10 @@ class Watchdog
 
     /** The only problems that reach the master admin (Command centre banners, WhatsApp / e-mail); the Platform sender's number_down too. */
     public const FOR_ADMIN = ['site_down', 'engine_down', 'queue_stuck', 'reverb_down', 'numbers_mass_drop', 'disk', 'memory', 'deploy_failed',
-        'backup_local', 'backup_remote_failed', 'backup_remote_stale', 'ssl', 'failed_jobs', 'abuse'];
+        'backup_local', 'backup_remote_failed', 'backup_remote_stale', 'ssl', 'failed_jobs', 'abuse', 'number_silent'];
+
+    /** A Platform WhatsApp number "connected" but receiving nothing this long (09:00–21:00 IST) is an alert. */
+    public const SILENT_MINUTES = 30;
 
     /** SSL: alert this many days before a certificate expires (or the setting, if larger). */
     public const SSL_DAYS = 14;
@@ -54,7 +59,7 @@ class Watchdog
     public function run(): array
     {
         $problems = [];
-        foreach (['sites', 'engine', 'queue', 'reverb', 'deployFailed', 'abuse', 'failedJobs', 'disk', 'memory', 'numbers', 'massDrop', 'backups', 'ssl'] as $check) {
+        foreach (['sites', 'engine', 'queue', 'reverb', 'deployFailed', 'abuse', 'failedJobs', 'disk', 'memory', 'numbers', 'silentSenders', 'massDrop', 'backups', 'ssl'] as $check) {
             try {
                 $problems += $this->{$check}();
             } catch (Throwable $e) {
@@ -227,6 +232,42 @@ class Watchdog
                 continue;
             }
             $out["number_down:{$n->id}"] = ['level' => 'warning', 'title' => self::numberLabel($n).' disconnected', 'detail' => sprintf('Workspace "%s": down since %s. Reason: %s.', $n->workspace?->name ?? '#'.$n->workspace_id, Time::admin($last->created_at, true), $last->reason ?: 'unknown')];
+        }
+
+        return $out;
+    }
+
+    /**
+     * The Platform WhatsApp numbers (main + fallback) marked connected but receiving nothing from WhatsApp (no message,
+     * receipt or notification) for SILENT_MINUTES, 09:00–21:00 IST: a socket that looks up but is not delivering.
+     * Counted from the latest of: last thing received, (re)connect, 09:00 today.
+     */
+    public function silentSenders(?CarbonImmutable $now = null): array
+    {
+        $now ??= CarbonImmutable::now();
+        if (! NumberDownAlert::inWindow($now)) {
+            return [];
+        }
+        $out = [];
+        foreach (array_unique(array_filter([PlatformWhatsApp::mainId(), PlatformWhatsApp::fallbackId()])) as $id) {
+            $n = WaNumber::withoutGlobalScopes()->whereNull('deleted_at')->find($id);
+            if (! $n || $n->status !== 'connected') {
+                continue;
+            }
+            $s = $this->engine->status($n);
+            if (($s['status'] ?? null) !== 'connected' || ! array_key_exists('last_inbound_at', $s)) {
+                continue; // not up in the engine (numbers() covers it), or an engine without health data
+            }
+            $times = array_filter([$s['last_inbound_at'] ?? null, $s['connected_at'] ?? null]);
+            $ref = $now->setTimezone(NumberDownAlert::TZ)->setTimeFromTimeString(NumberDownAlert::FROM)->utc();
+            foreach ($times as $t) {
+                $ref = max($ref, CarbonImmutable::parse($t));
+            }
+            $minutes = (int) $ref->diffInMinutes($now);
+            if ($minutes >= self::SILENT_MINUTES) {
+                $out["number_silent:{$n->id}"] = ['level' => 'critical', 'title' => self::numberLabel($n).' (Platform WhatsApp number) is connected but receiving nothing',
+                    'detail' => sprintf('Nothing received from WhatsApp for %d min (since %s). The engine reconnects a silent socket by itself; if this stays, reconnect the number in Admin → Numbers.', $minutes, Time::admin($ref, true))];
+            }
         }
 
         return $out;

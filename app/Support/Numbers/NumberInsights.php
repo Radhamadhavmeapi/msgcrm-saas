@@ -94,6 +94,13 @@ class NumberInsights
     }
 
     /**
+     * Minimum downtime of one unplanned drop. A socket that "reconnects in 3 s" was usually not delivering for a while
+     * before WhatsApp closed it, and messages in flight are late: a few seconds per drop would show 99.9% for a number
+     * that dropped 25 times a day.
+     */
+    public const MIN_DROP_SECONDS = 120;
+
+    /**
      * Share of time connected since $since, from recorded events. Time before the first thing we
      * know about is left out (tracked_from says where knowledge starts); null when we know nothing.
      *
@@ -125,17 +132,27 @@ class NumberInsights
         }
 
         $upSeconds = 0;
+        $shortfall = 0; // a drop counts as at least MIN_DROP_SECONDS down, however fast the socket came back
         $cursor = $from->copy();
+        $downSince = $before && ! $up ? $from->copy() : null; // the first event replaces an unknown state: not a drop
         foreach ($events as $e) {
             if ($up) {
                 $upSeconds += max(0, $cursor->diffInSeconds($e->created_at, false));
             }
+            if (! $up && $e->type === 'connected' && $downSince) {
+                $shortfall += max(0, self::MIN_DROP_SECONDS - $downSince->diffInSeconds($e->created_at, false));
+            }
             $cursor = $e->created_at->copy();
+            $wasUp = $up;
             $up = $e->type === 'connected';
+            if ($wasUp && ! $up) {
+                $downSince = $e->created_at->copy();
+            }
         }
         if ($up) {
             $upSeconds += max(0, $cursor->diffInSeconds($now, false));
         }
+        $upSeconds = max(0, $upSeconds - $shortfall);
 
         $total = max(1, $from->diffInSeconds($now, false));
 

@@ -232,7 +232,7 @@ test('the page is super admin only; senders are validated and audited; test send
     $this->actingAs($sub)->get('/admin/admin-alerts')->assertForbidden();
     $this->actingAs($this->owner)->get('/admin/admin-alerts')->assertForbidden();
     $this->actingAs($this->admin)->get('/admin/admin-alerts')->assertOk()
-        ->assertInertia(fn ($p) => $p->component('admin/admin-alerts')->where('sender.id', $this->sender->id)->has('events', 29)->has('recipients', 2));
+        ->assertInertia(fn ($p) => $p->component('admin/admin-alerts')->where('sender.id', $this->sender->id)->has('events', 30)->has('recipients', 2));
 
     $base = ['alerts' => ['enabled' => true], 'admin_alerts' => ['mail_from_name' => 'MsgCRM Alerts', 'mail_reply_to' => 'help@example.com', 'quiet_enabled' => true, 'quiet_start' => '23:00', 'quiet_end' => '07:00']];
     $other = app(CurrentWorkspace::class)->runAs($this->hq, fn () => WaNumber::factory()->create(['workspace_id' => $this->hq->id, 'status' => 'disconnected', 'phone' => '919000000002']));

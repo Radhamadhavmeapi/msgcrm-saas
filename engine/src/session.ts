@@ -23,12 +23,40 @@ export interface SocketLike {
     profilePictureUrl?(jid: string, type?: 'image' | 'preview', timeoutMs?: number): Promise<string | undefined>;
     onWhatsApp?(...jids: string[]): Promise<{ jid: string; exists: unknown }[] | undefined>;
     relayMessage?(jid: string, message: Record<string, unknown>, options: { messageId: string }): Promise<unknown>;
+    /** Raw WebSocket: every decoded frame is emitted as 'frame' (health tracking). */
+    ws?: { on(event: string, listener: (arg: any) => void): void };
+    /** Raw IQ query (used for the health ping). */
+    query?(node: { tag: string; attrs: Record<string, string>; content?: unknown }, timeoutMs?: number): Promise<unknown>;
 }
 
 /** Builds the WAMessage for relayMessage (Baileys' generateWAMessageFromContent; injectable for tests). */
 export type MessageBuilder = (jid: string, message: Record<string, unknown>, options: { userJid: string }) => { key: { id?: string | null }; message?: Record<string, unknown> | null };
 
-export type SocketFactory = (numberId: number, extra?: { browserName?: string }) => Promise<{ socket: SocketLike; sessionId: number; registered: boolean; archive: (reason: string) => Promise<void> }>;
+export type SocketFactory = (
+    numberId: number,
+    extra?: { browserName?: string },
+) => Promise<{ socket: SocketLike; sessionId: number; registered: boolean; archive: (reason: string) => Promise<void>; repair?: (jid: string) => Promise<void> }>;
+
+/**
+ * Real health of a "connected" socket (all ms):
+ *  - stale: no frame at all from WhatsApp for `staleMs` (keep-alive replies arrive every 30 s on a live socket) -> ping; no answer -> soft reconnect;
+ *  - stalled: a chat message reached the socket but Baileys has not delivered it after `stallMs` (its processing queue is stuck) -> soft reconnect;
+ *  - "connected" is only reported after a ping succeeds on the freshly opened socket.
+ * A soft reconnect keeps the saved login (no logout, no QR): the socket is closed and opened again with the same credentials.
+ */
+export type HealthOptions = { checkMs: number; staleMs: number; stallMs: number; pingTimeoutMs: number; stallCooldownMs: number };
+
+export const DEFAULT_HEALTH: HealthOptions = { checkMs: 30000, staleMs: 180000, stallMs: 180000, pingTimeoutMs: 15000, stallCooldownMs: 600000 };
+
+/** Stanzas that mean WhatsApp is delivering something to this number (not our own keep-alive replies). */
+const INBOUND_TAGS = new Set(['message', 'receipt', 'notification', 'call']);
+
+/** Decryption errors that a fresh Signal session fixes (1:1 chats). */
+const REPAIRABLE = /bad mac|no session|no matching sessions|invalid prekey|invalid message/i;
+
+/** Failures from the same contact (within REPAIR_WINDOW_MS) before its session is reset. */
+const REPAIR_AFTER = 2;
+const REPAIR_WINDOW_MS = 30 * 60 * 1000;
 
 export type SessionOptions = {
     reconnect: { baseMs: number; maxMs: number; maxAttempts: number };
@@ -41,6 +69,8 @@ export type SessionOptions = {
     onMedia?: (numberId: number, waMessageId: string, message: unknown, size: number) => void;
     /** Baileys' generateWAMessageFromContent (index.ts); interactive messages need it. */
     buildMessage?: MessageBuilder;
+    /** Health watchdog timings (DEFAULT_HEALTH when omitted). */
+    health?: Partial<HealthOptions>;
 };
 
 // Baileys DisconnectReason codes
@@ -270,6 +300,17 @@ export class Session {
     private timer: NodeJS.Timeout | null = null;
     private stopping = false;
     private generation = 0;
+    /** Health: last frame of any kind, last inbound stanza, last successful ping (epoch ms). */
+    lastFrameAt = 0;
+    lastInboundAt: number | null = null;
+    lastPingOkAt: number | null = null;
+    /** First chat message received since Baileys last delivered one (null = nothing waiting). */
+    private pendingSince: number | null = null;
+    private healthTimer: NodeJS.Timeout | null = null;
+    private lastSoftReconnectAt = 0;
+    softReconnects = 0;
+    private repair: ((jid: string) => Promise<void>) | null = null;
+    private decryptFailures = new Map<string, number[]>();
 
     constructor(
         readonly numberId: number,
@@ -282,7 +323,20 @@ export class Session {
     ) {}
 
     snapshot() {
-        return { number_id: this.numberId, status: this.status, phone: this.phone, connected_at: this.connectedAt?.toISOString() ?? null, last_error: this.lastError, method: this.method };
+        const iso = (t: number | null) => (t ? new Date(t).toISOString() : null);
+
+        return {
+            number_id: this.numberId,
+            status: this.status,
+            phone: this.phone,
+            connected_at: this.connectedAt?.toISOString() ?? null,
+            last_error: this.lastError,
+            method: this.method,
+            last_frame_at: iso(this.lastFrameAt || null),
+            last_inbound_at: iso(this.lastInboundAt),
+            last_ping_ok_at: iso(this.lastPingOkAt),
+            soft_reconnects: this.softReconnects,
+        };
     }
 
     async start(): Promise<void> {
@@ -293,7 +347,7 @@ export class Session {
         this.qrCount = 0;
         this.pairingRequested = false;
 
-        const { socket, registered, archive } = await this.factory(this.numberId, { browserName: this.opts.browserName });
+        const { socket, registered, archive, repair } = await this.factory(this.numberId, { browserName: this.opts.browserName });
 
         if (gen !== this.generation) {
             socket.end();
@@ -303,6 +357,9 @@ export class Session {
 
         this.socket = socket;
         this.archive = archive;
+        this.repair = repair ?? null;
+        this.lastFrameAt = Date.now();
+        this.pendingSince = null;
 
         if (registered) {
             // Restoring a linked device: no QR / pairing code needed.
@@ -311,7 +368,11 @@ export class Session {
         }
 
         socket.ev.on('connection.update', (u) => void this.onConnectionUpdate(u, gen, registered));
-        socket.ev.on('messages.upsert', (u) => this.onMessages(u));
+        socket.ev.on('messages.upsert', (u) => {
+            this.pendingSince = null; // Baileys delivered: its processing queue is moving
+            this.onMessages(u);
+        });
+        socket.ws?.on('frame', (frame) => gen === this.generation && this.onFrame(frame));
         socket.ev.on('messages.update', (u) => this.onStatusUpdates(u));
         socket.ev.on('call', (calls) => this.onCalls(calls));
         socket.ev.on('presence.update', (u) => this.onPresence(u));
@@ -344,6 +405,15 @@ export class Session {
         }
 
         if (u.connection === 'open') {
+            // "Connected" only when the socket also answers a ping.
+            if (!(await this.ping()) && gen === this.generation) {
+                this.softReconnect('ping_failed', Date.now(), true);
+
+                return;
+            }
+            if (gen !== this.generation) {
+                return;
+            }
             this.clearTimer();
             this.attempts = 0;
             this.badSessionCloses = 0;
@@ -352,6 +422,7 @@ export class Session {
             this.lastError = null;
             this.phone = phoneFromJid(this.socket?.user?.id);
             this.log.info({ numberId: this.numberId, phone: this.phone }, 'connected');
+            this.scheduleHealth(gen);
             const avatar = await this.profilePhoto();
             this.notify(this.numberId, 'connected', { phone: this.phone, name: this.socket?.user?.name ?? null, avatar_url: avatar });
 
@@ -361,6 +432,7 @@ export class Session {
         if (u.connection === 'close') {
             const code = Number(u.lastDisconnect?.error?.output?.statusCode ?? u.lastDisconnect?.error?.statusCode ?? 0);
             this.socket = null;
+            this.stopHealth();
 
             if (this.stopping) {
                 return;
@@ -434,7 +506,7 @@ export class Session {
         this.attempts++;
         this.status = 'connecting';
         this.lastError = `closed_${code || 'unknown'}`;
-        this.log.warn({ numberId: this.numberId, code, attempt: this.attempts, delayMs: delay }, 'connection closed, reconnecting');
+        this.log.warn({ numberId: this.numberId, closeCode: code, attempt: this.attempts, delayMs: delay }, 'connection closed, reconnecting'); // not 'code': the logger redacts that key (pairing codes)
         this.notify(this.numberId, 'disconnected', { will_retry: true, attempt: this.attempts, retry_in_ms: delay, reason: this.lastError });
         this.timer = setTimeout(() => void this.start().catch((err) => this.onStartError(err)), delay);
     }
@@ -446,6 +518,7 @@ export class Session {
 
     private giveUp(reason: string): void {
         this.clearTimer();
+        this.stopHealth();
         this.stopping = true;
         this.socket?.end();
         this.socket = null;
@@ -453,6 +526,152 @@ export class Session {
         this.lastError = reason;
         this.log.warn({ numberId: this.numberId, reason }, 'giving up');
         this.notify(this.numberId, 'disconnected', { will_retry: false, gave_up: true, reason });
+    }
+
+    private get health(): HealthOptions {
+        return { ...DEFAULT_HEALTH, ...(this.opts.health ?? {}) };
+    }
+
+    /** Every decoded frame from WhatsApp (Baileys' ws 'frame' event). */
+    private onFrame(frame: any): void {
+        const now = Date.now();
+        this.lastFrameAt = now;
+        const tag = frame && !(frame instanceof Uint8Array) ? String(frame.tag ?? '') : '';
+
+        if (!INBOUND_TAGS.has(tag)) {
+            return;
+        }
+
+        this.lastInboundAt = now;
+
+        // Status updates are acked and dropped by Baileys (shouldIgnoreJid): they never reach messages.upsert.
+        if (tag === 'message' && frame.attrs?.from !== 'status@broadcast' && this.pendingSince === null) {
+            this.pendingSince = now;
+        }
+    }
+
+    /** One ping (IQ w:p) to WhatsApp; true when it answers in time. Sockets without query() (tests) count as healthy. */
+    async ping(): Promise<boolean> {
+        const socket = this.socket;
+
+        if (!socket?.query) {
+            return true;
+        }
+
+        try {
+            await Promise.race([
+                socket.query({ tag: 'iq', attrs: { to: 's.whatsapp.net', type: 'get', xmlns: 'w:p' }, content: [{ tag: 'ping', attrs: {} }] }, this.health.pingTimeoutMs),
+                new Promise((_, reject) => setTimeout(() => reject(new Error('ping_timeout')), this.health.pingTimeoutMs + 1000)),
+            ]);
+            this.lastPingOkAt = Date.now();
+            this.lastFrameAt = Math.max(this.lastFrameAt, this.lastPingOkAt);
+
+            return true;
+        } catch {
+            return false;
+        }
+    }
+
+    private scheduleHealth(gen: number): void {
+        this.stopHealth();
+        this.healthTimer = setTimeout(() => void this.checkHealth(gen).finally(() => gen === this.generation && this.status === 'connected' && this.scheduleHealth(gen)), this.health.checkMs);
+    }
+
+    private stopHealth(): void {
+        if (this.healthTimer) {
+            clearTimeout(this.healthTimer);
+            this.healthTimer = null;
+        }
+    }
+
+    /** Stale socket (silent, ping fails) or stuck processing -> soft reconnect. */
+    async checkHealth(gen = this.generation): Promise<void> {
+        if (gen !== this.generation || this.status !== 'connected' || !this.socket) {
+            return;
+        }
+
+        const h = this.health;
+        const now = Date.now();
+
+        if (this.pendingSince !== null && now - this.pendingSince > h.stallMs) {
+            if (now - this.lastSoftReconnectAt >= h.stallCooldownMs) {
+                this.softReconnect('stalled', this.pendingSince);
+
+                return;
+            }
+        }
+
+        if (now - this.lastFrameAt > h.staleMs) {
+            const since = this.lastFrameAt;
+            const ok = await this.ping();
+
+            if (!ok && gen === this.generation && this.status === 'connected') {
+                this.softReconnect('stale_socket', since);
+            }
+        }
+    }
+
+    /**
+     * Close this socket and open it again with the saved login (no logout, no QR). Laravel shows the number as
+     * reconnecting and counts the time since `since` as downtime.
+     */
+    softReconnect(reason: string, since: number, withBackoff = false): void {
+        const socket = this.socket;
+        this.log.warn({ numberId: this.numberId, reason, silentMs: Date.now() - since }, 'unhealthy socket, soft reconnect');
+        this.lastSoftReconnectAt = Date.now();
+        this.softReconnects++;
+        this.generation++; // the old socket's close event is ignored
+        this.socket = null;
+        this.stopHealth();
+        this.clearTimer();
+        try {
+            socket?.end(new Error(reason));
+        } catch {
+            // already closed
+        }
+        this.status = 'connecting';
+        this.lastError = reason;
+        if (withBackoff && this.attempts >= this.opts.reconnect.maxAttempts) {
+            this.giveUp(reason);
+
+            return;
+        }
+        // A socket that never answers its first ping retries with backoff (attempts reset only on a healthy open).
+        const delay = withBackoff ? backoffDelay(this.attempts, this.opts.reconnect.baseMs, this.opts.reconnect.maxMs, this.opts.random) : 0;
+        if (withBackoff) {
+            this.attempts++;
+        }
+        this.notify(this.numberId, 'disconnected', { will_retry: true, attempt: Math.max(1, this.attempts), retry_in_ms: delay, reason, down_since: new Date(since).toISOString() });
+        this.timer = setTimeout(() => void this.start().catch((err) => this.onStartError(err)), delay);
+    }
+
+    /**
+     * A 1:1 message that could not be decrypted (Bad MAC / No session): after REPAIR_AFTER failures from the same contact,
+     * reset our Signal session with them. Their phone then builds a fresh one (Baileys asks for a resend with our keys);
+     * the number stays logged in.
+     */
+    private onDecryptFailure(jid: string, error: string): void {
+        if (!this.repair || !REPAIRABLE.test(error) || !(jid.endsWith('@s.whatsapp.net') || jid.endsWith('@lid'))) {
+            return;
+        }
+
+        const now = Date.now();
+        const recent = (this.decryptFailures.get(jid) ?? []).filter((t) => now - t < REPAIR_WINDOW_MS);
+        recent.push(now);
+        this.decryptFailures.set(jid, recent);
+
+        if (this.decryptFailures.size > 1000) {
+            this.decryptFailures.clear();
+        }
+
+        if (recent.length !== REPAIR_AFTER) {
+            return; // repair once per burst
+        }
+
+        this.repair(jid).then(
+            () => this.log.warn({ numberId: this.numberId, jid, error }, 'decrypt failures: contact session reset'),
+            (err) => this.log.error({ numberId: this.numberId, jid, err }, 'contact session reset failed'),
+        );
     }
 
     /** The number's own WhatsApp profile photo (best effort, never blocks for long). */
@@ -497,6 +716,12 @@ export class Session {
 
         for (const m of u.messages ?? []) {
             const key = m.key ?? {};
+
+            // CIPHERTEXT stub (messageStubType 2): this message could not be decrypted.
+            if (!key.fromMe && m.messageStubType === 2 && !m.message) {
+                this.onDecryptFailure(String(key.remoteJid ?? ''), String(m.messageStubParameters?.[0] ?? ''));
+                continue;
+            }
 
             if (key.fromMe || !m.message) {
                 continue;
@@ -816,6 +1041,7 @@ export class Session {
     async logout(): Promise<void> {
         this.stopping = true;
         this.clearTimer();
+        this.stopHealth();
         const socket = this.socket;
         this.socket = null;
 
@@ -842,6 +1068,7 @@ export class Session {
     stop(): void {
         this.stopping = true;
         this.clearTimer();
+        this.stopHealth();
         this.socket?.end();
         this.socket = null;
         this.status = 'stopped';

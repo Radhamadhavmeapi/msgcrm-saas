@@ -1,0 +1,81 @@
+<?php
+
+use App\Events\NumberUpdated;
+use App\Models\User;
+use App\Models\WaNumber;
+use App\Models\WaNumberEvent;
+use App\Support\Alerts\AlertDispatcher;
+use App\Support\Alerts\Watchdog;
+use App\Support\Engine\Signature;
+use App\Support\Numbers\NumberInsights;
+use App\Support\Platform\PlatformWhatsApp;
+use App\Support\Settings\Settings;
+use App\Support\Tenancy\CurrentWorkspace;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Http;
+
+beforeEach(function () {
+    $this->owner = User::factory()->withWorkspace('Health Co')->create();
+    $this->workspace = $this->owner->fresh()->currentWorkspace;
+    $this->number = app(CurrentWorkspace::class)->runAs($this->workspace, fn () => WaNumber::factory()->create([
+        'workspace_id' => $this->workspace->id, 'status' => 'connected', 'phone' => '919000000005', 'connected_at' => now()->subDays(3), 'first_linked_at' => now()->subDays(3),
+    ]));
+    Event::fake([NumberUpdated::class]);
+});
+
+test('uptime counts every drop, even one that reconnected in 3 seconds; a watchdog reconnect starts when the socket went silent', function () {
+    $n = $this->number;
+    app(CurrentWorkspace::class)->runAs($this->workspace, function () use ($n) {
+        WaNumberEvent::create(['wa_number_id' => $n->id, 'type' => 'connected', 'created_at' => now()->subDays(2)]);
+        // 30 drops that each reconnected after 3 s: 30 × 2 min = 1 h down of 24 h.
+        for ($i = 1; $i <= 30; $i++) {
+            $at = now()->subHours(24)->addMinutes($i * 40);
+            WaNumberEvent::create(['wa_number_id' => $n->id, 'type' => 'reconnecting', 'reason' => 'closed_500', 'created_at' => $at]);
+            WaNumberEvent::create(['wa_number_id' => $n->id, 'type' => 'connected', 'created_at' => $at->copy()->addSeconds(3)]);
+        }
+    });
+    $day = app(CurrentWorkspace::class)->runAs($this->workspace, fn () => (new NumberInsights($n->fresh()))->uptime(now()->subDay()));
+    expect($day['pct'])->toEqualWithDelta(95.8, 0.2); // was 99.9 before
+
+    // Engine watchdog: "stale_socket" since 10 minutes ago -> the drop is recorded from then, not from now.
+    $body = json_encode(['event' => 'disconnected', 'number_id' => $n->id, 'data' => ['will_retry' => true, 'reason' => 'stale_socket', 'down_since' => now()->subMinutes(10)->toIso8601String()]]);
+    $h = Signature::headers('test-engine-secret', 'POST', '/internal/engine/events', $body);
+    $this->call('POST', '/internal/engine/events', [], [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_X_ENGINE_TIMESTAMP' => $h['X-Engine-Timestamp'], 'HTTP_X_ENGINE_SIGNATURE' => $h['X-Engine-Signature']], $body)->assertOk();
+
+    $e = WaNumberEvent::withoutGlobalScopes()->where('wa_number_id', $n->id)->latest('id')->first();
+    expect($e->type)->toBe('reconnecting')->and($e->reason)->toBe('stale_socket')
+        ->and((int) abs($e->created_at->diffInMinutes(now())))->toBe(10)
+        ->and($n->fresh()->status)->toBe('connecting');
+});
+
+test('Platform number connected but receiving nothing for 30 min (09:00-21:00 IST) raises an admin alert; customer numbers and night time do not', function () {
+    Settings::set([PlatformWhatsApp::MAIN => (string) $this->number->id]);
+    $lastIn = null;
+    Http::fake(['engine.test/*' => function () use (&$lastIn) {
+        return Http::response(['number_id' => $this->number->id, 'status' => 'connected', 'connected_at' => now()->subHours(5)->toIso8601String(), 'last_inbound_at' => $lastIn], 200);
+    }]);
+    $status = function (string $t) use (&$lastIn) {
+        $lastIn = $t;
+    };
+    $noon = CarbonImmutable::parse('2026-12-11 06:30:00', 'UTC'); // 12:00 IST
+    $this->travelTo($noon);
+
+    $status(now()->subMinutes(10)->toIso8601String());
+    expect(app(Watchdog::class)->silentSenders())->toBe([]);
+
+    $status(now()->subMinutes(45)->toIso8601String());
+    $p = app(Watchdog::class)->silentSenders();
+    expect(array_keys($p))->toBe(["number_silent:{$this->number->id}"])
+        ->and($p["number_silent:{$this->number->id}"]['title'])->toContain('receiving nothing')
+        ->and(AlertDispatcher::eventFor("number_silent:{$this->number->id}"))->toBe('sender_silent');
+
+    // 23:00 IST: outside the window.
+    $this->travelTo(CarbonImmutable::parse('2026-12-11 17:30:00', 'UTC'));
+    expect(app(Watchdog::class)->silentSenders())->toBe([]);
+
+    // Not a Platform number: never checked.
+    $this->travelTo($noon);
+    Settings::set([PlatformWhatsApp::MAIN => '0']);
+    expect(app(Watchdog::class)->silentSenders())->toBe([]);
+});

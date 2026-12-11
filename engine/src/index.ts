@@ -1,4 +1,4 @@
-import { Browsers, downloadMediaMessage, generateWAMessageFromContent, makeWASocket } from 'baileys';
+import { Browsers, downloadMediaMessage, generateWAMessageFromContent, isJidStatusBroadcast, makeWASocket } from 'baileys';
 import { Redis } from 'ioredis';
 import { createPool } from 'mysql2/promise';
 import { CallbackClient } from './callbacks.js';
@@ -44,6 +44,11 @@ const realFactory: SocketFactory = async (numberId, extra) => {
         syncFullHistory: false,
         generateHighQualityLinkPreview: false,
         getMessage: async () => undefined,
+        // Status updates (stories) are never used here. Baileys decrypted each one inside its single message queue:
+        // a status it could not decrypt held that queue (retry + 60 s timeouts), so chat messages waited behind it and
+        // the status was never acked; WhatsApp then closed the stream 50 min after connecting (stream:error
+        // <ack class="status">, ~25 drops a day per number). Ignored JIDs are acked at once and skip the queue.
+        shouldIgnoreJid: (jid: string) => isJidStatusBroadcast(jid),
     });
 
     socket.ev.on('creds.update', () => {
@@ -55,6 +60,11 @@ const realFactory: SocketFactory = async (numberId, extra) => {
         sessionId,
         registered: Boolean(state.creds.me),
         archive: (reason) => repo.archive(sessionId, reason),
+        // Reset our Signal session with one contact (repeated Bad MAC / No session): the login itself is untouched.
+        repair: async (jid: string) => {
+            const addr = (socket as unknown as { signalRepository: { jidToSignalProtocolAddress(j: string): string } }).signalRepository.jidToSignalProtocolAddress(jid);
+            await state.keys.set({ session: { [addr]: null } } as never);
+        },
     };
 };
 
