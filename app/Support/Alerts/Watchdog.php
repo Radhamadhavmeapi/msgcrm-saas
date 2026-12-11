@@ -365,7 +365,8 @@ class Watchdog
                 if ($at->lt($now->subHour()) && ! PlatformAlert::where('key', "engine_restart:{$r->id}")->whereIn('status', ['pending', 'active'])->exists()) {
                     continue; // old and never alerted: not a new incident
                 }
-                $out["engine_restart:{$r->id}"] = ['level' => 'critical', 'title' => 'WhatsApp engine '.EngineRestarts::reasonText($r->reason),
+                $title = 'WhatsApp engine '.EngineRestarts::reasonText($r->reason);
+                $out["engine_restart:{$r->id}"] = ['level' => 'critical', 'title' => $title,
                     'detail' => 'Restarted at '.Time::admin($at, true).' (not a deploy).'.($r->memory_mb ? " Memory before: {$r->memory_mb} MB." : '').' Numbers reconnect by themselves.'.($r->detail ? "\n".$r->detail : '')];
             }
         }
