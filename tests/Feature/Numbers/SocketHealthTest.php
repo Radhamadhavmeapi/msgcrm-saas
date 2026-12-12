@@ -1,6 +1,7 @@
 <?php
 
 use App\Events\NumberUpdated;
+use App\Models\PlatformAlert;
 use App\Models\User;
 use App\Models\WaNumber;
 use App\Models\WaNumberEvent;
@@ -49,35 +50,52 @@ test('uptime counts every drop, even one that reconnected in 3 seconds; a watchd
         ->and($n->fresh()->status)->toBe('connecting');
 });
 
-test('Platform number connected but receiving nothing for 30 min (09:00-21:00 IST) raises an admin alert; customer numbers and night time do not', function () {
+test('Platform number: silence alone never alerts; only engine evidence does, nothing is sent for an incident under 5 min, then one alert + one back to normal', function () {
     Settings::set([PlatformWhatsApp::MAIN => (string) $this->number->id]);
-    $lastIn = null;
-    Http::fake(['engine.test/*' => function () use (&$lastIn) {
-        return Http::response(['number_id' => $this->number->id, 'status' => 'connected', 'connected_at' => now()->subMinutes(2)->toIso8601String(), 'last_inbound_at' => $lastIn, 'silent_since' => $lastIn], 200);
+    $alarms = [];
+    Http::fake(['engine.test/*' => function () use (&$alarms) {
+        // Quiet for 3 hours (no customer wrote): not a problem by itself.
+        return Http::response(['number_id' => $this->number->id, 'status' => 'connected', 'last_inbound_at' => now()->subHours(3)->toIso8601String(),
+            'silent_since' => now()->subHours(3)->toIso8601String(), 'alarms' => $alarms], 200);
     }]);
-    $status = function (string $t) use (&$lastIn) {
-        $lastIn = $t;
+    $key = "number_silent:{$this->number->id}";
+    $run = function () {
+        $d = new AlertDispatcher;
+        $d->apply(app(Watchdog::class)->senderHealth());
+
+        return array_map(fn ($s) => $s['event'], array_values(array_filter($d->sent, fn ($s) => str_starts_with($s['alert']->key, 'number_silent'))));
     };
-    $noon = CarbonImmutable::parse('2026-12-11 06:30:00', 'UTC'); // 12:00 IST
-    $this->travelTo($noon);
+    $this->travelTo(CarbonImmutable::parse('2026-12-12 06:00:00', 'UTC'));
+    expect(app(Watchdog::class)->senderHealth())->toBe([])->and($run())->toBe([]);
 
-    $status(now()->subMinutes(10)->toIso8601String());
-    expect(app(Watchdog::class)->silentSenders())->toBe([]);
+    // Evidence for 3 minutes, then gone: nothing sent at all (only logged).
+    $alarms = [['type' => 'probe_failed', 'since' => now()->toIso8601String(), 'detail' => 'Probe failed 2 times in a row.']];
+    $p = app(Watchdog::class)->senderHealth();
+    expect(array_keys($p))->toBe([$key])->and($p[$key]['title'])->toContain('not working: probe failed twice')
+        ->and(AlertDispatcher::eventFor($key))->toBe('sender_silent')->and(AlertDispatcher::forAdmin($key))->toBeTrue();
+    expect($run())->toBe([]);
+    $this->travel(3)->minutes();
+    expect($run())->toBe([]);
+    $alarms = [];
+    $this->travel(1)->minutes();
+    expect($run())->toBe([])->and(PlatformAlert::where('key', $key)->exists())->toBeFalse();
 
-    $status(now()->subMinutes(45)->toIso8601String());
-    $p = app(Watchdog::class)->silentSenders();
-    expect(array_keys($p))->toBe(["number_silent:{$this->number->id}"])
-        ->and($p["number_silent:{$this->number->id}"]['title'])->toContain('receiving nothing')
-        ->and(AlertDispatcher::eventFor("number_silent:{$this->number->id}"))->toBe('sender_silent');
-
-    // 23:00 IST: outside the window.
-    $this->travelTo(CarbonImmutable::parse('2026-12-11 17:30:00', 'UTC'));
-    expect(app(Watchdog::class)->silentSenders())->toBe([]);
-
-    // Not a Platform number: never checked.
-    $this->travelTo($noon);
-    Settings::set([PlatformWhatsApp::MAIN => '0']);
-    expect(app(Watchdog::class)->silentSenders())->toBe([]);
+    // Lasting incident: one alert after 5 min, no reminders, one "back to normal" once gone 5 min.
+    $alarms = [['type' => 'no_receipts', 'since' => now()->toIso8601String(), 'detail' => '3 messages sent to 2 chats, no delivery receipt for 15 min.'],
+        ['type' => 'decrypt_errors', 'since' => now()->toIso8601String(), 'detail' => '6 messages could not be decrypted in the last 10 min.']];
+    $sent = [];
+    for ($i = 0; $i < 8 * 60; $i += 1) {
+        $sent = [...$sent, ...$run()];
+        $this->travel(1)->minutes();
+    }
+    expect($sent)->toBe(['alert']);
+    expect(PlatformAlert::where('key', $key)->value('title'))->toContain('no delivery receipts + decrypt errors');
+    $alarms = [];
+    for ($i = 0; $i < 10; $i++) {
+        $sent = [...$sent, ...$run()];
+        $this->travel(1)->minutes();
+    }
+    expect($sent)->toBe(['alert', 'resolved']);
 });
 
 test('engine "re-link needed" shows the number as needing a new link (banner + Connect) and alerts the admin for a Platform fallback number', function () {

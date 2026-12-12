@@ -7,6 +7,7 @@ use App\Support\AdminAlerts\AdminAlerts;
 use App\Support\Platform\PlatformWhatsApp;
 use App\Support\Settings\Settings;
 use App\Support\Time;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Turns watchdog results into admin notifications, de-duplicated by key:
@@ -29,6 +30,9 @@ class AlertDispatcher
     {
         if (str_starts_with($key, 'number_down:')) {
             return self::NUMBER_REMIND_MINUTES;
+        }
+        if (self::settles($key)) {
+            return 0; // one alert per incident
         }
 
         return max(0, (int) Settings::get('alerts.remind_hours')) * 60;
@@ -55,7 +59,8 @@ class AlertDispatcher
             }
 
             $confirmTwice = in_array(strtok($key, ':'), Watchdog::CONFIRM_TWICE, true);
-            if ($a->status === 'pending' && (! $confirmTwice || $a->checks >= 2)) {
+            $settling = self::settles($key) && $a->first_seen_at->gt(now()->subMinutes(Watchdog::SETTLE_MINUTES));
+            if ($a->status === 'pending' && ! $settling && (! $confirmTwice || $a->checks >= 2)) {
                 $a->forceFill(['status' => 'active', 'notified_at' => now()])->save();
                 $this->notify('alert', $a);
             } elseif ($a->status === 'active' && ($minutes = self::remindMinutes($key)) > 0
@@ -70,17 +75,25 @@ class AlertDispatcher
                 continue;
             }
             if ($a->status === 'pending') {
+                if (self::settles($key)) {
+                    Log::info('alert: incident over in under '.Watchdog::SETTLE_MINUTES.' min, nothing sent', ['key' => $key, 'title' => $a->title, 'first_seen_at' => (string) $a->first_seen_at]);
+                }
                 $a->delete(); // a blip nobody was told about
 
                 continue;
             }
             // A number must stay up for 5 minutes before it is "back online": repeat drops are one incident.
-            if (str_starts_with($key, 'number_down:') && $a->last_seen_at?->gt(now()->subMinutes(self::NUMBER_STABLE_MINUTES))) {
+            if ((str_starts_with($key, 'number_down:') || self::settles($key)) && $a->last_seen_at?->gt(now()->subMinutes(self::NUMBER_STABLE_MINUTES))) {
                 continue;
             }
             $a->forceFill(['status' => 'resolved', 'resolved_at' => now()])->save();
             $this->notify('resolved', $a);
         }
+    }
+
+    public static function settles(string $key): bool
+    {
+        return in_array(strtok($key, ':'), Watchdog::SETTLE, true);
     }
 
     public function notify(string $event, PlatformAlert $a): void

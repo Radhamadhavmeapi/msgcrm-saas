@@ -12,7 +12,6 @@ use App\Support\Admin\Backups;
 use App\Support\AdminAlerts\AdminAlerts;
 use App\Support\Backups\RemoteBackup;
 use App\Support\Branding\SslChecker;
-use App\Support\Numbers\NumberDownAlert;
 use App\Support\Platform\DeployWindows;
 use App\Support\Platform\EngineRestarts;
 use App\Support\Platform\PlatformWhatsApp;
@@ -47,8 +46,11 @@ class Watchdog
     public const FOR_ADMIN = ['site_down', 'engine_down', 'queue_stuck', 'reverb_down', 'numbers_mass_drop', 'engine_restart', 'disk', 'memory', 'deploy_failed',
         'backup_local', 'backup_remote_failed', 'backup_remote_stale', 'ssl', 'failed_jobs', 'abuse', 'number_silent'];
 
-    /** A Platform WhatsApp number "connected" but receiving nothing this long (09:00–21:00 IST) is an alert. */
-    public const SILENT_MINUTES = 30;
+    /** Alerts sent only if the problem is still there this long after it was first seen (shorter incidents are only logged). */
+    public const SETTLE_MINUTES = 5;
+
+    /** Problems that wait SETTLE_MINUTES before anyone is told, send no reminders, and must be gone that long before "✅". */
+    public const SETTLE = ['number_silent'];
 
     /** SSL: alert this many days before a certificate expires (or the setting, if larger). */
     public const SSL_DAYS = 14;
@@ -90,7 +92,7 @@ class Watchdog
     public function run(): array
     {
         $problems = [];
-        foreach (['sites', 'engine', 'queue', 'reverb', 'deployFailed', 'abuse', 'failedJobs', 'disk', 'memory', 'numbers', 'silentSenders', 'massDrop', 'engineRestart', 'backups', 'ssl'] as $check) {
+        foreach (['sites', 'engine', 'queue', 'reverb', 'deployFailed', 'abuse', 'failedJobs', 'disk', 'memory', 'numbers', 'senderHealth', 'massDrop', 'engineRestart', 'backups', 'ssl'] as $check) {
             try {
                 $problems += $this->{$check}();
             } catch (Throwable $e) {
@@ -259,7 +261,8 @@ class Watchdog
                 continue;
             }
             if ($isSender && ! $last) {
-                $out["number_down:{$n->id}"] = ['level' => 'critical', 'title' => self::numberLabel($n).' (Platform WhatsApp number) is '.$n->status, 'detail' => 'The Platform WhatsApp number is not connected; platform messages use the fallback number, or e-mail.'];
+                $title = self::numberLabel($n).' (Platform WhatsApp number) '.($n->status === 'logged_out' ? 'needs a re-link: WhatsApp no longer lists this device' : 'is '.$n->status);
+                $out["number_down:{$n->id}"] = ['level' => 'critical', 'title' => $title, 'detail' => 'The Platform WhatsApp number is not connected; platform messages use the fallback number, or e-mail.'];
 
                 continue;
             }
@@ -273,17 +276,17 @@ class Watchdog
     }
 
     /**
-     * The Platform WhatsApp numbers (main + fallback) marked connected but receiving nothing from WhatsApp (no message,
-     * receipt or notification) for SILENT_MINUTES, 09:00–21:00 IST: a socket that looks up but is not delivering.
-     * Counted from the latest of: last message / receipt / presence received (the engine's silent_since, which reconnects do
-     * not reset: a dropped linked device "reconnects" fine but still receives nothing), 09:00 today.
+     * The Platform WhatsApp numbers (main + fallback): connected, but with EVIDENCE that they do not work, from the engine's
+     * `alarms`. Silence alone is never a problem (no customer wrote): the engine probes a number quiet for 30 min silently
+     * (still on WhatsApp's device list + a status query to its own JID; nothing is sent to anyone). Evidence:
+     *  - probe_failed: the probe failed twice, also after one soft reconnect;
+     *  - no_receipts: 3+ messages sent (to 2+ chats) and no delivery receipt at all for 15 min;
+     *  - decrypt_errors: 5+ messages that could not be decrypted in 10 min.
+     * WhatsApp no longer listing the device ends as "re-link needed" (logged_out): numbers() alerts that.
+     * Key number_silent:<id> (Watchdog::SETTLE): nothing is sent for an incident shorter than 5 min.
      */
-    public function silentSenders(?CarbonImmutable $now = null): array
+    public function senderHealth(): array
     {
-        $now ??= CarbonImmutable::now();
-        if (! NumberDownAlert::inWindow($now)) {
-            return [];
-        }
         $out = [];
         foreach (array_unique(array_filter([PlatformWhatsApp::mainId(), PlatformWhatsApp::fallbackId()])) as $id) {
             $n = WaNumber::withoutGlobalScopes()->whereNull('deleted_at')->find($id);
@@ -291,20 +294,22 @@ class Watchdog
                 continue;
             }
             $s = $this->engine->status($n);
-            $since = $s['silent_since'] ?? null;
-            if (($s['status'] ?? null) !== 'connected' || ! $since) {
-                continue; // not up in the engine (numbers() covers it), or an engine without health data
+            $alarms = array_values(array_filter((array) ($s['alarms'] ?? []), fn ($a) => is_array($a) && isset($a['type'])));
+            if (($s['status'] ?? null) !== 'connected' || $alarms === []) {
+                continue;
             }
-            $ref = max($now->setTimezone(NumberDownAlert::TZ)->setTimeFromTimeString(NumberDownAlert::FROM)->utc(), CarbonImmutable::parse($since));
-            $minutes = (int) $ref->diffInMinutes($now);
-            if ($minutes >= self::SILENT_MINUTES) {
-                $out["number_silent:{$n->id}"] = ['level' => 'critical', 'title' => self::numberLabel($n).' (Platform WhatsApp number) is connected but receiving nothing',
-                    'detail' => sprintf('Nothing received from WhatsApp for %d min (since %s). The engine reconnects a silent socket by itself; if this stays, reconnect the number in Admin → Numbers.', $minutes, Time::admin($ref, true))];
-            }
+            $what = implode(' + ', array_map(fn ($a) => self::ALARMS[$a['type']] ?? $a['type'], $alarms));
+            $title = self::numberLabel($n).' (Platform WhatsApp number) is connected but not working: '.$what;
+            $since = min(array_map(fn ($a) => (string) ($a['since'] ?? now()->toIso8601String()), $alarms));
+            $detail = implode(' ', array_map(fn ($a) => (string) ($a['detail'] ?? ''), $alarms)).' Since '.Time::admin(CarbonImmutable::parse($since), true).'. If it stays, reconnect the number in Admin → Numbers.';
+            $out["number_silent:{$n->id}"] = ['level' => 'critical', 'title' => $title, 'detail' => $detail];
         }
 
         return $out;
     }
+
+    /** Engine alarm types, as the alert names them. */
+    public const ALARMS = ['probe_failed' => 'probe failed twice', 'no_receipts' => 'no delivery receipts', 'decrypt_errors' => 'decrypt errors'];
 
     /**
      * Many numbers down at once (a server / engine problem, not the customers' phones): only when MASS_DROP_NUMBERS+ numbers

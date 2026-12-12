@@ -199,7 +199,7 @@ class AlertEvents
                 'templates' => ['subject' => '🔴 Alert sender number disconnected: {{number}}', 'email' => '{{detail}} WhatsApp alerts are sent by e-mail until it is reconnected.', 'whatsapp' => '', 'inapp' => '{{detail}}'],
                 'sample' => ['number' => '+91 91523 46237', 'detail' => 'The number is not connected.', 'link' => 'https://login.msgcrm.in/admin/admin-alerts'],
             ],
-            'sender_silent' => $watch('Platform number connected but receiving nothing (30 min, 09:00–21:00)', 'system', self::ALL, true),
+            'sender_silent' => $watch('Platform number connected but not working (probe failed twice, no delivery receipts, decrypt errors)', 'system', self::ALL, true),
             'backup_failed' => $watch('Backup failed', 'system', self::ALL, true),
             'ssl' => $watch('SSL renewal failed / certificate expiring in 7 days', 'system', self::NO_WA, false),
             'queue_failures' => $watch('Queue failures (more than 10 failed jobs in 15 min)', 'system', self::ALL, true),
