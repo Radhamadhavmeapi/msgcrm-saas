@@ -148,6 +148,7 @@ test('campaigns that went out text only offer "Resend attachment": nothing is re
     expect(collect($this->sent)->pluck('type')->all())->toBe(['interactive']);
     $pdf = ($this->media)('document', 'payout.pdf', 'application/pdf');
     ($this->ws)(fn () => $tpl->forceFill(['type' => 'document', 'media_id' => $pdf->id])->save());
+    CampaignRecipient::withoutGlobalScopes()->where('campaign_id', $c->id)->update(['status' => 'read']); // receipts moved it on (the customer's case)
 
     $this->actingAs($this->owner)->get("/campaigns/{$c->id}")->assertInertia(fn (Assert $p) => $p
         ->where('campaign.attachment_resend.count', 1)->where('campaign.attachment_resend.file', 'payout.pdf'));

@@ -21,6 +21,9 @@ class AttachmentResend
 {
     public const SOURCE = 'attach_resend';
 
+    /** Recipient statuses after their message went out (receipts and replies move them on from "sent"). */
+    public const GOT_MESSAGE = ['sent', 'waiting', 'delivered', 'read', 'replied'];
+
     /** The file the campaign's message carries now (its template's attachment, or the free-text message's file). */
     public static function attachment(Campaign $c): ?Media
     {
@@ -36,7 +39,7 @@ class AttachmentResend
     /** Recipients that got the message without its file and were not sent it since. */
     public static function candidates(Campaign $c): Builder
     {
-        return CampaignRecipient::where('campaign_id', $c->id)->whereIn('status', ['sent', 'waiting'])->whereNotNull('message_id')
+        return CampaignRecipient::where('campaign_id', $c->id)->whereIn('status', self::GOT_MESSAGE)->whereNotNull('message_id')
             ->whereIn('message_id', Message::where('campaign_id', $c->id)->where('direction', 'out')->whereNull('media_id')
                 ->whereNotIn('type', WhatsAppEngine::MEDIA_TYPES)->select('id'))
             ->whereNotIn('phone', Message::where('campaign_id', $c->id)->where('source', self::SOURCE)->select('remote_phone'));
