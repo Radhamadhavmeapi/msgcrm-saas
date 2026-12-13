@@ -3,13 +3,14 @@
 namespace App\Support\Flows;
 
 use App\Models\Flow;
-use App\Models\Media;
 use App\Models\MessageTemplate;
+use App\Support\Messaging\AttachmentError;
 use App\Support\Messaging\Interactive;
 use App\Support\Messaging\OutboundPayload;
 use App\Support\Messaging\TemplateRenderer;
 use App\Support\Phone;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Walks a flow graph (React Flow JSON: nodes + edges). Stateless apart from $state, which the
@@ -144,7 +145,11 @@ class FlowRunner
 
             switch ($node['type']) {
                 case 'message':
-                    $io->send($this->messagePayload($d, $state, $io));
+                    try {
+                        $io->send($this->messagePayload($d, $state, $io));
+                    } catch (AttachmentError $e) {
+                        Log::warning('flow message not sent', ['node' => $id, 'error' => $e->getMessage()]); // never the text alone
+                    }
                     $id = $this->next($id);
                     break;
 
@@ -249,7 +254,7 @@ class FlowRunner
             return OutboundPayload::fromTemplate($tpl, null, $this->vars($state, $io));
         }
 
-        $media = ! empty($d['media_id']) ? Media::find($d['media_id']) : null;
+        $media = OutboundPayload::required(! empty($d['media_id']) ? (int) $d['media_id'] : null); // deleted file: error, never the text alone
         $text = $this->render((string) ($d['text'] ?? ''), $state, $io);
 
         if ($media) {

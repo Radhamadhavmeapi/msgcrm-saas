@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { useTrans } from '@/hooks/use-trans';
 import { formatBytes } from '@/lib/template';
 import { cn } from '@/lib/utils';
+import { uploadProblem } from '@/lib/media-limits';
 
 export type MediaItem = { id: number; name: string; kind: 'image' | 'video' | 'audio' | 'document'; mime: string; size: number; url: string; thumb_url: string | null; folder_id: number | null; created_at: string };
 
@@ -45,6 +46,13 @@ export function MediaPicker({ open, onOpenChange, kinds, onPick }: { open: boole
 
     const upload = async (files: FileList | null) => {
         if (!files?.length) {
+            return;
+        }
+
+        const problem = uploadProblem(files, t);
+        if (problem) {
+            setError(problem);
+
             return;
         }
 

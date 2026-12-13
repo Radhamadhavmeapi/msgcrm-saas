@@ -292,6 +292,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('campaigns', [CampaignController::class, 'store'])->middleware('throttle:20,1')->name('campaigns.store');
         Route::get('campaigns/{campaign}', [CampaignController::class, 'show'])->whereNumber('campaign')->name('campaigns.show');
         Route::post('campaigns/{campaign}/{action}', [CampaignController::class, 'action'])->whereNumber('campaign')->whereIn('action', ['pause', 'resume', 'cancel', 'retry'])->name('campaigns.action');
+        Route::post('campaigns/{campaign}/resend-attachment', [CampaignController::class, 'resendAttachment'])->whereNumber('campaign')->name('campaigns.resend-attachment');
         Route::get('campaigns/{campaign}/export', [CampaignController::class, 'export'])->whereNumber('campaign')->name('campaigns.export');
         Route::delete('campaigns/{campaign}', [CampaignController::class, 'destroy'])->whereNumber('campaign')->name('campaigns.destroy');
 

@@ -23,6 +23,9 @@ class Interactive
 {
     public const TYPES = ['buttons', 'cta', 'list'];
 
+    /** Files a buttons / list / CTA message may carry (sent first, then the menu). */
+    public const ATTACHMENT_KINDS = ['image', 'video', 'document'];
+
     public const MODES = ['auto', 'text', 'native'];
 
     /** Native failures in a row (per number) that switch it to text menus, and for how long. */

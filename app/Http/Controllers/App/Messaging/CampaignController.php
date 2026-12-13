@@ -13,6 +13,7 @@ use App\Models\MessageTemplate;
 use App\Models\Segment;
 use App\Models\Tag;
 use App\Models\WaNumber;
+use App\Services\Campaigns\AttachmentResend;
 use App\Services\Campaigns\AudienceBuilder;
 use App\Services\Campaigns\CampaignLifecycle;
 use App\Services\Campaigns\CampaignRunner;
@@ -275,6 +276,7 @@ class CampaignController extends Controller
                     $c->status_reason === 'number_safety' ? ($numberNames->only($c->number_ids ?? [])->first(fn (WaNumber $n) => $n->safety_paused_at)?->safety_reason ?? 'number_safety') : 'number_disconnected'
                 ) : null,
                 'creator' => $c->creator?->name,
+                'attachment_resend' => AttachmentResend::offer($c),
             ],
             'perNumber' => $perNumber->map(fn ($r) => ['id' => $r->wa_number_id, 'name' => $numberNames[$r->wa_number_id]->name ?? null, 'phone' => $numberNames[$r->wa_number_id]->phone ?? null, 'sent' => (int) $r->sent, 'delivered' => (int) $r->delivered, 'read' => (int) $r->read, 'replied' => (int) $r->replied]),
             'perVariant' => $perVariant->map(fn ($r) => ['variant' => $r->variant, 'total' => (int) $r->total, 'sent' => (int) $r->sent, 'delivered' => (int) $r->delivered, 'read' => (int) $r->read, 'replied' => (int) $r->replied, 'failed' => (int) $r->failed]),
@@ -311,6 +313,20 @@ class CampaignController extends Controller
         Audit::log('campaign.'.$action, $c);
 
         return back()->with('success', $msg);
+    }
+
+    /** "Resend attachment to recipients who got text only": the owner decides, nothing is resent by itself. */
+    public function resendAttachment(Request $request, CurrentWorkspace $current, int $campaign): RedirectResponse
+    {
+        $c = Campaign::visible()->findOrFail($campaign);
+        abort_unless($request->user()->can('update', $current->get()) || ($c->kind === 'quick' && $c->created_by === $request->user()->id), 403);
+        $offer = AttachmentResend::offer($c);
+        if (! $offer || $offer['running'] || ! AttachmentResend::start($c)) {
+            return back()->withErrors(['campaign' => __('Nothing to resend, or it is already being sent.')]);
+        }
+        Audit::log('campaign.attachment_resent', $c, ['recipients' => $offer['count'], 'file' => $offer['file']]);
+
+        return back()->with('success', __('Sending :file to :count recipients, one by one.', ['file' => $offer['file'], 'count' => $offer['count']]));
     }
 
     /**

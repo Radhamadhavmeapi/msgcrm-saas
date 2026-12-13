@@ -5954,5 +5954,15 @@
     "Unplanned restarts": "अनियोजित रीस्टार्ट",
     "Unplanned drops": "अनियोजित ड्रॉप",
     "Numbers affected": "प्रभावित नंबर",
-    "Drops = a number lost its connection on its own (not on purpose, not during a deploy); most reconnect within seconds.": "ड्रॉप = किसी नंबर का कनेक्शन अपने आप टूटा (जानबूझकर नहीं, डिप्लॉय के दौरान नहीं); ज़्यादातर कुछ सेकंड में फिर जुड़ जाते हैं।"
+    "Drops = a number lost its connection on its own (not on purpose, not during a deploy); most reconnect within seconds.": "ड्रॉप = किसी नंबर का कनेक्शन अपने आप टूटा (जानबूझकर नहीं, डिप्लॉय के दौरान नहीं); ज़्यादातर कुछ सेकंड में फिर जुड़ जाते हैं।",
+    "Attach an image, video or document from your media library.": "अपनी मीडिया लाइब्रेरी से कोई इमेज, वीडियो या डॉक्यूमेंट जोड़ें।",
+    "Nothing to resend, or it is already being sent.": "दोबारा भेजने के लिए कुछ नहीं है, या यह पहले से भेजा जा रहा है।",
+    "Sending :file to :count recipients, one by one.": ":file को :count प्राप्तकर्ताओं को एक-एक करके भेजा जा रहा है।",
+    "Attachment (optional)": "अटैचमेंट (वैकल्पिक)",
+    "An image, video or PDF/document. It is sent first, then the message with the buttons. If the file cannot be sent, nothing is sent.": "एक इमेज, वीडियो या PDF/डॉक्यूमेंट। यह पहले भेजा जाता है, फिर बटन वाला मैसेज। अगर फ़ाइल नहीं भेजी जा सकी, तो कुछ भी नहीं भेजा जाता।",
+    ":count recipients got the text without the attachment (:file).": ":count प्राप्तकर्ताओं को अटैचमेंट (:file) के बिना सिर्फ़ टेक्स्ट मिला।",
+    "Nothing is resent unless you choose to.": "जब तक आप न चुनें, कुछ भी दोबारा नहीं भेजा जाता।",
+    "Sending the attachment…": "अटैचमेंट भेजा जा रहा है…",
+    "Send :file to :count recipients who got the text only? Each gets only the file, once, one by one.": "जिन :count प्राप्तकर्ताओं को सिर्फ़ टेक्स्ट मिला, उन्हें :file भेजें? हर किसी को सिर्फ़ फ़ाइल, एक बार, एक-एक करके मिलेगी।",
+    "Resend attachment to recipients who got text only": "जिन्हें सिर्फ़ टेक्स्ट मिला, उन्हें अटैचमेंट दोबारा भेजें"
 }

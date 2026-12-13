@@ -65,7 +65,7 @@ class DirectSender
 
         $m = Message::create([
             'wa_number_id' => $number->id, 'contact_id' => $contact?->id, 'direction' => 'out', 'type' => $payload['type'],
-            'body' => mb_substr(OutboundPayload::summary($payload), 0, 4096), 'wa_message_id' => $waId, 'remote_phone' => $phone,
+            'body' => mb_substr(OutboundPayload::summary($payload), 0, 4096), 'media_id' => OutboundPayload::mediaId($payload), 'wa_message_id' => $waId, 'remote_phone' => $phone,
             'status' => 'sent', 'source' => $source, 'sent_at' => now(),
         ]);
         Inbox::outgoing($m);

@@ -3,13 +3,13 @@
 namespace App\Jobs;
 
 use App\Models\GroupPost;
-use App\Models\Media;
 use App\Models\Message;
 use App\Models\MessageTemplate;
 use App\Models\WaNumber;
 use App\Models\Workspace;
 use App\Services\EngineException;
 use App\Services\WhatsAppEngine;
+use App\Support\Messaging\AttachmentError;
 use App\Support\Messaging\OutboundPayload;
 use App\Support\Tenancy\CurrentWorkspace;
 use Illuminate\Bus\Queueable;
@@ -87,11 +87,13 @@ class SendGroupPost implements ShouldQueue
         } else {
             try {
                 $tpl = $post->template_id ? MessageTemplate::withTrashed()->with('media')->find($post->template_id) : null;
-                $payload = $tpl ? OutboundPayload::fromTemplate($tpl, null, [], ['number' => $number]) : OutboundPayload::text((string) $post->text, null, $post->media_id ? Media::find($post->media_id) : null, ['number' => $number]);
+                $payload = $tpl ? OutboundPayload::fromTemplate($tpl, null, [], ['number' => $number]) : OutboundPayload::text((string) $post->text, null, OutboundPayload::required($post->media_id ? (int) $post->media_id : null), ['number' => $number]);
                 $waId = $engine->sendToGroup($number, $jid, $payload);
-                Message::create(['wa_number_id' => $number->id, 'direction' => 'out', 'type' => $payload['type'], 'body' => mb_substr(OutboundPayload::summary($payload), 0, 4096), 'wa_message_id' => $waId,
+                Message::create(['wa_number_id' => $number->id, 'direction' => 'out', 'type' => $payload['type'], 'body' => mb_substr(OutboundPayload::summary($payload), 0, 4096), 'media_id' => OutboundPayload::mediaId($payload), 'wa_message_id' => $waId,
                     'remote_phone' => mb_substr(preg_replace('/\D/', '', $jid), 0, 20), 'status' => 'sent', 'source' => 'group', 'sent_at' => now()]);
                 $results[$jid] = 'sent';
+            } catch (AttachmentError $e) {
+                $results[$jid] = mb_substr($e->getMessage(), 0, 120); // never the text alone
             } catch (EngineException $e) {
                 $results[$jid] = mb_substr($e->getMessage(), 0, 60);
             }

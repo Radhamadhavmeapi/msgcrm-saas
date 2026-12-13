@@ -7,6 +7,7 @@ import {
     Download,
     Megaphone,
     MoreHorizontal,
+    Paperclip,
     Pause,
     Play,
     RotateCcw,
@@ -59,6 +60,8 @@ type Detail = CampaignCard & {
     safety_pause: string | null;
     hold?: { reason: string; resume_at: string | null; action: string | null } | null;
     creator: string | null;
+    /** Recipients that got the text without the file (the owner may send them the file once). */
+    attachment_resend?: { count: number; file: string; kind: string; running: boolean } | null;
 };
 type Recipient = {
     id: number;
@@ -365,6 +368,32 @@ export default function CampaignShow({
                     <Dismissible id={`hold:${c.id}:${campaign.hold.reason}:${(campaign.hold.resume_at ?? "").slice(0, 13)}`}>
                         <HoldBanner hold={campaign.hold} />
                     </Dismissible>
+                )}
+                {campaign.attachment_resend && (
+                    <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[color-mix(in_oklab,var(--warning)_45%,transparent)] bg-[color-mix(in_oklab,var(--warning)_10%,transparent)] px-4 py-3 text-sm" role="status" data-test="attachment-resend">
+                        <Paperclip className="size-4 shrink-0 text-warning" />
+                        <span className="min-w-0 flex-1">
+                            {t(":count recipients got the text without the attachment (:file).", { count: campaign.attachment_resend.count, file: campaign.attachment_resend.file })}{" "}
+                            <span className="text-muted-foreground">{t("Nothing is resent unless you choose to.")}</span>
+                        </span>
+                        {campaign.attachment_resend.running ? (
+                            <Badge variant="outline">{t("Sending the attachment…")}</Badge>
+                        ) : (
+                            (canManage || isQuick) && (
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    data-test="attachment-resend-button"
+                                    onClick={() =>
+                                        confirm(t("Send :file to :count recipients who got the text only? Each gets only the file, once, one by one.", { file: campaign.attachment_resend!.file, count: campaign.attachment_resend!.count })) &&
+                                        router.post(`/campaigns/${c.id}/resend-attachment`, {}, { preserveScroll: true })
+                                    }
+                                >
+                                    {t("Resend attachment to recipients who got text only")}
+                                </Button>
+                            )
+                        )}
+                    </div>
                 )}
                 {c.status === "paused" && campaign.safety_pause && (
                     <Dismissible id={`safety:${c.id}:${campaign.safety_pause.slice(0, 40).replace(/[^A-Za-z0-9]/g, "")}`}>

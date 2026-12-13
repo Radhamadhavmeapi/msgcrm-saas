@@ -144,6 +144,21 @@ export function WhatsAppPreview({ content, contactName = 'Asha Sharma' }: { cont
             );
             body = (
                 <div className="grid gap-3">
+                    {m && (
+                        <Bubble className="min-w-56">
+                            {m.kind === 'image' && (m.thumb_url || m.url) ? (
+                                <img src={m.thumb_url ?? m.url} alt="" className="max-h-48 w-full rounded-lg object-cover" />
+                            ) : (
+                                <div className="flex items-center gap-2 rounded-lg bg-black/5 p-2 dark:bg-white/10">
+                                    {m.kind === 'video' ? <Play className="size-8 shrink-0 text-[#667781]" /> : <FileText className="size-8 shrink-0 text-[#e2574c]" />}
+                                    <span className="min-w-0">
+                                        <span className="block truncate text-[13px] font-medium">{m.name}</span>
+                                        <span className="text-[11px] text-[#667781]">{formatBytes(m.size)}</span>
+                                    </span>
+                                </div>
+                            )}
+                        </Bubble>
+                    )}
                     <p className="text-center text-[10px] font-medium tracking-wide text-[#667781] uppercase dark:text-[#8696a0]">{t('Interactive (may not show on every device)')}</p>
                     <div className="ml-auto w-fit max-w-[88%] min-w-56 overflow-hidden rounded-xl rounded-tr-sm bg-[#d9fdd3] text-[13.5px] leading-snug text-[#111b21] shadow-sm dark:bg-[#005c4b] dark:text-[#e9edef]">
                         <div className="p-1.5">

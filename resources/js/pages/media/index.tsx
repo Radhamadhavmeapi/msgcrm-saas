@@ -19,6 +19,7 @@ import { useTrans } from '@/hooks/use-trans';
 import { formatBytes } from '@/lib/template';
 import { cn } from '@/lib/utils';
 import type { Paginated } from '@/types';
+import { uploadProblem } from '@/lib/media-limits';
 
 type Props = {
     media: Paginated<MediaItem>;
@@ -41,13 +42,22 @@ export default function MediaLibrary({ media, folders, filters, usage, limits, c
     const renameForm = useForm({ name: '' });
     const go = (next: Record<string, string | undefined>) => router.get('/media', Object.fromEntries(Object.entries({ ...filters, ...next }).filter(([, v]) => v)), { preserveState: true, replace: true });
     const pct = usage.limit_bytes ? Math.min(100, Math.round((usage.used_bytes / usage.limit_bytes) * 100)) : 0;
-    const uploadError = Object.entries(errors).find(([k]) => k.startsWith('files'))?.[1];
+    const [localError, setLocalError] = useState<string | null>(null);
+    const uploadError = localError ?? Object.entries(errors).find(([k]) => k.startsWith('files'))?.[1];
 
     const send = (files: FileList | File[] | null) => {
         if (!files || !files.length) {
             return;
         }
 
+        const problem = uploadProblem(files, t);
+        if (problem) {
+            setLocalError(problem);
+
+            return;
+        }
+
+        setLocalError(null);
         upload.transform(() => ({ files: Array.from(files), folder_id: filters.folder && filters.folder !== 'none' ? filters.folder : null }));
         upload.post('/media', { forceFormData: true, preserveScroll: true });
     };

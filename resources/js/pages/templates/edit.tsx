@@ -62,6 +62,8 @@ export default function TemplateEdit({ template, type, types, fields, prefill = 
     const d = form.data;
     const isMedia = ['image', 'video', 'audio', 'document'].includes(d.type);
     const isInteractive = (INTERACTIVE_TYPES as readonly string[]).includes(d.type);
+    // Buttons / list / CTA may carry an image, video or document: sent just before the menu.
+    const ATTACH_KINDS = ['image', 'video', 'document'];
     const hasBody = d.type === 'text' || isInteractive || (isMedia && d.type !== 'audio');
     const labels: Record<string, string> = { text: t('Text'), image: t('Image'), video: t('Video'), audio: t('Audio'), document: t('Document'), location: t('Location'), contact: t('Contact card'), poll: t('Poll'), buttons: t('Reply buttons'), cta: t('Link / call buttons'), list: t('List') };
     const interactivePayload = (x: typeof d): InteractivePayload => ({
@@ -87,7 +89,7 @@ export default function TemplateEdit({ template, type, types, fields, prefill = 
                           ? interactivePayload(x)
                           : null;
 
-            return { name: x.name, type: x.type, body: hasBody ? x.body : null, media_id: isMedia ? x.media_id : null, payload } as unknown as typeof x;
+            return { name: x.name, type: x.type, body: hasBody ? x.body : null, media_id: isMedia || isInteractive ? x.media_id : null, payload } as unknown as typeof x;
         });
         template ? form.patch(`/templates/${template.id}`) : form.post('/templates');
     };
@@ -180,7 +182,15 @@ export default function TemplateEdit({ template, type, types, fields, prefill = 
                                             type="button"
                                             role="radio"
                                             aria-checked={on}
-                                            onClick={() => form.setData((x) => ({ ...x, type: ty, media_id: null }))}
+                                            onClick={() => {
+                                                // Keep an image / video / document: it is sent with the buttons (never silently removed).
+                                                if (media && !ATTACH_KINDS.includes(media.kind)) {
+                                                    setMedia(null);
+                                                    form.setData((x) => ({ ...x, type: ty, media_id: null }));
+                                                } else {
+                                                    form.setData('type', ty);
+                                                }
+                                            }}
                                             className={cn(
                                                 'flex flex-col items-center gap-1.5 rounded-xl border border-dashed px-2 py-3 text-xs transition-colors',
                                                 on ? 'border-[color-mix(in_oklab,var(--tile-amber)_60%,transparent)] bg-[color-mix(in_oklab,var(--tile-amber)_12%,transparent)] font-medium' : 'text-muted-foreground hover:bg-accent',
@@ -213,9 +223,10 @@ export default function TemplateEdit({ template, type, types, fields, prefill = 
                             </div>
                         )}
 
-                        {isMedia && (
-                            <div className="grid gap-2">
-                                <Label>{labels[d.type]}</Label>
+                        {(isMedia || isInteractive) && (
+                            <div className="grid gap-2" data-test="template-media">
+                                <Label>{isInteractive ? t('Attachment (optional)') : labels[d.type]}</Label>
+                                {isInteractive && <p className="-mt-1 text-xs text-muted-foreground">{t('An image, video or PDF/document. It is sent first, then the message with the buttons. If the file cannot be sent, nothing is sent.')}</p>}
                                 {media ? (
                                     <div className="flex items-center gap-3 rounded-xl border bg-card/80 p-3">
                                         <span className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-surface-2">
@@ -478,7 +489,7 @@ export default function TemplateEdit({ template, type, types, fields, prefill = 
             <MediaPicker
                 open={picking}
                 onOpenChange={setPicking}
-                kinds={[d.type]}
+                kinds={isInteractive ? ATTACH_KINDS : [d.type]}
                 onPick={(m) => {
                     setMedia(m);
                     form.setData('media_id', m.id);

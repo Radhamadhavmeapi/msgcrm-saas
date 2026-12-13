@@ -4,9 +4,11 @@ namespace App\Http\Controllers\App\Library;
 
 use App\Http\Controllers\Controller;
 use App\Models\CustomField;
+use App\Models\GalleryItem;
 use App\Models\Media;
 use App\Models\MessageTemplate;
 use App\Support\Audit;
+use App\Support\Gallery\GalleryCatalog;
 use App\Support\Messaging\Interactive;
 use App\Support\Tenancy\CurrentWorkspace;
 use Illuminate\Http\RedirectResponse;
@@ -38,13 +40,13 @@ class TemplateController extends Controller
         $type = in_array($request->query('type'), MessageTemplate::TYPES, true) ? $request->query('type') : 'text';
 
         // From the gallery (media templates): open the editor prefilled; saving creates the copy.
-        $item = $request->integer('gallery') ? \App\Models\GalleryItem::where('kind', 'template')->where('is_active', true)->find($request->integer('gallery')) : null;
+        $item = $request->integer('gallery') ? GalleryItem::where('kind', 'template')->where('is_active', true)->find($request->integer('gallery')) : null;
         if ($item) {
             $lang = in_array($request->query('lang'), $item->languages(), true) ? (string) $request->query('lang') : 'en';
             $c = $item->in($lang);
 
             return $this->editor(null, $item->type, [
-                'name' => mb_substr(__($item->title).($lang === 'en' ? '' : ' ('.\App\Support\Gallery\GalleryCatalog::LANGS[$lang].')'), 0, 120),
+                'name' => mb_substr(__($item->title).($lang === 'en' ? '' : ' ('.GalleryCatalog::LANGS[$lang].')'), 0, 120),
                 'type' => $item->type, 'body' => $c['body'] ?? null, 'payload' => (object) ($c['payload'] ?? []), 'media' => null, 'media_type' => $item->media_type,
             ]);
         }
@@ -135,6 +137,12 @@ class TemplateController extends Controller
                 $data['body'] = null; // WhatsApp audio has no caption
             } elseif (mb_strlen((string) ($data['body'] ?? '')) > 1024) {
                 throw ValidationException::withMessages(['body' => __('Captions can be up to 1024 characters.')]);
+            }
+        } elseif (in_array($type, Interactive::TYPES, true) && ! empty($data['media_id'])) {
+            // Buttons / list / CTA: optional attachment, sent just before the menu (image, video or document).
+            $media = Media::find($data['media_id']);
+            if (! $media || ! in_array($media->kind, Interactive::ATTACHMENT_KINDS, true)) {
+                throw ValidationException::withMessages(['media_id' => __('Attach an image, video or document from your media library.')]);
             }
         } else {
             $data['media_id'] = null;

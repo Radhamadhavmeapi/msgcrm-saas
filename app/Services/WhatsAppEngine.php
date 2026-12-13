@@ -6,6 +6,7 @@ use App\Models\Reseller;
 use App\Models\WaNumber;
 use App\Models\Workspace;
 use App\Support\Engine\Signature;
+use App\Support\Messaging\AttachmentError;
 use App\Support\Messaging\Interactive;
 use App\Support\Numbers\NumberSafety;
 use App\Support\Settings\Settings;
@@ -102,7 +103,16 @@ class WhatsAppEngine
         }
         $this->guardOptOut($number, $to, $payload);
 
+        // Buttons / list / CTA with an attachment: the attachment first. If it fails, nothing is sent (never the menu alone).
+        if (($payload['type'] ?? null) === 'interactive' && ! empty($payload['attachment'])) {
+            $this->send($number, $to, $payload['attachment'], $human);
+            unset($payload['attachment']);
+        }
+
         $body = ['to' => $to, ...$payload, ...($typing ? ['typing' => $typing] : [])];
+        if (in_array($payload['type'] ?? null, self::MEDIA_TYPES, true)) {
+            return $this->mediaCall("/numbers/{$number->id}/messages", $body);
+        }
         if (($payload['type'] ?? null) !== 'interactive') {
             return $this->call('POST', "/numbers/{$number->id}/messages", $body)['wa_message_id'] ?? null;
         }
@@ -121,6 +131,31 @@ class WhatsAppEngine
         Interactive::record($number, $payload, $mode, in_array($res['delivery'] ?? null, ['native', 'fallback', 'text'], true) ? $res['delivery'] : 'fallback', $waId);
 
         return $waId;
+    }
+
+    /** Payload types that carry a file. */
+    public const MEDIA_TYPES = ['image', 'video', 'audio', 'document', 'sticker'];
+
+    /** Engine answers that are about the number / plan, not the file (campaigns hand these back or skip). */
+    private const NOT_ATTACHMENT = [402, 409, 423, 429, 451, 503];
+
+    /**
+     * A file message: the engine downloads it and uploads it to WhatsApp, which takes longer than text (45 s, under the 55 s campaign job limit).
+     * Any failure about the file comes back as AttachmentError: the caller marks the message failed with that reason,
+     * nothing is ever sent as text instead.
+     *
+     * @param  array<string, mixed>  $body
+     */
+    private function mediaCall(string $path, array $body): ?string
+    {
+        try {
+            return $this->call('POST', $path, $body, 45, timeoutFails: true)['wa_message_id'] ?? null;
+        } catch (EngineException $e) {
+            if (in_array($e->getCode(), self::NOT_ATTACHMENT, true)) {
+                throw $e; // number not connected / engine restarting / opted out / plan: not about the file
+            }
+            throw new EngineException(AttachmentError::fromEngine($e->getMessage())->getMessage(), 422, $e);
+        }
     }
 
     /**
@@ -226,7 +261,12 @@ class WhatsAppEngine
     {
         $this->guardPaused($number);
 
-        return $this->call('POST', "/numbers/{$number->id}/groups/{$jid}/messages", $mentions ? [...$payload, 'mentions' => array_values($mentions)] : $payload)['wa_message_id'] ?? null;
+        $body = $mentions ? [...$payload, 'mentions' => array_values($mentions)] : $payload;
+        if (in_array($payload['type'] ?? null, self::MEDIA_TYPES, true)) {
+            return $this->mediaCall("/numbers/{$number->id}/groups/{$jid}/messages", $body);
+        }
+
+        return $this->call('POST', "/numbers/{$number->id}/groups/{$jid}/messages", $body)['wa_message_id'] ?? null;
     }
 
     /**
@@ -324,7 +364,12 @@ class WhatsAppEngine
     {
         $this->guardPaused($number);
 
-        return $this->call('POST', "/numbers/{$number->id}/status-post", [...$payload, 'recipients' => array_values($recipients), 'background' => $background])['wa_message_id'] ?? null;
+        $body = [...$payload, 'recipients' => array_values($recipients), 'background' => $background];
+        if (in_array($payload['type'] ?? null, self::MEDIA_TYPES, true)) {
+            return $this->mediaCall("/numbers/{$number->id}/status-post", $body);
+        }
+
+        return $this->call('POST', "/numbers/{$number->id}/status-post", $body)['wa_message_id'] ?? null;
     }
 
     /** @return list<string> */
@@ -357,7 +402,7 @@ class WhatsAppEngine
      * @param  array<string, mixed>|null  $payload
      * @return array<string, mixed>
      */
-    private function call(string $method, string $path, ?array $payload = null, int $timeout = 20): array
+    private function call(string $method, string $path, ?array $payload = null, int $timeout = 20, bool $timeoutFails = false): array
     {
         $body = $payload === null ? '' : json_encode($payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
 
@@ -368,6 +413,10 @@ class WhatsAppEngine
                 ->withBody($body, 'application/json')
                 ->send($method, rtrim($this->url, '/').$path);
         } catch (ConnectionException $e) {
+            // $timeoutFails: a request that may already have reached WhatsApp is not handed back for a retry (no duplicate).
+            if ($timeoutFails && str_contains($e->getMessage(), 'timed out')) {
+                throw new EngineException('engine_timeout', 504, $e);
+            }
             throw new EngineException('engine_unreachable', 503, $e);
         }
 

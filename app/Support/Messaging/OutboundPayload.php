@@ -25,7 +25,8 @@ class OutboundPayload
             'location' => ['type' => 'location', 'location' => ['lat' => (float) ($p['lat'] ?? 0), 'lng' => (float) ($p['lng'] ?? 0), 'name' => $p['name'] ?? null, 'address' => $p['address'] ?? null]],
             'contact' => ['type' => 'contact', 'contact' => ['name' => (string) ($p['name'] ?? ''), 'phone' => (string) ($p['phone'] ?? '')]],
             'poll' => ['type' => 'poll', 'poll' => ['name' => TemplateRenderer::render((string) ($p['question'] ?? ''), $vars), 'options' => array_values($p['options'] ?? []), 'selectable' => (int) ($p['selectable'] ?? 1)]],
-            'buttons', 'cta', 'list' => Interactive::payload($template->type, $text, $p),
+            // Buttons / list / CTA may carry an attachment: it goes out first, the menu right after (never the menu alone).
+            'buttons', 'cta', 'list' => [...Interactive::payload($template->type, $text, $p), ...($template->media_id ? ['attachment' => self::forMedia(self::required($template->media_id, $template->media))] : [])],
         };
     }
 
@@ -89,9 +90,32 @@ class OutboundPayload
     private static function media(?Media $media): array
     {
         if (! $media) {
-            throw new \RuntimeException('The template\'s media file is missing.');
+            throw AttachmentError::missing();
         }
 
-        return ['url' => $media->engineUrl(), 'mime' => $media->mime, 'file_name' => $media->original_name];
+        // 'id' is for our own records (Message.media_id); the engine ignores it. 60 min: a long campaign tick still finds it valid.
+        return ['url' => $media->engineUrl(60), 'mime' => $media->mime, 'file_name' => $media->original_name, 'id' => $media->id];
+    }
+
+    /**
+     * The media a message refers to; an id whose file is gone throws (the message is not sent as text alone).
+     *
+     * @throws AttachmentError
+     */
+    public static function required(?int $id, ?Media $loaded = null): ?Media
+    {
+        if (! $id) {
+            return null;
+        }
+
+        return $loaded ?? Media::find($id) ?? throw AttachmentError::missing();
+    }
+
+    /** The media library id of the file a payload sends (its attachment for buttons / lists), if any. */
+    public static function mediaId(array $payload): ?int
+    {
+        $id = $payload['media']['id'] ?? $payload['attachment']['media']['id'] ?? null;
+
+        return $id ? (int) $id : null;
     }
 }

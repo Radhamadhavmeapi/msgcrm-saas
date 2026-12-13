@@ -3,12 +3,12 @@
 namespace App\Jobs;
 
 use App\Models\Contact;
-use App\Models\Media;
 use App\Models\StatusPost;
 use App\Models\WaNumber;
 use App\Models\Workspace;
 use App\Services\EngineException;
 use App\Services\WhatsAppEngine;
+use App\Support\Messaging\AttachmentError;
 use App\Support\Messaging\OutboundPayload;
 use App\Support\Tenancy\CurrentWorkspace;
 use Illuminate\Bus\Queueable;
@@ -45,13 +45,12 @@ class SendStatusPost implements ShouldQueue
                 return;
             }
 
-            $media = $post->media_id ? Media::find($post->media_id) : null;
-            $payload = $post->type === 'text' || ! $media ? ['type' => 'text', 'text' => (string) $post->text] : OutboundPayload::forMedia($media, $post->text);
-
             try {
+                $media = $post->type === 'text' ? null : OutboundPayload::required($post->media_id ? (int) $post->media_id : null);
+                $payload = ! $media ? ['type' => 'text', 'text' => (string) $post->text] : OutboundPayload::forMedia($media, $post->text);
                 $engine->postStatus($number, $payload, $recipients, $post->background);
                 $post->forceFill(['status' => 'sent', 'sent_at' => now(), 'audience' => count($recipients)])->save();
-            } catch (EngineException $e) {
+            } catch (EngineException|AttachmentError $e) {
                 $post->forceFill(['status' => 'failed', 'error' => mb_substr($e->getMessage(), 0, 120)])->save();
             }
         });

@@ -9,6 +9,7 @@ use App\Models\Workspace;
 use App\Services\EngineException;
 use App\Services\WhatsAppEngine;
 use App\Support\Inbox\Inbox;
+use App\Support\Messaging\AttachmentError;
 use App\Support\Messaging\OutboundPayload;
 use App\Support\Messaging\Typing;
 use App\Support\Tenancy\CurrentWorkspace;
@@ -57,6 +58,14 @@ class SendAutoReply implements ShouldQueue
                 $typing = Typing::enabled($ws, 'typing_auto') ? ($this->typing ?? Typing::for($this->payload)) : null;
                 $waId = $engine->send($number, $this->phone, $this->payload, typing: $typing);
             } catch (EngineException $e) {
+                if (AttachmentError::is($e->getMessage())) {
+                    // Shown in Live Chat as a failed message with the reason; nothing was sent (never the text alone).
+                    Inbox::outgoing(Message::create(['wa_number_id' => $number->id, 'contact_id' => $contact?->id, 'direction' => 'out', 'type' => $this->payload['type'],
+                        'body' => mb_substr(OutboundPayload::summary($this->payload), 0, 4096), 'media_id' => OutboundPayload::mediaId($this->payload), 'remote_phone' => $this->phone,
+                        'status' => 'failed', 'source' => $this->source, 'meta' => ['error' => $e->getMessage()]]));
+
+                    return;
+                }
                 if ($e->getCode() >= 500) {
                     throw $e; // retry once
                 }
@@ -70,6 +79,7 @@ class SendAutoReply implements ShouldQueue
                 'direction' => 'out',
                 'type' => $this->payload['type'],
                 'body' => mb_substr(OutboundPayload::summary($this->payload), 0, 4096),
+                'media_id' => OutboundPayload::mediaId($this->payload),
                 'wa_message_id' => $waId,
                 'remote_phone' => $this->phone,
                 'status' => 'sent',

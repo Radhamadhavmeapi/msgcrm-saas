@@ -6,13 +6,13 @@ use App\Events\CampaignUpdated;
 use App\Models\Campaign;
 use App\Models\CampaignRecipient;
 use App\Models\Contact;
-use App\Models\Media;
 use App\Models\Message;
 use App\Models\MessageTemplate;
 use App\Models\WaNumber;
 use App\Services\EngineException;
 use App\Services\WhatsAppEngine;
 use App\Support\Inbox\Inbox;
+use App\Support\Messaging\AttachmentError;
 use App\Support\Messaging\OutboundPayload;
 use App\Support\Notify;
 use App\Support\Numbers\NumberSafety;
@@ -290,6 +290,10 @@ class CampaignRunner
             $this->fail($c, $r, $e->getMessage());
 
             return false;
+        } catch (AttachmentError $e) {
+            $this->fail($c, $r, $e->getMessage()); // never the text alone
+
+            return false;
         } catch (Throwable $e) {
             report($e);
             $this->fail($c, $r, 'build_failed');
@@ -304,6 +308,7 @@ class CampaignRunner
             'direction' => 'out',
             'type' => $payload['type'],
             'body' => mb_substr(OutboundPayload::summary($payload), 0, 4096),
+            'media_id' => OutboundPayload::mediaId($payload),
             'wa_message_id' => $waId,
             'remote_phone' => $r->phone,
             'status' => 'sent',
@@ -345,7 +350,7 @@ class CampaignRunner
             return OutboundPayload::fromTemplate(MessageTemplate::withTrashed()->with('media')->findOrFail($templateId), $contact, [], $context);
         }
 
-        $media = ! empty($c->content['media_id']) ? Media::find($c->content['media_id']) : null;
+        $media = OutboundPayload::required(! empty($c->content['media_id']) ? (int) $c->content['media_id'] : null);
 
         return OutboundPayload::text((string) ($c->content['text'] ?? ''), $contact, $media, $context);
     }
