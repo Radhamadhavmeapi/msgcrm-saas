@@ -475,11 +475,17 @@ class Episodes
     /** @return array<string, mixed> one video for the website (public API) */
     public static function publicRow(Episode $e, bool $full = false): array
     {
+        // What the website plays: our MP4 once uploaded, until then the YouTube video (an import has no MP4 yet; not an error)
+        $url = $e->videoUrl();
+        $ytId = $e->youtube_id ?: self::youtubeId($e->youtube_url);
+        $source = $url ? 'mp4' : ($ytId ? 'youtube' : null);
         $row = [
             'id' => $e->id, 'type' => $e->type()->value, 'type_label' => $e->type()->label(), 'section' => $e->type()->section(),
             'episode_no' => $e->numbered() ? $e->episode_no : null, 'label' => $e->label(), 'slug' => $e->slugPart(),
             'title' => $e->title, 'description' => (string) $e->description, 'industry' => $e->industry, 'feature' => $e->feature,
-            'video_url' => $e->videoUrl(), 'cover_url' => $e->coverUrl(), 'duration_sec' => $e->duration_sec, 'bytes' => $e->video_bytes,
+            'video_source' => $source, 'video_url' => $url, 'youtube_id' => $ytId,
+            'youtube_embed_url' => $source === 'youtube' ? 'https://www.youtube-nocookie.com/embed/'.$ytId : null,
+            'cover_url' => $e->coverUrl(), 'duration_sec' => $e->duration_sec, 'bytes' => $e->video_bytes,
             'instagram_url' => $e->instagram_url, 'youtube_url' => $e->youtube_url, 'facebook_url' => $e->facebook_url,
             'docs_url' => $e->help_slug ? rtrim((string) config('app.url'), '/').'/docs/'.$e->help_slug : null,
             'show_on_home' => $e->show_on_home, 'views' => $e->views,

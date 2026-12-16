@@ -88,6 +88,7 @@ test('a chunked 100 MB-class upload is compressed by the worker: original remove
     expect($e->video_status)->toBe('ready')->and($e->video_original)->toBeNull()->and($e->duration_sec)->toBe(40.0)
         ->and($e->cover_auto)->toBeTrue()->and(Storage::disk('local')->exists($original))->toBeFalse();
     Storage::disk('public')->assertExists($e->video_file);
+    expect(Episodes::publicRow($e))->video_source->toBe('mp4')->youtube_embed_url->toBeNull();
     Storage::disk('public')->assertExists($e->cover_file);
     expect($e->video_file)->toStartWith('episodes/ep-01-')->toEndWith('.mp4');
     Process::assertRan(fn ($p) => in_array('libx264', (array) $p->command, true) && in_array('+faststart', (array) $p->command, true)
@@ -115,7 +116,9 @@ test('publish → public API (filters, pagination, CORS) → GitHub rebuild with
         ->assertJsonPath('social.youtube', 'https://www.youtube.com/playlist?list=PLC35L9IoDTqOLYnbqbs5Znd1WDQydjG40');
     $this->getJson('/api/public/episodes?industry=Travel')->assertJsonCount(0, 'data');
     $this->getJson('/api/public/episodes', ['Origin' => 'https://evil.test'])->assertForbidden();
-    $this->getJson('/api/public/episodes/ep-01-missed-calls')->assertOk()->assertJsonPath('data.title', 'Missed calls');
+    $this->getJson('/api/public/episodes/ep-01-missed-calls')->assertOk()->assertJsonPath('data.title', 'Missed calls')
+        ->assertJsonPath('data.video_source', 'youtube')->assertJsonPath('data.youtube_id', 'ABCDEFGHIJK')->assertJsonPath('data.video_url', null)
+        ->assertJsonPath('data.youtube_embed_url', 'https://www.youtube-nocookie.com/embed/ABCDEFGHIJK');
     $this->getJson("/api/public/episodes/ep-02-{$b->slug}")->assertNotFound();
 
     // The queued rebuild goes out with the next worker run: one dispatch, token in the header only

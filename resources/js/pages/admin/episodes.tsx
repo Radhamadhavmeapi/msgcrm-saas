@@ -196,7 +196,7 @@ function VideoState({ e }: { e: Episode }) {
     if (e.video_status === 'failed') return <span className="text-xs text-destructive" title={e.video_error ?? ''}>{t('Compression failed')}</span>;
     if (e.video_status === 'ready') return <span className="text-xs text-muted-foreground">{mb(e.video_bytes)}{e.duration_sec ? ` · ${Math.round(e.duration_sec)} s` : ''}</span>;
 
-    return <span className="text-xs text-muted-foreground">{e.youtube_url ? t('YouTube only (no video uploaded)') : t('No video')}</span>;
+    return <span className="text-xs text-muted-foreground">{e.youtube_url ? t('Plays from YouTube (no MP4 yet)') : t('No video')}</span>;
 }
 
 function Links({ e, docsBase }: { e: Episode; docsBase: string }) {
