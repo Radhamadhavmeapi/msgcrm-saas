@@ -41,6 +41,7 @@ test('non-admins get 403 on every admin route', function () {
         'action' => 'snooze',
         'channel' => 'email',
         'release' => \App\Models\AppRelease::create(['version_code' => 1, 'version_name' => '0.0.1'])->id,
+        'episode' => \App\Models\Episode::create(['title' => 'x', 'slug' => 'x'])->id,
     ];
 
     $checked = 0;

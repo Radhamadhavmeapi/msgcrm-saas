@@ -1,4 +1,4 @@
-import { Activity, BellRing, MessageCircleReply, BookOpen, Handshake, Target, Building2, CreditCard, DatabaseBackup, FileText, Gauge, Layers, LayoutTemplate, LifeBuoy, LineChart, Mail, Megaphone, Repeat, ScrollText, Settings, ShieldAlert, ShieldCheck, Smartphone, Store, TicketPercent, Users } from 'lucide-react';
+import { Activity, BellRing, Clapperboard, MessageCircleReply, BookOpen, Handshake, Target, Building2, CreditCard, DatabaseBackup, FileText, Gauge, Layers, LayoutTemplate, LifeBuoy, LineChart, Mail, Megaphone, Repeat, ScrollText, Settings, ShieldAlert, ShieldCheck, Smartphone, Store, TicketPercent, Users } from 'lucide-react';
 import type { NavGroup } from '@/types/navigation';
 
 /** Admin sidebar, grouped. `module` = admin permission module; 'super' = super admins only. */
@@ -43,6 +43,7 @@ export const adminNavGroups: NavGroup[] = [
             { title: 'Help centre', href: '/admin/help-centre', icon: BookOpen, module: 'help' },
         ],
     },
+    { label: 'Website', items: [{ title: 'Episodes', href: '/admin/episodes', icon: Clapperboard, module: 'super' }] },
     {
         label: 'System',
         items: [

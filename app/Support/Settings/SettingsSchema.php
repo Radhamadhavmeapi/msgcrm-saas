@@ -35,6 +35,10 @@ class SettingsSchema
             'general.footer_text' => $f('general', 'text'),
             'general.terms_url' => $f('general', 'string'),
             'general.privacy_url' => $f('general', 'string'),
+            // Social links for the landing site (public API /api/public/episodes → social).
+            'general.social_youtube' => $f('general', 'string', 'https://www.youtube.com/playlist?list=PLC35L9IoDTqOLYnbqbs5Znd1WDQydjG40'),
+            'general.social_instagram' => $f('general', 'string', 'https://www.instagram.com/msgcrm.in/'),
+            'general.social_facebook' => $f('general', 'string', 'https://www.facebook.com/msgcrm.in'),
             // Search engines (robots.txt / sitemap.xml are generated per domain).
             'general.search_indexing' => $f('general', 'bool', true),
             'general.robots_extra' => $f('general', 'text'),

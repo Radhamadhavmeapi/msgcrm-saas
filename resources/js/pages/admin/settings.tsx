@@ -567,6 +567,32 @@ function SettingsForm({
                         </div>
                     </Card>
                     <Card
+                        title={t("Social links")}
+                        icon={Globe}
+                        footer={save}
+                        onSubmit={submitFor("social")}
+                    >
+                        <p className="text-sm text-muted-foreground">
+                            {t(
+                                "Shown on the website (msgcrm.in) with the episodes. Saving them rebuilds the website.",
+                            )}
+                        </p>
+                        <div className="grid gap-5 sm:grid-cols-3">
+                            {text("general.social_youtube", t("YouTube"), {
+                                type: "url",
+                                placeholder: "https://www.youtube.com/…",
+                            })}
+                            {text("general.social_instagram", t("Instagram"), {
+                                type: "url",
+                                placeholder: "https://www.instagram.com/…",
+                            })}
+                            {text("general.social_facebook", t("Facebook"), {
+                                type: "url",
+                                placeholder: "https://www.facebook.com/…",
+                            })}
+                        </div>
+                    </Card>
+                    <Card
                         title={t("Search engines")}
                         icon={Globe}
                         footer={save}

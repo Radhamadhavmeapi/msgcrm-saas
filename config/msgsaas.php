@@ -78,4 +78,21 @@ return [
 
     // Filesystem disk for reseller logos/favicons ("public" now; switch to s3/r2 by config).
     'branding_disk' => env('BRANDING_DISK', 'public'),
+
+    // Video solutions (/solutions, Admin → Website → Video solutions, App\Support\Episodes). Compressed videos and covers go
+    // on `disk` (public: served by nginx from /storage/episodes; s3/r2 by config); uploads wait on the private "local" disk.
+    'episodes' => [
+        'disk' => env('EPISODES_DISK', 'public'),
+        'ffmpeg' => env('FFMPEG_BIN', 'ffmpeg'),
+        'ffprobe' => env('FFPROBE_BIN', 'ffprobe'),
+    ],
+
+    // Landing site (msgcrm.in, GitHub repo msgcrm-landing): episode changes send a repository_dispatch "episodes-updated"
+    // (App\Support\Episodes\SiteRebuild). The token (fine-grained, Contents: read and write + Actions: read on that repo)
+    // lives only in .env; with none set, rebuilds are logged as "skipped".
+    'landing' => [
+        'repo' => env('LANDING_REPO', 'Radhamadhavmeapi/msgcrm-landing'),
+        'token' => env('LANDING_DISPATCH_TOKEN'),
+        'event' => 'episodes-updated',
+    ],
 ];

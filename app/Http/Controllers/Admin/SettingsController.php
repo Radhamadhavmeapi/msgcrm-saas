@@ -13,6 +13,7 @@ use App\Models\PushSubscription;
 use App\Models\Workspace;
 use App\Support\Audit;
 use App\Support\Branding\Brand;
+use App\Support\Episodes\Episodes;
 use App\Support\Marketing\MetaCapi;
 use App\Support\Settings\MailTemplates;
 use App\Support\Settings\RuntimeConfig;
@@ -51,6 +52,7 @@ class SettingsController extends Controller
         'general' => [
             'brand' => ['general.platform_name', 'general.logo_light', 'general.logo_dark', 'general.favicon', 'general.footer_text'],
             'support' => ['general.support_email', 'general.support_phone', 'general.support_whatsapp', 'general.terms_url', 'general.privacy_url'],
+            'social' => ['general.social_youtube', 'general.social_instagram', 'general.social_facebook'],
             'seo' => ['general.search_indexing', 'general.robots_extra'],
             'regional' => ['general.timezone', 'general.default_locale'],
         ],
@@ -162,6 +164,11 @@ class SettingsController extends Controller
 
         $changed = Settings::set($values, $request->user());
         RuntimeConfig::apply();
+
+        // Social links are part of the episodes API: new answers, and the landing site rebuilds.
+        if (array_intersect(['general.social_youtube', 'general.social_instagram', 'general.social_facebook'], (array) $changed)) {
+            Episodes::changed('Social links changed');
+        }
 
         // New or removed logo: (re)build the PNG copies emails and PDFs use.
         if ($tab === 'general' && collect(['general__logo_light', 'general__logo_dark'])->contains(fn ($f) => $request->hasFile($f) || $request->boolean("remove_{$f}"))) {
@@ -290,6 +297,9 @@ class SettingsController extends Controller
                 $k('general.footer_text') => $str(500),
                 $k('general.terms_url') => ['nullable', 'url', 'max:255'],
                 $k('general.privacy_url') => ['nullable', 'url', 'max:255'],
+                $k('general.social_youtube') => ['nullable', 'url:https', 'max:255', 'regex:#^https://(www\.|m\.)?(youtube\.com|youtu\.be)/#'],
+                $k('general.social_instagram') => ['nullable', 'url:https', 'max:255', 'regex:#^https://(www\.)?instagram\.com/#'],
+                $k('general.social_facebook') => ['nullable', 'url:https', 'max:255', 'regex:#^https://(www\.|m\.)?facebook\.com/#'],
                 $k('general.search_indexing') => $bool,
                 $k('general.robots_extra') => $str(2000),
                 $k('general.logo_light') => BrandImage::rules($request, $k('general.logo_light'), BrandImage::LOGO, 1024),

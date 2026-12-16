@@ -21,7 +21,9 @@ const PUBLIC_ROUTES = [
     'GET reset-password/{token}', 'POST reset-password', 'GET two-factor-challenge', 'POST two-factor-challenge',
     'POST locale', 'GET invitations/{token}', 'GET up', 'GET health', 'GET robots.txt', 'GET sitemap.xml', 'GET manifest.webmanifest',
     'GET u/journey/{person}', 'POST u/journey/{person}',                                      // customer-journey e-mail unsubscribe (signed URL)
-    'GET docs', 'GET docs/api', 'GET docs/{article}', 'GET docs/search', 'POST docs/feedback', 'OPTIONS api/public/leads', 'POST api/public/leads', 'GET api/public/partner-plans', 'OPTIONS api/public/partner-plans', 'GET p/{slug}', 'GET p/-/clear', 'GET api/v1/openapi.json',
+    'GET docs', 'GET docs/api', 'GET docs/{article}', 'GET docs/search', 'POST docs/feedback', 'OPTIONS api/public/leads', 'POST api/public/leads', 'GET api/public/partner-plans', 'OPTIONS api/public/partner-plans',
+    'GET api/public/episodes', 'OPTIONS api/public/episodes', 'GET api/public/episodes/{slug}', 'OPTIONS api/public/episodes/{slug}', // episodes for msgcrm.in (published only)
+    'POST api/public/episodes/{episode}/view', 'OPTIONS api/public/episodes/{episode}/view', 'GET p/{slug}', 'GET p/-/clear', 'GET api/v1/openapi.json',
     'GET app', 'GET app/download/{code?}', 'GET api/app/latest',                              // Android app download + update check (published releases only)
     'POST api/app/releases',                                                                  // CI APK upload: bearer token (APP_RELEASE_TOKEN), drafts only
     'GET c/{slug}', 'GET f/{slug}', 'POST f/{slug}', 'GET w/{key}.js',                   // public links, forms, widget

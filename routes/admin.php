@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\AppReleaseController;
 use App\Http\Controllers\Admin\AuditLogController;
 use App\Http\Controllers\Admin\BackupController;
 use App\Http\Controllers\Admin\CouponController;
+use App\Http\Controllers\Admin\EpisodeController;
 use App\Http\Controllers\Admin\FollowupController;
 use App\Http\Controllers\Admin\GalleryController;
 use App\Http\Controllers\Admin\HelpCentreController;
@@ -204,6 +205,23 @@ Route::middleware(['auth', 'verified', 'super-admin', 'not-impersonating', 'admi
     Route::delete('admin-alerts/templates/{alertEvent}', [AdminAlertController::class, 'resetTemplate'])->where('alertEvent', '[a-z_]+')->name('admin-alerts.templates.reset');
     Route::post('admin-alerts/test/{channel}', [AdminAlertController::class, 'test'])->whereIn('channel', ['email', 'whatsapp'])->middleware('throttle:6,1,admin-alerts-test')->name('admin-alerts.test');
     Route::post('admin-alerts/deliveries/{delivery}/retry', [AdminAlertController::class, 'retry'])->whereNumber('delivery')->middleware('throttle:30,1')->name('admin-alerts.retry');
+
+    // Website → Episodes (super admins only): videos for msgcrm.in (App\Support\Episodes). JSON actions for the page.
+    Route::get('episodes', [EpisodeController::class, 'index'])->name('episodes.index');
+    Route::post('episodes', [EpisodeController::class, 'store'])->name('episodes.store');
+    Route::put('episodes/grid', [EpisodeController::class, 'grid'])->name('episodes.grid');
+    Route::put('episodes/renumber', [EpisodeController::class, 'renumber'])->name('episodes.renumber');
+    Route::put('episodes/tags/{kind}', [EpisodeController::class, 'tags'])->where('kind', '[a-z_]+')->name('episodes.tags');
+    Route::post('episodes/rebuild', [EpisodeController::class, 'rebuild'])->middleware('throttle:10,1,admin-episodes-rebuild')->name('episodes.rebuild');
+    Route::post('episodes/import-youtube', [EpisodeController::class, 'importYoutube'])->middleware('throttle:6,1,admin-episodes-import')->name('episodes.import-youtube');
+    Route::post('episodes/bulk-upload', [EpisodeController::class, 'bulkUpload'])->name('episodes.bulk-upload');
+    Route::put('episodes/{episode}', [EpisodeController::class, 'update'])->whereNumber('episode')->name('episodes.update');
+    Route::delete('episodes/{episode}', [EpisodeController::class, 'destroy'])->whereNumber('episode')->name('episodes.destroy');
+    Route::post('episodes/{episode}/publish', [EpisodeController::class, 'publish'])->whereNumber('episode')->name('episodes.publish');
+    Route::post('episodes/{episode}/unpublish', [EpisodeController::class, 'unpublish'])->whereNumber('episode')->name('episodes.unpublish');
+    Route::post('episodes/{episode}/retry-video', [EpisodeController::class, 'retryVideo'])->whereNumber('episode')->name('episodes.retry-video');
+    Route::delete('episodes/{episode}/cover', [EpisodeController::class, 'removeCover'])->whereNumber('episode')->name('episodes.cover.destroy');
+    Route::post('episodes/{episode}/upload/{kind}', [EpisodeController::class, 'upload'])->whereNumber('episode')->where('kind', '[a-z_]+')->name('episodes.upload');
 
     // Android App (super admins only).
     Route::get('app-releases', [AppReleaseController::class, 'index'])->name('app-releases.index');

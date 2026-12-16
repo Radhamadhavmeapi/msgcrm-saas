@@ -586,3 +586,20 @@ All checks use only the workspace's own data (`Support\Safety\Safety`, toggles i
 - **Build:** `.github/workflows/android.yml` on tag `android-v1.2.3` (code 10203) → signed APK artifact + draft upload.
   Release keystore: /home/msgsaas/secure/msgcrm-release.p12 (PKCS12, alias msgcrm), passwords in
   /home/msgsaas/secure/android-signing.env (root only). Not built on this server (no JDK/SDK, RAM).
+
+## 2026-12-16 · Episodes (Admin → Website → Episodes)
+Rebuilt natively from MeAPI's Episodes reference (no Node code, no MeAPI domains / branding / Instagram links / domain check).
+- **Admin** (super admins): list with cover, title, type (Episode / Tutorial / Short; only Episodes are numbered), industry, feature,
+  links (Instagram, YouTube, Facebook, docs guide), status, views, type filter, storage used. Add/Edit (next free number, IST
+  scheduling, cover or video frame, transcript, show on homepage), Delete, Renumber (old addresses → redirects), editable
+  industry/feature lists, Quick edit grid, Bulk upload with preview (EP01.mp4 / EP 1 / ep-01), Import from YouTube playlist
+  (feed, or the public playlist + video pages when the feed answers 503; drafts numbered by date, duplicates skipped by video id).
+- **Video**: chunked upload ≤ 100 MB, content-sniffed, `episodes:work` → ffmpeg 720×1280 H.264 + AAC + faststart, bitrate aimed at
+  ~4 MB (400 kb/s – 2.5 Mb/s, so long videos may pass 5 MB), original kept until success.
+- **Public API** `/api/public/episodes` (+ `/{slug}`, `/{id}/view`): published only, filters, pagination, social links, redirects;
+  5-minute cache invalidated on change; CORS = marketing origins.
+- **Website rebuild**: GitHub repository_dispatch `episodes-updated` on msgcrm-landing (debounced ≤ 1 min, "Rebuild website"),
+  last rebuilt time (IST) + the landing repo's latest dispatch run in the admin bar.
+- **Social links**: Admin → Settings → General → Social links (YouTube playlist, Instagram, Facebook), in the API.
+- Code: `App\Support\Episodes\*`, `Admin\EpisodeController`, `Api\PublicApi\EpisodeController`, `pages/admin/episodes.tsx`.
+  Tests: `tests/Feature/Admin/EpisodesTest.php` (8).

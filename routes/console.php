@@ -30,6 +30,8 @@ Schedule::call(fn () => Tickets::autoClose())->name('support:auto-close')->hourl
 Schedule::command('campaigns:watchdog')->everyMinute()->withoutOverlapping();
 Schedule::command('automation:run')->everyMinute()->withoutOverlapping();
 Schedule::command('crm:tick')->everyMinute()->withoutOverlapping();
+// Episodes: scheduled publishing, video compression (ffmpeg, one at a time), landing-site rebuild (App\Support\Episodes)
+Schedule::command('episodes:work')->everyMinute()->withoutOverlapping(20)->runInBackground();
 Schedule::command('crm:recalculate-scores')->dailyAt('02:30')->withoutOverlapping();
 Schedule::command('flows:expire')->everyFiveMinutes()->withoutOverlapping();
 

@@ -298,3 +298,13 @@ systemctl set-property pm2-msgsaas.service MemoryHigh=1G MemoryMax=1300M
 
 (copies in `deploy/systemd/memory-limits/`). Deploy builds and the pre-deploy gate run with
 `oom_score_adj=900` so a build is killed before anything else. Load tests never run on this server.
+
+## Episodes (videos for msgcrm.in), 2026-12-16
+- `apt-get install --no-install-recommends ffmpeg` (Ubuntu 6.1.1; libx264 + aac). `episodes:work` runs every minute from the scheduler and
+  compresses one upload at a time with `nice -n 15` (a 40 s 1080×1920 clip: ~12 s, 60 MB → 4.1 MB).
+- Media: `storage/app/public/episodes/` (served at `/storage/episodes/`, one-year immutable cache: nginx rule in
+  `deploy/nginx/login.msgcrm.in.conf`, also applied to the live vhost). Uploads waiting: `storage/app/private/episodes-incoming/`.
+  `/usr/local/sbin/msgcrm-disk-cleanup.sh` refuses any `/storage/app` or `/public/storage` path (allowlist + protected pattern).
+  Not in the DB backup: back the folder up with the rest of `storage/app`.
+- Uploads are sent in 8 MB chunks (nginx/PHP limit stays 50 MB) for videos up to 100 MB.
+- `.env`: `LANDING_DISPATCH_TOKEN` (GitHub token with repo access to msgcrm-landing; never printed). Without it rebuilds are logged as skipped.
