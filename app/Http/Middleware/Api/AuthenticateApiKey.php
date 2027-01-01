@@ -6,6 +6,7 @@ use App\Models\ApiKey;
 use App\Models\ApiRequestLog;
 use App\Models\User;
 use App\Models\Workspace;
+use App\Support\Security\SecurityStats;
 use App\Support\Team\MemberAccess;
 use App\Support\Team\PhoneMask;
 use App\Support\Tenancy\CurrentWorkspace;
@@ -29,6 +30,10 @@ class AuthenticateApiKey
 
     public static function error(string $code, string $message, int $status, array $headers = []): Response
     {
+        if ($status === 401 || $status === 403) {
+            SecurityStats::hit('api_refused');
+        }
+
         return response()->json(['error' => ['code' => $code, 'message' => $message]], $status, $headers);
     }
 

@@ -13,6 +13,7 @@ use App\Models\WebhookEndpoint;
 use App\Support\Audit;
 use App\Support\Branding\Brand;
 use App\Support\Flows\SafeHttp;
+use App\Support\Security\SecurityNotices;
 use App\Support\Security\TrustGate;
 use App\Support\Tenancy\CurrentWorkspace;
 use App\Support\Webhooks\Webhooks;
@@ -66,6 +67,15 @@ class DeveloperController extends Controller
 
         [$key, $plain] = ApiKey::issue($data['name'], array_values(array_unique($data['scopes'])), $data['rate_limit'], $request->user()->id);
         Audit::log('api.key_created', $key, ['name' => $key->name, 'scopes' => $key->scopes]);
+        // A key on an account younger than 7 days: how the 2027-01-02 probe started. Instant Security alert.
+        $owner = $current->get()->owner;
+        if ($owner && $owner->created_at?->gt(now()->subDays(7))) {
+            $u = $request->user();
+            SecurityNotices::raise('security_new_account_key', __('API key created on a new account'), "{$u->email} · {$current->get()->name} · ".implode(', ', $key->scopes), $u, (string) $request->ip(),
+                ['name' => $u->name, 'email' => $u->email, 'workspace' => $current->get()->name, 'age' => $owner->created_at->diffForHumans(), 'scopes' => implode(', ', $key->scopes), 'ip' => (string) $request->ip()],
+                [[__('User'), $u->name.' · '.$u->email], [__('Workspace'), $current->get()->name], [__('Account age'), $owner->created_at->diffForHumans()], [__('Scopes'), implode(', ', $key->scopes)], [__('IP'), (string) $request->ip()]],
+                '/admin/workspaces/'.$current->get()->id);
+        }
 
         return back()->with('newKey', $plain);
     }

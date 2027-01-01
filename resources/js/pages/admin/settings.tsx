@@ -1688,6 +1688,11 @@ function SettingsForm({
                             t("Sign-ups per IP per day"),
                             { type: "number" },
                         )}
+                        {text(
+                            "security.attack_threshold",
+                            t("Attack alert: blocked attempts in 10 minutes"),
+                            { type: "number" },
+                        )}
                     </div>
                     <Field
                         label={t("Admin IP allowlist (optional)")}

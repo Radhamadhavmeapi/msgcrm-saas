@@ -315,3 +315,11 @@ systemctl set-property pm2-msgsaas.service MemoryHigh=1G MemoryMax=1300M
   every port for 24 h (nftables). Action `msgcrm-alert` runs `php artisan security:ip-blocked <ip> <jail>` as msgsaas from ~/app.
   Never banned: localhost, this server, the owner's ranges. Unban: `fail2ban-client set msgcrm-auth-abuse unbanip <ip>`.
 - Country database: `storage/app/geo/dbip-country-lite.mmdb` (DB-IP Lite, CC BY 4.0), `security:geo-update` on the 3rd of each month.
+
+## Security monitoring export (root)
+- `/usr/local/sbin/msgcrm-security-export` runs every minute from `/etc/cron.d/msgcrm-security-export` and writes
+  `/var/lib/msgcrm-security/export.json` (644, no secrets): fail2ban's current bans (all jails, read-only from its sqlite DB),
+  the permanent nginx blocklist (`/www/server/panel/vhost/nginx/msgcrm-blocklist.conf`) and per-minute hits by blocklisted IPs
+  (nginx "access forbidden by rule" in the login/loginapi/api/msg error logs). The app reads it (`SECURITY_EXPORT_PATH`) in
+  `security:watch` (every minute) for Admin → System → Security and the "Attack in progress" pattern alert.
+- fail2ban no longer sends per-IP alerts (the `msgcrm-alert` action was removed from the msgcrm-auth-abuse jail).

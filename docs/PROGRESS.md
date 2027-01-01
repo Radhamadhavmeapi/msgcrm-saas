@@ -620,3 +620,9 @@ After a reset-code flood on the old msg.msgcrm.in app (138.16.184.58, no breach)
 - Sign-ups: 3 per IP a day (Settings → Security). A passed challenge is stored in users.turnstile_passed_at.
 - Email verification: the emailed link (GET/HEAD) only shows a "Confirm my email" page; its POST verifies (and records the human check).
 - Until the workspace owner is verified + checked (+ not suspended): no number connect, no API keys, API 403 account_not_verified, sending blocked ('unverified'). /security-check lets older or fail-open accounts pass the check. Existing accounts were backfilled as checked.
+
+## 2027-01-02 – Security monitoring
+- Admin → System → Security (super admins): hourly attempts (sign-ins ok/failed, resets, sign-ups, Turnstile failures, API 401/403, blocklisted-IP hits), current bans with country/network (DB-IP country + ASN lite, offline), suspended/suspicious accounts, admin sign-ins, notices to review, status Quiet / Under attack (blocked) / Needs attention.
+- Alerts on patterns only: one "Attack in progress" (> 50 blocked in 10 min, Settings → Security), ≤ 1 update / 6 h, "attack stopped" after 2 quiet hours. Per-IP alerts removed.
+- Instant alerts + notices: admin sign-in from new device/country, right password on a suspended account, new admin, API key on an account < 7 days old, admin email changed.
+- 9:00 AM IST daily summary (email + WhatsApp by default).

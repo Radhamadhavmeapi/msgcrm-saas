@@ -6,9 +6,10 @@ use App\Models\LoginEvent;
 use App\Models\User;
 use App\Notifications\SecurityNotification;
 use App\Support\Admin\ClientInfo;
-use App\Support\AdminAlerts\AdminAlerts;
 use App\Support\Audit;
 use App\Support\Security\GeoIp;
+use App\Support\Security\SecurityNotices;
+use App\Support\Security\SecurityStats;
 use App\Support\Time;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Lockout;
@@ -34,12 +35,14 @@ class AuditAuthEvents
         return [
             Login::class => function (Login $e) {
                 $this->log('auth.login', $e->user, ['remember' => $e->remember]);
+                SecurityStats::hit('login_ok');
                 $this->newDevice($e->user);
                 $this->adminFromNewPlace($e->user);
                 $this->history($e->user, true);
             },
             Logout::class => fn (Logout $e) => $e->user ? $this->log('auth.logout', $e->user) : null,
             Failed::class => function (Failed $e) {
+                SecurityStats::hit('login_failed');
                 Audit::log('auth.failed', $e->user instanceof User ? $e->user : null, ['email' => Str::lower((string) ($e->credentials['email'] ?? ''))], actor: null);
                 $this->history($e->user, false);
             },
@@ -109,10 +112,10 @@ class AuditAuthEvents
             $newDevice => __('a new device'),
             default => __('a new country'),
         };
-        AdminAlerts::fire('security_admin_login',
+        SecurityNotices::raise('security_admin_login', __('Admin sign-in from :why', ['why' => $why]), "{$user->name} ({$user->email}): {$device}, ".($country ?? '—').', '.$r->ip(), $user, (string) $r->ip(),
             ['name' => $user->name, 'email' => $user->email, 'why' => $why, 'device' => $device, 'country' => $country ?? __('unknown country'), 'ip' => (string) $r->ip()],
             [[__('Admin'), $user->name.' · '.$user->email], [__('Device'), $device], [__('Country'), $country ?? '—'], [__('IP'), (string) $r->ip()], [__('When'), Time::admin(now(), true)]],
-            '/admin/users/'.$user->id, ['urgent' => true, 'tag' => 'security-admin-login-'.$user->id]);
+            '/admin/users/'.$user->id);
     }
 
     /** Login history shown on the admin user page (IP, device, rough location). */

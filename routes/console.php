@@ -34,6 +34,9 @@ Schedule::command('crm:tick')->everyMinute()->withoutOverlapping();
 Schedule::command('episodes:work')->everyMinute()->withoutOverlapping(20)->runInBackground();
 // Offline IP → country database for security alerts (DB-IP Lite, published at the start of each month).
 Schedule::command('security:geo-update')->monthlyOn(3, '04:20')->withoutOverlapping(30);
+// Security monitoring: firewall/nginx data in + "attack in progress" pattern alerts; 9:00 AM IST summary.
+Schedule::command('security:watch')->everyMinute()->withoutOverlapping(5);
+Schedule::command('security:daily-summary')->dailyAt('03:30')->withoutOverlapping(30);
 Schedule::command('crm:recalculate-scores')->dailyAt('02:30')->withoutOverlapping();
 Schedule::command('flows:expire')->everyFiveMinutes()->withoutOverlapping();
 

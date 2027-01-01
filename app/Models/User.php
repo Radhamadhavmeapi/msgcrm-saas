@@ -4,11 +4,13 @@ namespace App\Models;
 
 use App\Enums\WorkspaceRole;
 use App\Notifications\Channels\WhatsAppChannel;
+use App\Observers\UserSecurityObserver;
 use App\Support\Security\AuthShield;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -41,6 +43,7 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
+#[ObservedBy(UserSecurityObserver::class)]
 #[Fillable(['name', 'email', 'phone', 'password', 'locale'])]
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', 'current_workspace_id'])]
 class User extends Authenticatable implements MustVerifyEmail, PasskeyUser

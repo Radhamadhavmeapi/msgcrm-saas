@@ -8,16 +8,20 @@ use RuntimeException;
 use Throwable;
 
 /**
- * Country of an IP from an offline database on this server: DB-IP "IP to Country Lite" (CC BY 4.0, https://db-ip.com),
- * refreshed monthly by `security:geo-update`. IPs are never sent anywhere.
+ * Country and network (ASN) of an IP from offline databases on this server: DB-IP "IP to Country Lite" and "IP to ASN
+ * Lite" (CC BY 4.0, https://db-ip.com), refreshed monthly by `security:geo-update`. IPs are never sent anywhere.
  */
 class GeoIp
 {
     public const URL = 'https://download.db-ip.com/free/dbip-country-lite-%s.mmdb.gz';
 
-    private static ?Reader $reader = null;
+    public const ASN_URL = 'https://download.db-ip.com/free/dbip-asn-lite-%s.mmdb.gz';
 
-    private static ?string $opened = null;
+    /** @var array<string, Reader> */
+    private static array $readers = [];
+
+    /** @var array<string, string> */
+    private static array $opened = [];
 
     /** @var array<string, string>|null tests: IP → country instead of the database */
     private static ?array $fake = null;
@@ -28,9 +32,28 @@ class GeoIp
         self::$fake = $map;
     }
 
-    public static function path(): string
+    public static function path(string $kind = 'country'): string
     {
-        return storage_path('app/geo/dbip-country-lite.mmdb');
+        return storage_path("app/geo/dbip-{$kind}-lite.mmdb");
+    }
+
+    /** "AS7922 Comcast Cable Communications, LLC", or null. */
+    public static function network(?string $ip): ?string
+    {
+        if (self::$fake !== null) {
+            return $ip ? (self::$fake['net:'.$ip] ?? null) : null;
+        }
+        if (! $ip || ! filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+            return null;
+        }
+        try {
+            $row = self::reader('asn')?->get($ip);
+            $num = $row['autonomous_system_number'] ?? null;
+
+            return $num ? trim('AS'.$num.' '.mb_substr((string) ($row['autonomous_system_organization'] ?? ''), 0, 60)) : null;
+        } catch (Throwable) {
+            return null;
+        }
     }
 
     /** ISO 3166 country code ("IN"), or null (private IP, no database, unknown). */
@@ -43,7 +66,7 @@ class GeoIp
             return null;
         }
         try {
-            $r = self::reader();
+            $r = self::reader('country');
             $code = $r?->get($ip)['country']['iso_code'] ?? null;
 
             return is_string($code) && preg_match('/^[A-Z]{2}$/', $code) ? $code : null;
@@ -52,13 +75,20 @@ class GeoIp
         }
     }
 
-    /** Downloads this month's database (or last month's, early in the month) and swaps it in. @return string the file used */
+    /** Downloads this month's databases (or last month's, early in the month) and swaps them in. @return string the files used */
     public static function update(): string
     {
-        $tmp = self::path().'.download';
-        @mkdir(dirname(self::path()), 0775, true);
+        return self::download('country', self::URL, fn ($r) => ($r->get('8.8.8.8')['country']['iso_code'] ?? null) !== null)
+            .', '.self::download('asn', self::ASN_URL, fn ($r) => ($r->get('8.8.8.8')['autonomous_system_number'] ?? null) !== null);
+    }
+
+    private static function download(string $kind, string $pattern, callable $answers): string
+    {
+        $path = self::path($kind);
+        $tmp = $path.'.download';
+        @mkdir(dirname($path), 0775, true);
         foreach ([now()->format('Y-m'), now()->subMonthNoOverflow()->format('Y-m')] as $month) {
-            $url = sprintf(self::URL, $month);
+            $url = sprintf($pattern, $month);
             $r = Http::timeout(120)->withOptions(['sink' => $tmp.'.gz'])->get($url);
             if (! $r->successful()) {
                 continue;
@@ -72,32 +102,32 @@ class GeoIp
             fclose($out);
             @unlink($tmp.'.gz');
             $check = new Reader($tmp); // throws when the file is not a valid database
-            $ok = ($check->get('8.8.8.8')['country']['iso_code'] ?? null) !== null;
+            $ok = $answers($check);
             $check->close();
             if (! $ok) {
-                throw new RuntimeException('The downloaded country database does not answer lookups.');
+                throw new RuntimeException("The downloaded {$kind} database does not answer lookups.");
             }
-            rename($tmp, self::path());
-            self::$reader = null;
+            rename($tmp, $path);
+            unset(self::$readers[$kind], self::$opened[$kind]);
 
             return basename($url);
         }
         @unlink($tmp.'.gz');
-        throw new RuntimeException('No country database could be downloaded from db-ip.com.');
+        throw new RuntimeException("No {$kind} database could be downloaded from db-ip.com.");
     }
 
-    private static function reader(): ?Reader
+    private static function reader(string $kind): ?Reader
     {
-        $path = self::path();
+        $path = self::path($kind);
         $stamp = is_file($path) ? $path.'@'.filemtime($path) : null;
         if ($stamp === null) {
             return null;
         }
-        if (self::$opened !== $stamp) {
-            self::$reader = new Reader($path);
-            self::$opened = $stamp;
+        if ((self::$opened[$kind] ?? null) !== $stamp) {
+            self::$readers[$kind] = new Reader($path);
+            self::$opened[$kind] = $stamp;
         }
 
-        return self::$reader;
+        return self::$readers[$kind];
     }
 }

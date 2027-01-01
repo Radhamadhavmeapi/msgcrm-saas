@@ -10,6 +10,9 @@ return [
     // Public API + WebSocket host (loginapi.msgcrm.in).
     'api_host' => env('API_HOST'),
 
+    // Written every minute by root (/usr/local/sbin/msgcrm-security-export): fail2ban bans, the nginx blocklist and its hits.
+    'security_export' => env('SECURITY_EXPORT_PATH', '/var/lib/msgcrm-security/export.json'),
+
     // Optional fallback for resellers without a custom domain: "<slug>.<base>" (needs wildcard DNS + cert).
     'reseller_subdomain_base' => env('RESELLER_SUBDOMAIN_BASE'),
 

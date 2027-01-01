@@ -24,6 +24,7 @@ use App\Http\Controllers\Admin\ResellerController;
 use App\Http\Controllers\Admin\RevenueController;
 use App\Http\Controllers\Admin\RoleController;
 use App\Http\Controllers\Admin\SearchController;
+use App\Http\Controllers\Admin\SecurityController;
 use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\Admin\SubscriptionController;
 use App\Http\Controllers\Admin\SystemActionController;
@@ -193,6 +194,11 @@ Route::middleware(['auth', 'verified', 'super-admin', 'not-impersonating', 'admi
     Route::post('followups/people/{person}/preview', [FollowupController::class, 'preview'])->whereNumber('person')->name('followups.preview');
     Route::post('followups/people/{person}/send', [FollowupController::class, 'send'])->whereNumber('person')->middleware('throttle:30,1,followups-send')->name('followups.send');
     Route::post('followups/people/{person}/{action}', [FollowupController::class, 'update'])->whereNumber('person')->whereIn('action', ['snooze', 'done', 'reopen', 'optin', 'demo', 'resume'])->name('followups.update');
+
+    // System → Security (super admins only: AdminPermissions maps security to null).
+    Route::get('security', [SecurityController::class, 'index'])->name('security.index');
+    Route::post('security/notices/review', [SecurityController::class, 'review'])->name('security.notices.review-all');
+    Route::post('security/notices/{notice}/review', [SecurityController::class, 'review'])->whereNumber('notice')->name('security.notices.review');
 
     // Admin alerts (super admins only: AdminPermissions maps admin-alerts to null).
     Route::get('admin-alerts', [AdminAlertController::class, 'index'])->name('admin-alerts.index');

@@ -52,6 +52,7 @@ export const adminNavGroups: NavGroup[] = [
             { title: 'Roles & admins', href: '/admin/roles', icon: ShieldCheck, module: 'super' },
             { title: 'Audit logs', href: '/admin/audit-logs', icon: ScrollText, module: 'audit' },
             { title: 'System', href: '/admin/system', icon: Activity, module: 'system' },
+            { title: 'Security', href: '/admin/security', icon: ShieldAlert, module: 'super' },
             { title: 'Admin alerts', href: '/admin/admin-alerts', icon: BellRing, module: 'super' },
             { title: 'Backups', href: '/admin/backups', icon: DatabaseBackup, module: 'super' },
             { title: 'Android App', href: '/admin/app-releases', icon: Smartphone, module: 'super' },

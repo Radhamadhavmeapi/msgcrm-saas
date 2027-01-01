@@ -6,9 +6,9 @@ use App\Models\LoginEvent;
 use App\Models\Reseller;
 use App\Models\User;
 use App\Support\Security\GeoIp;
+use App\Support\Security\SecurityStats;
 use App\Support\Settings\Settings;
 use Illuminate\Auth\Notifications\ResetPassword;
-use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -72,7 +72,8 @@ test('forgot password answers the same for unknown emails and stops after 3 link
         $this->post('/forgot-password', ['email' => $user->email])->assertSessionHasNoErrors()->assertSessionHas('status');
     }
     Notification::assertSentToTimes($user, ResetPassword::class, 3);
-    expect(securityAlerts('security_attack'))->toBe(1);
+    expect(securityAlerts('security_attack'))->toBe(0); // counted, never alerted per IP
+    expect(SecurityStats::sum(['reset_blocked'], now()->subDay()))->toBe(1);
 
     $this->travel(61)->minutes();               // an hour later the email may ask again
     $this->post('/forgot-password', ['email' => $user->email]);
@@ -94,7 +95,8 @@ test('5 wrong passwords lock that account for that IP for 15 minutes (right pass
     }
     $this->post('/login', ['email' => $user->email, 'password' => 'Secret-pass-1'])->assertSessionHasErrors(['email' => 'Too many failed sign-in attempts. Try again in 15 minutes.']);
     $this->assertGuest();
-    expect(securityAlerts('security_attack'))->toBe(1);
+    expect(SecurityStats::sum(['login_failed'], now()->subDay()))->toBe(5)
+        ->and(SecurityStats::sum(['lockout'], now()->subDay()))->toBe(1);
 
     $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.7'])->post('/login', ['email' => $user->email, 'password' => 'Secret-pass-1']);
     $this->assertAuthenticatedAs($user);
@@ -130,13 +132,4 @@ test('an admin sign-in from a new device or country raises a Security alert; a k
     $signIn($customer, $chrome, '203.0.113.1');
     $signIn($customer, $firefox, '203.0.113.2');
     expect(securityAlerts('security_admin_login'))->toBe(2);
-});
-
-test('security:ip-blocked (fail2ban) sends one alert per IP a day', function () {
-    GeoIp::fake(['203.0.113.9' => 'RU']);
-    expect(Artisan::call('security:ip-blocked', ['ip' => '203.0.113.9', 'rule' => 'msgcrm-auth-abuse']))->toBe(0)
-        ->and(Artisan::call('security:ip-blocked', ['ip' => '203.0.113.9', 'rule' => 'msgcrm-auth-abuse']))->toBe(0)
-        ->and(Artisan::call('security:ip-blocked', ['ip' => 'not-an-ip']))->not->toBe(0);
-    $d = AdminAlertDelivery::where('event', 'security_ip_blocked')->where('recipient', 'ops@example.com')->sole();
-    expect($d->subject)->toBe('🛡️ Security: IP 203.0.113.9 blocked')->and($d->body)->toContain('RU')->toContain('msgcrm-auth-abuse');
 });

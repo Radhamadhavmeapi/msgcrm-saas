@@ -2,6 +2,7 @@
 
 namespace Tests;
 
+use App\Observers\UserSecurityObserver;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Laravel\Fortify\Features;
 
@@ -12,6 +13,7 @@ abstract class TestCase extends BaseTestCase
      */
     protected function setUpTraits()
     {
+        UserSecurityObserver::$quiet = true; // admin fixtures must not raise "new admin" alerts
         // Runs before RefreshDatabase migrates anything.
         $connection = config('database.default');
         $database = config("database.connections.{$connection}.database");

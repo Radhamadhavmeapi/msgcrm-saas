@@ -12,6 +12,7 @@ use App\Support\Branding\Brand;
 use App\Support\Partners\Referrals;
 use App\Support\Phone;
 use App\Support\Security\AuthShield;
+use App\Support\Security\SecurityStats;
 use App\Support\Settings\Settings;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -92,6 +93,7 @@ class CreateNewUser implements CreatesNewUsers
             return $user;
         });
         AuthShield::signupCounted(request()->ip()); // daily sign-up limit per IP
+        SecurityStats::hit('signup_ok');
 
         return $user;
     }

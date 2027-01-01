@@ -9,9 +9,13 @@ use App\Models\User;
 use App\Support\Branding\Brand;
 use App\Support\Partners\Referrals;
 use App\Support\Security\AuthShield;
+use App\Support\Security\GeoIp;
+use App\Support\Security\SecurityNotices;
 use App\Support\Settings\Settings;
+use App\Support\Time;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password as PasswordBroker;
@@ -86,6 +90,15 @@ class FortifyServiceProvider extends ServiceProvider
             }
 
             if ($user->isSuspended()) {
+                // Right password for a suspended account: someone has (or guessed) its credentials. Alert once an hour.
+                if (Cache::add('security-suspended-login:'.$user->id, 1, 3600)) {
+                    $ip = (string) $request->ip();
+                    SecurityNotices::raise('security_suspended_login', __('Correct password for a suspended account'), "{$user->name} ({$user->email}) from {$ip}", $user, $ip,
+                        ['name' => $user->name, 'email' => $user->email, 'ip' => $ip, 'country' => GeoIp::country($ip) ?? '—'],
+                        [[__('Account'), $user->name.' · '.$user->email], [__('IP'), $ip], [__('Country'), GeoIp::country($ip) ?? '—'], [__('When'), Time::admin(now(), true)]],
+                        '/admin/users/'.$user->id);
+                }
+
                 return null;
             }
 

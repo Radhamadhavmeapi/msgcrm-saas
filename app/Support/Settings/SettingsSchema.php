@@ -255,6 +255,7 @@ class SettingsSchema
             'security.lockout_attempts' => $f('security', 'int', 5),
             'security.lockout_minutes' => $f('security', 'int', 15),
             'security.signups_per_ip_day' => $f('security', 'int', 3),
+            'security.attack_threshold' => $f('security', 'int', 50),
 
             // Maintenance
             'maintenance.enabled' => $f('maintenance', 'bool', false),

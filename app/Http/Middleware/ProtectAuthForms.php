@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Support\Security\AuthShield;
+use App\Support\Security\SecurityStats;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Password;
@@ -23,6 +24,11 @@ class ProtectAuthForms
         if (! $request->isMethod('post') || ! in_array($request->path(), self::CHALLENGED, true)) {
             return $next($request);
         }
+        match ($request->path()) {
+            'register' => SecurityStats::hit('signup_attempt'),
+            'forgot-password' => SecurityStats::hit('reset_request'),
+            default => null,
+        };
         AuthShield::verifyChallenge($request);
 
         if ($request->path() === 'register' && ! AuthShield::signupAllowed($request)) {
