@@ -37,6 +37,7 @@ use App\Http\Controllers\App\NumberToolsController;
 use App\Http\Controllers\App\ReportController;
 use App\Http\Controllers\App\SupportController;
 use App\Http\Controllers\AppDownloadController;
+use App\Http\Controllers\Auth\AccountCheckController;
 use App\Http\Controllers\BannerController;
 use App\Http\Controllers\ExportController;
 use App\Http\Controllers\InvitationController;
@@ -93,6 +94,18 @@ Route::post('u/journey/{person}', [JourneyUnsubscribeController::class, 'store']
 
 // Engine media download: signed, expiring URL; no session (work order §4).
 Route::get('internal/media/{media}', [MediaController::class, 'engine'])->whereNumber('media')->middleware(['signed', 'throttle:120,1'])->name('media.engine');
+
+// Email verification needs a real click: the emailed link (GET) only shows a confirm page; its POST verifies.
+// Registered here, after Fortify, so these replace Fortify's GET-verifies route of the same name.
+Route::middleware(['auth', 'signed', 'throttle:6,1'])->group(function () {
+    Route::get('email/verify/{id}/{hash}', [AccountCheckController::class, 'showConfirm'])->name('verification.verify');
+    Route::post('email/verify/{id}/{hash}', [AccountCheckController::class, 'confirm'])->name('verification.confirm');
+});
+// The human check (Turnstile) for accounts that have not passed it yet: needed to connect numbers, send and use the API.
+Route::middleware(['auth', 'throttle:20,1'])->group(function () {
+    Route::get('security-check', [AccountCheckController::class, 'showCheck'])->name('security-check.show');
+    Route::post('security-check', [AccountCheckController::class, 'check'])->name('security-check.store');
+});
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('invitations/{token}/accept', [InvitationController::class, 'accept'])->name('invitations.accept');

@@ -66,7 +66,9 @@ class CampaignRunner
         }
 
         if ($c->workspace->sendingPaused()) {
-            $c->forceFill(['status' => 'paused', 'status_reason' => $c->workspace->sendingBlock() === 'admin' ? 'sending_suspended' : 'plan_expired', 'tick_token' => null])->save();
+            $c->forceFill(['status' => 'paused', 'status_reason' => match ($c->workspace->sendingBlock()) {
+                'admin' => 'sending_suspended', 'unverified' => 'account_not_verified', default => 'plan_expired'
+            }, 'tick_token' => null])->save();
             $this->broadcast($c, force: true);
 
             return null;

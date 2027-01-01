@@ -183,9 +183,7 @@ class WhatsAppEngine
     {
         $ws = $number->workspace;
         if ($ws?->sendingPaused()) {
-            throw $ws->sendingBlock() === 'admin'
-                ? new EngineException('Sending is suspended for this workspace by the platform. Contact support.', 423)
-                : new EngineException('Sending is paused because the plan expired. Renew to continue.', 402);
+            throw new EngineException($ws->sendingBlockMessage(), in_array($ws->sendingBlock(), ['admin', 'unverified', 'read_only'], true) ? 423 : 402);
         }
         if ($ws?->throttled()) {
             throw new EngineException('Sending is temporarily limited for this workspace. Try again later.', 429);

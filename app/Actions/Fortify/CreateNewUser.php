@@ -11,6 +11,7 @@ use App\Models\WorkspaceInvitation;
 use App\Support\Branding\Brand;
 use App\Support\Partners\Referrals;
 use App\Support\Phone;
+use App\Support\Security\AuthShield;
 use App\Support\Settings\Settings;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -46,7 +47,7 @@ class CreateNewUser implements CreatesNewUsers
         // Signing up on a reseller domain makes you that reseller's customer.
         $reseller = app(Brand::class)->reseller;
 
-        return DB::transaction(function () use ($input, $reseller, $phone, $optin) {
+        $user = DB::transaction(function () use ($input, $reseller, $phone, $optin) {
             $user = User::create([
                 'name' => $input['name'],
                 'email' => $input['email'],
@@ -57,6 +58,8 @@ class CreateNewUser implements CreatesNewUsers
                 'phone' => $phone,
                 'whatsapp_optin' => $optin,
                 'reseller_id' => $reseller?->id,
+                // Passed the sign-up Turnstile (ProtectAuthForms); otherwise they pass it later at /security-check.
+                'turnstile_passed_at' => request()->attributes->get('turnstile_passed') ? now() : null,
                 // Verification can be switched off in Admin -> Settings -> Registration.
                 'email_verified_at' => Settings::get('registration.require_verification') ? null : now(),
             ])->save();
@@ -88,5 +91,8 @@ class CreateNewUser implements CreatesNewUsers
 
             return $user;
         });
+        AuthShield::signupCounted(request()->ip()); // daily sign-up limit per IP
+
+        return $user;
     }
 }

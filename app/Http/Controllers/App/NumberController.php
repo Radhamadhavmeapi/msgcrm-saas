@@ -25,6 +25,7 @@ use App\Support\Numbers\NumberInsights;
 use App\Support\Numbers\NumberProfile;
 use App\Support\Numbers\NumberSafety;
 use App\Support\Partners\Capacity;
+use App\Support\Security\TrustGate;
 use App\Support\Settings\Settings;
 use App\Support\Team\MemberAccess;
 use App\Support\Team\Routing;
@@ -177,6 +178,9 @@ class NumberController extends Controller
     {
         $workspace = $current->get();
         $this->authorize('update', $workspace);
+        if ($gate = TrustGate::check($workspace)) {
+            return $gate;
+        }
 
         $data = $this->validateConnect($request) + $request->validate(['name' => ['nullable', 'string', 'max:100']]);
 
@@ -217,6 +221,9 @@ class NumberController extends Controller
     public function connect(Request $request, CurrentWorkspace $current, int $number): RedirectResponse
     {
         $this->authorize('update', $current->get());
+        if ($gate = TrustGate::check($current->get())) {
+            return $gate;
+        }
         $row = WaNumber::findOrFail($number);
         $data = $this->validateConnect($request);
 
@@ -302,6 +309,9 @@ class NumberController extends Controller
     public function reconnect(CurrentWorkspace $current, int $number): RedirectResponse
     {
         $this->authorize('update', $current->get());
+        if ($gate = TrustGate::check($current->get())) {
+            return $gate;
+        }
         $row = WaNumber::findOrFail($number);
 
         try {

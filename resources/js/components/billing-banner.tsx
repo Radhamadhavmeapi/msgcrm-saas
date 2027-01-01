@@ -24,6 +24,19 @@ export function BillingBanner() {
         );
     }
 
+    // New account: the owner has not finished the security check yet (no numbers, sending or API until then).
+    if (workspace?.sending?.block === 'unverified') {
+        return (
+            <div className="px-3 pt-3 md:px-4">
+                <div role="alert" data-test="account-unverified" className="flex flex-wrap items-center gap-3 rounded-xl border border-[color-mix(in_oklab,var(--warning)_40%,transparent)] bg-[color-mix(in_oklab,var(--warning)_12%,transparent)] py-3 pl-4 pr-4 text-sm">
+                    <TriangleAlert className="size-4 shrink-0" />
+                    <span className="flex-1">{t('Finish a quick security check to connect numbers, send messages and use the API.')}</span>
+                    <Link href="/security-check" className="font-medium text-brand underline">{t('Start the check')}</Link>
+                </div>
+            </div>
+        );
+    }
+
     // Suspended by the platform (abuse / support): takes priority over billing.
     if (workspace?.sending?.block === 'admin' || workspace?.sending?.throttled) {
         const suspended = workspace.sending.block === 'admin';

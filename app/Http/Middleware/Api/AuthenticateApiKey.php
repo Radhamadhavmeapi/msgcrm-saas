@@ -82,6 +82,11 @@ class AuthenticateApiKey
         if (! $ws || $ws->isSuspended()) {
             return self::error('workspace_suspended', 'This workspace is suspended.', 403);
         }
+        // The owner (or the key's creator) is suspended, or the owner has not verified their email / passed the human check.
+        $creator = $key->created_by ? User::find($key->created_by) : null;
+        if ($ws->ownerUntrusted() || $creator?->isSuspended()) {
+            return self::error('account_not_verified', 'This account is not allowed to use the API until the owner verifies their email and finishes the security check.', 403);
+        }
         // Read-only (unpaid partner charge): reading still works, changes and sends are refused.
         if ($ws->isReadOnly() && ! in_array($request->method(), ['GET', 'HEAD', 'OPTIONS'], true)) {
             return self::error('workspace_read_only', 'This account is read-only for now. Nothing was changed. Please contact your provider.', 423);

@@ -614,3 +614,9 @@ After a reset-code flood on the old msg.msgcrm.in app (138.16.184.58, no breach)
   (`security:ip-blocked`, once per IP a day, ≤ 10 an hour), admin sign-in from a new device or country (vs. the last 180 days).
 - Country: offline DB-IP Lite database (`security:geo-update`, monthly; IPs never leave the server), stored on login_events.
 - Code: `App\Support\Security\{AuthShield,GeoIp}`, `ProtectAuthForms`, `components/turnstile.tsx`. Tests: `tests/Feature/Auth/AuthShieldTest.php`.
+
+## 2027-01-02 – Sign-up abuse hardening ("Artex Probe" incident)
+- Turnstile now runs on every host of ours (login, loginapi, api, the /p/<slug> fallback); only verified partner domains skip it (loginapi.msgcrm.in was skipped before — that is how the probe signed up).
+- Sign-ups: 3 per IP a day (Settings → Security). A passed challenge is stored in users.turnstile_passed_at.
+- Email verification: the emailed link (GET/HEAD) only shows a "Confirm my email" page; its POST verifies (and records the human check).
+- Until the workspace owner is verified + checked (+ not suspended): no number connect, no API keys, API 403 account_not_verified, sending blocked ('unverified'). /security-check lets older or fail-open accounts pass the check. Existing accounts were backfilled as checked.

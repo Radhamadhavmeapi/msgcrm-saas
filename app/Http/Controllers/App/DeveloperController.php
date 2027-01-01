@@ -13,6 +13,7 @@ use App\Models\WebhookEndpoint;
 use App\Support\Audit;
 use App\Support\Branding\Brand;
 use App\Support\Flows\SafeHttp;
+use App\Support\Security\TrustGate;
 use App\Support\Tenancy\CurrentWorkspace;
 use App\Support\Webhooks\Webhooks;
 use Illuminate\Http\RedirectResponse;
@@ -54,6 +55,9 @@ class DeveloperController extends Controller
 
     public function storeKey(Request $request, CurrentWorkspace $current): RedirectResponse
     {
+        if ($gate = TrustGate::check($current->get())) {
+            return $gate;
+        }
         $data = $request->validate(['name' => ['required', 'string', 'max:80'], 'scopes' => ['required', 'array', 'min:1'], 'scopes.*' => [Rule::in(ApiKey::SCOPES)], 'rate_limit' => ['required', 'integer', 'between:1,600']]);
 
         if (ApiKey::whereNull('revoked_at')->count() >= 20) {

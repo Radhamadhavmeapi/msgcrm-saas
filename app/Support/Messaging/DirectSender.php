@@ -43,9 +43,11 @@ class DirectSender
 
         $ws = $number->workspace;
         if ($ws->sendingPaused()) {
-            throw $ws->sendingBlock() === 'admin'
-                ? new SendRefused('sending_suspended', 'Sending is suspended for this workspace by the platform. Contact support.')
-                : new SendRefused('plan_expired', 'The plan expired, so sending is paused. Renew to continue.');
+            throw match ($ws->sendingBlock()) {
+                'admin' => new SendRefused('sending_suspended', 'Sending is suspended for this workspace by the platform. Contact support.'),
+                'unverified' => new SendRefused('account_not_verified', $ws->sendingBlockMessage()),
+                default => new SendRefused('plan_expired', 'The plan expired, so sending is paused. Renew to continue.'),
+            };
         }
         if ($ws->throttled()) {
             throw new SendRefused('throttled', 'Sending is temporarily limited for this workspace. Try again later.');

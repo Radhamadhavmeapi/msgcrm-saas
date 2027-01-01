@@ -166,7 +166,15 @@ class Workspace extends Model
 
     public function sendingPaused(): bool
     {
-        return $this->sending_suspended_at !== null || $this->read_only_at !== null || $this->billingState() === 'paused';
+        return $this->sending_suspended_at !== null || $this->read_only_at !== null || $this->billingState() === 'paused' || $this->ownerUntrusted();
+    }
+
+    private ?bool $ownerUntrustedMemo = null;
+
+    /** The owner has not verified their email / passed the human check yet, or is suspended: no numbers, sending or API. */
+    public function ownerUntrusted(): bool
+    {
+        return $this->ownerUntrustedMemo ??= ($o = $this->owner) !== null && ! $o->isTrusted();
     }
 
     /** Read-only (partner's wholesale charge unpaid 7 days after due): everything visible, nothing can change or send. */
@@ -175,10 +183,27 @@ class Workspace extends Model
         return $this->read_only_at !== null;
     }
 
-    /** Why sending is blocked: admin (suspended by the platform) | plan_expired | null. */
+    /** Why sending is blocked: admin (suspended by the platform) | unverified (owner's account checks) | read_only | plan_expired | null. */
     public function sendingBlock(): ?string
     {
-        return $this->sending_suspended_at !== null ? 'admin' : ($this->read_only_at !== null ? 'read_only' : ($this->billingState() === 'paused' ? 'plan_expired' : null));
+        return match (true) {
+            $this->sending_suspended_at !== null => 'admin',
+            $this->ownerUntrusted() => 'unverified',
+            $this->read_only_at !== null => 'read_only',
+            $this->billingState() === 'paused' => 'plan_expired',
+            default => null,
+        };
+    }
+
+    /** The refusal text for a blocked send (engine, direct sends, API). */
+    public function sendingBlockMessage(): string
+    {
+        return match ($this->sendingBlock()) {
+            'admin' => 'Sending is suspended for this workspace by the platform. Contact support.',
+            'unverified' => 'Verify the account owner\'s email and finish the security check before connecting numbers or sending.',
+            'read_only' => 'This account is read-only for now. Please contact your provider.',
+            default => 'Sending is paused because the plan expired. Renew to continue.',
+        };
     }
 
     /** Messages sent in the last hour reached the admin throttle. */

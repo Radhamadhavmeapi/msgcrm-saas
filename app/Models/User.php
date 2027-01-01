@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\WorkspaceRole;
 use App\Notifications\Channels\WhatsAppChannel;
+use App\Support\Security\AuthShield;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -56,6 +57,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     {
         return [
             'email_verified_at' => 'datetime',
+            'turnstile_passed_at' => 'datetime',
             'password' => 'hashed',
             'two_factor_confirmed_at' => 'datetime',
             'is_super_admin' => 'boolean',
@@ -193,6 +195,21 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     public function isSuspended(): bool
     {
         return $this->suspended_at !== null;
+    }
+
+    /**
+     * May connect numbers, send and use the API: not suspended, email verified, and the human check (Turnstile) passed.
+     * Partner-domain customers have no widget on their domain (the partner vouches for them), and with Turnstile
+     * switched off nobody has to pass it.
+     */
+    public function isTrusted(): bool
+    {
+        return ! $this->isSuspended() && $this->email_verified_at !== null && ! $this->needsHumanCheck();
+    }
+
+    public function needsHumanCheck(): bool
+    {
+        return $this->turnstile_passed_at === null && $this->reseller_id === null && AuthShield::configured();
     }
 
     public function switchWorkspace(Workspace $workspace): void

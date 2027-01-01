@@ -447,6 +447,7 @@ class SettingsController extends Controller
                 $k('security.reset_per_ip_hour') => ['sometimes', 'integer', 'min:1', 'max:500'],
                 $k('security.lockout_attempts') => ['sometimes', 'integer', 'min:3', 'max:50'],
                 $k('security.lockout_minutes') => ['sometimes', 'integer', 'min:1', 'max:1440'],
+                $k('security.signups_per_ip_day') => ['sometimes', 'integer', 'min:1', 'max:1000'],
             ],
             'maintenance' => [
                 $k('maintenance.enabled') => $bool,

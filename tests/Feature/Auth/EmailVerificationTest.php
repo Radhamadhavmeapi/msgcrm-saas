@@ -6,7 +6,6 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\URL;
 use Laravel\Fortify\Features;
 
-
 beforeEach(function () {
     $this->skipUnlessFortifyHas(Features::emailVerification());
 });
@@ -38,7 +37,10 @@ test('email can be verified', function () {
         ['id' => $user->id, 'hash' => sha1($user->email)],
     );
 
-    $response = $this->actingAs($user)->get($verificationUrl);
+    // Opening the link only shows the confirm page (mail scanners / prefetchers verify nothing); its POST verifies.
+    $this->actingAs($user)->get($verificationUrl)->assertOk();
+    Event::assertNotDispatched(Verified::class);
+    $response = $this->actingAs($user)->post($verificationUrl);
 
     Event::assertDispatched(Verified::class);
 
@@ -57,7 +59,7 @@ test('email is not verified with invalid hash', function () {
         ['id' => $user->id, 'hash' => sha1('wrong-email')],
     );
 
-    $this->actingAs($user)->get($verificationUrl);
+    $this->actingAs($user)->post($verificationUrl);
 
     Event::assertNotDispatched(Verified::class);
     expect($user->fresh()->hasVerifiedEmail())->toBeFalse();
@@ -74,7 +76,7 @@ test('email is not verified with invalid user id', function () {
         ['id' => 123, 'hash' => sha1($user->email)],
     );
 
-    $this->actingAs($user)->get($verificationUrl);
+    $this->actingAs($user)->post($verificationUrl);
 
     Event::assertNotDispatched(Verified::class);
     expect($user->fresh()->hasVerifiedEmail())->toBeFalse();

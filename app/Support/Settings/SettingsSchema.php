@@ -254,6 +254,7 @@ class SettingsSchema
             'security.reset_per_ip_hour' => $f('security', 'int', 10),
             'security.lockout_attempts' => $f('security', 'int', 5),
             'security.lockout_minutes' => $f('security', 'int', 15),
+            'security.signups_per_ip_day' => $f('security', 'int', 3),
 
             // Maintenance
             'maintenance.enabled' => $f('maintenance', 'bool', false),

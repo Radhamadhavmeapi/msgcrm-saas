@@ -1683,6 +1683,11 @@ function SettingsForm({
                             t("Lockout (minutes, per account and IP)"),
                             { type: "number" },
                         )}
+                        {text(
+                            "security.signups_per_ip_day",
+                            t("Sign-ups per IP per day"),
+                            { type: "number" },
+                        )}
                     </div>
                     <Field
                         label={t("Admin IP allowlist (optional)")}
