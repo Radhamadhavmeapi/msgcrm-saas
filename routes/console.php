@@ -32,6 +32,8 @@ Schedule::command('automation:run')->everyMinute()->withoutOverlapping();
 Schedule::command('crm:tick')->everyMinute()->withoutOverlapping();
 // Episodes: scheduled publishing, video compression (ffmpeg, one at a time), landing-site rebuild (App\Support\Episodes)
 Schedule::command('episodes:work')->everyMinute()->withoutOverlapping(20)->runInBackground();
+// Offline IP → country database for security alerts (DB-IP Lite, published at the start of each month).
+Schedule::command('security:geo-update')->monthlyOn(3, '04:20')->withoutOverlapping(30);
 Schedule::command('crm:recalculate-scores')->dailyAt('02:30')->withoutOverlapping();
 Schedule::command('flows:expire')->everyFiveMinutes()->withoutOverlapping();
 

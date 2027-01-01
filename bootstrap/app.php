@@ -11,6 +11,7 @@ use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\LogoutSuspendedUsers;
 use App\Http\Middleware\MaintenanceMode;
+use App\Http\Middleware\ProtectAuthForms;
 use App\Http\Middleware\RegistrationGate;
 use App\Http\Middleware\RememberPanel;
 use App\Http\Middleware\RequirePlanFeature;
@@ -78,6 +79,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(append: [
             SecurityHeaders::class,
             ThrottleAuthForms::class,
+            ProtectAuthForms::class,
             LogoutSuspendedUsers::class,
             SetLocale::class,
             ResolveWorkspace::class,

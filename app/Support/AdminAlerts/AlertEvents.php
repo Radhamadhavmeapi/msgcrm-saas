@@ -11,7 +11,7 @@ class AlertEvents
 {
     public const CHANNELS = ['email', 'whatsapp', 'inapp', 'push'];
 
-    public const GROUPS = ['leads' => 'Leads', 'signups' => 'Sign-ups', 'billing' => 'Payments', 'partners' => 'Partners', 'support' => 'Support', 'safety' => 'Abuse', 'system' => 'System'];
+    public const GROUPS = ['leads' => 'Leads', 'signups' => 'Sign-ups', 'billing' => 'Payments', 'partners' => 'Partners', 'support' => 'Support', 'safety' => 'Abuse', 'security' => 'Security', 'system' => 'System'];
 
     private const ALL = ['email', 'whatsapp', 'inapp', 'push'];
 
@@ -192,6 +192,40 @@ class AlertEvents
                     'inapp' => '{{name}} · {{workspace}} · added {{added}}',
                 ],
                 'sample' => ['name' => 'Ravi Sharma', 'phone' => '+91 98765 43210', 'wa_link' => 'wa.me/919876543210', 'email' => 'ravi@example.com', 'workspace' => 'Sharma Clinic', 'number' => 'Clinic WhatsApp', 'added' => '7 Dec 2026, 11:13 PM IST (32 min ago)', 'link' => 'https://login.msgcrm.in/admin/workspaces/12'],
+            ],
+            // Security (App\Support\Security): brute force / reset floods, firewall bans, admin sign-ins from a new device or country.
+            'security_attack' => [
+                'label' => 'Attack detected (repeated wrong passwords or password-reset flood)', 'group' => 'security', 'channels' => self::ALL, 'defaults' => self::ALL, 'critical' => true,
+                'vars' => ['what', 'detail', 'ip', 'link'],
+                'templates' => [
+                    'subject' => '🛡️ Security: {{what}} ({{ip}})',
+                    'email' => '{{detail}}',
+                    'whatsapp' => "🛡️ *Security: {{what}}*\n{{detail}}\n{{link}}",
+                    'inapp' => '{{detail}}',
+                ],
+                'sample' => ['what' => 'Sign-in locked after repeated wrong passwords', 'detail' => '5 wrong passwords for admin@example.com from 203.0.113.9: that account is locked for this IP for 15 minutes.', 'ip' => '203.0.113.9', 'link' => 'https://login.msgcrm.in/admin/audit-logs'],
+            ],
+            'security_ip_blocked' => [
+                'label' => 'IP blocked by the firewall (too many sign-in or reset attempts)', 'group' => 'security', 'channels' => self::ALL, 'defaults' => ['email', 'inapp', 'push'],
+                'vars' => ['ip', 'country', 'rule', 'until', 'link'],
+                'templates' => [
+                    'subject' => '🛡️ Security: IP {{ip}} blocked',
+                    'email' => '{{ip}} ({{country}}) was blocked on every port by the {{rule}} rule until {{until}}.',
+                    'whatsapp' => "🛡️ *Security: IP blocked*\n*IP:* {{ip}} ({{country}})\n*Rule:* {{rule}}\n*Until:* {{until}}",
+                    'inapp' => '{{ip}} ({{country}}) blocked until {{until}}',
+                ],
+                'sample' => ['ip' => '203.0.113.9', 'country' => 'RU', 'rule' => 'msgcrm-auth-abuse', 'until' => '2 Jan 2027, 9:22 PM IST', 'link' => ''],
+            ],
+            'security_admin_login' => [
+                'label' => 'Admin sign-in from a new device or country', 'group' => 'security', 'channels' => self::ALL, 'defaults' => self::ALL, 'critical' => true,
+                'vars' => ['name', 'email', 'why', 'device', 'country', 'ip', 'link'],
+                'templates' => [
+                    'subject' => '🛡️ Security: admin sign-in from {{why}} ({{name}})',
+                    'email' => '{{name}} ({{email}}) signed in to the admin account from {{why}}: {{device}}, {{country}}, IP {{ip}}. If this was not them, reset the password and sign out all sessions.',
+                    'whatsapp' => "🛡️ *Security: admin sign-in from {{why}}*\n*Admin:* {{name}} ({{email}})\n*Device:* {{device}}\n*Country:* {{country}} · {{ip}}\n{{link}}",
+                    'inapp' => '{{name}}: {{device}}, {{country}} ({{ip}})',
+                ],
+                'sample' => ['name' => 'Priya', 'email' => 'priya@example.com', 'why' => 'a new device', 'device' => 'Firefox on Windows', 'country' => 'IN', 'ip' => '203.0.113.9', 'link' => 'https://login.msgcrm.in/admin/users/1'],
             ],
             'sender_disconnected' => [
                 'label' => 'Alert sender number disconnected', 'group' => 'system', 'channels' => self::NO_WA, 'defaults' => self::NO_WA, 'critical' => true, 'locked' => ['email'],

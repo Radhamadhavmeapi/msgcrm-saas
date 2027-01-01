@@ -247,6 +247,13 @@ class SettingsSchema
             'security.login_attempts_per_email' => $f('security', 'int', 5),
             'security.login_attempts_per_ip' => $f('security', 'int', 20),
             'security.admin_ip_allowlist' => $f('security', 'text', ''),
+            // Sign-in protection (App\Support\Security\AuthShield). Turnstile uses marketing.turnstile_secret.
+            'security.turnstile_enabled' => $f('security', 'bool', false),
+            'security.turnstile_site_key' => $f('security', 'string', ''),
+            'security.reset_per_email_hour' => $f('security', 'int', 3),
+            'security.reset_per_ip_hour' => $f('security', 'int', 10),
+            'security.lockout_attempts' => $f('security', 'int', 5),
+            'security.lockout_minutes' => $f('security', 'int', 15),
 
             // Maintenance
             'maintenance.enabled' => $f('maintenance', 'bool', false),

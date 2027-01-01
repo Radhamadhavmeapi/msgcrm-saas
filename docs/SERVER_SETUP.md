@@ -308,3 +308,10 @@ systemctl set-property pm2-msgsaas.service MemoryHigh=1G MemoryMax=1300M
   Not in the DB backup: back the folder up with the rest of `storage/app`.
 - Uploads are sent in 8 MB chunks (nginx/PHP limit stays 50 MB) for videos up to 100 MB.
 - `.env`: `LANDING_DISPATCH_TOKEN` (GitHub token with repo access to msgcrm-landing; never printed). Without it rebuilds are logged as skipped.
+
+## Sign-in abuse protection, 2027-01-01
+- fail2ban jail `msgcrm-auth-abuse` (`/etc/fail2ban/jail.d/msgcrm-auth-abuse.local`, filter `filter.d/msgcrm-auth-abuse.conf`):
+  more than 10 login / register / reset posts in 10 minutes from one IP on msg / login / loginapi / api.msgcrm.in → blocked on
+  every port for 24 h (nftables). Action `msgcrm-alert` runs `php artisan security:ip-blocked <ip> <jail>` as msgsaas from ~/app.
+  Never banned: localhost, this server, the owner's ranges. Unban: `fail2ban-client set msgcrm-auth-abuse unbanip <ip>`.
+- Country database: `storage/app/geo/dbip-country-lite.mmdb` (DB-IP Lite, CC BY 4.0), `security:geo-update` on the 3rd of each month.

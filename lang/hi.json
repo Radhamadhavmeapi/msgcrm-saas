@@ -6084,5 +6084,14 @@
     "YouTube": "YouTube",
     "Facebook": "Facebook",
     "Social links": "सोशल लिंक",
-    "Shown on the website (msgcrm.in) with the episodes. Saving them rebuilds the website.": "वेबसाइट (msgcrm.in) पर एपिसोड के साथ दिखते हैं। सेव करने पर वेबसाइट रीबिल्ड होती है।"
+    "Shown on the website (msgcrm.in) with the episodes. Saving them rebuilds the website.": "वेबसाइट (msgcrm.in) पर एपिसोड के साथ दिखते हैं। सेव करने पर वेबसाइट रीबिल्ड होती है।",
+    "Cloudflare Turnstile on sign-in forms": "साइन-इन फ़ॉर्म पर Cloudflare Turnstile",
+    "Login, sign-up and forgot password on this domain ask for the Turnstile check (uses the Turnstile secret under Marketing). Partner domains skip it and rely on the limits.": "इस डोमेन पर लॉगिन, साइन-अप और पासवर्ड भूल गए फ़ॉर्म Turnstile जाँच माँगते हैं (Marketing में रखा Turnstile secret इस्तेमाल होता है)। पार्टनर डोमेन पर यह नहीं होता, वहाँ सीमाएँ लागू रहती हैं।",
+    "Turnstile site key": "Turnstile साइट key",
+    "Reset links per email per hour": "हर ईमेल पर प्रति घंटा रीसेट लिंक",
+    "Reset links per IP per hour": "हर IP पर प्रति घंटा रीसेट लिंक",
+    "Wrong passwords before lockout": "लॉक होने से पहले गलत पासवर्ड",
+    "Lockout (minutes, per account and IP)": "लॉक (मिनट, हर अकाउंट और IP पर)",
+    "Please complete the security check and try again.": "कृपया सुरक्षा जाँच पूरी करें और फिर से कोशिश करें।",
+    "Too many failed sign-in attempts. Try again in :count minute.|Too many failed sign-in attempts. Try again in :count minutes.": "बहुत ज़्यादा गलत साइन-इन प्रयास। :count मिनट बाद फिर कोशिश करें।|बहुत ज़्यादा गलत साइन-इन प्रयास। :count मिनट बाद फिर कोशिश करें।"
 }

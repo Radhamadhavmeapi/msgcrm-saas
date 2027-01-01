@@ -6,7 +6,9 @@ use App\Models\LoginEvent;
 use App\Models\User;
 use App\Notifications\SecurityNotification;
 use App\Support\Admin\ClientInfo;
+use App\Support\AdminAlerts\AdminAlerts;
 use App\Support\Audit;
+use App\Support\Security\GeoIp;
 use App\Support\Time;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Lockout;
@@ -33,6 +35,7 @@ class AuditAuthEvents
             Login::class => function (Login $e) {
                 $this->log('auth.login', $e->user, ['remember' => $e->remember]);
                 $this->newDevice($e->user);
+                $this->adminFromNewPlace($e->user);
                 $this->history($e->user, true);
             },
             Logout::class => fn (Logout $e) => $e->user ? $this->log('auth.logout', $e->user) : null,
@@ -76,6 +79,42 @@ class AuditAuthEvents
         ]))), report: true);
     }
 
+    /**
+     * "Security: admin sign-in from a new device or country" to the admin alert recipients. Compared with the admin's own
+     * sign-ins of the last 180 days; never on an admin's first recorded sign-in, never for impersonation. A new country
+     * only counts once earlier sign-ins have a country (recorded since 2027-01-01).
+     */
+    private function adminFromNewPlace(mixed $user): void
+    {
+        if (! $user instanceof User || ! ($user->is_super_admin || $user->admin_role_id !== null) || ! app()->bound('request')) {
+            return;
+        }
+        $r = request();
+        if ($r->hasSession() && $r->session()->get(Audit::IMPERSONATOR_SESSION_KEY)) {
+            return;
+        }
+        $past = LoginEvent::where('user_id', $user->id)->where('success', true)->whereNull('impersonated_by')->where('created_at', '>=', now()->subDays(180));
+        if (! (clone $past)->exists()) {
+            return;
+        }
+        $device = ClientInfo::device($r->userAgent());
+        $country = GeoIp::country($r->ip());
+        $newDevice = ! (clone $past)->where('device', $device)->exists();
+        $newCountry = $country !== null && (clone $past)->whereNotNull('country')->exists() && ! (clone $past)->where('country', $country)->exists();
+        if (! $newDevice && ! $newCountry) {
+            return;
+        }
+        $why = match (true) {
+            $newDevice && $newCountry => __('a new device and country'),
+            $newDevice => __('a new device'),
+            default => __('a new country'),
+        };
+        AdminAlerts::fire('security_admin_login',
+            ['name' => $user->name, 'email' => $user->email, 'why' => $why, 'device' => $device, 'country' => $country ?? __('unknown country'), 'ip' => (string) $r->ip()],
+            [[__('Admin'), $user->name.' · '.$user->email], [__('Device'), $device], [__('Country'), $country ?? '—'], [__('IP'), (string) $r->ip()], [__('When'), Time::admin(now(), true)]],
+            '/admin/users/'.$user->id, ['urgent' => true, 'tag' => 'security-admin-login-'.$user->id]);
+    }
+
     /** Login history shown on the admin user page (IP, device, rough location). */
     private function history(mixed $user, bool $success): void
     {
@@ -85,7 +124,7 @@ class AuditAuthEvents
         $r = request();
         LoginEvent::create([
             'user_id' => $user->id, 'ip' => $r->ip(), 'user_agent' => mb_substr((string) $r->userAgent(), 0, 500),
-            'device' => ClientInfo::device($r->userAgent()), 'location' => ClientInfo::location($r), 'success' => $success,
+            'device' => ClientInfo::device($r->userAgent()), 'location' => ClientInfo::location($r), 'country' => GeoIp::country($r->ip()), 'success' => $success,
             'impersonated_by' => $r->hasSession() ? $r->session()->get(Audit::IMPERSONATOR_SESSION_KEY) : null,
         ]);
     }

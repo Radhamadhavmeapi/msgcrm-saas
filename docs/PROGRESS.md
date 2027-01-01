@@ -603,3 +603,14 @@ Rebuilt natively from MeAPI's Episodes reference (no Node code, no MeAPI domains
 - **Social links**: Admin → Settings → General → Social links (YouTube playlist, Instagram, Facebook), in the API.
 - Code: `App\Support\Episodes\*`, `Admin\EpisodeController`, `Api\PublicApi\EpisodeController`, `pages/admin/episodes.tsx`.
   Tests: `tests/Feature/Admin/EpisodesTest.php` (8).
+
+## 2027-01-01 · Sign-in protection + Security alerts
+After a reset-code flood on the old msg.msgcrm.in app (138.16.184.58, no breach), the same protection for login.msgcrm.in:
+- **Turnstile** on login, register and forgot password, platform host only (Admin → Settings → Security; secret =
+  Marketing's Turnstile secret). Partner / white-label domains skip it and rely on the limits. CSP allows challenges.cloudflare.com.
+- **Reset links**: 3 per email and 10 per IP an hour; over the limit, unknown email or throttled → the same answer ("If an
+  account exists…"). **Lockout**: 5 wrong passwords → that account + IP locked 15 minutes (right password too).
+- **Security admin alerts** (new group): attack detected (lockout / reset limit, once per IP an hour), IP blocked by fail2ban
+  (`security:ip-blocked`, once per IP a day, ≤ 10 an hour), admin sign-in from a new device or country (vs. the last 180 days).
+- Country: offline DB-IP Lite database (`security:geo-update`, monthly; IPs never leave the server), stored on login_events.
+- Code: `App\Support\Security\{AuthShield,GeoIp}`, `ProtectAuthForms`, `components/turnstile.tsx`. Tests: `tests/Feature/Auth/AuthShieldTest.php`.

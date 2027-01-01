@@ -441,6 +441,12 @@ class SettingsController extends Controller
                 $k('security.login_attempts_per_email') => ['required', 'integer', 'min:1', 'max:100'],
                 $k('security.login_attempts_per_ip') => ['required', 'integer', 'min:1', 'max:1000'],
                 $k('security.admin_ip_allowlist') => $str(2000),
+                $k('security.turnstile_enabled') => $bool,
+                $k('security.turnstile_site_key') => ['nullable', 'string', 'max:100', 'regex:/^[0-9A-Za-z_-]*$/'],
+                $k('security.reset_per_email_hour') => ['sometimes', 'integer', 'min:1', 'max:50'],
+                $k('security.reset_per_ip_hour') => ['sometimes', 'integer', 'min:1', 'max:500'],
+                $k('security.lockout_attempts') => ['sometimes', 'integer', 'min:3', 'max:50'],
+                $k('security.lockout_minutes') => ['sometimes', 'integer', 'min:1', 'max:1440'],
             ],
             'maintenance' => [
                 $k('maintenance.enabled') => $bool,

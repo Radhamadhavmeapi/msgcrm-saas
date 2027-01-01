@@ -2,6 +2,7 @@ import { Form, Head } from '@inertiajs/react';
 import InputError from '@/components/input-error';
 import PasswordInput from '@/components/password-input';
 import TextLink from '@/components/text-link';
+import Turnstile from '@/components/turnstile';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -13,9 +14,10 @@ import { useTrans } from '@/hooks/use-trans';
 type Props = {
     passwordRules: string;
     referral?: string | null;
+    turnstileSiteKey?: string | null;
 };
 
-export default function Register({ passwordRules, referral }: Props) {
+export default function Register({ passwordRules, referral, turnstileSiteKey }: Props) {
     const { t } = useTrans();
     return (
         <>
@@ -132,6 +134,8 @@ export default function Register({ passwordRules, referral }: Props) {
                                     message={errors.password_confirmation}
                                 />
                             </div>
+
+                            <Turnstile siteKey={turnstileSiteKey} error={errors.captcha} />
 
                             <Button
                                 type="submit"

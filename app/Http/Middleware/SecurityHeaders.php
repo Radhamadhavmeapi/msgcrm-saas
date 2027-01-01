@@ -9,7 +9,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Content-Security-Policy (nonce-based) and related headers for HTML pages. Scripts may only come
- * from this origin, from inline scripts carrying the per-request nonce, or from Razorpay Checkout.
+ * from this origin, from inline scripts carrying the per-request nonce, from Razorpay Checkout or Cloudflare Turnstile.
  * Responses that already set their own CSP (file downloads) keep it. nginx adds HSTS,
  * X-Content-Type-Options, X-Frame-Options and Referrer-Policy for every response.
  */
@@ -38,14 +38,14 @@ class SecurityHeaders
 
         $policy = [
             "default-src 'self'",
-            "script-src 'self' 'nonce-{$nonce}' https://checkout.razorpay.com",
+            "script-src 'self' 'nonce-{$nonce}' https://checkout.razorpay.com https://challenges.cloudflare.com",
             "style-src 'self' 'unsafe-inline'",
             "img-src 'self' data: blob: https:",
             "font-src 'self' data:",
-            "connect-src 'self' {$ws} https://*.razorpay.com",
+            "connect-src 'self' {$ws} https://*.razorpay.com https://challenges.cloudflare.com",
             "media-src 'self' data: blob:",
             "worker-src 'self' blob:",
-            'frame-src https://api.razorpay.com https://checkout.razorpay.com',
+            'frame-src https://api.razorpay.com https://checkout.razorpay.com https://challenges.cloudflare.com',
             "frame-ancestors 'self'",
             "object-src 'none'",
             "base-uri 'self'",

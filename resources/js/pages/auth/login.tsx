@@ -2,6 +2,7 @@ import { Form, Head, usePage } from '@inertiajs/react';
 import InputError from '@/components/input-error';
 import PasswordInput from '@/components/password-input';
 import TextLink from '@/components/text-link';
+import Turnstile from '@/components/turnstile';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -15,9 +16,10 @@ import { useTrans } from '@/hooks/use-trans';
 type Props = {
     status?: string;
     canResetPassword: boolean;
+    turnstileSiteKey?: string | null;
 };
 
-export default function Login({ status, canResetPassword }: Props) {
+export default function Login({ status, canResetPassword, turnstileSiteKey }: Props) {
     const { t } = useTrans();
     const { registrationOpen } = usePage().props;
     return (
@@ -79,6 +81,8 @@ export default function Login({ status, canResetPassword }: Props) {
                                 />
                                 <Label htmlFor="remember">{t('Remember me')}</Label>
                             </div>
+
+                            <Turnstile siteKey={turnstileSiteKey} error={errors.captcha} />
 
                             <Button
                                 type="submit"

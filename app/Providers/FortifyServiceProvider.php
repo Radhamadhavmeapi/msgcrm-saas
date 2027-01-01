@@ -8,17 +8,21 @@ use App\Http\Responses\PanelLoginResponse;
 use App\Models\User;
 use App\Support\Branding\Brand;
 use App\Support\Partners\Referrals;
+use App\Support\Security\AuthShield;
 use App\Support\Settings\Settings;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Password as PasswordBroker;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
+use Laravel\Fortify\Contracts\FailedPasswordResetLinkRequestResponse;
 use Laravel\Fortify\Contracts\LoginResponse;
+use Laravel\Fortify\Contracts\SuccessfulPasswordResetLinkRequestResponse;
 use Laravel\Fortify\Contracts\TwoFactorLoginResponse;
 use Laravel\Fortify\Features;
 use Laravel\Fortify\Fortify;
@@ -33,6 +37,9 @@ class FortifyServiceProvider extends ServiceProvider
         // After login: the intended page, else the panel the user was last in (admin / reseller / workspace).
         $this->app->singleton(LoginResponse::class, PanelLoginResponse::class);
         $this->app->singleton(TwoFactorLoginResponse::class, PanelLoginResponse::class);
+
+        // Forgot password answers the same whether or not the email has an account (or was throttled): no account discovery.
+        $this->app->bind(FailedPasswordResetLinkRequestResponse::class, fn ($app) => $app->make(SuccessfulPasswordResetLinkRequestResponse::class, ['status' => PasswordBroker::RESET_LINK_SENT]));
     }
 
     /**
@@ -56,12 +63,20 @@ class FortifyServiceProvider extends ServiceProvider
         // Who may sign in on this host: a reseller domain accepts only that reseller's accounts
         // (white-label: customers never see another brand). The platform host accepts everyone
         // (reseller customers may also sign in there). Suspended users are refused everywhere.
+        // 5 wrong passwords for one account from one IP lock that pair for 15 minutes (App\Support\Security\AuthShield).
         Fortify::authenticateUsing(function (Request $request) {
-            $user = User::where('email', Str::lower((string) $request->input('email')))->first();
+            $email = Str::lower((string) $request->input('email'));
+            if ($minutes = AuthShield::lockedMinutes($email, $request->ip())) {
+                throw AuthShield::lockoutError($minutes);
+            }
+            $user = User::where('email', $email)->first();
 
             if (! $user || ! Hash::check((string) $request->input('password'), $user->password)) {
+                AuthShield::loginFailed($email, $request->ip());
+
                 return null;
             }
+            AuthShield::loginSucceeded($email, $request->ip());
 
             $brand = app(Brand::class);
 
@@ -86,6 +101,7 @@ class FortifyServiceProvider extends ServiceProvider
         Fortify::loginView(fn (Request $request) => Inertia::render('auth/login', [
             'canResetPassword' => Features::enabled(Features::resetPasswords()),
             'status' => $request->session()->get('status'),
+            'turnstileSiteKey' => AuthShield::siteKey($request),
         ]));
 
         Fortify::resetPasswordView(fn (Request $request) => Inertia::render('auth/reset-password', [
@@ -96,6 +112,7 @@ class FortifyServiceProvider extends ServiceProvider
 
         Fortify::requestPasswordResetLinkView(fn (Request $request) => Inertia::render('auth/forgot-password', [
             'status' => $request->session()->get('status'),
+            'turnstileSiteKey' => AuthShield::siteKey($request),
         ]));
 
         Fortify::verifyEmailView(fn (Request $request) => Inertia::render('auth/verify-email', [
@@ -122,6 +139,7 @@ class FortifyServiceProvider extends ServiceProvider
             return Inertia::render('auth/register', [
                 'passwordRules' => Password::defaults()->toPasswordRulesString(),
                 'referral' => preg_match('/^[A-Z0-9]{4,16}$/', $ref) ? $ref : null,
+                'turnstileSiteKey' => AuthShield::siteKey($request),
             ]);
         });
 

@@ -1650,6 +1650,40 @@ function SettingsForm({
                             { type: "number" },
                         )}
                     </div>
+                    {toggle(
+                        "security.turnstile_enabled",
+                        t("Cloudflare Turnstile on sign-in forms"),
+                        t(
+                            "Login, sign-up and forgot password on this domain ask for the Turnstile check (uses the Turnstile secret under Marketing). Partner domains skip it and rely on the limits.",
+                        ),
+                    )}
+                    <div className="grid gap-5 sm:grid-cols-3">
+                        {text(
+                            "security.turnstile_site_key",
+                            t("Turnstile site key"),
+                            { placeholder: "0x4AAAA…" },
+                        )}
+                        {text(
+                            "security.reset_per_email_hour",
+                            t("Reset links per email per hour"),
+                            { type: "number" },
+                        )}
+                        {text(
+                            "security.reset_per_ip_hour",
+                            t("Reset links per IP per hour"),
+                            { type: "number" },
+                        )}
+                        {text(
+                            "security.lockout_attempts",
+                            t("Wrong passwords before lockout"),
+                            { type: "number" },
+                        )}
+                        {text(
+                            "security.lockout_minutes",
+                            t("Lockout (minutes, per account and IP)"),
+                            { type: "number" },
+                        )}
+                    </div>
                     <Field
                         label={t("Admin IP allowlist (optional)")}
                         error={err("security.admin_ip_allowlist")}
